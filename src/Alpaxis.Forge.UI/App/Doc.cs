@@ -26,4 +26,7 @@ public sealed class Doc
 
 	/// <summary>The view state of the animation: selection, zoom, panels and undo history.</summary>
 	public GaniView? GaniView { get; set; }
+
+	/// <summary>The editor state of a script document.</summary>
+	public ScriptDoc? Script { get; set; }
 }

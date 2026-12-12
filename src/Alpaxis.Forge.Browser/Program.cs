@@ -163,6 +163,12 @@ internal sealed partial class BrowserHost(ForgeSurface surface) : IForgeHost
 
 	public Task<byte[]> EncodeVideoAsync(string format, IReadOnlyList<byte[]> frames, int frameRate, IReadOnlyList<VideoSound> sounds) => throw new InvalidOperationException("video export is not available in a browser");
 
+	public async Task<byte[]> FetchAsync(string url)
+	{
+		using var client = new System.Net.Http.HttpClient { Timeout = TimeSpan.FromSeconds(20) };
+		return await client.GetByteArrayAsync(url).ConfigureAwait(true);
+	}
+
 	[JSImport("globalThis.localStorage.getItem")]
 	private static partial string? LoadValue(string key);
 

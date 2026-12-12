@@ -72,6 +72,7 @@ public sealed partial class ForgeEditor
 			DrawTileObjectDialog(c, body);
 		if (ShowGmap)
 			DrawGmapDialog(c, body);
+		DrawReference(c, body);
 		if (ShowGaniExport)
 			DrawGaniExport(c, window);
 		if (_shotOpen)

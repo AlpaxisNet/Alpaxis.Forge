@@ -367,8 +367,8 @@ public sealed class BeautifyState
 	/// <summary>The processed code.</summary>
 	public CodeEditorState? Output { get; set; }
 
-	/// <summary>Completion and hover help of the input.</summary>
-	public ScriptAssist? Assist { get; set; }
+	/// <summary>The input editor with its completion and hover help.</summary>
+	public ScriptDoc? Script { get; set; }
 
 	/// <summary>Whether the first frame was drawn.</summary>
 	public bool Init { get; set; }

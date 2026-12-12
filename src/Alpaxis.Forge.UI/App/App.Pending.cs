@@ -40,8 +40,6 @@ public sealed partial class ForgeEditor
 
 	partial void OpenObjectEditorAt(Alpaxis.Forge.Editing.LevelDocument level, int index);
 
-	private bool OpenNpcScriptAt(Alpaxis.Forge.Editing.LevelDocument level, int tileX, int tileY) => false;
-
 	/// <summary>The x position of the player in play mode.</summary>
 	public double PlayX { get; set; }
 

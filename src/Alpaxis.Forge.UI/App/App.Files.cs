@@ -164,6 +164,11 @@ public sealed partial class ForgeEditor
 
 	private void SaveActive()
 	{
+		if (ActiveScript(out var scriptOwner) is { } scriptDoc)
+		{
+			SaveScriptDoc(scriptOwner!, scriptDoc);
+			return;
+		}
 		if (ActiveGaniDoc() is { } gani)
 		{
 			if (gani.GaniPath == "")
