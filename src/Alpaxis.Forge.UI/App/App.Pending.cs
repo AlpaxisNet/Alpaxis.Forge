@@ -10,73 +10,13 @@ public sealed partial class ForgeEditor
 {
 	private bool AnyModal() => AnyDialogOpen() || _shotOpen || UpdateOpen;
 
-	partial void OpenTilesetOrderDialog(Alpaxis.Forge.Editing.LevelDocument level);
 
-	partial void RefreshTileset(Alpaxis.Forge.Editing.LevelDocument level);
-
-	partial void AddTilesetFile(Alpaxis.Forge.Editing.LevelDocument level, string name, byte[] content);
-
-	partial void DeleteTileset(Alpaxis.Forge.Editing.LevelDocument level);
-
-	partial void OpenTileDefinitions(Alpaxis.Forge.Editing.LevelDocument level);
-
-
-
-	partial void HandleLinkPickCanvas(Alpaxis.Forge.Editing.LevelDocument level, RectI canvas, ClickInfo info);
-
-	partial void DrawLinkDrag(UiContext c, RectI canvas, Alpaxis.Forge.Editing.LevelDocument level);
-
-	partial void StepPlay(UiContext c, Alpaxis.Forge.Editing.LevelDocument level);
-
-	partial void DrawPlayPlayer(UiContext c, RectI canvas, Alpaxis.Forge.Editing.LevelDocument level, double zoom);
-
-	partial void DrawPlayEffects(UiContext c, RectI canvas, Alpaxis.Forge.Editing.LevelDocument level, double zoom);
-
-	partial void DrawPlayStatus(UiContext c, RectI canvas, Alpaxis.Forge.Editing.LevelDocument level, double zoom);
-
-	partial void OpenNpcEditor(Doc doc, int index);
-
-	partial void OpenObjectEditor(Alpaxis.Forge.Editing.LevelDocument level, int tileX, int tileY);
-
-	partial void OpenObjectEditorAt(Alpaxis.Forge.Editing.LevelDocument level, int index);
 
 	/// <summary>The x position of the player in play mode.</summary>
 	public double PlayX { get; set; }
 
 	/// <summary>The y position of the player in play mode.</summary>
 	public double PlayY { get; set; }
-
-	partial void DrawGani(UiContext c, RectI r);
-
-	partial void DrawScript(UiContext c, RectI r);
-
-	partial void DrawPlay(UiContext c, RectI r);
-
-	partial void DrawParticle(UiContext c, RectI r);
-
-	partial void DrawLevelGen(UiContext c, RectI r);
-
-	partial void DrawGmapGen(UiContext c, RectI r);
-
-	partial void DrawSetshape(UiContext c, RectI r);
-
-	partial void DrawBeautify(UiContext c, RectI r);
-
-	partial void OpenColorDialog(string title, Rgba color, Action<Rgba> apply);
-
-	partial void SaveSettings();
-
-	partial void CheckUpdate(bool manual, TimeSpan delay);
-
-	partial void OpenGaniExport();
-
-	partial void TogglePlay();
-
-	partial void OpenPlayerSettings();
-
-	partial void GaniMoviePrompt(Doc doc);
-
-	partial void OpenReference();
 
 	private static List<UtilityButton> McpButtons() => [];
 }

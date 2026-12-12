@@ -44,7 +44,7 @@ public sealed partial class ForgeEditor
 	/// <summary>Whether an export is running.</summary>
 	public bool ExportBusy { get; set; }
 
-	partial void OpenGaniExport()
+	private void OpenGaniExport()
 	{
 		ExportFormat = 0;
 		ExportScale = 1;
