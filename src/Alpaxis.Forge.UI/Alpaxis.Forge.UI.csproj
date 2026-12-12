@@ -4,6 +4,7 @@
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Avalonia" Version="12.2.1" />
+    <AvaloniaResource Include="Assets/Fonts/*.ttf" />
     <ProjectReference Include="..\Alpaxis.Forge.Core\Alpaxis.Forge.Core.csproj" />
   </ItemGroup>
 </Project>
