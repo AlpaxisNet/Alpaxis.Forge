@@ -199,6 +199,29 @@ internal sealed class DesktopHost(Window window, ForgeSurface surface) : IForgeH
 		}
 	}
 
+	private static readonly System.Net.Http.HttpClient Web = new() { Timeout = TimeSpan.FromSeconds(20) };
+
+	public async System.Threading.Tasks.Task<byte[]> FetchAsync(string url)
+	{
+		try
+		{
+			using var response = await Web.GetAsync(url, System.Net.Http.HttpCompletionOption.ResponseHeadersRead).ConfigureAwait(false);
+			if (response.StatusCode != System.Net.HttpStatusCode.OK)
+				throw new InvalidOperationException(url + ": HTTP " + (int)response.StatusCode);
+			await using var body = await response.Content.ReadAsStreamAsync().ConfigureAwait(false);
+			using var buffer = new System.IO.MemoryStream();
+			var chunk = new byte[81920];
+			int read;
+			while (buffer.Length < (32 << 20) && (read = await body.ReadAsync(chunk.AsMemory(0, (int)Math.Min(chunk.Length, (32 << 20) - buffer.Length))).ConfigureAwait(false)) > 0)
+				buffer.Write(chunk, 0, read);
+			return buffer.ToArray();
+		}
+		catch (Exception failure) when (failure is System.Net.Http.HttpRequestException or System.Threading.Tasks.TaskCanceledException)
+		{
+			throw new InvalidOperationException(failure.Message, failure);
+		}
+	}
+
 	public async System.Threading.Tasks.Task<byte[]> EncodeVideoAsync(string format, System.Collections.Generic.IReadOnlyList<byte[]> frames, int frameRate, System.Collections.Generic.IReadOnlyList<VideoSound> sounds)
 	{
 		var folder = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "forge-video-" + Guid.NewGuid().ToString("N"));

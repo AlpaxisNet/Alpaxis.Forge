@@ -62,9 +62,10 @@ public sealed partial class ForgeEditor
 		}
 		var inBody = Pane(inRect, "Input", false);
 		var outBody = Pane(outRect, "Output", true);
-		b.Assist = AssistFor(b.Assist, input);
-		LayoutScriptEditor(c, inBody, b.Assist);
-		output.Colors = CodeColorScheme(CodeScheme);
+		if (b.Script is null || !ReferenceEquals(b.Script.Editor, input))
+			b.Script = new ScriptDoc { Owner = new Doc(), Editor = input };
+		LayoutScriptEditor(c, inBody, b.Script);
+		output.Colors = CodeColorsFor(CodeScheme);
 		ReadOnlyCodeEditor(c, output, outBody);
 
 		c.Fill(footer, c.Th.PanelHeader);

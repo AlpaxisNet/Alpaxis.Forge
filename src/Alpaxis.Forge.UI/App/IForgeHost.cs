@@ -75,6 +75,9 @@ public interface IForgeHost
 	/// <param name="rate">The playback rate; hosts that cannot change it ignore it.</param>
 	void PlaySound(byte[] wav, double rate);
 
+	/// <summary>Downloads a text from a web address, at most 32 MB; throws <see cref="InvalidOperationException"/> with a message for the user when the address cannot be reached or does not answer with success.</summary>
+	Task<byte[]> FetchAsync(string url);
+
 	/// <summary>Encodes pictures as a video with an external encoder program; throws <see cref="InvalidOperationException"/> with a message for the user when none is available or it fails.</summary>
 	/// <param name="format">The container: "mp4" or "webm".</param>
 	/// <param name="frames">The pictures as PNG files, one per tick.</param>
