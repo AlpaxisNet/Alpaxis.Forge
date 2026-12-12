@@ -67,6 +67,25 @@ public sealed class LevelRenderer(AssetCatalog assets, LevelArt art, GaniDrawer 
 		});
 	}
 
+	/// <summary>Draws the tiles of an area of the level, in level pixels, at full size without terrain.</summary>
+	public void DrawTilesAt(UiContext c, LevelDocument doc, RectI area)
+	{
+		var shifted = RectI.From(0, 0, doc.Level.Width * 16, doc.Level.Height * 16);
+		c.Fill(shifted, new Rgba(0, 0x64, 0));
+		var saved = (doc.PanX, doc.PanY, doc.Zoom);
+		doc.PanX = 0;
+		doc.PanY = 0;
+		doc.Zoom = 1;
+		try
+		{
+			DrawTiles(c, doc, area, new PointI(0, 0), 1, true);
+		}
+		finally
+		{
+			(doc.PanX, doc.PanY, doc.Zoom) = saved;
+		}
+	}
+
 	/// <summary>Draws one object with its position anchored at a screen point.</summary>
 	public void DrawObject(UiContext c, PointI at, LevelObject item, double zoom, RenderOptions option)
 	{
