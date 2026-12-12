@@ -171,7 +171,7 @@ public sealed partial class McpServer
 			{
 				foreach (var key in TargetKeys)
 				{
-					if (all[key] is { } value && value.ToJsonString().Length <= 2048)
+					if (all[key] is { } value && value.ToWireString().Length <= 2048)
 						target[key] = value.DeepClone();
 				}
 			}
@@ -182,10 +182,10 @@ public sealed partial class McpServer
 			};
 			if (target.Count > 0)
 				entry["target"] = target;
-			entry["bytes"] = Encoding.UTF8.GetByteCount((arguments ?? new JsonObject()).ToJsonString());
+			entry["bytes"] = Encoding.UTF8.GetByteCount((arguments ?? new JsonObject()).ToWireString());
 			entry["outcome"] = outcome;
 			entry["ms"] = (long)took.TotalMilliseconds;
-			var line = entry.ToJsonString() + "\n";
+			var line = entry.ToWireString() + "\n";
 			lock (_gate)
 			{
 				try
@@ -278,7 +278,7 @@ public sealed partial class McpServer
 		foreach (var tool in remote.ToolsSnapshot())
 		{
 			if (McpServerTools.Name(tool) == name)
-				return tool.ToJsonString();
+				return tool.ToWireString();
 		}
 		return "";
 	}
@@ -337,10 +337,10 @@ public sealed partial class McpServer
 		}
 		catch (JsonException failure)
 		{
-			return new JsonObject { ["error"] = new RpcError(Rpc.InvalidParams, "the arguments are not valid JSON: " + failure.Message).ToJson() }.ToJsonString();
+			return new JsonObject { ["error"] = new RpcError(Rpc.InvalidParams, "the arguments are not valid JSON: " + failure.Message).ToJson() }.ToWireString();
 		}
 		var outcome = await CallRemoteAsync(name, parsed, ct).ConfigureAwait(false);
 		var answer = outcome.Error is { } error ? new JsonObject { ["error"] = error.ToJson() } : new JsonObject { ["result"] = outcome.Result?.DeepClone() };
-		return answer.ToJsonString();
+		return answer.ToWireString();
 	}
 }
