@@ -241,16 +241,19 @@ public sealed class AssetCatalog(IAssetSource data)
 	}
 
 	/// <summary>Scales a picture to a size taking the nearest source pixel of each destination pixel.</summary>
-	public static PixelImage ScaleNearest(PixelImage source, int width, int height)
+	public static PixelImage ScaleNearest(PixelImage source, int width, int height) => ScaleNearest(source, source.Bounds, width, height);
+
+	/// <summary>Scales a part of a picture to a size taking the nearest source pixel of each destination pixel.</summary>
+	public static PixelImage ScaleNearest(PixelImage source, Alpaxis.Forge.Geometry.RectI part, int width, int height)
 	{
 		var result = new PixelImage(width, height, new byte[width * height * 4], true);
 		for (var y = 0; y < height; y++)
 		{
-			var sourceY = (int)((2UL * (ulong)y + 1) * (ulong)source.Height / (2UL * (ulong)height));
+			var sourceY = (int)((2UL * (ulong)y + 1) * (ulong)part.Dy / (2UL * (ulong)height));
 			for (var x = 0; x < width; x++)
 			{
-				var sourceX = (int)((2UL * (ulong)x + 1) * (ulong)source.Width / (2UL * (ulong)width));
-				result.Set(x, y, source.At(sourceX, sourceY));
+				var sourceX = (int)((2UL * (ulong)x + 1) * (ulong)part.Dx / (2UL * (ulong)width));
+				result.Set(x, y, source.At(part.Min.X + sourceX, part.Min.Y + sourceY));
 			}
 		}
 		return result;
