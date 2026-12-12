@@ -91,7 +91,7 @@ public sealed partial class ForgeEditor
 	{
 		if (_panning || (info.Dragging && (info.Button is PointerButtons.Tertiary or PointerButtons.Secondary)))
 			return PointerCursor.Grabbing;
-		if (LinkPickDragging)
+		if (LinkPickIsDragging)
 			return PointerCursor.Crosshair;
 		if (level.Tool == EditTool.Terrain)
 			return PointerCursor.RowResize;
@@ -175,7 +175,7 @@ public sealed partial class ForgeEditor
 		if (info.PanStarted)
 		{
 			var pan = info.Button != PointerButtons.Secondary;
-			if (!pan && !cancelled && !LinkPickOwnedBy(Active))
+			if (!pan && !cancelled && !LinkPickIsOwnedBy(Active))
 				pan = RightPressLevel(level, canvas, info);
 			if (pan)
 			{
@@ -196,7 +196,7 @@ public sealed partial class ForgeEditor
 			if (_floatEd is not null)
 				_movingSel = false;
 		}
-		if (LinkPickOwnedBy(Active))
+		if (LinkPickIsOwnedBy(Active))
 		{
 			HandleLinkPickCanvas(level, canvas, info);
 			info = default;
@@ -680,7 +680,7 @@ public sealed partial class ForgeEditor
 		{
 			c.WithClip(canvas, () => c.WithOpacity(0.6, () => Renderer.DrawObject(c, level.ObjectOrigin(pending, canvas.Min, level.Scale), pending, level.Scale, new RenderOptions { ShowLinks = true, ShowSigns = true, ShowNpcs = true, ShowPlaceholders = true, NickSize = NickFontSize, ChatSize = ChatFontSize })));
 		}
-		if (LinkPickDragging && LinkPickOwnedBy(Active))
+		if (LinkPickIsDragging && LinkPickIsOwnedBy(Active))
 			c.WithClip(canvas, () => DrawLinkDrag(c, canvas, level));
 		if (_pasteActive && _clipboard is { } clip && level.Tileset is not null)
 		{

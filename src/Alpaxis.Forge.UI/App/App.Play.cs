@@ -11,39 +11,8 @@ using Alpaxis.Forge.UI.Toolkit;
 
 namespace Alpaxis.Forge.UI.App;
 
-/// <summary>The look and animation names of the player in play mode.</summary>
-public sealed class PlayerSettings
-{
-	/// <summary>The head picture.</summary>
-	public string Head { get; set; } = "head0.png";
-
-	/// <summary>The body picture.</summary>
-	public string Body { get; set; } = "body.png";
-
-	/// <summary>The shield picture.</summary>
-	public string Shield { get; set; } = "no-shield.png";
-
-	/// <summary>The sword picture.</summary>
-	public string Sword { get; set; } = "sword1.png";
-
-	/// <summary>The hat picture.</summary>
-	public string Hat { get; set; } = "";
-
-	/// <summary>The nick name.</summary>
-	public string Nick { get; set; } = "unknown";
-
-	/// <summary>The five colour names.</summary>
-	public string[] Colors { get; set; } = new string[5];
-
-	/// <summary>The animations: idle, walk, sit, push, pull, grab, sword, sleep.</summary>
-	public string[] Ganis { get; set; } = ["idle.gani", "walk.gani", "sit.gani", "push.gani", "pull.gani", "grab.gani", "sword.gani", "sleep.gani"];
-}
-
 public sealed partial class ForgeEditor
 {
-	/// <summary>The names the player colours go by; the first is none.</summary>
-	public static IReadOnlyList<string> PlayerColorNames { get; } = ["", "white", "yellow", "orange", "pink", "red", "darkred", "lightgreen", "green", "darkgreen", "lightblue", "blue", "darkblue", "brown", "cynober", "purple", "darkpurple", "lightgray", "gray", "black"];
-
 	private static readonly byte[][] PlayColorRgb =
 	[
 		[0, 0, 0], [255, 255, 255], [255, 255, 0], [255, 173, 107], [255, 192, 203],
@@ -94,9 +63,6 @@ public sealed partial class ForgeEditor
 	private double _playWarpCooldown;
 	private HashSet<int> _playLinkActive = [];
 	private Dictionary<string, Animation?> _playGaniCache = [];
-
-	/// <summary>The player's look and animation names.</summary>
-	public PlayerSettings Player { get; set; } = new();
 
 	/// <summary>The animation the player plays: the name of the configured one at an index, or a default.</summary>
 	private string PGani(int index, string fallback) => index >= 0 && index < Player.Ganis.Length && Player.Ganis[index] != "" ? Player.Ganis[index] : fallback;
@@ -614,7 +580,7 @@ public sealed partial class ForgeEditor
 			if (name == "")
 				continue;
 			var found = -1;
-			for (var candidate = 0; candidate < PlayerColorNames.Count; candidate++)
+			for (var candidate = 0; candidate < PlayerColorNames.Length; candidate++)
 			{
 				if (PlayerColorNames[candidate].ToLowerInvariant() == name)
 				{
