@@ -8,7 +8,27 @@ namespace Alpaxis.Forge.UI.App;
 
 public sealed partial class ForgeEditor
 {
-	partial void DrawLevel(UiContext c, RectI r);
+	private bool AnyModal() => ShowNewFile || ShowDefaults || ShowSettings || ShowAbout || ShowGmap || ShowGaniExport || UpdateOpen;
+
+	partial void CopySelection(bool cut);
+
+	partial void PasteSelection();
+
+	partial void DeleteSelection();
+
+	partial void ExportNpc();
+
+	partial void ExportScreenshot();
+
+	partial void DrawStatusBar(UiContext c, RectI r, Alpaxis.Forge.Editing.LevelDocument level);
+
+	partial void DrawRightTabs(UiContext c, RectI r, Alpaxis.Forge.Editing.LevelDocument level);
+
+	partial void DrawCanvas(UiContext c, RectI r, Alpaxis.Forge.Editing.LevelDocument level);
+
+	partial void DropOrArm(Alpaxis.Forge.Editing.LevelDocument level, string id, Alpaxis.Forge.Geometry.PointI at, string label);
+
+	partial void SwapSelectedTiles(Alpaxis.Forge.Editing.LevelDocument level);
 
 	partial void DrawGani(UiContext c, RectI r);
 
