@@ -261,7 +261,7 @@ public sealed partial class ForgeEditor
 				TogglePerfOverlay();
 			return;
 		}
-		if (HandleLevelKey(key))
+		if (HandleLevelKey(key) || HandleGaniKey(key))
 			return;
 		if (_playChatOpen)
 		{

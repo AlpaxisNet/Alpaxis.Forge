@@ -78,8 +78,6 @@ public sealed partial class ForgeEditor
 
 	partial void GaniMoviePrompt(Doc doc);
 
-	partial void ResetGani(Doc doc);
-
 	partial void OpenReference();
 
 	private static List<UtilityButton> McpButtons() => [];
