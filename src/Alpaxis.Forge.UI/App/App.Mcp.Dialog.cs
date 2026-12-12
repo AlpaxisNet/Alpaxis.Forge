@@ -127,7 +127,7 @@ public sealed partial class ForgeEditor
 		}
 		int Check(string id, string label, int x, ref bool value)
 		{
-			var box = RectI.From(x, y, x + c.Dp(20) + Measure(label, font), y + c.Dp(24));
+			var box = RectI.From(x, y, x + c.Dp(26) + c.Measure(label, c.Metrics.BodySize, font, 1 << 20, TextAlign.Start).X, y + c.Dp(24));
 			value = c.Checkbox(Bs(id), box, label, value);
 			return box.Max.X + c.Dp(14);
 		}
