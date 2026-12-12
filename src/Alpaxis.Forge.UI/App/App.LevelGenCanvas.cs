@@ -42,7 +42,7 @@ public sealed partial class ForgeEditor
 		var end = 0;
 		while (end < text.Length && ((text[end] >= '0' && text[end] <= '9') || (end == 0 && (text[end] == '-' || text[end] == '+'))))
 			end++;
-		if (!int.TryParse(text[..end], NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out n) || n == 0)
+		if (!int.TryParse(text[..end], NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out var n) || n == 0)
 			n = 32;
 		return Clamp(n, 8, 128);
 	}
