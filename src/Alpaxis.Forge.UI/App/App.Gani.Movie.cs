@@ -334,7 +334,7 @@ public sealed partial class ForgeEditor
 		});
 	}
 
-	partial void GaniMoviePrompt(Doc doc)
+	private void GaniMoviePrompt(Doc doc)
 	{
 		var (animation, view, _) = ActiveGani();
 		if (animation is not null && view is not null)

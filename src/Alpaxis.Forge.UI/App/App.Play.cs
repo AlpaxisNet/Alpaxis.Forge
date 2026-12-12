@@ -68,7 +68,7 @@ public sealed partial class ForgeEditor
 	private string PGani(int index, string fallback) => index >= 0 && index < Player.Ganis.Length && Player.Ganis[index] != "" ? Player.Ganis[index] : fallback;
 
 	/// <summary>Turns play mode on for the active level, or off.</summary>
-	partial void TogglePlay()
+	private void TogglePlay()
 	{
 		if (Active < 0 || Active >= Docs.Count || Docs[Active].Kind != DocKind.Level)
 			return;
@@ -125,7 +125,7 @@ public sealed partial class ForgeEditor
 	}
 
 	/// <summary>Draws the play screen: the level around the player with its overlays.</summary>
-	partial void DrawPlay(UiContext c, RectI r)
+	private void DrawPlay(UiContext c, RectI r)
 	{
 		var level = PlayingLevel;
 		if (level is null)
@@ -210,7 +210,7 @@ public sealed partial class ForgeEditor
 	}
 
 	/// <summary>Reads the keys of the frame, then advances play mode by the time since the previous frame.</summary>
-	partial void StepPlay(UiContext c, LevelDocument level)
+	private void StepPlay(UiContext c, LevelDocument level)
 	{
 		var now = c.Frame.Now;
 		_playNow = now;
@@ -529,7 +529,7 @@ public sealed partial class ForgeEditor
 	}
 
 	/// <summary>Draws the player on the level, with the object it carries or hides in.</summary>
-	partial void DrawPlayPlayer(UiContext c, RectI canvas, LevelDocument level, double zoom)
+	private void DrawPlayPlayer(UiContext c, RectI canvas, LevelDocument level, double zoom)
 	{
 		var animation = PlayGaniAnim();
 		if (animation is null)
@@ -660,7 +660,7 @@ public sealed partial class ForgeEditor
 	}
 
 	/// <summary>Draws the debug overlay and the status line at the bottom left.</summary>
-	partial void DrawPlayStatus(UiContext c, RectI canvas, LevelDocument level, double zoom)
+	private void DrawPlayStatus(UiContext c, RectI canvas, LevelDocument level, double zoom)
 	{
 		var extra = DrawPlayDebug(c, canvas, level, zoom);
 		var noclip = _playNoclip ? "ON" : "OFF";

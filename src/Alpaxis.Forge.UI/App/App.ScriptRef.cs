@@ -88,7 +88,7 @@ public sealed partial class ForgeEditor
 	private readonly ScriptRefState _ref = new();
 
 	/// <summary>Opens the reference window and starts a search with what it holds.</summary>
-	partial void OpenReference()
+	private void OpenReference()
 	{
 		_ref.Open = true;
 		_ref.Focus = true;
