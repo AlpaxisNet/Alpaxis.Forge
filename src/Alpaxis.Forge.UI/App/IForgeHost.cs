@@ -20,8 +20,17 @@ public interface IForgeHost
 	/// <summary>Stores a value; false when it could not be kept.</summary>
 	bool WriteStore(string name, byte[]? content);
 
+	/// <summary>The folder the program works in when the user has chosen none.</summary>
+	string CurrentFolder { get; }
+
 	/// <summary>Lets the user pick a file with one of the extensions; null when they cancel.</summary>
-	Task<(string Name, byte[] Content)?> PickFileAsync(params string[] extensions);
+	Task<PickedFile?> PickFileAsync(params string[] extensions);
+
+	/// <summary>Lets the user choose where to save a file and writes it; null when they cancel.</summary>
+	Task<PickedFile?> SaveFileAsync(string suggestedName, byte[] content);
+
+	/// <summary>Lets the user choose a folder; null when they cancel.</summary>
+	Task<string?> PickFolderAsync();
 
 	/// <summary>Names the window.</summary>
 	void SetTitle(string title);
@@ -41,3 +50,9 @@ public interface IForgeHost
 	/// <summary>Starts moving the window with the pointer.</summary>
 	void BeginMove();
 }
+
+/// <summary>A file the user chose.</summary>
+/// <param name="Name">The file name.</param>
+/// <param name="Path">The full path, or empty where the platform gives none.</param>
+/// <param name="Content">What the file holds.</param>
+public sealed record PickedFile(string Name, string Path, byte[] Content);

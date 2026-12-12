@@ -10,8 +10,6 @@ public sealed partial class ForgeEditor
 {
 	private bool AnyModal() => ShowNewFile || ShowDefaults || ShowSettings || ShowAbout || ShowGmap || ShowGaniExport || UpdateOpen;
 
-	partial void ExportNpc();
-
 	partial void ExportScreenshot();
 
 	partial void OpenTilesetOrderDialog(Alpaxis.Forge.Editing.LevelDocument level);
@@ -77,18 +75,6 @@ public sealed partial class ForgeEditor
 	partial void DrawSetshape(UiContext c, RectI r);
 
 	partial void DrawBeautify(UiContext c, RectI r);
-
-	partial void SyncDocTitles();
-
-	partial void OpenNativeFile();
-
-	partial void SaveActive();
-
-	partial void SaveAsActive();
-
-	partial void SaveAll();
-
-	partial void ChooseWorkingDirectory();
 
 	partial void OpenColorDialog(string title, Rgba color, Action<Rgba> apply);
 
