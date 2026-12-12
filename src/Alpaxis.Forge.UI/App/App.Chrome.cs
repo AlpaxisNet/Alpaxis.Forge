@@ -10,7 +10,7 @@ namespace Alpaxis.Forge.UI.App;
 
 public sealed partial class ForgeEditor
 {
-	private static readonly Rgba IconWhite = new(0xff, 0xff, 0xff);
+	private static Rgba IconWhite { get; set; } = new(0xff, 0xff, 0xff);
 
 	/// <summary>A button of the title bar.</summary>
 	/// <param name="Id">The id.</param>

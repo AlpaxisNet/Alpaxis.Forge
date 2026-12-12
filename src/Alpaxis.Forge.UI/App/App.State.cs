@@ -44,7 +44,7 @@ public sealed partial class ForgeEditor
 	public bool ShowGaniExport { get; set; }
 
 	/// <summary>Whether the update dialog is open.</summary>
-	public bool UpdateOpen { get; set; }
+	public bool UpdateOpen => _update is not null;
 
 	/// <summary>Whether play mode is on.</summary>
 	public bool PlayMode { get; set; }
@@ -60,5 +60,6 @@ public sealed partial class ForgeEditor
 	{
 		ShowNewFile = ShowDefaults = ShowSettings = ShowAbout = ShowGmap = ShowGaniExport = false;
 		Menu = "";
+		CloseDialogs();
 	}
 }

@@ -8,7 +8,7 @@ namespace Alpaxis.Forge.UI.App;
 
 public sealed partial class ForgeEditor
 {
-	private bool AnyModal() => ShowNewFile || ShowDefaults || ShowSettings || ShowAbout || ShowGmap || ShowGaniExport || UpdateOpen;
+	private bool AnyModal() => AnyDialogOpen() || _shotOpen || UpdateOpen;
 
 	partial void OpenTilesetOrderDialog(Alpaxis.Forge.Editing.LevelDocument level);
 
@@ -20,9 +20,7 @@ public sealed partial class ForgeEditor
 
 	partial void OpenTileDefinitions(Alpaxis.Forge.Editing.LevelDocument level);
 
-	private bool LinkPickDragging => false;
 
-	private bool LinkPickOwnedBy(int document) => false;
 
 	partial void HandleLinkPickCanvas(Alpaxis.Forge.Editing.LevelDocument level, RectI canvas, ClickInfo info);
 

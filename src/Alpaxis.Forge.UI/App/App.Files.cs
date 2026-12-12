@@ -106,7 +106,7 @@ public sealed partial class ForgeEditor
 		var folder = await Host.PickFolderAsync().ConfigureAwait(true);
 		if (string.IsNullOrEmpty(folder))
 			return;
-		Assets.SetWorkspace(folder);
+		SetWorkingDirectory(folder);
 		SaveSettings();
 		_status = "Working directory: " + folder;
 	});
