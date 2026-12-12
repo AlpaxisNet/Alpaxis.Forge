@@ -92,6 +92,8 @@ internal sealed partial class BrowserHost(ForgeSurface surface) : IForgeHost
 
 	public bool CanResize => false;
 
+	public bool CanChooseFolder => false;
+
 	public byte[]? ReadStore(string name) => LoadValue(name) is { } text ? Convert.FromBase64String(text) : null;
 
 	public bool WriteStore(string name, byte[]? content)
