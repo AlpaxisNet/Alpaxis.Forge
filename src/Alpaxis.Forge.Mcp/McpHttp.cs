@@ -82,7 +82,7 @@ public sealed partial class McpServer
 					catch (BodyTooLargeException)
 					{
 						var rpc = Rpc.Response(null, null, new RpcError(Rpc.ParseError, "could not read the request body"));
-						await WriteJson(stream, 400, rpc.ToJsonString(), false).ConfigureAwait(false);
+						await WriteJson(stream, 400, rpc.ToWireString(), false).ConfigureAwait(false);
 						return;
 					}
 					if (request is null)
@@ -313,7 +313,7 @@ public sealed partial class McpServer
 			headers.Add(("Access-Control-Allow-Methods", "GET, POST, DELETE, OPTIONS"));
 		}
 		if (request.Method == "OPTIONS")
-			return await Write(stream, 204, "No Content", headers, [], null, request.KeepAlive).ConfigureAwait(false);
+			return await Write(stream, 204, "No Content", headers, [], request.KeepAlive).ConfigureAwait(false);
 		var token = CurrentConfig().Token;
 		if (token == "")
 			return await WriteText(stream, 503, "the MCP token is not configured", headers, request.KeepAlive).ConfigureAwait(false);
@@ -359,7 +359,7 @@ public sealed partial class McpServer
 	{
 		var status = Status();
 		var body = new JsonObject { ["name"] = _options.Name, ["version"] = _options.Version, ["frontendReady"] = status.FrontendReady, ["tools"] = status.Tools };
-		return await WriteJson(stream, 200, body.ToJsonString(), request.KeepAlive, headers).ConfigureAwait(false);
+		return await WriteJson(stream, 200, body.ToWireString(), request.KeepAlive, headers).ConfigureAwait(false);
 	}
 
 	private async Task<bool> ServeMcp(HttpRequest request, NetworkStream stream, List<(string, string)> headers, CancellationToken ct)
@@ -372,7 +372,7 @@ public sealed partial class McpServer
 				return await ServeStream(request, stream, headers, ct).ConfigureAwait(false);
 			case "DELETE":
 				// Sessions are not tracked, so there is nothing to end.
-				return await Write(stream, 200, "OK", headers, [], null, request.KeepAlive).ConfigureAwait(false);
+				return await Write(stream, 200, "OK", headers, [], request.KeepAlive).ConfigureAwait(false);
 			default:
 				headers.Add(("Allow", "GET, POST, DELETE, OPTIONS"));
 				return await WriteText(stream, 405, "method not allowed", headers, request.KeepAlive).ConfigureAwait(false);
@@ -393,11 +393,11 @@ public sealed partial class McpServer
 			text = "";
 		}
 		if (text == "")
-			return await WriteJson(stream, 400, Rpc.Response(null, null, new RpcError(Rpc.ParseError, "request body is not valid JSON")).ToJsonString(), request.KeepAlive, headers).ConfigureAwait(false);
+			return await WriteJson(stream, 400, Rpc.Response(null, null, new RpcError(Rpc.ParseError, "request body is not valid JSON")).ToWireString(), request.KeepAlive, headers).ConfigureAwait(false);
 		if (body is JsonArray batch)
 		{
 			if (batch.Count == 0)
-				return await WriteJson(stream, 400, Rpc.Response(null, null, new RpcError(Rpc.InvalidRequest, "empty batch")).ToJsonString(), request.KeepAlive, headers).ConfigureAwait(false);
+				return await WriteJson(stream, 400, Rpc.Response(null, null, new RpcError(Rpc.InvalidRequest, "empty batch")).ToWireString(), request.KeepAlive, headers).ConfigureAwait(false);
 			var responses = new JsonArray();
 			foreach (var message in batch)
 			{
@@ -405,13 +405,13 @@ public sealed partial class McpServer
 					responses.Add((JsonNode)response);
 			}
 			if (responses.Count == 0)
-				return await Write(stream, 202, "Accepted", headers, [], null, request.KeepAlive).ConfigureAwait(false);
-			return await WriteJson(stream, 200, responses.ToJsonString(), request.KeepAlive, headers).ConfigureAwait(false);
+				return await Write(stream, 202, "Accepted", headers, [], request.KeepAlive).ConfigureAwait(false);
+			return await WriteJson(stream, 200, responses.ToWireString(), request.KeepAlive, headers).ConfigureAwait(false);
 		}
 		var single = await HandleMessage(body, ct).ConfigureAwait(false);
 		if (single is null)
-			return await Write(stream, 202, "Accepted", headers, [], null, request.KeepAlive).ConfigureAwait(false);
-		return await WriteJson(stream, 200, single.ToJsonString(), request.KeepAlive, headers).ConfigureAwait(false);
+			return await Write(stream, 202, "Accepted", headers, [], request.KeepAlive).ConfigureAwait(false);
+		return await WriteJson(stream, 200, single.ToWireString(), request.KeepAlive, headers).ConfigureAwait(false);
 	}
 
 	/// <summary>Holds an event stream open for server-to-client notifications.</summary>
@@ -425,7 +425,7 @@ public sealed partial class McpServer
 		headers.Add(("Content-Type", "text/event-stream"));
 		headers.Add(("Cache-Control", "no-cache"));
 		headers.Add(("Connection", "close"));
-		await WriteHead(stream, 200, "OK", headers, null).ConfigureAwait(false);
+		await WriteHead(stream, 200, "OK", headers).ConfigureAwait(false);
 		var (messages, unsubscribe) = Subscribe();
 		try
 		{
@@ -465,31 +465,29 @@ public sealed partial class McpServer
 	private static Task<bool> WriteText(NetworkStream stream, int status, string text, List<(string, string)> headers, bool keep)
 	{
 		var copy = new List<(string, string)>(headers) { ("Content-Type", "text/plain; charset=utf-8"), ("X-Content-Type-Options", "nosniff") };
-		return Write(stream, status, Reason(status), copy, Encoding.UTF8.GetBytes(text + "\n"), null, keep);
+		return Write(stream, status, Reason(status), copy, Encoding.UTF8.GetBytes(text + "\n"), keep);
 	}
 
 	private static Task<bool> WriteJson(NetworkStream stream, int status, string json, bool keep, List<(string, string)>? headers = null)
 	{
 		var copy = new List<(string, string)>(headers ?? []) { ("Content-Type", "application/json") };
-		return Write(stream, status, Reason(status), copy, Encoding.UTF8.GetBytes(json + "\n"), null, keep);
+		return Write(stream, status, Reason(status), copy, Encoding.UTF8.GetBytes(json + "\n"), keep);
 	}
 
-	private static async Task<bool> Write(NetworkStream stream, int status, string reason, List<(string, string)> headers, byte[] body, string? contentType, bool keep)
+	private static async Task<bool> Write(NetworkStream stream, int status, string reason, List<(string, string)> headers, byte[] body, bool keep)
 	{
 		var copy = new List<(string, string)>(headers);
-		if (contentType is not null)
-			copy.Add(("Content-Type", contentType));
 		copy.Add(("Content-Length", body.Length.ToString(CultureInfo.InvariantCulture)));
 		if (!keep)
 			copy.Add(("Connection", "close"));
-		await WriteHead(stream, status, reason, copy, null).ConfigureAwait(false);
+		await WriteHead(stream, status, reason, copy).ConfigureAwait(false);
 		if (body.Length > 0)
 			await stream.WriteAsync(body).ConfigureAwait(false);
 		await stream.FlushAsync().ConfigureAwait(false);
 		return keep;
 	}
 
-	private static async Task WriteHead(NetworkStream stream, int status, string reason, List<(string, string)> headers, string? unused)
+	private static async Task WriteHead(NetworkStream stream, int status, string reason, List<(string, string)> headers)
 	{
 		var head = new StringBuilder();
 		head.Append(CultureInfo.InvariantCulture, $"HTTP/1.1 {status} {reason}\r\nDate: {DateTime.UtcNow:R}\r\n");
