@@ -1,10 +1,10 @@
 This is a Gani animation editor and a level editor in one interface, with world, particle and script tools, written in C# on Avalonia. It is a port of [GScript.Suite](https://github.com/MorenoLand/GScript.Suite) and runs natively on Windows, Linux and macOS. Loosely based on Stefan/39sters level editor work.
 
-![Level editor with a level and tileset open](docs/screenshots/level-editor.png)
-
-![Gani editor with an animation, its sprites and timeline](docs/screenshots/gani-editor.png)
-
-![Particle emulator with raw GS2 code and the live preview](docs/screenshots/particle-emulator.png)
+<p>
+  <img src="docs/screenshots/level-editor.png" alt="Level editor with a level and tileset open" width="32%">
+  <img src="docs/screenshots/gani-editor.png" alt="Gani editor with an animation, its sprites and timeline" width="32%">
+  <img src="docs/screenshots/particle-emulator.png" alt="Particle emulator with raw GS2 code and the live preview" width="32%">
+</p>
 
 ## Tools
 
