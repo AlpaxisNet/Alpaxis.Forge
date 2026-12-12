@@ -131,6 +131,16 @@ public sealed class McpToolError : Exception
 /// <summary>JSON helpers for tool results.</summary>
 public static class McpJson
 {
+	/// <summary>Writes a node as compact JSON text without escaping quotes, markup or non-ASCII characters inside strings more than JSON needs.</summary>
+	/// <param name="node">The node.</param>
+	public static string ToWireString(this JsonNode node)
+	{
+		using var buffer = new MemoryStream();
+		using (var writer = new Utf8JsonWriter(buffer, new JsonWriterOptions { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping }))
+			node.WriteTo(writer);
+		return System.Text.Encoding.UTF8.GetString(buffer.ToArray());
+	}
+
 	/// <summary>Turns a value into a JSON node: nodes, numbers, strings, booleans, dictionaries with string keys and sequences of those.</summary>
 	/// <param name="value">The value.</param>
 	public static JsonNode? ToNode(object? value)

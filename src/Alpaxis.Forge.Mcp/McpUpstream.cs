@@ -464,7 +464,7 @@ internal sealed class McpUpstream
 			_nextId++;
 			id = "forge-" + _nextId.ToString(CultureInfo.InvariantCulture);
 		}
-		var message = new JsonObject { ["jsonrpc"] = "2.0", ["id"] = id, ["method"] = method, ["params"] = parameters.DeepClone() }.ToJsonString();
+		var message = new JsonObject { ["jsonrpc"] = "2.0", ["id"] = id, ["method"] = method, ["params"] = parameters.DeepClone() }.ToWireString();
 		var bytes = Encoding.UTF8.GetBytes(message);
 		if (bytes.Length > MaxLine)
 			return (null, new RpcError(Rpc.InvalidParams, string.Create(CultureInfo.InvariantCulture, $"the request is {bytes.Length >> 20} MB, more than {label} accepts in one message ({MaxLine >> 20} MB)")), null);
