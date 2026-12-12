@@ -96,12 +96,13 @@ public sealed partial class ForgeEditor
 		_ => "DOWN",
 	};
 
-	private InputState GaniField(GaniView view, string key, string initial = "")
+	private InputState GaniField(GaniView view, string key, string? initial = null)
 	{
 		if (!view.Inputs.TryGetValue(key, out var state))
 		{
 			state = new InputState();
-			state.SetText(initial);
+			if (initial is not null)
+				state.SetText(initial);
 			view.Inputs[key] = state;
 		}
 		return state;
