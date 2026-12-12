@@ -1,0 +1,34 @@
+using System.Threading.Tasks;
+
+namespace Alpaxis.Forge.UI.App;
+
+/// <summary>What the editor needs from the program that hosts it: the window and the platform.</summary>
+public interface IForgeHost
+{
+	/// <summary>Whether the host has a window of its own with a title bar the editor draws.</summary>
+	bool DrawsTitleBar { get; }
+
+	/// <summary>The folder settings and the session are kept in; empty when there is none.</summary>
+	string SettingsFolder { get; }
+
+	/// <summary>Whether the program can look for a newer version of itself.</summary>
+	bool CanCheckForUpdates { get; }
+
+	/// <summary>Names the window.</summary>
+	void SetTitle(string title);
+
+	/// <summary>Minimizes the window.</summary>
+	void Minimize();
+
+	/// <summary>Maximizes the window, or restores it when it is maximized.</summary>
+	void ToggleMaximize();
+
+	/// <summary>Closes the window.</summary>
+	void Close();
+
+	/// <summary>Asks for another frame, from any thread.</summary>
+	void RequestFrame();
+
+	/// <summary>Starts moving the window with the pointer.</summary>
+	void BeginMove();
+}
