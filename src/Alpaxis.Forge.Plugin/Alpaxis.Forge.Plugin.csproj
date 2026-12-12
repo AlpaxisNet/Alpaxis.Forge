@@ -21,7 +21,7 @@
     <ProjectReference Include="..\Alpaxis.Forge.Assets\Alpaxis.Forge.Assets.csproj" Private="false" />
     <Compile Include="..\Alpaxis.Forge.Desktop\DesktopHost.cs" />
     <Compile Include="..\Alpaxis.Forge.Desktop\WindowFrame.cs" />
-    <None Include="plugin.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="extension.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
   <Target Name="EmbedForgeAssemblies" BeforeTargets="AssignTargetPaths" DependsOnTargets="ResolveReferences">
     <ItemGroup>
