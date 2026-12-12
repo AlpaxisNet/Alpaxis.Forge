@@ -502,7 +502,7 @@ public sealed partial class ForgeEditor
 	/// <summary>The server state without its token, as the settings tool shows it.</summary>
 	private Dictionary<string, object?> McpAppServerStatus()
 	{
-		var status = McpToolsServer?.Status();
+		var status = McpAvailable ? McpStatusNow() : null;
 		var remote = status?.RemoteControl;
 		return new Dictionary<string, object?>
 		{
