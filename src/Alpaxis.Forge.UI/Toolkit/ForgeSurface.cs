@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using Avalonia.Platform.Storage;
 using Alpaxis.Forge.Geometry;
 using Alpaxis.Forge.Theme;
 using Avalonia;
@@ -16,6 +18,9 @@ public class ForgeSurface : Control
 	private readonly KeyInput _keys = new();
 	private readonly PaintCache _cache = new();
 	private bool _redrawQueued;
+
+	/// <summary>Raised with the local paths of files dropped on the surface.</summary>
+	public event Action<IReadOnlyList<string>>? FilesDropped;
 
 	/// <summary>The latest press of a pointer button, for moving the window.</summary>
 	public PointerPressedEventArgs? LastPointerPressed { get; private set; }
@@ -78,7 +83,23 @@ public class ForgeSurface : Control
 	}
 
 	/// <summary>Makes the control take the keyboard.</summary>
-	public ForgeSurface() => Focusable = true;
+	public ForgeSurface()
+	{
+		Focusable = true;
+		DragDrop.SetAllowDrop(this, true);
+		AddHandler(DragDrop.DragOverEvent, (_, e) => e.DragEffects = DragDropEffects.Copy);
+		AddHandler(DragDrop.DropEvent, (_, e) =>
+		{
+			var paths = new List<string>();
+			foreach (var item in e.DataTransfer.TryGetFiles() ?? [])
+			{
+				if (item.TryGetLocalPath() is { } path)
+					paths.Add(path);
+			}
+			if (paths.Count > 0)
+				FilesDropped?.Invoke(paths);
+		});
+	}
 
 	/// <inheritdoc/>
 	protected override void OnKeyDown(KeyEventArgs e)

@@ -112,18 +112,6 @@ public sealed partial class ForgeEditor
 
 	private static readonly string[] SchemeNamesLight = ["Fusion Light", "Light Style"];
 
-	private static readonly Dictionary<string, (uint Background, uint Foreground)> CodeSchemeSurfaces = new()
-	{
-		["Fusion Dark"] = (0x1e1e1e, 0xe8e8e8),
-		["Dark Style"] = (0x1e1e1e, 0xcccccc),
-		["Dark Orange"] = (0x2a1f1a, 0xffaa55),
-		["Aqua"] = (0x0a1a1f, 0x55ffff),
-		["Elegant Dark"] = (0x1a1a1a, 0xe8e8e8),
-		["Material Dark"] = (0x121212, 0xffffff),
-		["Ayu Mirage"] = (0x1f2430, 0xcbccc6),
-		["Dracula"] = (0x282a36, 0xf8f8f2),
-	};
-
 	/// <summary>The colours of a code colour scheme as 24-bit values: background, foreground, selection, line, line number, comment, quoted, number, keyword, builtin, extras, function, property, operator, delimiter.</summary>
 	public static uint[] CodePalette(string name)
 	{
@@ -161,25 +149,6 @@ public sealed partial class ForgeEditor
 				["delimiter"] = Rgba.Rgb(p[14]),
 			},
 		};
-	}
-
-	/// <summary>Makes a script editor with the text and colours of the current scheme.</summary>
-	public CodeEditorState NewScriptEditor(string code)
-	{
-		var editor = new CodeEditorState
-		{
-			Font = "monospace",
-			Size = 12,
-			LineHeight = 1.35,
-			LineNumbers = true,
-			GutterGap = 10,
-			Colors = CodeColorScheme(CodeScheme),
-		};
-		editor.Editor.TabWidth = 2;
-		editor.Editor.SoftTab = true;
-		editor.SetText(code);
-		editor.Tokens = ScriptHighlighter.Highlight(code);
-		return editor;
 	}
 
 	private static bool IsScriptWord(char r) => r == '_' || (r <= 127 && char.IsLetterOrDigit(r));
