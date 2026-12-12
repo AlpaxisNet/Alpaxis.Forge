@@ -116,14 +116,14 @@ public sealed partial class ForgeEditor
 	/// <summary>Runs one of Remote Control's tools; a failure is in the answer, not thrown.</summary>
 	private async Task<McpRcAnswer> McpRcTry(string tool, JsonNode? arguments)
 	{
-		if (McpToolsServer is null)
+		if (McpServerOfHost is null)
 			throw McpToolError.Failf("The Remote Control bridge is not running.");
 		var encoded = (arguments ?? new JsonObject()).ToJsonString();
 		using var cancel = new CancellationTokenSource(McpRcWait);
 		JsonNode? reply;
 		try
 		{
-			reply = JsonNode.Parse(await McpToolsServer.RemoteCallJsonAsync(tool, encoded, cancel.Token).ConfigureAwait(true));
+			reply = JsonNode.Parse(await McpServerOfHost.RemoteCallJsonAsync(tool, encoded, cancel.Token).ConfigureAwait(true));
 		}
 		catch (JsonException)
 		{
@@ -162,9 +162,9 @@ public sealed partial class ForgeEditor
 	/// <summary>Checks that the bridge is on and reaches Remote Control.</summary>
 	private async Task<McpRemoteStatus> McpRcBridge()
 	{
-		if (McpToolsServer is null)
+		if (McpServerOfHost is null)
 			throw McpToolError.Failf("The Remote Control bridge is not running.");
-		var status = await McpToolsServer.RemoteStatusAsync(true).ConfigureAwait(true);
+		var status = await McpServerOfHost.RemoteStatusAsync(true).ConfigureAwait(true);
 		if (!status.Enabled)
 			throw McpToolError.Failf("The Remote Control bridge is turned off. Only the user can turn it on: in Forge, the MCP button in the title bar, under Remote Control.");
 		if (!status.Connected)
@@ -470,9 +470,9 @@ public sealed partial class ForgeEditor
 	{
 		McpAppUnlockedAsync(registry, "remote_status", async args =>
 		{
-			if (McpToolsServer is null)
+			if (McpServerOfHost is null)
 				throw McpToolError.Failf("The Remote Control bridge is not running.");
-			var status = await McpToolsServer.RemoteStatusAsync(true).ConfigureAwait(true);
+			var status = await McpServerOfHost.RemoteStatusAsync(true).ConfigureAwait(true);
 			var report = McpAppMap();
 			report["enabled"] = status.Enabled;
 			report["connected"] = status.Connected;
@@ -490,7 +490,7 @@ public sealed partial class ForgeEditor
 			var tool = args.Str("tool");
 			if (tool != "")
 			{
-				var definition = McpToolsServer.RemoteTool(tool);
+				var definition = McpServerOfHost.RemoteTool(tool);
 				if (definition == "")
 					throw McpToolError.Failf("Remote Control offers no tool named \"{0}\" right now. Available: {1}.", tool, McpAppDefault(string.Join(", ", status.Tools), "none"));
 				report["tool"] = JsonNode.Parse(definition);
@@ -829,9 +829,9 @@ public sealed partial class ForgeEditor
 		var opened = new List<object?>();
 		foreach (var file in order.Concat(levels))
 		{
-			if (McpToolsRegistry is null)
+			if (_mcpAppRegistry is null)
 				continue;
-			var answer = await McpToolsRegistry.CallAsync("level_open", new JsonObject { ["path"] = file }).ConfigureAwait(true);
+			var answer = await _mcpAppRegistry.CallAsync("level_open", new JsonObject { ["path"] = file }).ConfigureAwait(true);
 			if (answer.Content.Count == 0)
 				continue;
 			if (answer.IsError)
