@@ -50,6 +50,9 @@ public sealed class Level
 		return copy;
 	}
 
+	/// <summary>Makes a copy that shares the layers, objects and height map with this level.</summary>
+	public Level ShallowCopy() => (Level)MemberwiseClone();
+
 	/// <summary>Makes a blank 64 by 64 level with one layer.</summary>
 	public static Level Create()
 	{
