@@ -13,6 +13,7 @@ namespace Alpaxis.Forge.UI.Toolkit;
 public class ForgeSurface : Control
 {
 	private readonly InputRouter _router = new();
+	private readonly KeyInput _keys = new();
 	private readonly PaintCache _cache = new();
 	private bool _redrawQueued;
 
@@ -54,15 +55,92 @@ public class ForgeSurface : Control
 		using (context.PushTransform(Matrix.CreateScale(1 / scale, 1 / scale)))
 		{
 			_router.BeginFrame();
+			_keys.BeginFrame();
 			var painter = new AvaloniaPainter(context, _cache);
-			var frame = new Frame(painter, _router, DateTime.UtcNow, scale, window);
+			var frame = new Frame(painter, _router, _keys, DateTime.UtcNow, scale, window);
 			var ui = new UiContext(frame, Palette, Metrics, Remap);
 			Screen?.Draw(ui);
 			LastContext = ui;
 			Cursor = new Cursor(Map(_router.Cursor));
 			_cache.EndFrame();
-			if (frame.InvalidateRequested || _router.HasPending)
+			if (_keys.ClipboardOut is { } outgoing)
+				{
+				var clipboard = TopLevel.GetTopLevel(this)?.Clipboard;
+				if (clipboard is not null)
+					_ = Avalonia.Input.Platform.ClipboardExtensions.SetTextAsync(clipboard, outgoing);
+			}
+			if (frame.InvalidateRequested || _router.HasPending || _keys.HasPending)
 				RequestFrame();
+		}
+	}
+
+	/// <summary>Makes the control take the keyboard.</summary>
+	public ForgeSurface() => Focusable = true;
+
+	/// <inheritdoc/>
+	protected override void OnKeyDown(KeyEventArgs e)
+	{
+		base.OnKeyDown(e);
+		var modifiers = Convert(e.KeyModifiers);
+		if ((modifiers & KeyModifiers.Ctrl) != 0 && e.Key == Key.V)
+		{
+			_ = PasteAsync();
+			e.Handled = true;
+			return;
+		}
+		if (KeyMap.Name(e.Key) is { } name)
+		{
+			_keys.PostKey(new KeyEventData(name, true, modifiers));
+			RequestFrame();
+			e.Handled = true;
+		}
+	}
+
+	/// <inheritdoc/>
+	protected override void OnKeyUp(KeyEventArgs e)
+	{
+		base.OnKeyUp(e);
+		if (KeyMap.Name(e.Key) is { } name)
+		{
+			_keys.PostKey(new KeyEventData(name, false, Convert(e.KeyModifiers)));
+			RequestFrame();
+		}
+	}
+
+	/// <inheritdoc/>
+	protected override void OnTextInput(TextInputEventArgs e)
+	{
+		base.OnTextInput(e);
+		if (!string.IsNullOrEmpty(e.Text))
+		{
+			_keys.PostText(e.Text);
+			RequestFrame();
+			e.Handled = true;
+		}
+	}
+
+	private static KeyModifiers Convert(Avalonia.Input.KeyModifiers modifiers)
+	{
+		var result = KeyModifiers.None;
+		if ((modifiers & (Avalonia.Input.KeyModifiers.Control | Avalonia.Input.KeyModifiers.Meta)) != 0)
+			result |= KeyModifiers.Ctrl;
+		if ((modifiers & Avalonia.Input.KeyModifiers.Shift) != 0)
+			result |= KeyModifiers.Shift;
+		if ((modifiers & Avalonia.Input.KeyModifiers.Alt) != 0)
+			result |= KeyModifiers.Alt;
+		return result;
+	}
+
+	private async System.Threading.Tasks.Task PasteAsync()
+	{
+		var clipboard = TopLevel.GetTopLevel(this)?.Clipboard;
+		if (clipboard is null)
+			return;
+		var text = await Avalonia.Input.Platform.ClipboardExtensions.TryGetTextAsync(clipboard).ConfigureAwait(true);
+		if (!string.IsNullOrEmpty(text))
+		{
+			_keys.PostPaste(text);
+			RequestFrame();
 		}
 	}
 
@@ -85,6 +163,7 @@ public class ForgeSurface : Control
 			_ => PointerButtons.Primary,
 		};
 		e.Pointer.Capture(this);
+		Focus();
 		Post(PointerKinds.Press, e, button, 0, 0);
 	}
 
