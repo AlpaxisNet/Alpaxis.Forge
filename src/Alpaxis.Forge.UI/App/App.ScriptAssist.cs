@@ -309,6 +309,8 @@ public sealed partial class ForgeEditor
 		assist.Items = ScriptReference.Suggest(_ref.Api ?? [], prefix);
 		if (assist.Items.Count == 0)
 		{
+			if (_ref.Api is null && _ref.Loading)
+				return;
 			CloseCompletion(assist);
 			return;
 		}
