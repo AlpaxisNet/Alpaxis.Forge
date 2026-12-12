@@ -95,9 +95,7 @@ public sealed partial class ForgeEditor
 
 	private static string McpLevelDocName(Doc doc) => doc.Title.StartsWith('*') ? doc.Title[1..] : doc.Title;
 
-	private static string McpEntryPath(LevelDocument ed) => McpIsAbsolute(ed.Path) ? ed.Path : "";
-
-	private static bool McpIsAbsolute(string path) => IsAbsolute(path);
+	private static string McpEntryPath(LevelDocument ed) => IsAbsolute(ed.Path) ? ed.Path : "";
 
 	private McpLevelTarget McpResolve(string reference)
 	{
