@@ -90,6 +90,49 @@ public static partial class GoNumber
 		return (negative ? "-" : "") + plain;
 	}
 
+	/// <summary>Formats like the %g verb: the shortest text that reads back as the same number, in exponent form when the decimal exponent is below -4 or at least 6.</summary>
+	public static string FormatG(double value)
+	{
+		if (double.IsNaN(value))
+			return "NaN";
+		if (double.IsInfinity(value))
+			return value > 0 ? "+Inf" : "-Inf";
+		if (value == 0)
+			return 1 / value < 0 ? "-0" : "0";
+		var shortest = value.ToString("R", CultureInfo.InvariantCulture);
+		var negative = shortest.StartsWith('-');
+		var body = negative ? shortest[1..] : shortest;
+		var exponentPart = 0;
+		var exponentIndex = body.IndexOfAny(['E', 'e']);
+		if (exponentIndex >= 0)
+		{
+			exponentPart = int.Parse(body[(exponentIndex + 1)..], CultureInfo.InvariantCulture);
+			body = body[..exponentIndex];
+		}
+		var point = body.IndexOf('.', StringComparison.Ordinal);
+		var digits = body.Replace(".", "", StringComparison.Ordinal);
+		var pointPosition = (point < 0 ? body.Length : point) + exponentPart;
+		var leading = digits.Length - digits.TrimStart('0').Length;
+		digits = digits.TrimStart('0').TrimEnd('0');
+		pointPosition -= leading;
+		if (digits == "")
+			return "0";
+		var exponent = pointPosition - 1;
+		var sign = negative ? "-" : "";
+		if (exponent < -4 || exponent >= 6)
+		{
+			var mantissa = digits.Length > 1 ? digits[0] + "." + digits[1..] : digits;
+			var exponentSign = exponent < 0 ? "-" : "+";
+			var magnitude = Math.Abs(exponent).ToString("00", CultureInfo.InvariantCulture);
+			return sign + mantissa + "e" + exponentSign + magnitude;
+		}
+		if (pointPosition <= 0)
+			return sign + "0." + new string('0', -pointPosition) + digits;
+		if (pointPosition >= digits.Length)
+			return sign + digits + new string('0', pointPosition - digits.Length);
+		return sign + digits[..pointPosition] + "." + digits[pointPosition..];
+	}
+
 	/// <summary>Formats a coordinate: a whole number without a decimal point, any other in plain shortest form.</summary>
 	public static string FormatCoordinate(double value) => value == Math.Truncate(value) ? ((long)value).ToString(CultureInfo.InvariantCulture) : FormatPlain(value);
 
