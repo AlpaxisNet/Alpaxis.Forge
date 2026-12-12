@@ -191,6 +191,14 @@ public sealed partial class UiContext
 	/// <summary>Runs a drawing with its opacity multiplied.</summary>
 	public void WithOpacity(double alpha, Action draw) => Frame.WithOpacity(alpha, draw);
 
+	/// <summary>Paints an ellipse inscribed in a rectangle.</summary>
+	public void FillEllipse(RectI rect, Rgba color)
+	{
+		if (rect.IsEmpty || color.A == 0)
+			return;
+		Painter.FillEllipse(rect, Map(color));
+	}
+
 	/// <summary>Paints a rounded rectangle.</summary>
 	public void FillRounded(RectI rect, int radius, Rgba color)
 	{

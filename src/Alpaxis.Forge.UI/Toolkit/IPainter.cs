@@ -32,6 +32,9 @@ public interface IPainter
 	/// <summary>Paints a rectangle with rounded corners.</summary>
 	void FillRounded(RectI rect, int radius, Rgba color);
 
+	/// <summary>Paints an ellipse inscribed in a rectangle.</summary>
+	void FillEllipse(RectI rect, Rgba color);
+
 	/// <summary>Paints a polygon.</summary>
 	void FillPolygon(ReadOnlySpan<(double X, double Y)> points, Rgba color);
 
