@@ -142,7 +142,7 @@ public sealed class DesktopHost(Window window, ForgeSurface surface) : IForgeHos
 
 	public void ToggleMaximize() => window.WindowState = window.WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized;
 
-	public void Close() => window.Close();
+	public void Close() => Dispatcher.UIThread.Post(window.Close);
 
 	public bool CanResize => window.WindowState == WindowState.Normal;
 
