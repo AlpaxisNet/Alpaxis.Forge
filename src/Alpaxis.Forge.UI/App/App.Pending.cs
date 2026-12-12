@@ -26,15 +26,9 @@ public sealed partial class ForgeEditor
 
 	private bool LinkPickOwnedBy(int document) => false;
 
-	private bool RightPressLevel(Alpaxis.Forge.Editing.LevelDocument level, RectI canvas, ClickInfo info) => false;
-
 	partial void HandleLinkPickCanvas(Alpaxis.Forge.Editing.LevelDocument level, RectI canvas, ClickInfo info);
 
 	partial void DrawLinkDrag(UiContext c, RectI canvas, Alpaxis.Forge.Editing.LevelDocument level);
-
-	partial void TerrainInput(Alpaxis.Forge.Editing.LevelDocument level, ClickInfo info);
-
-	partial void DrawTerrainControls(UiContext c, RectI canvas, Alpaxis.Forge.Editing.LevelDocument level);
 
 	partial void StepPlay(UiContext c, Alpaxis.Forge.Editing.LevelDocument level);
 

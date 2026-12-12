@@ -33,6 +33,9 @@ public sealed class AvaloniaPainter : IPainter
 	public void FillRounded(RectI rect, int radius, Rgba color) => _context.DrawRectangle(_cache.Brush(color), null, ToRect(rect), radius, radius);
 
 	/// <inheritdoc/>
+	public void FillEllipse(RectI rect, Rgba color) => _context.DrawEllipse(_cache.Brush(color), null, ToRect(rect));
+
+	/// <inheritdoc/>
 	public void FillPolygon(ReadOnlySpan<(double X, double Y)> points, Rgba color)
 	{
 		if (points.Length < 3)
