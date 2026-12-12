@@ -8,8 +8,8 @@ namespace Alpaxis.Forge.UI.App;
 
 public sealed partial class ForgeEditor
 {
+	/// <summary>Whether a dialog that takes over the keyboard is open.</summary>
 	private bool AnyModal() => AnyDialogOpen() || _shotOpen || UpdateOpen;
-
 
 
 	/// <summary>The x position of the player in play mode.</summary>
@@ -17,5 +17,4 @@ public sealed partial class ForgeEditor
 
 	/// <summary>The y position of the player in play mode.</summary>
 	public double PlayY { get; set; }
-
 }
