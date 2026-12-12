@@ -1,0 +1,5 @@
+<Solution>
+  <Project Path="src/Alpaxis.Forge.Core/Alpaxis.Forge.Core.csproj" />
+  <Project Path="src/Alpaxis.Forge.UI/Alpaxis.Forge.UI.csproj" />
+  <Project Path="src/Alpaxis.Forge.Desktop/Alpaxis.Forge.Desktop.csproj" />
+</Solution>
