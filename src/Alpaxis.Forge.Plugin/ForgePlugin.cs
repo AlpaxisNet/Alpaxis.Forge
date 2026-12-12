@@ -20,7 +20,11 @@ public sealed class ForgePlugin : IRcPlugin
 	public string Name => "Alpaxis Forge";
 
 	/// <inheritdoc/>
-	public void Load(IRcPluginHost host) => host.AddMenuItem("Misc", "Alpaxis Forge", _ => Open());
+	public void Load(IRcPluginHost host)
+	{
+		host.AddMenuItem("Misc", "Alpaxis Forge", _ => Open());
+		host.AddHeaderButton("Alpaxis Forge", new AssetCatalog(new EmbeddedAssets()).Read("favicon.png"), _ => Open());
+	}
 
 	private Window Open()
 	{
