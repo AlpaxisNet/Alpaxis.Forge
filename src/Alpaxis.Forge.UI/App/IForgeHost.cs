@@ -14,6 +14,15 @@ public interface IForgeHost
 	/// <summary>Whether the program can look for a newer version of itself.</summary>
 	bool CanCheckForUpdates { get; }
 
+	/// <summary>Reads a stored value of the program's own, such as a list of tilesets; null when there is none.</summary>
+	byte[]? ReadStore(string name);
+
+	/// <summary>Stores a value; false when it could not be kept.</summary>
+	bool WriteStore(string name, byte[]? content);
+
+	/// <summary>Lets the user pick a file with one of the extensions; null when they cancel.</summary>
+	Task<(string Name, byte[] Content)?> PickFileAsync(params string[] extensions);
+
 	/// <summary>Names the window.</summary>
 	void SetTitle(string title);
 

@@ -22,13 +22,25 @@ public sealed partial class ForgeEditor
 
 	partial void DrawStatusBar(UiContext c, RectI r, Alpaxis.Forge.Editing.LevelDocument level);
 
-	partial void DrawRightTabs(UiContext c, RectI r, Alpaxis.Forge.Editing.LevelDocument level);
-
 	partial void DrawCanvas(UiContext c, RectI r, Alpaxis.Forge.Editing.LevelDocument level);
 
 	partial void DropOrArm(Alpaxis.Forge.Editing.LevelDocument level, string id, Alpaxis.Forge.Geometry.PointI at, string label);
 
-	partial void SwapSelectedTiles(Alpaxis.Forge.Editing.LevelDocument level);
+	partial void OpenTilesetOrderDialog(Alpaxis.Forge.Editing.LevelDocument level);
+
+	partial void RefreshTileset(Alpaxis.Forge.Editing.LevelDocument level);
+
+	partial void AddTilesetFile(Alpaxis.Forge.Editing.LevelDocument level, string name, byte[] content);
+
+	partial void DeleteTileset(Alpaxis.Forge.Editing.LevelDocument level);
+
+	partial void OpenTileDefinitions(Alpaxis.Forge.Editing.LevelDocument level);
+
+	partial void DrawTileObjectsPanel(UiContext c, RectI r, Alpaxis.Forge.Editing.LevelDocument level);
+
+	partial void DrawBuiltInPanel(UiContext c, RectI r, Alpaxis.Forge.Editing.LevelDocument level);
+
+	partial void DrawLayersPanel(UiContext c, RectI r, Alpaxis.Forge.Editing.LevelDocument level);
 
 	partial void DrawGani(UiContext c, RectI r);
 
@@ -45,8 +57,6 @@ public sealed partial class ForgeEditor
 	partial void DrawSetshape(UiContext c, RectI r);
 
 	partial void DrawBeautify(UiContext c, RectI r);
-
-	partial void DrawOverlays(UiContext c, RectI window);
 
 	partial void SyncDocTitles();
 
