@@ -1,10 +1,27 @@
-This is a Gani animation editor and a level editor in one interface, with world, particle and script tools, written in C# on Avalonia. It is a port of [GScript.Suite](https://github.com/MorenoLand/GScript.Suite) and runs natively on Windows, Linux and macOS. Loosely based on Stefan/39sters level editor work.
+This is a Gani animation editor and a level editor in one interface, with world, particle and script tools, written in C# on Avalonia and running natively on Windows, Linux and macOS.
 
-<p>
-  <img src="docs/screenshots/level-editor.png" alt="Level editor with a level and tileset open" width="32%">
-  <img src="docs/screenshots/gani-editor.png" alt="Gani editor with an animation, its sprites and timeline" width="32%">
-  <img src="docs/screenshots/particle-emulator.png" alt="Particle emulator with raw GS2 code and the live preview" width="32%">
-</p>
+<div align="center">
+
+[Build from source](#build-from-source) ·
+[Tools](#tools) ·
+[State and known gaps](docs/handoff.md) ·
+[Platforms](docs/platforms.md) ·
+[Porting guide](docs/porting-guide.md)
+
+<img src="docs/screenshots/level-editor.png" width="32%" alt="Level editor with a level and tileset open">
+<img src="docs/screenshots/gani-editor.png" width="32%" alt="Gani editor with an animation, its sprites and timeline">
+<img src="docs/screenshots/particle-emulator.png" width="32%" alt="Particle emulator with raw GS2 code and the live preview">
+
+</div>
+
+## What it is
+
+A C# port of [GScript.Suite](https://github.com/MorenoLand/GScript.Suite), loosely based on Stefan/39sters level editor work. It is one program with its own title bar and toolkit, built in layers so that the editor can be embedded in other programs:
+
+- **`Alpaxis.Forge.Core`:** everything that needs no screen: level and animation formats, particles and scripts.
+- **`Alpaxis.Forge.UI`:** the immediate-mode toolkit and the editor, embeddable through `IForgeHost` and `IForgeStorage`.
+- **`Alpaxis.Forge.Mcp`:** the Model Context Protocol server, over HTTP and stdio.
+- **`Alpaxis.Forge.Desktop`:** the Windows, Linux and macOS head, published as one self-contained file. `Alpaxis.Forge.Browser` is the browser head and does not start yet.
 
 ## Tools
 
@@ -30,9 +47,7 @@ dotnet build Alpaxis.Forge.slnx -c Release
 dotnet publish src/Alpaxis.Forge.Desktop/Alpaxis.Forge.Desktop.csproj -c Release -r win-x64 -o bin/win-x64
 ```
 
-Use `linux-x64`, `osx-x64` or `osx-arm64` as the runtime identifier for the other systems. The publish step produces one self-contained executable.
-
-The projects are `Alpaxis.Forge.Core` (formats, particles and scripts, no screen needed), `Alpaxis.Forge.UI` (the toolkit and the editor, embeddable through `IForgeHost` and `IForgeStorage`), `Alpaxis.Forge.Mcp`, and the heads `Alpaxis.Forge.Desktop` and `Alpaxis.Forge.Browser`. The browser head does not start yet, see [docs/handoff.md](docs/handoff.md) for the state and known gaps.
+Use `linux-x64`, `osx-x64` or `osx-arm64` as the runtime identifier for the other systems.
 
 ## "Legal Stoof"
 
