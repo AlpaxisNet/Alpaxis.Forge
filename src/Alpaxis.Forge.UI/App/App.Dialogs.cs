@@ -29,7 +29,7 @@ public sealed partial class ForgeEditor
 	public bool ShowConfirm { get; set; }
 
 	/// <summary>Whether any dialog that blocks the editor is open.</summary>
-	public bool AnyDialogOpen() => ShowAbout || ShowSettings || ShowNewFile || ShowDefaults || ShowGmap || ShowPlayer || ShowConfirm || ShowGaniExport || ShowObject || NpcModal is not null || _cssEditor is not null || _tsDlg is not null || _tileDlg != TileDlgNone;
+	public bool AnyDialogOpen() => ShowAbout || ShowSettings || ShowNewFile || ShowDefaults || ShowGmap || ShowPlayer || ShowConfirm || ShowGaniExport || ShowParticleExport || ShowObject || NpcModal is not null || _cssEditor is not null || _tsDlg is not null || _tileDlg != TileDlgNone;
 
 	/// <summary>Closes the dialogs and menus that closing every modal also takes away.</summary>
 	private void CloseDialogs()
@@ -75,6 +75,8 @@ public sealed partial class ForgeEditor
 		DrawReference(c, body);
 		if (ShowGaniExport)
 			DrawGaniExport(c, window);
+		if (ShowParticleExport)
+			DrawParticleExport(c, window);
 		if (_shotOpen)
 			DrawScreenshotDialog(c, window);
 		DrawTilesetDialog(c, body);

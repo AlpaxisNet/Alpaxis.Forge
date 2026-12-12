@@ -53,7 +53,7 @@ public sealed partial class ForgeEditor
 
 	private static Rgba WithAlphaCol(Rgba c, double a) => c.WithAlpha((byte)Math.Round(c.A * a, MidpointRounding.AwayFromZero));
 
-	partial void DrawSetshape(UiContext c, RectI r)
+	private void DrawSetshape(UiContext c, RectI r)
 	{
 		var s = _tool.Setshape;
 		if (s.W == 0)

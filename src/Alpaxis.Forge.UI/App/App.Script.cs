@@ -64,7 +64,7 @@ public sealed partial class ForgeEditor
 	}
 
 	/// <summary>Draws the script editor screen.</summary>
-	partial void DrawScript(UiContext c, RectI r)
+	private void DrawScript(UiContext c, RectI r)
 	{
 		var sd = ActiveScript(out var doc);
 		if (sd is null || doc is null)

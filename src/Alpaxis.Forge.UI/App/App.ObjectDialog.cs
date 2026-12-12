@@ -32,10 +32,10 @@ public sealed partial class ForgeEditor
 	public int ObjIndex { get; set; }
 
 	/// <summary>Opens the dialog of the object under a tile.</summary>
-	partial void OpenObjectEditor(LevelDocument level, int tileX, int tileY) => OpenObjectEditorAt(level, ObjectAt(level, tileX, tileY));
+	private void OpenObjectEditor(LevelDocument level, int tileX, int tileY) => OpenObjectEditorAt(level, ObjectAt(level, tileX, tileY));
 
 	/// <summary>Opens the dialog of an object of the level.</summary>
-	partial void OpenObjectEditorAt(LevelDocument level, int index)
+	private void OpenObjectEditorAt(LevelDocument level, int index)
 	{
 		if (index < 0 || index >= level.Level.Objects.Count)
 			return;

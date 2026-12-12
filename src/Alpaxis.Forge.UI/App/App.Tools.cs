@@ -51,7 +51,7 @@ public sealed partial class ForgeEditor
 		return colors[i % colors.Length];
 	}
 
-	partial void DrawLevelGen(UiContext c, RectI r)
+	private void DrawLevelGen(UiContext c, RectI r)
 	{
 		var g = _tool.LevelGen;
 		if (g.W == 0)
@@ -221,5 +221,5 @@ public sealed partial class ForgeEditor
 			DrawLevelGenGenerate(c, r, Host.CanChooseFolder);
 	}
 
-	partial void DrawGmapGen(UiContext c, RectI r) => DrawGmapDialog(c, r);
+	private void DrawGmapGen(UiContext c, RectI r) => DrawGmapDialog(c, r);
 }

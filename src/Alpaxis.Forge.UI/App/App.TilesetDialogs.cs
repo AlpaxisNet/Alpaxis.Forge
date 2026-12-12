@@ -74,7 +74,7 @@ public sealed partial class ForgeEditor
 	}
 
 	/// <summary>Adds a picture the user chose to the tilesets and switches the level to it.</summary>
-	partial void AddTilesetFile(LevelDocument level, string name, byte[] content)
+	private void AddTilesetFile(LevelDocument level, string name, byte[] content)
 	{
 		if (ImageCodec.Decode(content) is null)
 		{
@@ -90,7 +90,7 @@ public sealed partial class ForgeEditor
 	}
 
 	/// <summary>Reloads the picture of the level's tileset.</summary>
-	partial void RefreshTileset(LevelDocument level)
+	private void RefreshTileset(LevelDocument level)
 	{
 		Assets.ForgetImages(level.TilesetName);
 		level.ReloadTileset();
@@ -98,7 +98,7 @@ public sealed partial class ForgeEditor
 	}
 
 	/// <summary>Removes the level's tileset from the stored ones.</summary>
-	partial void DeleteTileset(LevelDocument level)
+	private void DeleteTileset(LevelDocument level)
 	{
 		var name = level.TilesetName;
 		if (Array.IndexOf(BundledTilesets, name) >= 0)
@@ -171,10 +171,10 @@ public sealed partial class ForgeEditor
 	}
 
 	/// <summary>Opens the dialog that orders the tilesets.</summary>
-	partial void OpenTilesetOrderDialog(LevelDocument level) => _tsDlg = new TilesetDialogState { Order = true, Level = level };
+	private void OpenTilesetOrderDialog(LevelDocument level) => _tsDlg = new TilesetDialogState { Order = true, Level = level };
 
 	/// <summary>Opens the dialog of the level's tile definitions.</summary>
-	partial void OpenTileDefinitions(LevelDocument level) => _tsDlg = new TilesetDialogState { Level = level, Sel = -1, Script = -1 };
+	private void OpenTileDefinitions(LevelDocument level) => _tsDlg = new TilesetDialogState { Level = level, Sel = -1, Script = -1 };
 
 	private void DrawTilesetDialog(UiContext c, RectI window)
 	{

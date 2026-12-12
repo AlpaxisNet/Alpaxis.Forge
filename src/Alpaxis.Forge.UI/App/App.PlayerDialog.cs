@@ -23,7 +23,7 @@ public sealed partial class ForgeEditor
 	public bool ShowPlayer { get; set; }
 
 	/// <summary>Opens the player settings dialog; Cancel puts the values back as they are now.</summary>
-	partial void OpenPlayerSettings()
+	private void OpenPlayerSettings()
 	{
 		_playerBackup = Player.Copy();
 		ShowPlayer = true;

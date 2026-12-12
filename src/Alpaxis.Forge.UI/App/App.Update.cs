@@ -38,7 +38,7 @@ public sealed partial class ForgeEditor
 	}
 
 	/// <summary>Looks for a newer release, showing progress when asked for and only an offer otherwise.</summary>
-	partial void CheckUpdate(bool manual, TimeSpan delay)
+	private void CheckUpdate(bool manual, TimeSpan delay)
 	{
 		UpdateDialogState? dialog = null;
 		if (manual)

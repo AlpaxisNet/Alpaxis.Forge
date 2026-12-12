@@ -34,7 +34,7 @@ public sealed partial class ForgeEditor
 	}
 
 	/// <summary>Shows the script editor of an NPC.</summary>
-	partial void OpenNpcEditor(Doc doc, int index)
+	private void OpenNpcEditor(Doc doc, int index)
 	{
 		if (doc.Level is not { } level || index < 0 || index >= level.Level.Objects.Count)
 			return;

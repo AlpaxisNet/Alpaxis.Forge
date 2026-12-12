@@ -150,7 +150,7 @@ public sealed partial class ForgeEditor
 	}
 
 	/// <summary>Opens the colour picker.</summary>
-	partial void OpenColorDialog(string title, Rgba color, Action<Rgba> apply)
+	private void OpenColorDialog(string title, Rgba color, Action<Rgba> apply)
 	{
 		_colorSeed++;
 		var (h, s, v) = RgbToHsv(color);
