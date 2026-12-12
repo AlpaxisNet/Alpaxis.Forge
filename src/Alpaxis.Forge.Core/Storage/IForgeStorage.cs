@@ -16,6 +16,9 @@ public interface IForgeStorage
 	/// <summary>Lists the names of the entries in a folder, sorted; an absent folder is empty.</summary>
 	Task<IReadOnlyList<string>> ListAsync(string folder, CancellationToken cancel = default);
 
+	/// <summary>Tells whether a path is a folder.</summary>
+	Task<bool> IsFolderAsync(string path, CancellationToken cancel = default);
+
 	/// <summary>Tells whether a file or folder exists.</summary>
 	Task<bool> ExistsAsync(string path, CancellationToken cancel = default);
 }
