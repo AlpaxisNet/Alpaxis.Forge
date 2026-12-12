@@ -168,7 +168,7 @@ internal sealed class McpBridge(Action<string, object> emit)
 				_pending.Remove(id);
 			emit(McpServer.CancelEvent, new McpCancelEvent(id));
 		}
-		emit(McpServer.RequestEvent, new McpRequestEvent(id, client, method, (parameters ?? new JsonObject()).ToJsonString(), DateTimeOffset.UtcNow.Add(timeout).ToUnixTimeMilliseconds()));
+		emit(McpServer.RequestEvent, new McpRequestEvent(id, client, method, (parameters ?? new JsonObject()).ToWireString(), DateTimeOffset.UtcNow.Add(timeout).ToUnixTimeMilliseconds()));
 		try
 		{
 			var answer = await waiter.Task.WaitAsync(timeout, ct).ConfigureAwait(false);

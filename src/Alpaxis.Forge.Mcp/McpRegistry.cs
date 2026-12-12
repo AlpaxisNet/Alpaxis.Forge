@@ -275,7 +275,7 @@ public sealed class McpRegistry
 				Prompt("create_npc", "Write an NPC", "Write a scripted NPC and place it in a level.", Argument("behaviour", "What the NPC should look like and do", true), Argument("level", "Level to place it in; defaults to the active level", false)),
 				Prompt("create_animation", "Create an animation", "Create a .gani animation and check it visually.", Argument("description", "What the animation should show", true))),
 		};
-		return manifest.ToJsonString();
+		return manifest.ToWireString();
 	}
 
 	private static JsonObject Argument(string name, string description, bool required) => new() { ["name"] = name, ["description"] = description, ["required"] = required };
