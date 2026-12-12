@@ -105,6 +105,8 @@ internal sealed class DesktopHost(Window window, ForgeSurface surface) : IForgeH
 
 	public string CurrentFolder => Environment.CurrentDirectory;
 
+	public bool CanChooseFolder => true;
+
 	public async System.Threading.Tasks.Task<string?> PickFolderAsync()
 	{
 		var folders = await window.StorageProvider.OpenFolderPickerAsync(new Avalonia.Platform.Storage.FolderPickerOpenOptions { AllowMultiple = false }).ConfigureAwait(true);
