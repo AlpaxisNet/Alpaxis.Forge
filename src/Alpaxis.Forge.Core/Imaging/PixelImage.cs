@@ -26,10 +26,10 @@ public sealed class PixelImage
 		Premultiplied = premultiplied;
 	}
 
-	private static long _nextId;
+	private static long nextId;
 
 	/// <summary>A number that tells this picture from every other, for caches.</summary>
-	public long Id { get; } = System.Threading.Interlocked.Increment(ref _nextId);
+	public long Id { get; } = System.Threading.Interlocked.Increment(ref nextId);
 
 	/// <summary>Width in pixels.</summary>
 	public int Width { get; }
