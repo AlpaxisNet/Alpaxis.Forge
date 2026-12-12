@@ -44,6 +44,44 @@ internal sealed class DesktopHost(Window window, ForgeSurface surface) : IForgeH
 
 	public string SettingsFolder => System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "AlpaxisForge");
 
+	public byte[]? ReadStore(string name)
+	{
+		var path = System.IO.Path.Combine(SettingsFolder, name);
+		return System.IO.File.Exists(path) ? System.IO.File.ReadAllBytes(path) : null;
+	}
+
+	public bool WriteStore(string name, byte[]? content)
+	{
+		try
+		{
+			var path = System.IO.Path.Combine(SettingsFolder, name);
+			if (content is null)
+			{
+				System.IO.File.Delete(path);
+				return true;
+			}
+			System.IO.Directory.CreateDirectory(SettingsFolder);
+			System.IO.File.WriteAllBytes(path, content);
+			return true;
+		}
+		catch (Exception failure) when (failure is System.IO.IOException or UnauthorizedAccessException)
+		{
+			return false;
+		}
+	}
+
+	public async System.Threading.Tasks.Task<(string Name, byte[] Content)?> PickFileAsync(params string[] extensions)
+	{
+		var options = new Avalonia.Platform.Storage.FilePickerOpenOptions { AllowMultiple = false, FileTypeFilter = [new Avalonia.Platform.Storage.FilePickerFileType("Files") { Patterns = [.. System.Linq.Enumerable.Select(extensions, extension => "*" + extension)] }] };
+		var files = await window.StorageProvider.OpenFilePickerAsync(options).ConfigureAwait(true);
+		if (files.Count == 0)
+			return null;
+		await using var stream = await files[0].OpenReadAsync().ConfigureAwait(true);
+		using var memory = new System.IO.MemoryStream();
+		await stream.CopyToAsync(memory).ConfigureAwait(true);
+		return (files[0].Name, memory.ToArray());
+	}
+
 	public void SetTitle(string title) => window.Title = title;
 
 	public void Minimize() => window.WindowState = WindowState.Minimized;
