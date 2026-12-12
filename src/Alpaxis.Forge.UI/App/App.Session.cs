@@ -112,7 +112,7 @@ public sealed partial class ForgeEditor
 			if (doc.Level is { } level)
 			{
 				tab.Title = level.Name;
-				tab.Path = level.Path;
+				tab.Path = level.Path == "" ? null : level.Path;
 				tab.Dirty = level.Dirty;
 				tab.Zoom = level.Zoom;
 				tab.PanX = level.PanX;
@@ -122,7 +122,7 @@ public sealed partial class ForgeEditor
 			}
 			else if (doc.Gani is { } animation)
 			{
-				tab.Path = doc.GaniPath;
+				tab.Path = doc.GaniPath == "" ? null : doc.GaniPath;
 				tab.Dirty = doc.GaniDirty;
 				tab.Data = animation.Encode();
 			}
