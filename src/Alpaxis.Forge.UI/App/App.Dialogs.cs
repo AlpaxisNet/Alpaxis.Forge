@@ -29,7 +29,7 @@ public sealed partial class ForgeEditor
 	public bool ShowConfirm { get; set; }
 
 	/// <summary>Whether any dialog that blocks the editor is open.</summary>
-	public bool AnyDialogOpen() => ShowAbout || ShowSettings || ShowNewFile || ShowDefaults || ShowGmap || ShowPlayer || ShowConfirm || ShowGaniExport || ShowParticleExport || ShowObject || NpcModal is not null || _cssEditor is not null || _tsDlg is not null || _tileDlg != TileDlgNone;
+	public bool AnyDialogOpen() => McpOpen || ShowAbout || ShowSettings || ShowNewFile || ShowDefaults || ShowGmap || ShowPlayer || ShowConfirm || ShowGaniExport || ShowParticleExport || ShowObject || NpcModal is not null || _cssEditor is not null || _tsDlg is not null || _tileDlg != TileDlgNone;
 
 	/// <summary>Closes the dialogs and menus that closing every modal also takes away.</summary>
 	private void CloseDialogs()
@@ -38,6 +38,7 @@ public sealed partial class ForgeEditor
 		NpcModal = null;
 		ShowPlayer = false;
 		ShowConfirm = false;
+		McpOpen = false;
 		DropdownId = "";
 	}
 
@@ -58,6 +59,8 @@ public sealed partial class ForgeEditor
 		var body = RectI.From(window.Min.X, window.Min.Y + titleHeight, window.Max.X, window.Max.Y);
 		if (ShowAbout)
 			DrawAbout(c, body);
+		if (McpOpen)
+			DrawMcp(c, body);
 		if (ShowSettings)
 			DrawSettings(c, body);
 		if (ShowNewFile)
