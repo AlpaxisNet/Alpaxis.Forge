@@ -26,6 +26,11 @@ public sealed class PixelImage
 		Premultiplied = premultiplied;
 	}
 
+	private static long _nextId;
+
+	/// <summary>A number that tells this picture from every other, for caches.</summary>
+	public long Id { get; } = System.Threading.Interlocked.Increment(ref _nextId);
+
 	/// <summary>Width in pixels.</summary>
 	public int Width { get; }
 
@@ -49,6 +54,26 @@ public sealed class PixelImage
 		var offset = (y * Width + x) * 4;
 		var color = new Rgba(Pixels[offset], Pixels[offset + 1], Pixels[offset + 2], Pixels[offset + 3]);
 		return Premultiplied ? Unpremultiply(color) : color;
+	}
+
+	/// <summary>Reads a pixel as 16-bit premultiplied channels; outside the picture is transparent.</summary>
+	public (uint R, uint G, uint B, uint A) At16(int x, int y)
+	{
+		if (x < 0 || y < 0 || x >= Width || y >= Height)
+			return default;
+		var offset = (y * Width + x) * 4;
+		uint red = Pixels[offset], green = Pixels[offset + 1], blue = Pixels[offset + 2], alpha = Pixels[offset + 3];
+		red |= red << 8;
+		green |= green << 8;
+		blue |= blue << 8;
+		alpha |= alpha << 8;
+		if (!Premultiplied)
+		{
+			red = red * alpha / 0xffff;
+			green = green * alpha / 0xffff;
+			blue = blue * alpha / 0xffff;
+		}
+		return (red, green, blue, alpha);
 	}
 
 	/// <summary>Writes a pixel given as a colour that is not premultiplied; outside the picture nothing happens.</summary>

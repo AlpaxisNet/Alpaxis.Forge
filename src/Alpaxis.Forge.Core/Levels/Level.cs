@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 
 namespace Alpaxis.Forge.Levels;
 
@@ -39,6 +40,16 @@ public sealed class Level
 	/// <summary>The format the level was read from: "nw", "graal" or "zelda".</summary>
 	public string SourceFormat { get; set; } = "nw";
 
+	/// <summary>Makes an independent copy.</summary>
+	public Level Clone()
+	{
+		var copy = (Level)MemberwiseClone();
+		copy.Layers = [.. Layers.Select(layer => layer.Clone())];
+		copy.Objects = [.. Objects.Select(item => item.Clone())];
+		copy.Heights = (double[]?)Heights?.Clone();
+		return copy;
+	}
+
 	/// <summary>Makes a blank 64 by 64 level with one layer.</summary>
 	public static Level Create()
 	{
@@ -48,7 +59,7 @@ public sealed class Level
 	}
 
 	/// <summary>Allocates an empty layer of the level's size.</summary>
-	public TileLayer NewLayer() => new() { Tiles = [.. System.Linq.Enumerable.Repeat(-1, Width * Height)], Visible = true };
+	public TileLayer NewLayer() => new() { Tiles = [.. Enumerable.Repeat(-1, Width * Height)], Visible = true };
 
 	/// <summary>Grows the layer list until it holds the given index.</summary>
 	public void EnsureLayer(int index)

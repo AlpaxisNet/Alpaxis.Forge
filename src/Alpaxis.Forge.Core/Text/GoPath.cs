@@ -15,6 +15,34 @@ public static class GoPath
 		return parts.Count == 0 ? "" : Clean(string.Join('/', parts));
 	}
 
+	/// <summary>The last element of a path; a path that ends in a separator gives its last name, an empty path ".".</summary>
+	public static string Base(string path)
+	{
+		if (path == "")
+			return ".";
+		path = path.TrimEnd('/', '\\');
+		if (path == "")
+			return "/";
+		var cut = path.LastIndexOfAny(['/', '\\']);
+		return cut >= 0 ? path[(cut + 1)..] : path;
+	}
+
+	/// <summary>Everything but the last element of a path, cleaned; "." when there is none.</summary>
+	public static string Dir(string path)
+	{
+		var cut = path.LastIndexOfAny(['/', '\\']);
+		return Clean(cut >= 0 ? path[..(cut + 1)] : "");
+	}
+
+	/// <summary>The file name extension including the dot, or an empty string.</summary>
+	public static string Ext(string path)
+	{
+		for (var index = path.Length - 1; index >= 0 && path[index] is not ('/' or '\\'); index--)
+			if (path[index] == '.')
+				return path[index..];
+		return "";
+	}
+
 	/// <summary>Returns the shortest equivalent path: repeated slashes, "." and "name/.." are removed.</summary>
 	public static string Clean(string path)
 	{

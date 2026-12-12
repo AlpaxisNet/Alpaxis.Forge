@@ -193,6 +193,14 @@ public sealed class Animation
 		return animation;
 	}
 
+	/// <summary>Makes a copy that shares the sprites and frames but has its own defaults.</summary>
+	public Animation WithDefaults(Dictionary<string, string> defaults)
+	{
+		var copy = (Animation)MemberwiseClone();
+		copy.Defaults = defaults;
+		return copy;
+	}
+
 	/// <summary>Makes a deep copy.</summary>
 	public Animation Clone()
 	{
