@@ -21,8 +21,11 @@ Not checked: nothing runs on a real window yet; pointer input through the router
 - Math functions (power, logarithm) come from the platform, which may differ in the last digit from the original's; terrain heights are rounded, so files only differ if a value sits on a rounding edge.
 - Pictures decode with PNG, JPEG, GIF, BMP; WebP is not supported.
 
+## Scratch harness
+Pictures are checked with a throwaway console project that references `Alpaxis.Forge.UI` and `Alpaxis.Forge.Assets` plus `Avalonia.Headless` and `Avalonia.Skia` (12.2.1): `AppBuilder.Configure<App>().UseSkia().UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false }).UseForgeFonts().SetupWithoutStarting()`, show a `Window` with a `ForgeSurface`, send input with `window.MouseDown/KeyTextInput/KeyPress`, then `window.CaptureRenderedFrame().Save("x.png")`. Keep it outside the repository.
+
 ## Order of work
-1. Text input widgets (single line, multi line, code editor) and keyboard routing.
+1. (done: text field, code editor, keyboard.) Remaining toolkit needs come up while porting the app files: the sign text editor, clipboard of tiles, drag and drop.
 2. App shell: title bar, tabs, settings, dialogs, session, updater, file pickers.
 3. Gani editor UI. 4. Level editor UI. 5. Level and map generators. 6. Particle emulator UI. 7. Script reference, lint, assist, setshape. 8. MCP server. 9. Audio and video export. 10. Android and browser heads. 11. Remote-control embedding check.
 
