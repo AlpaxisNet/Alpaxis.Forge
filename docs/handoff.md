@@ -21,6 +21,11 @@ Not checked: nothing runs on a real window yet; pointer input through the router
 - Math functions (power, logarithm) come from the platform, which may differ in the last digit from the original's; terrain heights are rounded, so files only differ if a value sits on a rounding edge.
 - Pictures decode with PNG, JPEG, GIF, BMP; WebP is not supported.
 
+## App layer (`Alpaxis.Forge.UI/App`, class `ForgeEditor`)
+Ported: shell and documents (`App.cs`, `Doc`), title bar, utility buttons, document tabs (`App.Chrome.cs`), main toolbar (`App.Toolbar.cs`), level shortcuts (`App.LevelKeys.cs`), level screen layout, level toolbar, saved objects library (`App.LevelScreen.cs`), dropdowns (`App.Dropdown.cs`), tileset bookkeeping, right panel tabs, tileset panel (`App.Tilesets.cs`, `App.RightPanel.cs`), palette (`App.Palette.cs`). Seen rendering headless: title bar, toolbars, tabs, library, tileset panel.
+Pending members: every Go function not yet ported is declared as a `partial void` in `App.Pending.cs` so that the rest compiles; porting one means deleting its line there and writing the real method (same name, same signature, not partial). `McpButtons()` returns an empty list until the MCP server exists. Next in levelui.go: canvas (`drawCanvas`, about line 1569), canvas controls, status bar, layers panel, built-in panel, tile objects panel, selection and clipboard functions, saving.
+Host interface (`IForgeHost`): window actions, `ReadStore/WriteStore` (settings-like values), `PickFileAsync`; the desktop head implements it.
+
 ## Scratch harness
 Pictures are checked with a throwaway console project that references `Alpaxis.Forge.UI` and `Alpaxis.Forge.Assets` plus `Avalonia.Headless` and `Avalonia.Skia` (12.2.1): `AppBuilder.Configure<App>().UseSkia().UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false }).UseForgeFonts().SetupWithoutStarting()`, show a `Window` with a `ForgeSurface`, send input with `window.MouseDown/KeyTextInput/KeyPress`, then `window.CaptureRenderedFrame().Save("x.png")`. Keep it outside the repository.
 
