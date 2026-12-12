@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk.WebAssembly">
+  <PropertyGroup>
+    <TargetFramework>net11.0-browser</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>AlpaxisForge</AssemblyName>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Avalonia.Browser" Version="12.2.1" />
+    <ProjectReference Include="..\Alpaxis.Forge.UI\Alpaxis.Forge.UI.csproj" />
+    <ProjectReference Include="..\Alpaxis.Forge.Assets\Alpaxis.Forge.Assets.csproj" />
+  </ItemGroup>
+</Project>
