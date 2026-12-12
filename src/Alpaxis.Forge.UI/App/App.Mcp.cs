@@ -37,7 +37,12 @@ public sealed partial class ForgeEditor
 	public McpRegistry? McpRegistryOfHost => _mcpHost?.McpRegistry;
 
 	/// <summary>The sets of tools offered to agents; to add tools, add their set here.</summary>
-	private IEnumerable<IMcpToolSet> McpToolSets() => [];
+	private IEnumerable<IMcpToolSet> McpToolSets() => [McpLevelToolSet(), new AppToolSet(this)];
+
+	private sealed class AppToolSet(ForgeEditor editor) : IMcpToolSet
+	{
+		public void Register(McpRegistry registry) => editor.RegisterAppTools(registry);
+	}
 
 	/// <summary>Registers the tools with the registry of the host and starts its server. A host that implements <see cref="IForgeMcpHost"/> calls it once after creating the editor; any other host need not.</summary>
 	public void StartMcp()

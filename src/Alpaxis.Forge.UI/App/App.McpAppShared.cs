@@ -30,7 +30,11 @@ public sealed partial class ForgeEditor
 	public McpRegistry? McpToolsRegistry { get; set; }
 
 	/// <summary>Whether the tool server dialog is open, which the dialog listing tool reports.</summary>
-	public bool McpToolsDialogOpen { get; set; }
+	public bool McpToolsDialogOpen
+	{
+		get => McpOpen;
+		set => McpOpen = value;
+	}
 
 	/// <summary>Registers the tools of the shell, files, scripts, animations, movies, play mode, settings and remote control.</summary>
 	/// <param name="registry">The registry the tools go into.</param>
