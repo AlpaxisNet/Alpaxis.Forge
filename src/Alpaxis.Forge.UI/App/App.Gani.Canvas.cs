@@ -419,7 +419,7 @@ public sealed partial class ForgeEditor
 			var middle = new PointI(r.Dx / 2, r.Dy / 2);
 			if (view.Split && !animation.SingleDir && r.Dx > 1 && r.Dy > 1)
 				middle = new PointI(info.Position.X / (r.Dx / 2) * (r.Dx / 2) + r.Dx / 4, info.Position.Y / (r.Dy / 2) * (r.Dy / 2) + r.Dy / 4);
-			view.ZoomStep(Math.Sign(info.Scroll.Y), info.Position - middle);
+			view.ZoomStep(-Math.Sign(info.Scroll.Y), info.Position - middle);
 			return;
 		}
 		if (info.Hover || info.Started || info.Dragging)

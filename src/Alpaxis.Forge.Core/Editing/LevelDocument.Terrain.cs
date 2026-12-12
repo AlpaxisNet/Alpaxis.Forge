@@ -9,6 +9,7 @@ namespace Alpaxis.Forge.Editing;
 public sealed partial class LevelDocument
 {
 	private readonly Dictionary<int, TerrainMember> _terrainCache = [];
+	private readonly int[] _terrainScratch = new int[MemberSize * MemberSize];
 	private PixelImage? _terrainSource;
 	private PixelImage? _terrainStraight;
 
@@ -43,7 +44,7 @@ public sealed partial class LevelDocument
 	/// <summary>Draws one member of the terrain, or returns the one drawn before when nothing changed.</summary>
 	public TerrainMember MemberTerrain(GMap map, int memberX, int memberY)
 	{
-		var tiles = new int[MemberSize * MemberSize];
+		var tiles = _terrainScratch;
 		var layer = Level.Layers[0].Tiles;
 		for (var tileY = 0; tileY < MemberSize; tileY++)
 		{
@@ -62,6 +63,7 @@ public sealed partial class LevelDocument
 		var field = map.FieldOf(memberX, memberY);
 		if (_terrainCache.TryGetValue(key, out var cached) && ReferenceEquals(cached.Field, field) && ReferenceEquals(cached.Tileset, Tileset) && cached.Tiles.AsSpan().SequenceEqual(tiles))
 			return cached;
+		tiles = (int[])tiles.Clone();
 		var (image, top) = TerrainTiles.RenderMember(map, StraightTileset(), tiles, memberX, memberY);
 		image.Retained = true;
 		var member = new TerrainMember(field, Tileset, tiles, image, top);
