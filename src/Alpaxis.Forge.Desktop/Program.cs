@@ -114,5 +114,9 @@ internal sealed class DesktopHost(Window window, ForgeSurface surface) : IForgeH
 
 	public void BeginMove() => window.BeginMoveDrag(surface.LastPointerPressed!);
 
+	public void PlaySound(string name)
+	{
+	}
+
 	public void RequestFrame() => Dispatcher.UIThread.Post(surface.RequestFrame);
 }
