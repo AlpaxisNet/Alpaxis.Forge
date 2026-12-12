@@ -21,7 +21,7 @@ public sealed partial class ForgeEditor
 		c.CodeEditor(state, rect);
 	}
 
-	partial void DrawBeautify(UiContext c, RectI r)
+	private void DrawBeautify(UiContext c, RectI r)
 	{
 		var b = _tool.Beautify;
 		if (!b.Init || b.Input is null || b.Output is null)

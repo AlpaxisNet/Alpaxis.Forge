@@ -185,7 +185,7 @@ public sealed partial class ForgeEditor
 	/// <summary>Shortens a text to a number of characters, ending in an ellipsis.</summary>
 	public static string Ellipsis(string text, int count) => text.Length <= count ? text : text[..(count - 1)] + "…";
 
-	partial void DrawGani(UiContext c, RectI r)
+	private void DrawGani(UiContext c, RectI r)
 	{
 		var (animation, view, _) = ActiveGani();
 		if (animation is null || view is null)

@@ -132,7 +132,7 @@ public sealed partial class ForgeEditor
 	}
 
 	/// <summary>Reads the pointer on the canvas while the link helper picks a destination.</summary>
-	partial void HandleLinkPickCanvas(LevelDocument level, RectI canvas, ClickInfo info)
+	private void HandleLinkPickCanvas(LevelDocument level, RectI canvas, ClickInfo info)
 	{
 		var pick = _linkPick;
 		if (pick is null || Active < 0 || Active >= Docs.Count || pick.Owner != Docs[Active])
@@ -180,7 +180,7 @@ public sealed partial class ForgeEditor
 	}
 
 	/// <summary>Draws the rectangle being dragged out on the canvas.</summary>
-	partial void DrawLinkDrag(UiContext c, RectI canvas, LevelDocument level)
+	private void DrawLinkDrag(UiContext c, RectI canvas, LevelDocument level)
 	{
 		if (_linkPick is not { } pick)
 			return;

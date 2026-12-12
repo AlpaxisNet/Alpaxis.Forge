@@ -176,7 +176,7 @@ public sealed partial class ForgeEditor
 	}
 
 	/// <summary>Draws the thrown objects and the fragments.</summary>
-	partial void DrawPlayEffects(UiContext c, RectI canvas, LevelDocument level, double zoom)
+	private void DrawPlayEffects(UiContext c, RectI canvas, LevelDocument level, double zoom)
 	{
 		c.WithClip(canvas, () =>
 		{

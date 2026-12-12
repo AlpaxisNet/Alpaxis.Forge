@@ -444,7 +444,7 @@ public sealed partial class ForgeEditor
 	}
 
 	/// <summary>Writes the settings.</summary>
-	partial void SaveSettings()
+	private void SaveSettings()
 	{
 		var keybinds = new Dictionary<string, string>();
 		foreach (var row in Keybinds)
