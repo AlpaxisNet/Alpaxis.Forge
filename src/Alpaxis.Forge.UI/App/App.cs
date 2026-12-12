@@ -154,6 +154,7 @@ public sealed partial class ForgeEditor : IForgeScreen
 	public void Draw(UiContext c)
 	{
 		_frameNo++;
+		var frameStart = DateTime.UtcNow;
 		var window = c.Frame.Window;
 		_winW = window.Dx;
 		_winH = window.Dy;
@@ -173,6 +174,8 @@ public sealed partial class ForgeEditor : IForgeScreen
 		CaptureTabPreview(c, new PointI(window.Dx, window.Dy));
 		DrawTabDragPreview(c);
 		c.DrawTooltip(window);
+		DrawPerfOverlay(c, window);
+		RecordPerf(frameStart, (DateTime.UtcNow - frameStart).TotalMilliseconds);
 	}
 
 	/// <summary>Names the window after the active document.</summary>
