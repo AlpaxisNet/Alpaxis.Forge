@@ -115,4 +115,108 @@ internal sealed class DesktopHost(Window window, ForgeSurface surface) : IForgeH
 	public void BeginMove() => window.BeginMoveDrag(surface.LastPointerPressed!);
 
 	public void RequestFrame() => Dispatcher.UIThread.Post(surface.RequestFrame);
+
+	public void PlaySound(byte[] wav, double rate)
+	{
+		try
+		{
+			var file = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "forge-" + Guid.NewGuid().ToString("N") + ".wav");
+			System.IO.File.WriteAllBytes(file, wav);
+			string[][] players = OperatingSystem.IsMacOS()
+				? [["afplay", file]]
+				: OperatingSystem.IsWindows()
+					? [["powershell", "-NoProfile", "-Command", "(New-Object Media.SoundPlayer '" + file + "').PlaySync()"]]
+					: [["paplay", file], ["aplay", "-q", file], ["ffplay", "-nodisp", "-autoexit", "-loglevel", "quiet", file]];
+			foreach (var command in players)
+			{
+				var start = new System.Diagnostics.ProcessStartInfo(command[0]) { UseShellExecute = false, CreateNoWindow = true };
+				foreach (var argument in command[1..])
+					start.ArgumentList.Add(argument);
+				try
+				{
+					var process = System.Diagnostics.Process.Start(start);
+					if (process is null)
+						continue;
+					_ = process.WaitForExitAsync().ContinueWith(_ => System.IO.File.Delete(file), System.Threading.Tasks.TaskScheduler.Default);
+					return;
+				}
+				catch (System.ComponentModel.Win32Exception)
+				{
+				}
+			}
+			System.IO.File.Delete(file);
+		}
+		catch (System.IO.IOException)
+		{
+		}
+	}
+
+	public async System.Threading.Tasks.Task<byte[]> EncodeVideoAsync(string format, System.Collections.Generic.IReadOnlyList<byte[]> frames, int frameRate, System.Collections.Generic.IReadOnlyList<VideoSound> sounds)
+	{
+		var folder = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "forge-video-" + Guid.NewGuid().ToString("N"));
+		System.IO.Directory.CreateDirectory(folder);
+		try
+		{
+			var start = new System.Diagnostics.ProcessStartInfo("ffmpeg") { UseShellExecute = false, CreateNoWindow = true, RedirectStandardInput = true, RedirectStandardOutput = true, RedirectStandardError = true };
+			void Add(params string[] arguments)
+			{
+				foreach (var argument in arguments)
+					start.ArgumentList.Add(argument);
+			}
+			Add("-y", "-loglevel", "error", "-f", "image2pipe", "-framerate", frameRate.ToString(System.Globalization.CultureInfo.InvariantCulture), "-i", "pipe:0");
+			var filter = "";
+			var mix = "";
+			for (var i = 0; i < sounds.Count; i++)
+			{
+				var path = System.IO.Path.Combine(folder, "sound" + i + sounds[i].Extension);
+				await System.IO.File.WriteAllBytesAsync(path, sounds[i].Data).ConfigureAwait(false);
+				Add("-i", path);
+				filter += "[" + (i + 1) + ":a]adelay=" + sounds[i].StartMilliseconds + ":all=1[a" + i + "];";
+				mix += "[a" + i + "]";
+			}
+			if (sounds.Count > 0)
+				Add("-filter_complex", filter + mix + "amix=inputs=" + sounds.Count + ":normalize=0[a]", "-map", "0:v", "-map", "[a]", "-c:a", "aac");
+			Add("-vf", "pad=ceil(iw/2)*2:ceil(ih/2)*2");
+			if (format == "mp4")
+				Add("-c:v", "libx264", "-pix_fmt", "yuv420p", "-movflags", "frag_keyframe+empty_moov", "-f", "mp4", "pipe:1");
+			else
+				Add("-c:v", "libvpx-vp9", "-pix_fmt", "yuva420p", "-f", "webm", "pipe:1");
+			System.Diagnostics.Process process;
+			try
+			{
+				process = System.Diagnostics.Process.Start(start) ?? throw new InvalidOperationException("video export requires ffmpeg on PATH");
+			}
+			catch (System.ComponentModel.Win32Exception)
+			{
+				throw new InvalidOperationException("video export requires ffmpeg on PATH");
+			}
+			using (process)
+			{
+				var output = new System.IO.MemoryStream();
+				var copy = process.StandardOutput.BaseStream.CopyToAsync(output);
+				var problems = process.StandardError.ReadToEndAsync();
+				try
+				{
+					foreach (var frame in frames)
+						await process.StandardInput.BaseStream.WriteAsync(frame).ConfigureAwait(false);
+					process.StandardInput.Close();
+				}
+				catch (System.IO.IOException)
+				{
+				}
+				await copy.ConfigureAwait(false);
+				await process.WaitForExitAsync().ConfigureAwait(false);
+				if (process.ExitCode != 0)
+				{
+					var text = (await problems.ConfigureAwait(false)).Trim();
+					throw new InvalidOperationException("ffmpeg: " + (text == "" ? "exit code " + process.ExitCode : text));
+				}
+				return output.ToArray();
+			}
+		}
+		finally
+		{
+			System.IO.Directory.Delete(folder, true);
+		}
+	}
 }

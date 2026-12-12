@@ -87,7 +87,7 @@ public sealed partial class ForgeEditor : IForgeScreen
 		if (Active >= 0 && Active < Docs.Count)
 		{
 			var doc = Docs[Active];
-			if (doc.Kind == DocKind.Particle)
+			if (doc.Kind == DocKind.Particle || doc is { Kind: DocKind.Gani, GaniView.Playing: true })
 				return true;
 		}
 		return false;
