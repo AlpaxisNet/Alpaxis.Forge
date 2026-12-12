@@ -47,6 +47,12 @@ public interface IForgeHost
 	/// <summary>Asks for another frame, from any thread.</summary>
 	void RequestFrame();
 
+	/// <summary>Whether the window can be resized by dragging its edges inside the editor.</summary>
+	bool CanResize { get; }
+
+	/// <summary>Sets the size of the window's client area, in device pixels.</summary>
+	void ResizeWindow(int width, int height);
+
 	/// <summary>Starts moving the window with the pointer.</summary>
 	void BeginMove();
 
