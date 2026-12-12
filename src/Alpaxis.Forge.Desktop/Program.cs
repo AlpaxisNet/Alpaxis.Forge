@@ -48,9 +48,9 @@ internal sealed class DesktopApp : ForgeApplication
 		if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
 		{
 			var surface = new ForgeSurface();
-			var window = new Window { Title = "Alpaxis Forge", Width = 1280, Height = 800, MinWidth = 900, MinHeight = 600, Content = surface, WindowDecorations = WindowDecorations.None };
-			var host = new DesktopHost(window, surface);
 			var catalog = new AssetCatalog(new EmbeddedAssets());
+			var window = new Window { Title = "Alpaxis Forge", Width = 1280, Height = 800, MinWidth = 900, MinHeight = 600, Content = surface, WindowDecorations = WindowDecorations.BorderOnly, Icon = catalog.Read("favicon.png") is { } icon ? new WindowIcon(new System.IO.MemoryStream(icon)) : null };
+			var host = new DesktopHost(window, surface);
 			var editor = new ForgeEditor(host, new FileSystemStorage(), catalog);
 			surface.Screen = editor;
 			editor.StartMcp();
