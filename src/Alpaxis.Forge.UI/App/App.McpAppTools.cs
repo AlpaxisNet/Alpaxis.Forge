@@ -474,7 +474,7 @@ public sealed partial class ForgeEditor
 			output["path"] = target;
 			return output;
 		});
-		(string From, string To, FileInfo Info) Pair(McpArgs args)
+		(string From, string To, long Size) Pair(McpArgs args)
 		{
 			var from = McpAppAbsolute(args.Str("from"), "from");
 			var to = McpAppAbsolute(args.Str("to"), "to");
@@ -491,11 +491,11 @@ public sealed partial class ForgeEditor
 			{
 				throw McpToolError.Failf("{0}", failure.Message);
 			}
-			return (from, to, (FileInfo)info);
+			return (from, to, ((FileInfo)info).Length);
 		}
 		registry.Unlocked("fs_copy_file", args =>
 		{
-			var (from, to, info) = Pair(args);
+			var (from, to, size) = Pair(args);
 			if (File.Exists(to) && McpAppSameFile(from, to))
 				throw McpToolError.Failf("{0} and {1} are the same file", from, to);
 			try
@@ -508,12 +508,12 @@ public sealed partial class ForgeEditor
 			}
 			var output = McpAppMap();
 			output["path"] = to;
-			output["size"] = info.Length;
+			output["size"] = size;
 			return output;
 		});
 		registry.Unlocked("fs_move_file", args =>
 		{
-			var (from, to, info) = Pair(args);
+			var (from, to, size) = Pair(args);
 			if ((File.Exists(to) || Directory.Exists(to)) && !McpAppSameFile(from, to) && (Directory.Exists(to) || !args.Bool("overwrite")))
 				throw McpToolError.Failf("Could not move {0} to {1}: {1} already exists. Pass overwrite: true to replace it.", from, to);
 			try
@@ -534,7 +534,7 @@ public sealed partial class ForgeEditor
 			}
 			var output = McpAppMap();
 			output["path"] = McpAppSlash(to);
-			output["size"] = info.Length;
+			output["size"] = size;
 			return output;
 		});
 		registry.Unlocked("fs_delete_file", args =>
@@ -543,6 +543,7 @@ public sealed partial class ForgeEditor
 			var info = McpAppStat(target);
 			if (info is DirectoryInfo)
 				throw McpToolError.Failf("Could not delete {0}: it is a directory", target);
+			var length = ((FileInfo)info).Length;
 			try
 			{
 				File.Delete(target);
@@ -553,7 +554,7 @@ public sealed partial class ForgeEditor
 			}
 			var output = McpAppMap();
 			output["deleted"] = McpAppSlash(target);
-			output["size"] = ((FileInfo)info).Length;
+			output["size"] = length;
 			return output;
 		});
 	}
