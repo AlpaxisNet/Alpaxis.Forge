@@ -222,4 +222,51 @@ public sealed partial class ForgeEditor
 		MoveGaniSelection(animation, view, direction == 1 ? -1 : direction == 3 ? 1 : 0, direction == 0 ? -1 : direction == 2 ? 1 : 0);
 		return true;
 	}
+
+	/// <summary>Handles a key press for the animation editor: its bound actions, then the direction and move keys; false when it is none of them.</summary>
+	/// <param name="key">The key press.</param>
+	private bool HandleGaniKey(KeyEventData key)
+	{
+		if (!key.Pressed || ActiveGani().Item1 is null)
+			return false;
+		if (!AnyModal())
+		{
+			var binding = KeybindString(key);
+			foreach (var row in Keybinds)
+			{
+				if (!row.Section && row.Key == binding && DispatchGaniKeybind(row.Action))
+					return true;
+			}
+			foreach (var row in Keybinds)
+			{
+				if (!row.Section && row.Default == binding && row.Key != binding)
+					return true;
+			}
+		}
+		return GaniDirectionKey(key.Name);
+	}
+
+	/// <summary>Reloads the animation of a document from its file.</summary>
+	/// <param name="doc">The document.</param>
+	private void ResetGani(Doc doc) => Fire(async () =>
+	{
+		var data = await Storage.ReadAsync(doc.GaniPath).ConfigureAwait(true);
+		if (data is null)
+			return;
+		Animation fresh;
+		try
+		{
+			fresh = Animation.Parse(data);
+		}
+		catch (FormatException)
+		{
+			return;
+		}
+		doc.Gani = fresh;
+		doc.GaniDirty = false;
+		if (doc.GaniView is { } view)
+			view.Frame = 0;
+		doc.Title = Alpaxis.Forge.Text.GoPath.Base(doc.GaniPath);
+		_status = "Reloaded " + doc.Title;
+	});
 }
