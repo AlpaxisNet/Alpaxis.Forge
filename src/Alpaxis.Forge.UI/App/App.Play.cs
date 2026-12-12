@@ -178,7 +178,7 @@ public sealed partial class ForgeEditor
 		DrawPlayStatus(c, r, level, zoom);
 		var wheel = Area("playCanvas").UpdateWheel(c.Frame, r);
 		if (wheel.Y != 0)
-			_playZoom = LevelDocument.ZoomStep(zoom, Math.Sign(wheel.Y));
+			_playZoom = LevelDocument.ZoomStep(zoom, -Math.Sign(wheel.Y));
 		level.PanX = oldPanX;
 		level.PanY = oldPanY;
 		level.Zoom = oldZoom;

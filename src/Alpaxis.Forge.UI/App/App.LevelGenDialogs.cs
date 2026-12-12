@@ -337,7 +337,7 @@ public sealed partial class ForgeEditor
 			for (var steps = info.ScrollSteps; steps != 0; steps += ScrollSign(steps))
 			{
 				var (z, origin) = Place();
-				p.Zoom = Math.Max(0.25, Math.Min(32, p.Zoom * Math.Pow(1.25, ScrollSign(steps))));
+				p.Zoom = Math.Max(0.25, Math.Min(32, p.Zoom * Math.Pow(1.25, -ScrollSign(steps))));
 				var (next, centered) = Place();
 				var at = info.ScrollAt + r.Min;
 				var d = at - origin;

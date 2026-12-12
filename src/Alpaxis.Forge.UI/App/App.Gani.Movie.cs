@@ -844,7 +844,7 @@ public sealed partial class ForgeEditor
 		});
 		var info = Area("ganiMovieCanvas").Update(c.Frame, r, PointerCursor.Default);
 		if (info.Scroll.Y != 0)
-			view.ZoomStep(Math.Sign(info.Scroll.Y), info.Position - new PointI(r.Dx / 2, r.Dy / 2));
+			view.ZoomStep(-Math.Sign(info.Scroll.Y), info.Position - new PointI(r.Dx / 2, r.Dy / 2));
 		if (info.PanStarted || (info.Started && info.Ctrl))
 		{
 			view.Panning = true;

@@ -81,6 +81,39 @@ public sealed partial class ForgeEditor
 		return best;
 	}
 
+	private (int X, int Y)? _linkResize;
+	private (double X, double Y, int Width, int Height) _linkOrigin;
+
+	private (int X, int Y)? LinkHandleAt(LevelDocument level, RectI canvas, LevelObject link, PointI absolute)
+	{
+		var area = ObjectScreenRect(level, link, canvas, level.Scale);
+		var mx = (area.Min.X + area.Max.X) / 2;
+		var my = (area.Min.Y + area.Max.Y) / 2;
+		(int X, int Y, int Sx, int Sy)[] handles = [(area.Min.X, area.Min.Y, -1, -1), (mx, area.Min.Y, 0, -1), (area.Max.X, area.Min.Y, 1, -1), (area.Max.X, my, 1, 0), (area.Max.X, area.Max.Y, 1, 1), (mx, area.Max.Y, 0, 1), (area.Min.X, area.Max.Y, -1, 1), (area.Min.X, my, -1, 0)];
+		foreach (var (x, y, sx, sy) in handles)
+			if (Math.Abs(absolute.X - x) <= 7 && Math.Abs(absolute.Y - y) <= 7)
+				return (sx, sy);
+		return null;
+	}
+
+	private void ResizeLink(LevelDocument level, LevelObject link, PointI position)
+	{
+		var (px, py) = level.LevelPoint(position.X, position.Y);
+		var (handleX, handleY) = _linkResize!.Value;
+		double left = _linkOrigin.X, top = _linkOrigin.Y, right = left + _linkOrigin.Width, bottom = top + _linkOrigin.Height;
+		if (handleX < 0)
+			left = Math.Clamp(Math.Round(px), 0, right - 1);
+		else if (handleX > 0)
+			right = Math.Clamp(Math.Round(px), left + 1, level.Level.Width);
+		if (handleY < 0)
+			top = Math.Clamp(Math.Round(py), 0, bottom - 1);
+		else if (handleY > 0)
+			bottom = Math.Clamp(Math.Round(py), top + 1, level.Level.Height);
+		(link.X, link.Y, link.Width, link.Height) = (left, top, (int)(right - left), (int)(bottom - top));
+		level.Dirty = true;
+		level.Touch();
+	}
+
 	private (double X, double Y) ObjectDragPoint(LevelDocument level, PointI p)
 	{
 		var (x, y) = level.LevelPoint(p.X, p.Y);
@@ -111,6 +144,8 @@ public sealed partial class ForgeEditor
 			if (inside && tx >= x1 && tx <= x2 && ty >= y1 && ty <= y2)
 				return PointerCursor.Move;
 		}
+		if (SelectedObject >= 0 && SelectedObject < level.Level.Objects.Count && level.Level.Objects[SelectedObject] is { Type: LevelObjectKind.Link } link && (_linkResize ?? LinkHandleAt(level, canvas, link, info.Position + canvas.Min)) is var (sx, sy))
+			return sx != 0 && sy != 0 ? (sx == sy ? PointerCursor.ResizeNwse : PointerCursor.ResizeNesw) : sx != 0 ? PointerCursor.ColResize : PointerCursor.RowResize;
 		if (ObjectIndexAt(level, info.Position + canvas.Min, canvas, level.Scale) >= 0)
 			return PointerCursor.Pointer;
 		return PointerCursor.Default;
@@ -161,7 +196,7 @@ public sealed partial class ForgeEditor
 				PaletteDragPos = info.Position + canvas.Min;
 		}
 		if (info.Scroll.Y != 0)
-			level.ZoomAt(Math.Sign(info.Scroll.Y), info.Position.X, info.Position.Y);
+			level.ZoomAt(-Math.Sign(info.Scroll.Y), info.Position.X, info.Position.Y);
 		var cancelled = info.RightClick && (StampArmed || PendingBuiltin != "");
 		if (cancelled)
 		{
@@ -256,6 +291,13 @@ public sealed partial class ForgeEditor
 			}
 		}
 		ObjectDrag_(c, level, canvas, info);
+		if (_linkResize is not null)
+		{
+			if ((info.Dragging || info.Pressed) && SelectedObject >= 0 && SelectedObject < level.Level.Objects.Count)
+				ResizeLink(level, level.Level.Objects[SelectedObject], info.Position);
+			if (info.Released)
+				_linkResize = null;
+		}
 		if (info.Released && _objDragActive)
 		{
 			if (_objDragMoved)
@@ -431,13 +473,20 @@ public sealed partial class ForgeEditor
 	private void SelectPress(UiContext c, LevelDocument level, RectI canvas, ClickInfo info, int tx, int ty)
 	{
 		var absolute = info.Position + canvas.Min;
+		if (SelectedObject >= 0 && SelectedObject < level.Level.Objects.Count && level.Level.Objects[SelectedObject] is { Type: LevelObjectKind.Link } link && LinkHandleAt(level, canvas, link, absolute) is { } handle)
+		{
+			level.Snapshot();
+			_linkResize = handle;
+			_linkOrigin = (link.X, link.Y, link.Width, link.Height);
+			_canvasConsumed = true;
+			_placedPress = true;
+			return;
+		}
 		var index = ObjectIndexAt(level, absolute, canvas, level.Scale);
 		if (index < 0)
 		{
 			SelectedObject = -1;
 			SelectedObjects.Clear();
-			if (level.Level.Objects.Count > 0)
-				_status = string.Create(CultureInfo.InvariantCulture, $"no object at {absolute} rect {ObjectScreenRect(level, level.Level.Objects[0], canvas, level.Scale)}");
 			return;
 		}
 		var kept = true;

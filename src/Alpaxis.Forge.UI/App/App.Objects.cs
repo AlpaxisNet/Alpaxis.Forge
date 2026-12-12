@@ -225,6 +225,11 @@ public sealed partial class ForgeEditor
 			return;
 		}
 		_status = "Placed " + (id.StartsWith("place", StringComparison.Ordinal) ? id[5..] : id);
+		if (item.Type == LevelObjectKind.Link)
+		{
+			SelectedObject = level.Level.Objects.Count - 1;
+			SelectedObjects.Add(SelectedObject);
+		}
 		if (item.Type != LevelObjectKind.Npc)
 			OpenObjectEditor(level, x, y);
 		else if (Active >= 0 && Active < Docs.Count)
