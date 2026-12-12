@@ -17,6 +17,9 @@ public class ForgeSurface : Control
 	private readonly PaintCache _cache = new();
 	private bool _redrawQueued;
 
+	/// <summary>The latest press of a pointer button, for moving the window.</summary>
+	public PointerPressedEventArgs? LastPointerPressed { get; private set; }
+
 	/// <summary>The screen drawn each frame.</summary>
 	public IForgeScreen? Screen { get; set; }
 
@@ -162,6 +165,7 @@ public class ForgeSurface : Control
 			PointerUpdateKind.MiddleButtonPressed => PointerButtons.Tertiary,
 			_ => PointerButtons.Primary,
 		};
+		LastPointerPressed = e;
 		e.Pointer.Capture(this);
 		Focus();
 		Post(PointerKinds.Press, e, button, 0, 0);
