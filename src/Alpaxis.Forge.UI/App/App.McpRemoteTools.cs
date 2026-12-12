@@ -272,7 +272,7 @@ public sealed partial class ForgeEditor
 				}
 			}
 		}
-		catch (Exception failure) when (failure is FormatException or InvalidOperationException or ArgumentException or IndexOutOfRangeException)
+		catch (Exception failure) when (failure is not OutOfMemoryException)
 		{
 			return [];
 		}
