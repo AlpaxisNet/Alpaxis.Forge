@@ -251,7 +251,7 @@ public sealed partial class ForgeEditor
 		var sounds = p.System.Sounds();
 		sounds.Sort(StringComparer.Ordinal);
 		foreach (var name in sounds.Distinct())
-			Host.PlaySound(name);
+			PlaySoundNamed(name, 1);
 		if (p.Zoom <= 0)
 			p.Zoom = 1;
 		if (p.Bg.A == 0)
