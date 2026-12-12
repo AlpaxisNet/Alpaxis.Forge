@@ -10,8 +10,6 @@ public sealed partial class ForgeEditor
 {
 	private bool AnyModal() => ShowNewFile || ShowDefaults || ShowSettings || ShowAbout || ShowGmap || ShowGaniExport || UpdateOpen;
 
-	partial void ExportScreenshot();
-
 	partial void OpenTilesetOrderDialog(Alpaxis.Forge.Editing.LevelDocument level);
 
 	partial void RefreshTileset(Alpaxis.Forge.Editing.LevelDocument level);

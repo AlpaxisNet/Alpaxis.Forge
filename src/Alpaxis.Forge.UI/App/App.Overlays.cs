@@ -10,6 +10,8 @@ public sealed partial class ForgeEditor
 	{
 		if (PlayMode)
 			DrawPlayOverlays(c, window);
+		if (_shotOpen)
+			DrawScreenshotDialog(c, window);
 		if (_tileDlg != TileDlgNone)
 			DrawTileObjectDialog(c, window);
 		DrawDropdownOverlay(c, window);
