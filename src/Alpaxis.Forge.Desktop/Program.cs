@@ -71,6 +71,38 @@ internal sealed class DesktopHost(Window window, ForgeSurface surface) : IForgeH
 		}
 	}
 
+	public System.Threading.Tasks.Task<UpdateOffer?> CheckForUpdateAsync() => System.Threading.Tasks.Task.FromResult<UpdateOffer?>(null);
+
+	public System.Threading.Tasks.Task InstallUpdateAsync() => throw new NotSupportedException("this build cannot update itself");
+
+	public async System.Threading.Tasks.Task<string> RegisterFileAssociationsAsync()
+	{
+		if (!OperatingSystem.IsWindows())
+			throw new NotSupportedException("file associations are only supported on Windows");
+		var program = Environment.ProcessPath ?? throw new InvalidOperationException("the program's path is not known");
+		var failed = new System.Collections.Generic.List<string>();
+		async System.Threading.Tasks.Task<bool> Add(string key, string value)
+		{
+			var info = new System.Diagnostics.ProcessStartInfo("reg") { CreateNoWindow = true, UseShellExecute = false };
+			foreach (var argument in new[] { "add", key, "/ve", "/d", value, "/f" })
+				info.ArgumentList.Add(argument);
+			using var process = System.Diagnostics.Process.Start(info) ?? throw new InvalidOperationException("reg could not be started");
+			await process.WaitForExitAsync().ConfigureAwait(true);
+			return process.ExitCode == 0;
+		}
+		foreach (var (extension, name) in new[] { ("nw", "Graal Level"), ("gmap", "Graal Map"), ("gani", "Graal Animation"), ("zelda", "Graal Level (Zelda)"), ("graal", "Graal Level") })
+		{
+			var progId = "AlpaxisForge." + extension;
+			if (!await Add(@"HKCU\Software\Classes\." + extension, progId).ConfigureAwait(true)
+				|| !await Add(@"HKCU\Software\Classes\" + progId, name).ConfigureAwait(true)
+				|| !await Add(@"HKCU\Software\Classes\" + progId + @"\shell\open\command", "\"" + program + "\" \"%1\"").ConfigureAwait(true))
+				failed.Add(extension);
+		}
+		if (failed.Count != 0)
+			throw new InvalidOperationException("failed: " + string.Join(", ", failed));
+		return "Registered .nw .gmap .gani .zelda .graal";
+	}
+
 	public string CurrentFolder => Environment.CurrentDirectory;
 
 	public async System.Threading.Tasks.Task<string?> PickFolderAsync()
