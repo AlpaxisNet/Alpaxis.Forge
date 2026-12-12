@@ -34,5 +34,8 @@ public sealed class FolderStorage(string root) : IForgeStorage
 	public Task<IReadOnlyList<string>> ListAsync(string folder, CancellationToken cancel = default) => Task.FromResult<IReadOnlyList<string>>(Directory.Exists(Resolve(folder)) ? Directory.GetFileSystemEntries(Resolve(folder)).Select(Path.GetFileName).OfType<string>().Order(StringComparer.Ordinal).ToList() : []);
 
 	/// <inheritdoc/>
+	public Task<bool> IsFolderAsync(string path, CancellationToken cancel = default) => Task.FromResult(Directory.Exists(Resolve(path)));
+
+	/// <inheritdoc/>
 	public Task<bool> ExistsAsync(string path, CancellationToken cancel = default) => Task.FromResult(File.Exists(Resolve(path)) || Directory.Exists(Resolve(path)));
 }
