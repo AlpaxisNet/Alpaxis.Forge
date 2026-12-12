@@ -18,5 +18,4 @@ public sealed partial class ForgeEditor
 	/// <summary>The y position of the player in play mode.</summary>
 	public double PlayY { get; set; }
 
-	private static List<UtilityButton> McpButtons() => [];
 }

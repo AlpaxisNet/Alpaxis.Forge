@@ -67,7 +67,7 @@ public sealed partial class ForgeEditor
 		if (Control("winMin", minRect, titleHover, hoverInk, (p, ink) => Strokes(p, ink, 1.2, [(0, 5), (10, 5)])))
 			Host.Minimize();
 		var tools = new List<UtilityButton>(UtilityButtons());
-		tools.AddRange(McpButtons());
+		tools.AddRange(McpTitleButtons());
 		tools.Add(new UtilityButton("tbAbout", Icon("circle-question", titleInk), "About Forge", 16, true, ToggleAbout));
 		for (var index = tools.Count - 1; index >= 0; index--)
 		{
