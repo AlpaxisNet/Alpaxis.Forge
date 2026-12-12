@@ -125,12 +125,12 @@ public sealed partial class ForgeEditor
 			}
 			else if (level.TileTypeAt(thrown.EndX, thrown.EndY) == 11)
 			{
-				Host.PlaySound("water.wav");
+				PlaySoundNamed("water.wav", 1);
 			}
 			else
 			{
 				SpawnPlayLeaps(thrown.EndX, thrown.EndY, thrown.Type);
-				Host.PlaySound("crush.wav");
+				PlaySoundNamed("crush.wav", 1);
 			}
 		}
 		_playThrows = throws;

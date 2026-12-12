@@ -655,7 +655,7 @@ public sealed partial class ForgeEditor
 				_playFrame = next;
 			}
 			if (_playFrame >= 0 && _playFrame < animation.Frames.Count && animation.Frames[_playFrame].Sounds.Count > 0)
-				Host.PlaySound(animation.Frames[_playFrame].Sounds[0].FileName);
+				PlaySoundNamed(animation.Frames[_playFrame].Sounds[0].FileName, 1);
 		}
 	}
 
