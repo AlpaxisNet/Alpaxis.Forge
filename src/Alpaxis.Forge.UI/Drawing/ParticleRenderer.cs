@@ -295,4 +295,19 @@ public sealed partial class ParticleRenderer
 
 	/// <summary>Reads a packed little-endian pixel from bytes.</summary>
 	private static uint Word(byte[] pixels, int offset) => BinaryPrimitives.ReadUInt32LittleEndian(pixels.AsSpan(offset, 4));
+
+	/// <summary>Paints a premultiplied pixel over another one in place.</summary>
+	public static void BlendPremul(Span<byte> dst, ReadOnlySpan<byte> src)
+	{
+		uint sa = src[3];
+		if (sa == 0)
+			return;
+		uint da = dst[3];
+		var outA = sa + da * (255 - sa) / 255;
+		if (outA == 0)
+			return;
+		for (var i = 0; i < 3; i++)
+			dst[i] = (byte)((src[i] * sa + dst[i] * da * (255 - sa) / 255) / outA);
+		dst[3] = (byte)outA;
+	}
 }
