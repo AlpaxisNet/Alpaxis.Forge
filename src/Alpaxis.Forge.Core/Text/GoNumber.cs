@@ -20,6 +20,16 @@ public static partial class GoNumber
 		return (int)Math.Clamp(value, int.MinValue, int.MaxValue);
 	}
 
+	/// <summary>Parses a whole number exactly as written: an optional sign and digits only; false for anything else, including a value that does not fit.</summary>
+	public static bool TryParseInteger(string text, out int value)
+	{
+		value = 0;
+		if (!long.TryParse(text, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out var wide))
+			return false;
+		value = (int)Math.Clamp(wide, int.MinValue, int.MaxValue);
+		return true;
+	}
+
 	/// <summary>Parses a floating-point number; returns false for text that is not one, and a value of 0 in that case. A value out of range is infinite and not accepted.</summary>
 	public static bool TryParseFloat(string text, out double value)
 	{
