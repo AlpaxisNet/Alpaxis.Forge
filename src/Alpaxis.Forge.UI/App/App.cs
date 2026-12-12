@@ -252,9 +252,13 @@ public sealed partial class ForgeEditor : IForgeScreen
 		}
 	}
 
-	/// <summary>The rectangle of a size centred in another.</summary>
+	/// <summary>The rectangle of a size centred in another, no larger than the other less 20 pixels each way.</summary>
 	public static RectI Centered(RectI outer, int width, int height)
 	{
+		if (height > outer.Dy - 20)
+			height = outer.Dy - 20;
+		if (width > outer.Dx - 20)
+			width = outer.Dx - 20;
 		var x = outer.Min.X + (outer.Dx - width) / 2;
 		var y = outer.Min.Y + (outer.Dy - height) / 2;
 		return RectI.From(x, y, x + width, y + height);
