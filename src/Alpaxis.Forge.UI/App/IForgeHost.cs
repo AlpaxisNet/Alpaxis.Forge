@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
 
@@ -68,7 +69,25 @@ public interface IForgeHost
 
 	/// <summary>Plays one of the bundled sound files by name, such as "crush.wav"; hosts without sound do nothing.</summary>
 	void PlaySound(string name);
+
+	/// <summary>Plays a WAV sound without waiting for it; a host that cannot play sound ignores it.</summary>
+	/// <param name="wav">The file.</param>
+	/// <param name="rate">The playback rate; hosts that cannot change it ignore it.</param>
+	void PlaySound(byte[] wav, double rate);
+
+	/// <summary>Encodes pictures as a video with an external encoder program; throws <see cref="InvalidOperationException"/> with a message for the user when none is available or it fails.</summary>
+	/// <param name="format">The container: "mp4" or "webm".</param>
+	/// <param name="frames">The pictures as PNG files, one per tick.</param>
+	/// <param name="frameRate">The ticks per second.</param>
+	/// <param name="sounds">Sounds to mix in.</param>
+	Task<byte[]> EncodeVideoAsync(string format, IReadOnlyList<byte[]> frames, int frameRate, IReadOnlyList<VideoSound> sounds);
 }
+
+/// <summary>A sound that starts at a time of a video.</summary>
+/// <param name="Data">The sound file.</param>
+/// <param name="Extension">The extension of the file, with the dot.</param>
+/// <param name="StartMilliseconds">When it starts.</param>
+public sealed record VideoSound(byte[] Data, string Extension, int StartMilliseconds);
 
 /// <summary>A file the user chose.</summary>
 /// <param name="Name">The file name.</param>

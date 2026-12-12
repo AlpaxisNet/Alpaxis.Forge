@@ -23,4 +23,7 @@ public sealed class Doc
 
 	/// <summary>Whether the animation has unsaved changes.</summary>
 	public bool GaniDirty { get; set; }
+
+	/// <summary>The view state of the animation: selection, zoom, panels and undo history.</summary>
+	public GaniView? GaniView { get; set; }
 }

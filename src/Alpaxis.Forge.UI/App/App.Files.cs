@@ -43,7 +43,7 @@ public sealed partial class ForgeEditor
 	public void OpenGani(string name, byte[] data, string path)
 	{
 		var animation = Animation.Parse(data);
-		OpenDocument(new Doc { Kind = DocKind.Gani, Title = name, Gani = animation, GaniPath = path });
+		OpenDocument(new Doc { Kind = DocKind.Gani, Title = name, Gani = animation, GaniPath = path, GaniView = NewGaniView(animation) });
 	}
 
 	/// <summary>Opens a file the user picked.</summary>
@@ -90,7 +90,7 @@ public sealed partial class ForgeEditor
 		{
 		}
 		var animation = Animation.Parse(data);
-		OpenDocument(new Doc { Kind = DocKind.Gani, Title = name, Gani = animation });
+		OpenDocument(new Doc { Kind = DocKind.Gani, Title = name, Gani = animation, GaniView = new GaniView() });
 		_status = "Opened " + name;
 	}
 
