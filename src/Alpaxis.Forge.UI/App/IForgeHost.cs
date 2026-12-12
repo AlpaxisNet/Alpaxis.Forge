@@ -31,6 +31,9 @@ public interface IForgeHost
 	/// <summary>Lets the user choose where to save a file and writes it; null when they cancel.</summary>
 	Task<PickedFile?> SaveFileAsync(string suggestedName, byte[] content);
 
+	/// <summary>Whether the user can choose a folder files are written to; where they cannot, generated worlds are saved as one archive.</summary>
+	bool CanChooseFolder { get; }
+
 	/// <summary>Lets the user choose a folder; null when they cancel.</summary>
 	Task<string?> PickFolderAsync();
 
