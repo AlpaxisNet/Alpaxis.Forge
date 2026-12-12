@@ -48,7 +48,16 @@ internal sealed class DesktopHost(Window window, ForgeSurface surface) : IForgeH
 
 	public bool CanCheckForUpdates => false;
 
-	public string SettingsFolder => System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "AlpaxisForge");
+	public string SettingsFolder => System.IO.Path.Combine(ConfigRoot(), "AlpaxisForge");
+
+	private static string ConfigRoot()
+	{
+		var root = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
+		if (root != "")
+			return root;
+		var home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+		return home != "" ? System.IO.Path.Combine(home, ".config") : System.IO.Path.GetTempPath();
+	}
 
 	public byte[]? ReadStore(string name)
 	{
