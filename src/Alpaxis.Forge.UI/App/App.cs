@@ -39,6 +39,7 @@ public sealed partial class ForgeEditor : IForgeScreen
 		Assets = assets;
 		Art = new LevelArt(assets);
 		_tabBar.DragFrom = -1;
+		ApplyDefaultSettings();
 		var level = new LevelDocument(assets, Art) { Zoom = 2, CenterPending = true };
 		Docs.Add(new Doc { Kind = DocKind.Level, Title = "new 1.nw", Level = level });
 		Active = 0;

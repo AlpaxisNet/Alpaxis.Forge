@@ -74,6 +74,9 @@ public sealed class Frame
 		Router.Register(area, hit, Origin, pass, kinds, cursor);
 	}
 
+	/// <summary>Sets the pointer shape over a rectangle for the next frame.</summary>
+	public void SetCursor(RectI rect, PointerCursor cursor) => Router.RegisterCursor(rect.Add(Origin).Intersect(Clip), cursor);
+
 	/// <summary>Runs a drawing with a clip.</summary>
 	public void WithClip(RectI rect, Action draw)
 	{

@@ -63,6 +63,7 @@ public sealed partial class LevelDocument
 		if (_terrainCache.TryGetValue(key, out var cached) && ReferenceEquals(cached.Field, field) && ReferenceEquals(cached.Tileset, Tileset) && cached.Tiles.AsSpan().SequenceEqual(tiles))
 			return cached;
 		var (image, top) = TerrainTiles.RenderMember(map, StraightTileset(), tiles, memberX, memberY);
+		image.Retained = true;
 		var member = new TerrainMember(field, Tileset, tiles, image, top);
 		_terrainCache[key] = member;
 		return member;

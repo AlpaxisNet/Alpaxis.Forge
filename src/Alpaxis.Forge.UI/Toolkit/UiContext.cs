@@ -135,6 +135,14 @@ public sealed partial class UiContext
 		Frame.WithClip(destination, () => Painter.DrawImage(image, source, destination, nearest));
 	}
 
+	/// <summary>Paints a source rectangle of a picture into a destination, without clipping to it.</summary>
+	public void DrawImageRect(PixelImage? image, RectI source, RectI destination, bool nearest)
+	{
+		if (image is null || source.IsEmpty || destination.IsEmpty)
+			return;
+		Frame.WithClip(destination, () => Painter.DrawImage(image, source, destination, nearest));
+	}
+
 	/// <summary>Paints a tinted icon, centred in a rectangle.</summary>
 	public void DrawIcon(PixelImage? image, RectI rect) => DrawIconIn(image, rect, true);
 

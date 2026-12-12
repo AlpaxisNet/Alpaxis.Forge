@@ -10,21 +10,9 @@ public sealed partial class ForgeEditor
 {
 	private bool AnyModal() => ShowNewFile || ShowDefaults || ShowSettings || ShowAbout || ShowGmap || ShowGaniExport || UpdateOpen;
 
-	partial void CopySelection(bool cut);
-
-	partial void PasteSelection();
-
-	partial void DeleteSelection();
-
 	partial void ExportNpc();
 
 	partial void ExportScreenshot();
-
-	partial void DrawStatusBar(UiContext c, RectI r, Alpaxis.Forge.Editing.LevelDocument level);
-
-	partial void DrawCanvas(UiContext c, RectI r, Alpaxis.Forge.Editing.LevelDocument level);
-
-	partial void DropOrArm(Alpaxis.Forge.Editing.LevelDocument level, string id, Alpaxis.Forge.Geometry.PointI at, string label);
 
 	partial void OpenTilesetOrderDialog(Alpaxis.Forge.Editing.LevelDocument level);
 
@@ -41,6 +29,42 @@ public sealed partial class ForgeEditor
 	partial void DrawBuiltInPanel(UiContext c, RectI r, Alpaxis.Forge.Editing.LevelDocument level);
 
 	partial void DrawLayersPanel(UiContext c, RectI r, Alpaxis.Forge.Editing.LevelDocument level);
+
+	private bool LinkPickDragging => false;
+
+	private bool LinkPickOwnedBy(int document) => false;
+
+	private bool RightPressLevel(Alpaxis.Forge.Editing.LevelDocument level, RectI canvas, ClickInfo info) => false;
+
+	partial void HandleLinkPickCanvas(Alpaxis.Forge.Editing.LevelDocument level, RectI canvas, ClickInfo info);
+
+	partial void DrawLinkDrag(UiContext c, RectI canvas, Alpaxis.Forge.Editing.LevelDocument level);
+
+	partial void TerrainInput(Alpaxis.Forge.Editing.LevelDocument level, ClickInfo info);
+
+	partial void DrawTerrainControls(UiContext c, RectI canvas, Alpaxis.Forge.Editing.LevelDocument level);
+
+	partial void StepPlay(UiContext c, Alpaxis.Forge.Editing.LevelDocument level);
+
+	partial void DrawPlayPlayer(UiContext c, RectI canvas, Alpaxis.Forge.Editing.LevelDocument level, double zoom);
+
+	partial void DrawPlayEffects(UiContext c, RectI canvas, Alpaxis.Forge.Editing.LevelDocument level, double zoom);
+
+	partial void DrawPlayStatus(UiContext c, RectI canvas, Alpaxis.Forge.Editing.LevelDocument level, double zoom);
+
+	partial void OpenNpcEditor(Doc doc, int index);
+
+	partial void OpenObjectEditor(Alpaxis.Forge.Editing.LevelDocument level, int tileX, int tileY);
+
+	partial void OpenObjectEditorAt(Alpaxis.Forge.Editing.LevelDocument level, int index);
+
+	private bool OpenNpcScriptAt(Alpaxis.Forge.Editing.LevelDocument level, int tileX, int tileY) => false;
+
+	/// <summary>The x position of the player in play mode.</summary>
+	public double PlayX { get; set; }
+
+	/// <summary>The y position of the player in play mode.</summary>
+	public double PlayY { get; set; }
 
 	partial void DrawGani(UiContext c, RectI r);
 
