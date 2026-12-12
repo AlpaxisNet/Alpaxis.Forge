@@ -73,7 +73,7 @@ public sealed partial class ForgeEditor
 	private static string FloatText(double value) => GoNumber.FormatPlain(value);
 
 	/// <summary>Draws the particle emulator: the toolbar, the editor at the left and the preview at the right.</summary>
-	partial void DrawParticle(UiContext c, RectI r)
+	private void DrawParticle(UiContext c, RectI r)
 	{
 		var p = _particle;
 		_particleUi = c;
