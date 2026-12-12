@@ -22,8 +22,6 @@ public sealed partial class ForgeEditor
 
 	partial void OpenTileDefinitions(Alpaxis.Forge.Editing.LevelDocument level);
 
-	partial void DrawTileObjectsPanel(UiContext c, RectI r, Alpaxis.Forge.Editing.LevelDocument level);
-
 	private bool LinkPickDragging => false;
 
 	private bool LinkPickOwnedBy(int document) => false;
