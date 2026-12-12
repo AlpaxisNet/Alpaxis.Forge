@@ -171,13 +171,13 @@ internal sealed partial class BrowserHost(ForgeSurface surface) : IForgeHost
 		return await client.GetByteArrayAsync(url).ConfigureAwait(true);
 	}
 
-	[JSImport("globalThis.localStorage.getItem")]
+	[JSImport("globalThis.forgeStoreGet")]
 	private static partial string? LoadValue(string key);
 
-	[JSImport("globalThis.localStorage.setItem")]
+	[JSImport("globalThis.forgeStoreSet")]
 	private static partial void SaveValue(string key, string value);
 
-	[JSImport("globalThis.localStorage.removeItem")]
+	[JSImport("globalThis.forgeStoreRemove")]
 	private static partial void RemoveValue(string key);
 
 	[JSImport("globalThis.forgeSetTitle")]
