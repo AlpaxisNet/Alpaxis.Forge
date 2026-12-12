@@ -82,12 +82,11 @@ public sealed class InputRouter
 	/// <summary>Starts a frame: hands the queued events to the areas of the frame before and starts the registry of this one.</summary>
 	public void BeginFrame()
 	{
+		_previous = _current;
+		_current = [];
 		foreach (var data in _raw)
 			Dispatch(data);
 		_raw.Clear();
-		_previous = _current;
-		_current = [];
-		_hover = null;
 		Cursor = PointerCursor.Default;
 		if (_lastX >= 0)
 		{

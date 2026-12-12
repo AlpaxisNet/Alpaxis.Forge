@@ -13,8 +13,9 @@ public sealed class Frame
 	private readonly Stack<(RectI Clip, PointI Origin)> _saved = new();
 
 	/// <summary>Makes a frame.</summary>
-	public Frame(IPainter painter, InputRouter router, DateTime now, double pixelsPerDp, RectI window)
+	public Frame(IPainter painter, InputRouter router, KeyInput keys, DateTime now, double pixelsPerDp, RectI window)
 	{
+		Keys = keys;
 		Painter = painter;
 		Router = router;
 		Now = now;
@@ -22,6 +23,9 @@ public sealed class Frame
 		Window = window;
 		Clip = window;
 	}
+
+	/// <summary>The keyboard side of the frame.</summary>
+	public KeyInput Keys { get; }
 
 	/// <summary>The surface drawn on.</summary>
 	public IPainter Painter { get; }
@@ -46,6 +50,19 @@ public sealed class Frame
 
 	/// <summary>Whether another frame was asked for.</summary>
 	public bool InvalidateRequested { get; set; }
+
+	/// <summary>Gives the focus to a part, or takes it away with null.</summary>
+	public void Focus(object? tag)
+	{
+		if (!ReferenceEquals(Keys.Focus, tag))
+		{
+			Keys.Focus = tag;
+			InvalidateRequested = true;
+		}
+	}
+
+	/// <summary>Whether a part has the focus.</summary>
+	public bool IsFocused(object tag) => ReferenceEquals(Keys.Focus, tag);
 
 	/// <summary>Converts device-independent pixels to device pixels.</summary>
 	public int Dp(double value) => GoMath.RoundToInt(value * PixelsPerDp);
