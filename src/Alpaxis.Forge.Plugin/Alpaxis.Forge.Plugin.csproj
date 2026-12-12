@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <AssemblyName>Alpaxis.Forge.Plugin</AssemblyName>
+    <RootNamespace>Alpaxis.Forge.Plugin</RootNamespace>
+    <EnableDynamicLoading>true</EnableDynamicLoading>
+    <IsAotCompatible>false</IsAotCompatible>
+    <OutputPath>$(MSBuildThisFileDirectory)..\..\bin\plugin\</OutputPath>
+    <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Avalonia" Version="11.3.23" ExcludeAssets="runtime" />
+    <Reference Include="RemoteControl.Plugins" HintPath="..\..\lib\RemoteControl.Plugins.dll" Private="false" />
+    <ProjectReference Include="..\Alpaxis.Forge.UI\Alpaxis.Forge.UI.csproj" />
+    <ProjectReference Include="..\Alpaxis.Forge.Mcp\Alpaxis.Forge.Mcp.csproj" />
+    <ProjectReference Include="..\Alpaxis.Forge.Assets\Alpaxis.Forge.Assets.csproj" />
+    <Compile Include="..\Alpaxis.Forge.Desktop\DesktopHost.cs" />
+    <Compile Include="..\Alpaxis.Forge.Desktop\WindowFrame.cs" />
+    <None Include="plugin.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

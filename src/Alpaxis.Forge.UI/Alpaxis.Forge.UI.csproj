@@ -3,7 +3,7 @@
     <RootNamespace>Alpaxis.Forge.UI</RootNamespace>
   </PropertyGroup>
   <ItemGroup>
-    <PackageReference Include="Avalonia" Version="12.2.1" />
+    <PackageReference Include="Avalonia" Version="11.3.23" />
     <AvaloniaResource Include="Assets/Fonts/*.ttf" />
     <ProjectReference Include="..\Alpaxis.Forge.Core\Alpaxis.Forge.Core.csproj" />
     <ProjectReference Include="..\Alpaxis.Forge.Mcp\Alpaxis.Forge.Mcp.csproj" />
