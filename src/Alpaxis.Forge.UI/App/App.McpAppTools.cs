@@ -19,19 +19,6 @@ public sealed partial class ForgeEditor
 {
 	private List<RefFunction>? _mcpAppDefinitions;
 
-	/// <summary>The name of a tab kind as the tools show it.</summary>
-	private static string McpAppTabType(DocKind kind) => kind switch
-	{
-		DocKind.Level => "level",
-		DocKind.Gani => "gani",
-		DocKind.Particle => "particleemu",
-		DocKind.LevelGen => "levelgen",
-		DocKind.GmapGen => "gmapgen",
-		DocKind.Setshape => "setshape",
-		DocKind.Beautify => "beautify",
-		_ => "script",
-	};
-
 	/// <summary>Whether a tab holds changes that are not saved.</summary>
 	private static bool McpAppDocUnsaved(Doc doc) => doc.Kind switch
 	{
@@ -49,8 +36,8 @@ public sealed partial class ForgeEditor
 		{
 			var tab = new Dictionary<string, object?>
 			{
-				["id"] = McpAppDocId(Docs[i]),
-				["type"] = McpAppTabType(Docs[i].Kind),
+				["id"] = McpDocId(Docs[i]),
+				["type"] = McpDocType(Docs[i]),
 				["name"] = McpAppDocName(Docs[i]),
 				["active"] = i == Active,
 				["unsaved"] = McpAppDocUnsaved(Docs[i]),
@@ -65,9 +52,9 @@ public sealed partial class ForgeEditor
 	{
 		Func<Doc, bool>[] matches =
 		[
-			doc => McpAppDocId(doc) == reference,
+			doc => McpDocId(doc) == reference,
 			doc => string.Equals(McpAppDocName(doc), reference, StringComparison.OrdinalIgnoreCase),
-			doc => McpAppTabType(doc.Kind) == reference.ToLowerInvariant(),
+			doc => McpDocType(doc) == reference.ToLowerInvariant(),
 		];
 		foreach (var match in matches)
 		{
@@ -75,7 +62,7 @@ public sealed partial class ForgeEditor
 			if (found >= 0)
 				return found;
 		}
-		var open = Docs.Select(doc => string.Format(CultureInfo.InvariantCulture, "{0} ({1}: {2})", McpAppDocId(doc), McpAppTabType(doc.Kind), McpAppDocName(doc))).ToList();
+		var open = Docs.Select(doc => string.Format(CultureInfo.InvariantCulture, "{0} ({1}: {2})", McpDocId(doc), McpDocType(doc), McpAppDocName(doc))).ToList();
 		if (open.Count == 0)
 			open = ["none"];
 		throw McpToolError.Failf("No tab matches \"{0}\". Open tabs: {1}", reference, string.Join(", ", open));
@@ -142,7 +129,7 @@ public sealed partial class ForgeEditor
 		ShowGaniImages = false;
 		ShowGaniExport = false;
 		_shotOpen = false;
-		McpToolsDialogOpen = false;
+		McpOpen = false;
 		DropdownId = "";
 		Menu = "";
 	}
@@ -232,8 +219,8 @@ public sealed partial class ForgeEditor
 			var index = McpAppFindTab(args.Str("tab"));
 			Active = index;
 			var active = McpAppMap();
-			active["id"] = McpAppDocId(Docs[index]);
-			active["type"] = McpAppTabType(Docs[index].Kind);
+			active["id"] = McpDocId(Docs[index]);
+			active["type"] = McpDocType(Docs[index]);
 			active["name"] = McpAppDocName(Docs[index]);
 			var output = McpAppMap();
 			output["active"] = active;
@@ -245,7 +232,7 @@ public sealed partial class ForgeEditor
 			var name = McpAppDocName(Docs[index]);
 			if (McpAppDocUnsaved(Docs[index]) && !args.Bool("discard_changes"))
 				throw McpToolError.Failf("\"{0}\" has unsaved changes. Save it, or pass discard_changes: true.", name);
-			_mcpAppIds.Remove(Docs[index]);
+			McpForgetDoc(Docs[index]);
 			CloseDoc(index);
 			var output = McpAppMap();
 			output["closed"] = name;
@@ -271,9 +258,9 @@ public sealed partial class ForgeEditor
 				default:
 					throw McpToolError.Failf("Forge cannot open {0} files. Supported: .nw, .graal, .zelda, .gmap, .gani. Use fs_read_file to read other files.", extension);
 			}
-			if (McpToolsRegistry is null)
+			if (_mcpAppRegistry is null)
 				throw McpToolError.Failf("Internal error in Forge: the tool registry is not set.");
-			return await McpToolsRegistry.CallAsync(tool, new JsonObject { ["path"] = target }).ConfigureAwait(true);
+			return await _mcpAppRegistry.CallAsync(tool, new JsonObject { ["path"] = target }).ConfigureAwait(true);
 		});
 		registry.Tool("app_screenshot", args =>
 		{
@@ -298,7 +285,7 @@ public sealed partial class ForgeEditor
 			var (part, width, height) = McpAppCanvasImage(McpAppCrop(image, area), args.IntOr("max_size", 1024));
 			var meta = McpAppMap();
 			meta["tab"] = doc.Title;
-			meta["type"] = McpAppTabType(doc.Kind);
+			meta["type"] = McpDocType(doc);
 			meta["width"] = width;
 			meta["height"] = height;
 			return McpResult.Parts(meta, part);
@@ -310,7 +297,7 @@ public sealed partial class ForgeEditor
 			{
 				(ShowAbout, "about"), (ShowSettings, "settings"), (ShowNewFile, "newFile"), (ShowDefaults, "openDefault"), (ShowGmap, "gmapGenerator"), (ShowPlayer, "player"), (ShowConfirm, "confirm"),
 				(ShowParticleExport, "particleExport"), (ShowGaniImport, "ganiImport"), (ShowGaniImages, "ganiImages"), (ShowGaniExport, "ganiExport"), (ShowObject, "levelObject"), (_shotOpen, "screenshotOptions"),
-				(McpToolsDialogOpen, "mcpServer"), (NpcModal is not null, "npcEditor"), (_cssEditor is not null, "customCSS"), (_tsDlg is not null, "tilesets"), (_tileDlg != TileDlgNone, "tileObject"), (_ref.Open, "gscriptReference"),
+				(McpOpen, "mcpServer"), (NpcModal is not null, "npcEditor"), (_cssEditor is not null, "customCSS"), (_tsDlg is not null, "tilesets"), (_tileDlg != TileDlgNone, "tileObject"), (_ref.Open, "gscriptReference"),
 			})
 			{
 				if (!open)
