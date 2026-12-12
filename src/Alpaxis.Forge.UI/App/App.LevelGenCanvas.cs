@@ -42,7 +42,6 @@ public sealed partial class ForgeEditor
 		var end = 0;
 		while (end < text.Length && ((text[end] >= '0' && text[end] <= '9') || (end == 0 && (text[end] == '-' || text[end] == '+'))))
 			end++;
-		var n = 0;
 		if (!int.TryParse(text[..end], NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out n) || n == 0)
 			n = 32;
 		return Clamp(n, 8, 128);
@@ -371,7 +370,7 @@ public sealed partial class ForgeEditor
 	private void LevelGenInput(UiContext c, RectI canvas)
 	{
 		var g = _tool.LevelGen;
-		var info = g.Area.Update(c.Frame, canvas, g.FillTool ? PointerCursor.Crosshair : PointerCursor.Crosshair);
+		var info = g.Area.Update(c.Frame, canvas, PointerCursor.Crosshair);
 		g.Hover = info.Hover && !g.ShowInfo && !g.ShowGenerate;
 		g.HoverAt = info.Position;
 		if (g.ShowInfo || g.ShowGenerate)
