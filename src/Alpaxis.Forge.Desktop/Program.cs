@@ -31,6 +31,11 @@ internal sealed class DesktopApp : ForgeApplication
 			var catalog = new AssetCatalog(new EmbeddedAssets());
 			var editor = new ForgeEditor(host, new FileSystemStorage(), catalog);
 			surface.Screen = editor;
+			surface.FilesDropped += paths =>
+			{
+				foreach (var path in paths)
+					editor.Fire(() => editor.HandleDroppedPathAsync(path));
+			};
 			desktop.MainWindow = window;
 		}
 		base.OnFrameworkInitializationCompleted();
