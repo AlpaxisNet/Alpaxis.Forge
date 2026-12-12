@@ -26,10 +26,6 @@ public sealed partial class ForgeEditor
 
 	partial void DrawTileObjectsPanel(UiContext c, RectI r, Alpaxis.Forge.Editing.LevelDocument level);
 
-	partial void DrawBuiltInPanel(UiContext c, RectI r, Alpaxis.Forge.Editing.LevelDocument level);
-
-	partial void DrawLayersPanel(UiContext c, RectI r, Alpaxis.Forge.Editing.LevelDocument level);
-
 	private bool LinkPickDragging => false;
 
 	private bool LinkPickOwnedBy(int document) => false;
