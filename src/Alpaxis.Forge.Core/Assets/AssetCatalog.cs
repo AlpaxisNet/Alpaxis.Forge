@@ -150,6 +150,7 @@ public sealed class AssetCatalog(IAssetSource data)
 			var picture = ImageCodec.Decode(bytes);
 			if (picture is null)
 				continue;
+			picture.Retained = true;
 			lock (_lock)
 			{
 				_images[name] = picture;
@@ -179,6 +180,8 @@ public sealed class AssetCatalog(IAssetSource data)
 		}
 		var bytes = data.Read(name);
 		var frames = bytes is null ? [] : ImageCodec.DecodeAnimation(bytes);
+		foreach (var (frame, _) in frames)
+			frame.Retained = true;
 		var animation = frames.Count == 0 ? null : new GifAnimation([.. frames.Select(frame => frame.Frame)], [.. frames.Select(frame => frame.DelayMilliseconds)]);
 		lock (_lock)
 			_gifs[name] = animation;
@@ -204,6 +207,8 @@ public sealed class AssetCatalog(IAssetSource data)
 		PixelImage? scaled = null;
 		if (data.Read("icons-png/" + baseName + ".png") is { } bytes && ImageCodec.Decode(bytes) is { } source)
 			scaled = ScaleNearest(source, size, size);
+		if (scaled is not null)
+			scaled.Retained = true;
 		lock (_lock)
 			_icons[key] = scaled;
 		return scaled;
@@ -235,6 +240,7 @@ public sealed class AssetCatalog(IAssetSource data)
 				tinted.Pixels[offset + 3] = alpha;
 			}
 		}
+		tinted.Retained = true;
 		lock (_lock)
 			_icons[key] = tinted;
 		return tinted;

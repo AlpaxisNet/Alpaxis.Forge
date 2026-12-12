@@ -31,6 +31,9 @@ public sealed class PixelImage
 	/// <summary>A number that tells this picture from every other, for caches.</summary>
 	public long Id { get; } = System.Threading.Interlocked.Increment(ref nextId);
 
+	/// <summary>Whether the pixels never change, so that a drawing surface may keep an uploaded copy.</summary>
+	public bool Retained { get; set; }
+
 	/// <summary>Width in pixels.</summary>
 	public int Width { get; }
 
