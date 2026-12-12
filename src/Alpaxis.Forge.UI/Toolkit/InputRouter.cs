@@ -61,6 +61,8 @@ public sealed class InputRouter
 	private readonly List<PointerEventData> _raw = [];
 	private List<Registration> _previous = [];
 	private List<Registration> _current = [];
+	private List<(RectI Rect, PointerCursor Cursor)> _cursorsPrevious = [];
+	private List<(RectI Rect, PointerCursor Cursor)> _cursorsCurrent = [];
 	private Registration? _grab;
 	private Registration? _hover;
 	private PointerButtons _held;
@@ -79,11 +81,16 @@ public sealed class InputRouter
 	/// <summary>Records an area drawn in this frame; later areas lie on top of earlier ones.</summary>
 	internal void Register(PointerArea area, RectI hit, PointI origin, bool pass, PointerKinds kinds, PointerCursor cursor) => _current.Add(new Registration(area, hit, origin, pass, kinds, cursor));
 
+	/// <summary>Asks for a pointer shape over a rectangle, overriding the shape of the area below it.</summary>
+	internal void RegisterCursor(RectI hit, PointerCursor cursor) => _cursorsCurrent.Add((hit, cursor));
+
 	/// <summary>Starts a frame: hands the queued events to the areas of the frame before and starts the registry of this one.</summary>
 	public void BeginFrame()
 	{
 		_previous = _current;
 		_current = [];
+		_cursorsPrevious = _cursorsCurrent;
+		_cursorsCurrent = [];
 		foreach (var data in _raw)
 			Dispatch(data);
 		_raw.Clear();
@@ -92,6 +99,15 @@ public sealed class InputRouter
 		{
 			var top = HitTop(_lastX, _lastY, PointerKinds.Move);
 			Cursor = top?.Cursor ?? PointerCursor.Default;
+			for (var index = _cursorsPrevious.Count - 1; index >= 0; index--)
+			{
+				var (rect, cursor) = _cursorsPrevious[index];
+				if (_lastX >= rect.Min.X && _lastY >= rect.Min.Y && _lastX < rect.Max.X && _lastY < rect.Max.Y)
+				{
+					Cursor = cursor;
+					break;
+				}
+			}
 		}
 	}
 
