@@ -49,6 +49,10 @@ dotnet publish src/Alpaxis.Forge.Desktop/Alpaxis.Forge.Desktop.csproj -c Release
 
 Use `linux-x64`, `osx-x64` or `osx-arm64` as the runtime identifier for the other systems.
 
+## Use it inside Remote Control
+
+`Alpaxis.Forge.Plugin` is the editor as a plugin library for Remote Control. Build it with `dotnet build src/Alpaxis.Forge.Plugin/Alpaxis.Forge.Plugin.csproj -c Release`, copy the contents of `bin/plugin` into a folder of its own under Remote Control's `extensions/` (for example `extensions/forge/`), turn on "Extensions" in the RC options and restart. A "Alpaxis Forge" item then appears in the Misc menu of the main window and opens the editor in its own window. `lib/RemoteControl.Plugins.dll` is the plugin contract the project builds against.
+
 ## "Legal Stoof"
 
 This is a fan project, not affiliated with [GraalOnline](https://www.graalonline.com) or [ToonsLab](https://www.toonslab.com). Some default images, sprites, and the favicon included here come with the official Graal client. All Graal-related assets belong to their respective owners. This project makes no money and is for educational/fan purposes only.

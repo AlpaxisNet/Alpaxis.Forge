@@ -97,7 +97,7 @@ public sealed class PaintCache
 			_ => TextAlignment.Left,
 		};
 		var width = align == TextAlign.Start && maxWidth >= (1 << 20) ? double.PositiveInfinity : maxWidth;
-		var layout = new TextLayout(text, Typeface(font.Alias), font.Pixels, Brush(color), alignment, TextWrapping.Wrap, TextTrimming.None, null, FlowDirection.LeftToRight, width, double.PositiveInfinity, double.NaN, 0, 0, null, null);
+		var layout = new TextLayout(text, Typeface(font.Alias), null, font.Pixels, Brush(color), alignment, TextWrapping.Wrap, TextTrimming.None, null, FlowDirection.LeftToRight, width, double.PositiveInfinity, double.NaN, 0, 0, null);
 		_layouts[key] = layout;
 		return layout;
 	}
@@ -108,7 +108,7 @@ public sealed class PaintCache
 		var key = (font.Alias.ToLowerInvariant(), font.Pixels, codePoint);
 		if (_advances.TryGetValue(key, out var cached))
 			return cached;
-		var layout = new TextLayout(char.ConvertFromUtf32(codePoint), Typeface(font.Alias), font.Pixels, Brush(new Rgba(0, 0, 0)), TextAlignment.Left, TextWrapping.NoWrap, TextTrimming.None, null, FlowDirection.LeftToRight, double.PositiveInfinity, double.PositiveInfinity, double.NaN, 0, 0, null, null);
+		var layout = new TextLayout(char.ConvertFromUtf32(codePoint), Typeface(font.Alias), null, font.Pixels, Brush(new Rgba(0, 0, 0)), TextAlignment.Left, TextWrapping.NoWrap, TextTrimming.None, null, FlowDirection.LeftToRight, double.PositiveInfinity, double.PositiveInfinity, double.NaN, 0, 0, null);
 		var width = layout.WidthIncludingTrailingWhitespace;
 		_advances[key] = width;
 		return width;
