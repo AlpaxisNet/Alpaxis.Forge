@@ -67,9 +67,6 @@ public interface IForgeHost
 	/// <summary>Starts moving the window with the pointer.</summary>
 	void BeginMove();
 
-	/// <summary>Plays one of the bundled sound files by name, such as "crush.wav"; hosts without sound do nothing.</summary>
-	void PlaySound(string name);
-
 	/// <summary>Plays a WAV sound without waiting for it; a host that cannot play sound ignores it.</summary>
 	/// <param name="wav">The file.</param>
 	/// <param name="rate">The playback rate; hosts that cannot change it ignore it.</param>

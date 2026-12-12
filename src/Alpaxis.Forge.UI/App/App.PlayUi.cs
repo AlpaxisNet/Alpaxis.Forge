@@ -228,14 +228,14 @@ public sealed partial class ForgeEditor
 		{
 			if (_playSignPage >= 3)
 			{
-				Host.PlaySound("nextpage.wav");
+				PlaySoundNamed("nextpage.wav", 1);
 				_playSignPage -= 3;
 			}
 			return;
 		}
 		if (_playSignPage + 3 < _playSignLines.Count)
 		{
-			Host.PlaySound("nextpage.wav");
+			PlaySoundNamed("nextpage.wav", 1);
 			_playSignPage += 3;
 			return;
 		}
@@ -316,7 +316,7 @@ public sealed partial class ForgeEditor
 			return;
 		}
 		SetPlayGani(PGani(6, "sword.gani"));
-		Host.PlaySound("sword.wav");
+		PlaySoundNamed("sword.wav", 1);
 		_playAttackTimer = 0.45;
 		_playFreezeTimer = 0.15;
 		TrySlayBush();
@@ -497,7 +497,7 @@ public sealed partial class ForgeEditor
 			_playCarrying = type;
 			_playFreezeTimer = 0.2;
 			SetPlayGani("lift.gani");
-			Host.PlaySound("lift.wav");
+			PlaySoundNamed("lift.wav", 1);
 			return true;
 		}
 		return false;
@@ -514,7 +514,7 @@ public sealed partial class ForgeEditor
 			ApplyPlayLift(lift, lift.Replacement);
 			_playLifts.Add(lift);
 			SpawnPlayLeaps(lift.X * 16 + 16, lift.Y * 16 + 16, "bush");
-			Host.PlaySound("crush.wav");
+			PlaySoundNamed("crush.wav", 1);
 			return;
 		}
 	}
@@ -701,7 +701,7 @@ public sealed partial class ForgeEditor
 			_playCarrying = _playHiddenType;
 			_playHiddenType = "";
 			SpawnPlayLeaps(PlayX, PlayY + 7, _playCarrying);
-			Host.PlaySound("crush.wav");
+			PlaySoundNamed("crush.wav", 1);
 			return true;
 		}
 		if (_playCarrying is "bush" or "stone" or "blackstone")
@@ -710,7 +710,7 @@ public sealed partial class ForgeEditor
 			_playHiddenType = _playCarrying;
 			_playCarrying = "";
 			SpawnPlayLeaps(PlayX, PlayY + 7, _playHiddenType);
-			Host.PlaySound("crush.wav");
+			PlaySoundNamed("crush.wav", 1);
 			return true;
 		}
 		return false;
