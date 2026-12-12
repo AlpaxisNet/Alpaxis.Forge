@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.Threading.Tasks;
 
 namespace Alpaxis.Forge.UI.App;
@@ -32,6 +33,15 @@ public interface IForgeHost
 	/// <summary>Lets the user choose a folder; null when they cancel.</summary>
 	Task<string?> PickFolderAsync();
 
+	/// <summary>Looks for a newer version of the program; null when there is none. A failure is thrown.</summary>
+	Task<UpdateOffer?> CheckForUpdateAsync();
+
+	/// <summary>Downloads and installs the newer version found by the last check. A failure is thrown.</summary>
+	Task InstallUpdateAsync();
+
+	/// <summary>Makes the system open the level and animation file types with this program; returns what was registered. A failure is thrown.</summary>
+	Task<string> RegisterFileAssociationsAsync();
+
 	/// <summary>Names the window.</summary>
 	void SetTitle(string title);
 
@@ -56,3 +66,8 @@ public interface IForgeHost
 /// <param name="Path">The full path, or empty where the platform gives none.</param>
 /// <param name="Content">What the file holds.</param>
 public sealed record PickedFile(string Name, string Path, byte[] Content);
+
+/// <summary>A newer version of the program.</summary>
+/// <param name="Version">The version.</param>
+/// <param name="Notes">What changed in it; empty when the notes are not known.</param>
+public sealed record UpdateOffer(string Version, IReadOnlyList<string> Notes);
