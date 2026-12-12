@@ -357,7 +357,7 @@ public sealed partial class McpServer
 	/// <summary>Sends a parameterless notification to every open event stream.</summary>
 	private void Broadcast(string method)
 	{
-		var message = new JsonObject { ["jsonrpc"] = "2.0", ["method"] = method }.ToJsonString();
+		var message = new JsonObject { ["jsonrpc"] = "2.0", ["method"] = method }.ToWireString();
 		lock (_subscribersGate)
 		{
 			foreach (var channel in _subscribers)
