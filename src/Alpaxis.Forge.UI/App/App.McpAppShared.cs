@@ -19,28 +19,13 @@ public sealed partial class ForgeEditor
 
 	private static readonly Rgba McpAppSheetBack = new(0x1b, 0x1b, 0x1b);
 
-	private readonly Dictionary<Doc, string> _mcpAppIds = [];
-
-	private int _mcpAppNextId;
-
-	/// <summary>The tool server the remote control and settings tools talk to; the code that starts the server sets it.</summary>
-	public McpServer? McpToolsServer { get; set; }
-
-	/// <summary>The registry the tools are registered in; <see cref="RegisterAppTools"/> sets it, and the file opening tool calls other tools through it.</summary>
-	public McpRegistry? McpToolsRegistry { get; set; }
-
-	/// <summary>Whether the tool server dialog is open, which the dialog listing tool reports.</summary>
-	public bool McpToolsDialogOpen
-	{
-		get => McpOpen;
-		set => McpOpen = value;
-	}
+	private McpRegistry? _mcpAppRegistry;
 
 	/// <summary>Registers the tools of the shell, files, scripts, animations, movies, play mode, settings and remote control.</summary>
 	/// <param name="registry">The registry the tools go into.</param>
 	public void RegisterAppTools(McpRegistry registry)
 	{
-		McpToolsRegistry = registry;
+		_mcpAppRegistry = registry;
 		McpAppRegisterShellTools(registry);
 		McpAppRegisterFileTools(registry);
 		McpAppRegisterScriptTools(registry);
@@ -234,17 +219,15 @@ public sealed partial class ForgeEditor
 		}
 	}
 
-	/// <summary>The tab id of a document; ids are made up on first use.</summary>
-	private string McpAppDocId(Doc doc)
-	{
-		if (_mcpAppIds.TryGetValue(doc, out var id))
-			return id;
-		_mcpAppNextId++;
-		id = "tab-" + _mcpAppNextId.ToString(CultureInfo.InvariantCulture);
-		_mcpAppIds[doc] = id;
-		return id;
-	}
-
 	/// <summary>The title of a document without its unsaved marker.</summary>
 	private static string McpAppDocName(Doc doc) => doc.Title.TrimStart('*');
+
+	/// <summary>The tool set that registers the tools of this editor's shell, files, scripts, animations, movies, play mode, settings and remote control.</summary>
+	/// <param name="editor">The editor.</param>
+	public sealed class AppToolSet(ForgeEditor editor) : IMcpToolSet
+	{
+		/// <summary>Registers the tools.</summary>
+		/// <param name="registry">The registry.</param>
+		public void Register(McpRegistry registry) => editor.RegisterAppTools(registry);
+	}
 }
