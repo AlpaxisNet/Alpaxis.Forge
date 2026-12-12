@@ -1,6 +1,8 @@
 using System;
+using System.Linq;
 using Alpaxis.Forge.Assets;
 using Alpaxis.Forge.Data;
+using Alpaxis.Forge.Mcp;
 using Alpaxis.Forge.Storage;
 using Alpaxis.Forge.UI;
 using Alpaxis.Forge.UI.App;
@@ -16,7 +18,27 @@ namespace Alpaxis.Forge.Desktop;
 internal static class Program
 {
 	[STAThread]
-	public static void Main(string[] args) => AppBuilder.Configure<DesktopApp>().UsePlatformDetect().UseForgeFonts().StartWithClassicDesktopLifetime(args);
+	public static int Main(string[] args)
+	{
+		if (args.Contains("--mcp-stdio"))
+			return RunMcpStdio();
+		return AppBuilder.Configure<DesktopApp>().UsePlatformDetect().UseForgeFonts().StartWithClassicDesktopLifetime(args);
+	}
+
+	/// <summary>Serves MCP over standard input and output for clients that start a command; it brings the editor up when it is not running.</summary>
+	private static int RunMcpStdio()
+	{
+		try
+		{
+			McpStdio.RunAsync(Console.OpenStandardInput(), Console.OpenStandardOutput(), new McpStdioOptions { Launch = McpStdio.LaunchSelf, Log = Console.Error.WriteLine }, default).GetAwaiter().GetResult();
+			return 0;
+		}
+		catch (Exception failure) when (failure is System.IO.IOException or InvalidOperationException)
+		{
+			Console.Error.WriteLine("forge mcp: " + failure.Message);
+			return 1;
+		}
+	}
 }
 
 internal sealed class DesktopApp : ForgeApplication
@@ -31,6 +53,8 @@ internal sealed class DesktopApp : ForgeApplication
 			var catalog = new AssetCatalog(new EmbeddedAssets());
 			var editor = new ForgeEditor(host, new FileSystemStorage(), catalog);
 			surface.Screen = editor;
+			editor.StartMcp();
+			window.Closed += (_, _) => editor.StopMcp();
 			surface.FilesDropped += paths =>
 			{
 				foreach (var path in paths)
@@ -42,8 +66,19 @@ internal sealed class DesktopApp : ForgeApplication
 	}
 }
 
-internal sealed class DesktopHost(Window window, ForgeSurface surface) : IForgeHost
+internal sealed class DesktopHost(Window window, ForgeSurface surface) : IForgeHost, IForgeMcpHost
 {
+	public McpRegistry McpRegistry { get; } = new() { Guard = run => Dispatcher.UIThread.InvokeAsync(run) };
+
+	private McpServer? _mcpServer;
+
+	public McpServer McpServer => _mcpServer ??= new McpServer(new McpOptions
+	{
+		Version = typeof(DesktopHost).Assembly.GetName().Version?.ToString(3) ?? "1.0.0",
+		Emit = McpRegistry.Emit,
+		Log = Console.Error.WriteLine,
+	});
+
 	public bool DrawsTitleBar => true;
 
 	public bool CanCheckForUpdates => false;
