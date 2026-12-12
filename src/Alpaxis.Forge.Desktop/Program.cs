@@ -112,6 +112,15 @@ internal sealed class DesktopHost(Window window, ForgeSurface surface) : IForgeH
 
 	public void Close() => window.Close();
 
+	public bool CanResize => window.WindowState == WindowState.Normal;
+
+	public void ResizeWindow(int width, int height)
+	{
+		var scale = window.RenderScaling;
+		window.Width = width / scale;
+		window.Height = height / scale;
+	}
+
 	public void BeginMove() => window.BeginMoveDrag(surface.LastPointerPressed!);
 
 	public void PlaySound(string name)
