@@ -37,6 +37,9 @@ public sealed partial class ForgeEditor
 	private double _playZoom = 1;
 	private int _playDir = 2;
 	private double _playNickTimer;
+	private string _playEmoticon = "";
+	private DateTime _playEmoticonUntil;
+	private readonly Dictionary<string, List<(PixelImage Frame, int DelayMilliseconds)>> _emoticonFrames = [];
 	private bool _playMouseTile;
 	private bool _playColDebug;
 	private bool _playNoclip;
@@ -180,6 +183,7 @@ public sealed partial class ForgeEditor
 			DrawPlayNick(c, r, level, zoom, raise);
 		if (_playChatMsg != "")
 			DrawPlayChatMessage(c, r, zoom);
+		DrawPlayEmoticon(c, r, level, zoom, raise);
 		var overlay = c.Dp(34);
 		var grid = RectI.From(r.Min.X + 4, r.Min.Y + 4, r.Min.X + 4 + overlay, r.Min.Y + 4 + overlay);
 		if (c.Button(Bs("playGrid"), grid, "", new ButtonOptions { Kind = ButtonKind.Toolbar, Icon = Assets.IconTinted("th", 32, IconWhite), IconSize = 16, Tooltip = LevelTip("Toggle Grid", "toggleGrid") }))
@@ -272,6 +276,12 @@ public sealed partial class ForgeEditor
 		{
 			if (key.Pressed)
 				TogglePerfOverlay();
+			return;
+		}
+		if (PlayMode && !_playChatOpen && key.Pressed && (key.Modifiers & (KeyModifiers.Ctrl | KeyModifiers.Shift | KeyModifiers.Alt)) == KeyModifiers.Ctrl && key.Name.Length == 1 && char.IsAsciiLetter(key.Name[0]) && ChooseEmoticon(char.ToLowerInvariant(key.Name[0])) is { } emoticon)
+		{
+			_playEmoticon = emoticon;
+			_playEmoticonUntil = emoticon.EndsWith("stay.png", StringComparison.OrdinalIgnoreCase) || emoticon.EndsWith("stay.mng", StringComparison.OrdinalIgnoreCase) ? DateTime.MaxValue : DateTime.UtcNow.AddSeconds(2.5);
 			return;
 		}
 		if (HandleLevelKey(key) || HandleGaniKey(key) || HandleToolKey(key))
@@ -673,6 +683,53 @@ public sealed partial class ForgeEditor
 	}
 
 	/// <summary>Draws the debug overlay and the status line at the bottom left.</summary>
+	private string? ChooseEmoticon(char key)
+	{
+		var prefix = "emoticon_" + key;
+		foreach (var file in Assets.ListFiles("images"))
+		{
+			var name = System.IO.Path.GetFileName(file);
+			if (name.StartsWith(prefix, StringComparison.OrdinalIgnoreCase) && (name.EndsWith(".png", StringComparison.OrdinalIgnoreCase) || name.EndsWith(".mng", StringComparison.OrdinalIgnoreCase)))
+				return name;
+		}
+		return null;
+	}
+
+	private void DrawPlayEmoticon(UiContext c, RectI r, LevelDocument level, double zoom, int raise)
+	{
+		if (_playEmoticon == "")
+			return;
+		if (DateTime.UtcNow >= _playEmoticonUntil)
+		{
+			_playEmoticon = "";
+			return;
+		}
+		if (!_emoticonFrames.TryGetValue(_playEmoticon, out var frames))
+			_emoticonFrames[_playEmoticon] = frames = Assets.Read("images/" + _playEmoticon) is { } bytes ? MngReader.Read(bytes) : [];
+		if (frames.Count == 0)
+			return;
+		var total = 0;
+		foreach (var f in frames)
+			total += f.DelayMilliseconds;
+		var at = (int)(c.Frame.Now - DateTime.UnixEpoch).TotalMilliseconds % Math.Max(1, total);
+		var shown = frames[^1].Frame;
+		foreach (var f in frames)
+		{
+			if (at < f.DelayMilliseconds)
+			{
+				shown = f.Frame;
+				break;
+			}
+			at -= f.DelayMilliseconds;
+		}
+		var w = LevelDocument.Scaled(shown.Width, zoom);
+		var h = LevelDocument.Scaled(shown.Height, zoom);
+		var x = r.Min.X + level.PanX + (int)(PlayX * zoom) - w / 2;
+		var y = r.Min.Y + level.PanY - raise + (int)((PlayY - 25) * zoom) - h;
+		c.DrawSubImage(shown, shown.Bounds, RectI.From(x, y, x + w, y + h), true);
+		c.Invalidate();
+	}
+
 	private void DrawPlayHud(UiContext c, RectI r)
 	{
 		if (Assets.Image("images/state.png") is not { } sheet)
