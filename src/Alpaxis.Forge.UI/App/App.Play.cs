@@ -193,6 +193,13 @@ public sealed partial class ForgeEditor
 		if (ShowHud)
 			DrawPlayHud(c, r);
 		DrawPlayStatus(c, r, level, zoom);
+		if (_scriptWorld is { } scripted)
+		{
+			var mouse = Area("playMouse").Update(c.Frame, r, PointerCursor.Default);
+			scripted.Pointer = ((PlayX - 24) / 16 + (mouse.Position.X - r.Dx / 2) / (16 * zoom) - scripted.Corner.Column * 64, (PlayY - 25) / 16 + (mouse.Position.Y - r.Dy / 2) / (16 * zoom) - scripted.Corner.Row * 64);
+			if (mouse.Started)
+				scripted.MousePressed(mouse.Button == PointerButtons.Secondary ? "right" : "left");
+		}
 		var wheel = Area("playCanvas").UpdateWheel(c.Frame, r);
 		if (wheel.Y != 0)
 			_playZoom = LevelDocument.ZoomStep(zoom, -Math.Sign(wheel.Y));

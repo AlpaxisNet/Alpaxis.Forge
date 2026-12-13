@@ -84,6 +84,7 @@ public sealed partial class ForgeEditor
 			if (_playChatHistory.Count > 30)
 				_playChatHistory.RemoveRange(30, _playChatHistory.Count - 30);
 		}
+		_scriptWorld?.Chatted(message);
 		var lower = message.ToLowerInvariant();
 		if (lower.StartsWith("setnick ", StringComparison.Ordinal))
 		{
