@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Linq;
 using Alpaxis.Forge.Geometry;
 using Alpaxis.Forge.Particles;
 using Alpaxis.Forge.Text;
@@ -135,6 +136,26 @@ public sealed partial class ForgeEditor
 				t.Layer = (int)v;
 				break;
 		}
+	}
+
+	private string[] _particleChoices = ParticleImageNames;
+	private string _particleChoicesFor = "";
+
+	/// <summary>The bundled particle pictures followed by the pictures of the workspace folder.</summary>
+	private string[] ParticleImageChoices()
+	{
+		if (_particleChoicesFor == Assets.Workspace)
+			return _particleChoices;
+		_particleChoicesFor = Assets.Workspace;
+		var extra = new List<string>();
+		foreach (var file in Assets.WorkspaceFiles())
+		{
+			var name = System.IO.Path.GetFileName(file);
+			if (name.EndsWith(".png", StringComparison.OrdinalIgnoreCase) || name.EndsWith(".gif", StringComparison.OrdinalIgnoreCase) || name.EndsWith(".jpg", StringComparison.OrdinalIgnoreCase))
+				extra.Add(name);
+		}
+		extra.Sort(StringComparer.OrdinalIgnoreCase);
+		return _particleChoices = [.. ParticleImageNames, .. extra.Distinct(StringComparer.OrdinalIgnoreCase).Where(name => Array.IndexOf(ParticleImageNames, name) < 0)];
 	}
 
 	/// <summary>The scroll-only area behind a numeric field.</summary>
@@ -393,13 +414,14 @@ public sealed partial class ForgeEditor
 				p.Selected = 0;
 			var t = cfg.Particles[p.Selected];
 			c.TextMid(RectI.From(rightX0 + 8, typeY, rightX0 + 120, typeY + 24), "image", 12, c.Th.Text, TextAlign.Start);
-			var listed = Array.IndexOf(ParticleImageNames, t.Image);
+			var names = ParticleImageChoices();
+			var listed = Array.IndexOf(names, t.Image);
 			string shown = t.Image, custom = t.Image;
 			if (listed >= 0)
 				custom = "";
 			else
-				shown = ParticleImageNames[0];
-			DropdownButton(c, "peImage", RectI.From(rightX0 + 124, typeY, rightX1 - 10, typeY + 24), shown, ParticleImageNames, Math.Max(0, listed), i => t.Image = ParticleImageNames[i]);
+				shown = names[0];
+			DropdownButton(c, "peImage", RectI.From(rightX0 + 124, typeY, rightX1 - 10, typeY + 24), shown, names, Math.Max(0, listed), i => t.Image = names[i]);
 			typeY += 26;
 			Field(rightX0, rightX1, typeY, "custom image", "peCustom", custom, false);
 			typeY += 26;
