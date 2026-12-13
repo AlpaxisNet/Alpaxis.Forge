@@ -207,6 +207,8 @@ public sealed partial class ForgeEditor : IForgeScreen
 			return;
 		}
 		var doc = Docs[Active];
+		if (PlayMode && !ReferenceEquals(doc.Level, PlayingLevel))
+			EndPlay();
 		if (PlayMode && !(PlayBypass && ActiveLevel() == PlayingLevel))
 		{
 			var y = body.Min.Y;

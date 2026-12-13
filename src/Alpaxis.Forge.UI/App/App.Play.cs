@@ -68,6 +68,16 @@ public sealed partial class ForgeEditor
 	private string PGani(int index, string fallback) => index >= 0 && index < Player.Ganis.Length && Player.Ganis[index] != "" ? Player.Ganis[index] : fallback;
 
 	/// <summary>Turns play mode on for the active level, or off.</summary>
+	private void EndPlay()
+	{
+		PlayMode = false;
+		RestorePlayLifts();
+		_playSignOpen = false;
+		_playChatOpen = false;
+		_playChatMsg = "";
+		_keyLeft = _keyRight = _keyUp = _keyDown = false;
+	}
+
 	private void TogglePlay()
 	{
 		if (Active < 0 || Active >= Docs.Count || Docs[Active].Kind != DocKind.Level)

@@ -14,7 +14,11 @@ public sealed partial class ForgeEditor
 	{
 		var z = view.Zoom;
 		void Rect(double x0, double y0, double x1, double y1, Rgba color)
-			=> c.Fill(Rc(origin.X + GoMath.RoundToInt(x0 * z), origin.Y + GoMath.RoundToInt(y0 * z), origin.X + GoMath.RoundToInt(x1 * z), origin.Y + GoMath.RoundToInt(y1 * z)), color);
+		{
+			var left = origin.X + GoMath.RoundToInt(x0 * z);
+			var top = origin.Y + GoMath.RoundToInt(y0 * z);
+			c.Fill(Rc(left, top, Math.Max(left + 1, origin.X + GoMath.RoundToInt(x1 * z)), Math.Max(top + 1, origin.Y + GoMath.RoundToInt(y1 * z))), color);
+		}
 		if (GaniGuides)
 		{
 			var bg = c.Th.CanvasVoid;
