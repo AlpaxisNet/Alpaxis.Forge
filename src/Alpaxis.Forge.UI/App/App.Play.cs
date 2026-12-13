@@ -184,12 +184,6 @@ public sealed partial class ForgeEditor
 		if (_playChatMsg != "")
 			DrawPlayChatMessage(c, r, zoom);
 		DrawPlayEmoticon(c, r, level, zoom, raise);
-		var overlay = c.Dp(34);
-		var grid = RectI.From(r.Min.X + 4, r.Min.Y + 4, r.Min.X + 4 + overlay, r.Min.Y + 4 + overlay);
-		if (c.Button(Bs("playGrid"), grid, "", new ButtonOptions { Kind = ButtonKind.Toolbar, Icon = Assets.IconTinted("th", 32, IconWhite), IconSize = 16, Tooltip = LevelTip("Toggle Grid", "toggleGrid") }))
-			level.ShowGrid = !level.ShowGrid;
-		if (c.Button(Bs("playSnap"), grid.Add(new PointI(overlay + 4, 0)), "", new ButtonOptions { Kind = ButtonKind.Toolbar, Icon = Assets.IconTinted("magnet", 32, IconWhite), IconSize = 16, Active = level.Snap, ActiveFill = new Rgba(0x88, 0x88, 0x88), Tooltip = LevelTip("Snap to Grid", "snapGrid") }))
-			level.Snap = !level.Snap;
 		if (ShowHud)
 			DrawPlayHud(c, r);
 		DrawPlayStatus(c, r, level, zoom);
