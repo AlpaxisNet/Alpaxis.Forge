@@ -226,7 +226,11 @@ public sealed partial class ParticleRenderer
 		{
 			var dy = y + 0.5 - cy;
 			double rowU = dy * uy, rowV = dy * vy;
-			for (var x = first; x < last; x++)
+			double lo = first - cx, hi = last - cx;
+			Narrow(ref lo, ref hi, rowU, ux, x0, x1);
+			Narrow(ref lo, ref hi, rowV, vx, y0, y1);
+			int xFrom = Math.Max(first, (int)Math.Floor(lo + cx) - 1), xTo = Math.Min(last, (int)Math.Ceiling(hi + cx) + 1);
+			for (var x = xFrom; x < xTo; x++)
 			{
 				var dx = x + 0.5 - cx;
 				double u = dx * ux + rowU, v = dx * vx + rowV;
@@ -236,7 +240,19 @@ public sealed partial class ParticleRenderer
 				if (additive && words[y * w + x] == uint.MaxValue)
 					continue;
 				uint packed;
-				packed = texWords is not null ? SampleWords(texWords, texWidth, texHeight, u - x0, v - y0, smooth) : sample!(u, v);
+				if (texWords is null)
+					packed = sample!(u, v);
+				else if (smooth)
+				{
+					double fu = u - x0 - 0.5, fv = v - y0 - 0.5;
+					int iu = (int)Math.Floor(fu), iv = (int)Math.Floor(fv);
+					uint tu = (uint)((fu - iu) * 256), tv = (uint)((fv - iv) * 256);
+					int ua = Math.Max(0, Math.Min(iu, texWidth - 1)), ub = Math.Max(0, Math.Min(iu + 1, texWidth - 1));
+					int va = Math.Max(0, Math.Min(iv, texHeight - 1)) * texWidth, vb = Math.Max(0, Math.Min(iv + 1, texHeight - 1)) * texWidth;
+					packed = Lerp(Lerp(texWords[va + ua], texWords[va + ub], tu), Lerp(texWords[vb + ua], texWords[vb + ub], tu), tv);
+				}
+				else
+					packed = texWords[Math.Min((int)(v - y0), texHeight - 1) * texWidth + Math.Min((int)(u - x0), texWidth - 1)];
 				var a8 = packed >> 24;
 				if (a8 == 0)
 					continue;
@@ -259,6 +275,19 @@ public sealed partial class ParticleRenderer
 		jobs.Add(new Job(from, to, (top, bottom, _) => Rows(top, bottom)));
 	}
 
+	private static void Narrow(ref double lo, ref double hi, double rowBase, double step, double min, double max)
+	{
+		if (Math.Abs(step) < 1e-12)
+		{
+			if (rowBase < min || rowBase >= max)
+				hi = lo;
+			return;
+		}
+		double a = (min - rowBase) / step, b = (max - rowBase) / step;
+		lo = Math.Max(lo, Math.Min(a, b));
+		hi = Math.Min(hi, Math.Max(a, b));
+	}
+
 	/// <summary>Paints the particles in order, sharing horizontal bands of the picture between processors when there is enough to cover.</summary>
 	private static void RunJobs(int width, int height, List<Job> jobs)
 	{
@@ -273,7 +302,7 @@ public sealed partial class ParticleRenderer
 				job.Run(job.From, job.To, scratch);
 			return;
 		}
-		var bands = workers * 4;
+		var bands = Math.Max(workers * 4, height / 4);
 		Parallel.For(0, bands, new ParallelOptions { MaxDegreeOfParallelism = workers }, band =>
 		{
 			var scratch = new Scratch();
