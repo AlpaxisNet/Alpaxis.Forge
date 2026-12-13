@@ -759,7 +759,7 @@ public sealed partial class ForgeEditor
 		{
 			var sx = r.Min.X + 0xf + 0x41 + 0x19;
 			var sy = r.Min.Y + 0xf + 0x10;
-			c.DrawSubImage(sword, RectI.From(0, 12, 12, 36), RectI.From(sx, sy, sx + 12, sy + 24), true);
+			c.DrawSubImage(sword, RectI.From(118, 0, 128, 22), RectI.From(sx + 1, sy + 1, sx + 11, sy + 23), true);
 			var power = (self?.SwordPower ?? 1).ToString(CultureInfo.InvariantCulture);
 			c.TextFont(RectI.From(sx + 21, sy + 1, sx + 61, sy + 25), power, 14, "Arial", new Rgba(0, 0, 0), TextAlign.Start);
 			c.TextFont(RectI.From(sx + 20, sy, sx + 60, sy + 24), power, 14, "Arial", new Rgba(255, 255, 255), TextAlign.Start);
