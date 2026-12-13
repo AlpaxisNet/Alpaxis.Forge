@@ -72,6 +72,9 @@ public sealed class InputRouter
 	/// <summary>The cursor of the area under the pointer.</summary>
 	public PointerCursor Cursor { get; private set; }
 
+	/// <summary>Whether a button went down since the previous frame.</summary>
+	public bool PressedThisFrame { get; private set; }
+
 	/// <summary>The latest pointer position in window coordinates.</summary>
 	public (double X, double Y) Position => (_lastX, _lastY);
 
@@ -91,6 +94,7 @@ public sealed class InputRouter
 		_current = [];
 		_cursorsPrevious = _cursorsCurrent;
 		_cursorsCurrent = [];
+		PressedThisFrame = _raw.Exists(data => data.Kind == PointerKinds.Press);
 		foreach (var data in _raw)
 			Dispatch(data);
 		_raw.Clear();
