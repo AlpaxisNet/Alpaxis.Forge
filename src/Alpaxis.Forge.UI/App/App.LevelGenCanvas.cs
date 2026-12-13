@@ -380,7 +380,7 @@ public sealed partial class ForgeEditor
 			return;
 		}
 		for (var steps = info.ScrollSteps; steps != 0; steps += ScrollSign(steps))
-			StepZoom(g, -ScrollSign(steps), info.ScrollAt.X, info.ScrollAt.Y);
+			StepZoom(g, ScrollSign(steps), info.ScrollAt.X, info.ScrollAt.Y);
 		if (info.PanStarted)
 		{
 			g.Panning = true;
