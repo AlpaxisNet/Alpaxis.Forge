@@ -4,6 +4,10 @@ This is a Gani animation editor and a level editor in one interface, with world,
 
 [Build from source](#build-from-source) · [Tools](#tools)
 
+<img src="screenshots/level-editor.png" width="32%" alt="Level editor">
+<img src="screenshots/gani-editor.png" width="32%" alt="Gani editor">
+<img src="screenshots/particle-emulator.png" width="32%" alt="Particle emulator">
+
 </div>
 
 ## What it is
