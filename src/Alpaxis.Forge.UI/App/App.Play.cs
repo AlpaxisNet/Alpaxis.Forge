@@ -5,6 +5,7 @@ using Alpaxis.Forge.Editing;
 using Alpaxis.Forge.Geometry;
 using Alpaxis.Forge.Gani;
 using Alpaxis.Forge.Imaging;
+using Alpaxis.Forge.Levels;
 using Alpaxis.Forge.Theme;
 using Alpaxis.Forge.UI.Drawing;
 using Alpaxis.Forge.UI.Toolkit;
@@ -185,6 +186,8 @@ public sealed partial class ForgeEditor
 			level.ShowGrid = !level.ShowGrid;
 		if (c.Button(Bs("playSnap"), grid.Add(new PointI(overlay + 4, 0)), "", new ButtonOptions { Kind = ButtonKind.Toolbar, Icon = Assets.IconTinted("magnet", 32, IconWhite), IconSize = 16, Active = level.Snap, ActiveFill = new Rgba(0x88, 0x88, 0x88), Tooltip = LevelTip("Snap to Grid", "snapGrid") }))
 			level.Snap = !level.Snap;
+		if (ShowHud)
+			DrawPlayHud(c, r);
 		DrawPlayStatus(c, r, level, zoom);
 		var wheel = Area("playCanvas").UpdateWheel(c.Frame, r);
 		if (wheel.Y != 0)
@@ -670,6 +673,15 @@ public sealed partial class ForgeEditor
 	}
 
 	/// <summary>Draws the debug overlay and the status line at the bottom left.</summary>
+	private void DrawPlayHud(UiContext c, RectI r)
+	{
+		if (Assets.Image("images/state.png") is not { } sheet)
+			return;
+		foreach (var p in HudLayout.Counters(new HudState { Width = r.Dx }))
+			if (p.Width > 0)
+				c.DrawSubImage(sheet, RectI.From(p.SourceX, p.SourceY, p.SourceX + p.Width, p.SourceY + p.Height), RectI.From(r.Min.X + p.X, r.Min.Y + p.Y, r.Min.X + p.X + p.Width, r.Min.Y + p.Y + p.Height), true);
+	}
+
 	private void DrawPlayStatus(UiContext c, RectI canvas, LevelDocument level, double zoom)
 	{
 		var extra = DrawPlayDebug(c, canvas, level, zoom);

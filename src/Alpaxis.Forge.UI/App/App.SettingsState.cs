@@ -50,6 +50,9 @@ public sealed partial class ForgeEditor
 	/// <summary>Whether the minimap is shown.</summary>
 	public bool ShowMinimap { get; set; } = true;
 
+	/// <summary>Whether play mode draws the heads-up display.</summary>
+	public bool ShowHud { get; set; } = true;
+
 	/// <summary>The colour of the border around selected objects.</summary>
 	public Rgba SelBorderColor { get; set; } = new(0x00, 0xff, 0x00);
 
@@ -137,6 +140,7 @@ public sealed partial class ForgeEditor
 		Autosave = false;
 		FadeLayers = true;
 		ShowMinimap = true;
+		ShowHud = true;
 		SelBorderColor = new Rgba(0x00, 0xff, 0x00);
 		SelBorderWidth = 2;
 		SelBorderOpacity = 100;

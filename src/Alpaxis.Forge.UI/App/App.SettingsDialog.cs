@@ -189,6 +189,8 @@ public sealed partial class ForgeEditor
 			y += 26;
 			CheckRow("settingsPixelRendering", y, "Pixel Perfect Rendering", PixelPerfect, v => PixelPerfect = v);
 			y += 26;
+			CheckRow("settingsShowHud", y, "Show HUD in Play Mode", ShowHud, v => ShowHud = v);
+			y += 26;
 			CheckRow("settingsAutoSave", y, "Auto Save", Autosave, v => Autosave = v);
 			y += 26;
 			CheckRow("settingsShowGrid", y, "Show Grid", ShowGrid, v => ShowGrid = v);

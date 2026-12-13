@@ -129,6 +129,10 @@ public sealed class SettingsData
 	[JsonPropertyName("showMinimap")]
 	public bool? ShowMinimap { get; set; }
 
+	/// <summary>Whether play mode draws the heads-up display.</summary>
+	[JsonPropertyName("showHud")]
+	public bool? ShowHud { get; set; }
+
 	/// <summary>The canvas background colour as #rrggbb.</summary>
 	[JsonPropertyName("voidColor")]
 	public string? VoidColor { get; set; }
@@ -403,6 +407,7 @@ public sealed partial class ForgeEditor
 		Autosave = s.Autosave ?? Autosave;
 		FadeLayers = s.FadeLayers ?? FadeLayers;
 		ShowMinimap = s.ShowMinimap ?? ShowMinimap;
+		ShowHud = s.ShowHud ?? ShowHud;
 		if (s.VoidColor is not null && ParseHexColor(s.VoidColor, out var voidColor))
 			VoidColor = voidColor;
 		if (s.SelBorderColor is not null && ParseHexColor(s.SelBorderColor, out var borderColor))
@@ -462,6 +467,7 @@ public sealed partial class ForgeEditor
 			Autosave = Autosave,
 			FadeLayers = FadeLayers,
 			ShowMinimap = ShowMinimap,
+			ShowHud = ShowHud,
 			VoidColor = HexColor(VoidColor),
 			SelBorderColor = HexColor(SelBorderColor),
 			SelBorderWidth = SelBorderWidth,
