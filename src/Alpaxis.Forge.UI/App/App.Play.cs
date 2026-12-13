@@ -132,6 +132,7 @@ public sealed partial class ForgeEditor
 		}
 		else
 		{
+			StopPlayScripts();
 			RestorePlayLifts();
 			_playSignOpen = false;
 			_playChatOpen = false;
@@ -188,6 +189,7 @@ public sealed partial class ForgeEditor
 		if (_playChatMsg != "")
 			DrawPlayChatMessage(c, r, zoom);
 		DrawPlayEmoticon(c, r, level, zoom, raise);
+		DrawPlayNpcSays(c, r, level, zoom);
 		if (ShowHud)
 			DrawPlayHud(c, r);
 		DrawPlayStatus(c, r, level, zoom);
@@ -746,6 +748,15 @@ public sealed partial class ForgeEditor
 		foreach (var p in HudLayout.Counters(hud))
 			if (p.Width > 0)
 				c.DrawSubImage(sheet, RectI.From(p.SourceX, p.SourceY, p.SourceX + p.Width, p.SourceY + p.Height), RectI.From(r.Min.X + p.X, r.Min.Y + p.Y, r.Min.X + p.X + p.Width, r.Min.Y + p.Y + p.Height), true);
+		if (PlayerImage(self?.Sword is { Length: > 0 } worn ? worn : Player.Sword) is { } sword)
+		{
+			var sx = r.Min.X + 0xf + 0x41 + 0x19;
+			var sy = r.Min.Y + 0xf + 0x10;
+			c.DrawSubImage(sword, RectI.From(0, 12, 12, 36), RectI.From(sx, sy, sx + 12, sy + 24), true);
+			var power = (self?.SwordPower ?? 1).ToString(CultureInfo.InvariantCulture);
+			c.TextFont(RectI.From(sx + 21, sy + 1, sx + 61, sy + 25), power, 14, "Arial", new Rgba(0, 0, 0), TextAlign.Start);
+			c.TextFont(RectI.From(sx + 20, sy, sx + 60, sy + 24), power, 14, "Arial", new Rgba(255, 255, 255), TextAlign.Start);
+		}
 		if (_scriptWorld is { SelectedWeapon: >= 0 } held && held.SelectedWeapon < held.Weapons.Count && (Assets.Image("images/" + held.Weapons[held.SelectedWeapon].Image) ?? Assets.Image(held.Weapons[held.SelectedWeapon].Image)) is { } weapon)
 			c.DrawImage(weapon, RectI.From(r.Min.X + 0xf + 0x9b, r.Min.Y + 0xf + 0x1e - weapon.Height / 2, r.Min.X + 0xf + 0x9b + weapon.Width, r.Min.Y + 0xf + 0x1e + weapon.Height - weapon.Height / 2), true);
 		foreach (var label in HudLayout.Labels(hud, PlayKeyName))
