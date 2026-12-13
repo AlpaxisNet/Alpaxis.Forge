@@ -66,6 +66,8 @@ public class ForgeSurface : Control
 			_keys.BeginFrame();
 			var painter = new AvaloniaPainter(context, _cache);
 			var frame = new Frame(painter, _router, _keys, DateTime.UtcNow, scale, window);
+			if (Screen is IThemedScreen themed)
+				(Palette, Metrics, Remap) = (themed.Theme, themed.Metrics, themed.Remap);
 			var ui = new UiContext(frame, Palette, Metrics, Remap);
 			Screen?.Draw(ui);
 			LastContext = ui;

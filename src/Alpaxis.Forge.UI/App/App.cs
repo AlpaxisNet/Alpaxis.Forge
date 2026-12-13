@@ -11,7 +11,7 @@ using Alpaxis.Forge.UI.Toolkit;
 namespace Alpaxis.Forge.UI.App;
 
 /// <summary>The editor as a whole: the open documents, the chrome around them and every dialog.</summary>
-public sealed partial class ForgeEditor : IForgeScreen
+public sealed partial class ForgeEditor : IThemedScreen
 {
 	private readonly Dictionary<string, ButtonState> _btn = [];
 	private readonly Dictionary<string, PointerArea> _areas = [];
