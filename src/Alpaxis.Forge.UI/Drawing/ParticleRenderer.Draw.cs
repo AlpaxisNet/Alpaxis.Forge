@@ -13,6 +13,9 @@ public sealed partial class ParticleRenderer
 	/// <summary>One unrotated additive sprite waiting to be painted.</summary>
 	private readonly record struct Sprite(uint[] Texels, int Width, int Height, double Cx, double Cy, double Zx, double Zy, RectI Area);
 
+	/// <summary>One particle waiting to be painted: the rows it covers and the painting of any range of them.</summary>
+	private readonly record struct Job(int From, int To, Action<int, int, Scratch> Run);
+
 	/// <summary>The buffers one painting worker reuses between sprites.</summary>
 	private sealed class Scratch
 	{
@@ -31,17 +34,12 @@ public sealed partial class ParticleRenderer
 	/// <param name="view">How many pixels a pixel of the effect covers.</param>
 	public void Draw(byte[] pixels, int width, int height, ParticleSystem system, double originX, double originY, double view)
 	{
-		var sprites = new List<Sprite>();
-		void Flush()
-		{
-			AddSprites(pixels, width, height, sprites);
-			sprites.Clear();
-		}
-		system.Each((pt, single) => Paint(pixels, width, height, pt, single, originX, originY, view, sprites, Flush));
-		Flush();
+		var jobs = new List<Job>();
+		system.Each((pt, single) => Paint(pixels, width, height, pt, single, originX, originY, view, jobs));
+		RunJobs(width, height, jobs);
 	}
 
-	private void Paint(byte[] pixels, int w, int h, Particle pt, bool single, double originX, double originY, double view, List<Sprite> sprites, Action flush)
+	private void Paint(byte[] pixels, int w, int h, Particle pt, bool single, double originX, double originY, double view, List<Job> jobs)
 	{
 		double Unit(double v) => single ? (byte)(int)Math.Round(Math.Max(0, v) * 255, MidpointRounding.AwayFromZero) / 255.0 : Clamp01(v);
 		var alpha = Unit(pt.CurAlpha);
@@ -56,6 +54,7 @@ public sealed partial class ParticleRenderer
 		double x0 = 0, y0 = 0, x1 = 0, y1 = 0;
 		Func<double, double, uint>? sample = null;
 		Texture? tex = null;
+		Func<Texture>? makeTexture = null;
 		var solid = (uint)((byte)(255 * red) | (byte)(255 * green) << 8 | (byte)(255 * blue) << 16 | 255u << 24);
 		var shadowed = false;
 
@@ -81,7 +80,8 @@ public sealed partial class ParticleRenderer
 			if (frame.Image is null)
 				return;
 			Place(frame.Box.Min.X, frame.Box.Min.Y, frame.Image.Width, frame.Image.Height, 24, 24);
-			tex = Tinted(new Source(frame.Image, frame.Image.Bounds), key, red, green, blue, 1);
+			var framed = frame.Image;
+			makeTexture = () => Tinted(new Source(framed, framed.Bounds), key, red, green, blue, 1);
 		}
 		else if (FindImage(pt.Image) is { } image)
 		{
@@ -106,7 +106,8 @@ public sealed partial class ParticleRenderer
 			}
 			else
 			{
-				tex = Tinted(source, name, red, green, blue, 1);
+				var kept = source;
+				makeTexture = () => Tinted(kept, name, red, green, blue, 1);
 			}
 		}
 		else if (pt.Polygon is { Length: >= 6 } polygon)
@@ -205,20 +206,23 @@ public sealed partial class ParticleRenderer
 		double ux = cosA / zx, uy = sinA / zx, vx = -sinA / zy, vy = cosA / zy;
 		int first = Math.Max(0, (int)Math.Floor(left2)), last = Math.Min(w, (int)Math.Ceiling(right2));
 		int from = Math.Max(0, (int)Math.Floor(top2)), to = Math.Min(h, (int)Math.Ceiling(bottom2));
+		if (first >= last || from >= to)
+			return;
+		if (makeTexture is not null)
+			tex = makeTexture();
 		if (additive && tex is not null && angle == 0 && x0 == -x1 && y0 == -y1)
 		{
-			sprites.Add(new Sprite(Texels(tex, scale), tex.Width, tex.Height, cx, cy, zx, zy, RectI.From(first, from, last, to)));
+			var added = new Sprite(Texels(tex, scale), tex.Width, tex.Height, cx, cy, zx, zy, RectI.From(first, from, last, to));
+			jobs.Add(new Job(from, to, (top, bottom, scratch) => AddSprite(pixels, w, added, top, bottom, scratch)));
 			return;
 		}
-		flush();
-		var words = MemoryMarshal.Cast<byte, uint>(pixels.AsSpan());
-		Func<int, int, uint>? texel = null;
-		if (tex is not null)
+		var texWords = tex?.Words;
+		var texWidth = tex?.Width ?? 0;
+		var texHeight = tex?.Height ?? 0;
+		void Rows(int rowFrom, int rowTo)
 		{
-			var texture = tex;
-			texel = (tx, ty) => Word(texture.Pixels, (ty * texture.Width + tx) * 4);
-		}
-		for (var y = from; y < to; y++)
+		var words = MemoryMarshal.Cast<byte, uint>(pixels.AsSpan());
+		for (var y = rowFrom; y < rowTo; y++)
 		{
 			var dy = y + 0.5 - cy;
 			double rowU = dy * uy, rowV = dy * vy;
@@ -232,7 +236,7 @@ public sealed partial class ParticleRenderer
 				if (additive && words[y * w + x] == uint.MaxValue)
 					continue;
 				uint packed;
-				packed = tex is not null ? Sample(u - x0, v - y0, tex.Width, tex.Height, smooth, texel!) : sample!(u, v);
+				packed = texWords is not null ? SampleWords(texWords, texWidth, texHeight, u - x0, v - y0, smooth) : sample!(u, v);
 				var a8 = packed >> 24;
 				if (a8 == 0)
 					continue;
@@ -251,28 +255,35 @@ public sealed partial class ParticleRenderer
 				}
 			}
 		}
+		}
+		jobs.Add(new Job(from, to, (top, bottom, _) => Rows(top, bottom)));
 	}
 
-	/// <summary>Paints the sprites in order, sharing horizontal bands of the picture between processors when there is enough to cover.</summary>
-	private static void AddSprites(byte[] pixels, int width, int height, List<Sprite> sprites)
+	/// <summary>Paints the particles in order, sharing horizontal bands of the picture between processors when there is enough to cover.</summary>
+	private static void RunJobs(int width, int height, List<Job> jobs)
 	{
 		long covered = 0;
-		foreach (var sprite in sprites)
-			covered += (long)sprite.Area.Dx * sprite.Area.Dy;
+		foreach (var job in jobs)
+			covered += (long)(job.To - job.From) * width;
 		var workers = Environment.ProcessorCount;
 		if (workers < 2 || covered < 1 << 19)
 		{
 			var scratch = new Scratch();
-			foreach (var sprite in sprites)
-				AddSprite(pixels, width, sprite, 0, height, scratch);
+			foreach (var job in jobs)
+				job.Run(job.From, job.To, scratch);
 			return;
 		}
 		var bands = workers * 4;
 		Parallel.For(0, bands, new ParallelOptions { MaxDegreeOfParallelism = workers }, band =>
 		{
 			var scratch = new Scratch();
-			foreach (var sprite in sprites)
-				AddSprite(pixels, width, sprite, band * height / bands, (band + 1) * height / bands, scratch);
+			int top = band * height / bands, bottom = (band + 1) * height / bands;
+			foreach (var job in jobs)
+			{
+				int rowFrom = Math.Max(top, job.From), rowTo = Math.Min(bottom, job.To);
+				if (rowFrom < rowTo)
+					job.Run(rowFrom, rowTo, scratch);
+			}
 		});
 	}
 
