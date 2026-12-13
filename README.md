@@ -2,15 +2,11 @@ This is a Gani animation editor and a level editor in one interface, with world,
 
 <div align="center">
 
-[Build from source](#build-from-source) ·
-[Tools](#tools) ·
-[State and known gaps](docs/handoff.md) ·
-[Platforms](docs/platforms.md) ·
-[Porting guide](docs/porting-guide.md)
+[Build from source](#build-from-source) Â· [Tools](#tools)
 
-<img src="docs/screenshots/level-editor.png" width="32%" alt="Level editor with a level and tileset open">
-<img src="docs/screenshots/gani-editor.png" width="32%" alt="Gani editor with an animation, its sprites and timeline">
-<img src="docs/screenshots/particle-emulator.png" width="32%" alt="Particle emulator with raw GS2 code and the live preview">
+<img src="screenshots/level-editor.png" width="32%" alt="Level editor">
+<img src="screenshots/gani-editor.png" width="32%" alt="Gani editor">
+<img src="screenshots/particle-emulator.png" width="32%" alt="Particle emulator">
 
 </div>
 
