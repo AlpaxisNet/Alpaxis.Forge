@@ -12,6 +12,7 @@ namespace Alpaxis.Forge.UI.App;
 public sealed partial class ForgeEditor
 {
 	private OfflineScripts? _scripts;
+	private OnlineWorld? _scriptWorld;
 	private int _scriptRows;
 	private double _scriptClock;
 	private List<LevelObject>? _playNpcView;
@@ -51,14 +52,23 @@ public sealed partial class ForgeEditor
 		{
 			Sizes = name => (Assets.Image(name) ?? Assets.Image("images/" + name)) is { } image ? (image.Width, image.Height) : null,
 		};
+		_scripts.AnimationScript = AnimationScriptOf;
 		_scriptClock = 0;
 		_playNpcView = null;
+	}
+
+	private string AnimationScriptOf(string name)
+	{
+		var file = name.EndsWith(".gani", StringComparison.OrdinalIgnoreCase) ? name : name + ".gani";
+		return (Assets.ReadWorkspace(file) ?? Assets.Read("ganis/" + file)) is { } bytes ? Alpaxis.Forge.Gani.Animation.Parse(bytes).Script : "";
 	}
 
 	private void StopPlayScripts()
 	{
 		_scripts = null;
+		_scriptWorld = null;
 		_playNpcView = null;
+		PlayWeapons.Clear();
 	}
 
 	/// <summary>Ticks the scripts at twenty times a second and rebuilds the NPCs they show around the player.</summary>
@@ -72,8 +82,23 @@ public sealed partial class ForgeEditor
 		_scriptClock = Math.Min(_scriptClock - 0.05, 0.1);
 		var x = Math.Max(0, (PlayX - 24) / 16);
 		var y = Math.Max(0, (PlayY - 25) / 16);
+		if (_scriptWorld is { } previous)
+			previous.KeysDown.AsSpan().Fill(false);
+		if (_scripts.At(x, y) is { } entering)
+		{
+			entering.KeysDown[0] = _keyUp;
+			entering.KeysDown[1] = _keyLeft;
+			entering.KeysDown[2] = _keyDown;
+			entering.KeysDown[3] = _keyRight;
+		}
 		if (_scripts.Step(x, y, out _) is not { } world)
 			return;
+		_scriptWorld = world;
+		PlayWeapons.Clear();
+		foreach (var weapon in world.Weapons)
+			PlayWeapons.Add((weapon.Name, weapon.Image));
+		if (!_playMenuOpen)
+			_playWeaponSel = Math.Max(0, world.SelectedWeapon);
 		var column = (int)x / Board.Size;
 		var row = (int)y / Board.Size;
 		var view = world.ViewLevel();

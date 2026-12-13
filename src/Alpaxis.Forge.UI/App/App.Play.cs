@@ -331,6 +331,7 @@ public sealed partial class ForgeEditor
 				TryPlayGrab();
 			if (key.Name == "F" && !reading)
 			{
+				_scriptWorld?.FireWeapon();
 				if (_playCarrying != "")
 					ThrowPlayObject();
 				else if (!ObjectPickup || !TryLiftPlayObject())
@@ -740,10 +741,13 @@ public sealed partial class ForgeEditor
 	{
 		if (Assets.Image("images/state.png") is not { } sheet)
 			return;
-		var hud = new HudState { Width = r.Dx };
+		var self = _scriptWorld?.Self;
+		var hud = self is null ? new HudState { Width = r.Dx } : new HudState { Width = r.Dx, Rupees = self.Rupees, Bombs = self.Bombs, Darts = self.Arrows, MaxHearts = self.MaxHearts, Hearts = self.HalfHearts / 2.0 };
 		foreach (var p in HudLayout.Counters(hud))
 			if (p.Width > 0)
 				c.DrawSubImage(sheet, RectI.From(p.SourceX, p.SourceY, p.SourceX + p.Width, p.SourceY + p.Height), RectI.From(r.Min.X + p.X, r.Min.Y + p.Y, r.Min.X + p.X + p.Width, r.Min.Y + p.Y + p.Height), true);
+		if (_scriptWorld is { SelectedWeapon: >= 0 } held && held.SelectedWeapon < held.Weapons.Count && (Assets.Image("images/" + held.Weapons[held.SelectedWeapon].Image) ?? Assets.Image(held.Weapons[held.SelectedWeapon].Image)) is { } weapon)
+			c.DrawImage(weapon, RectI.From(r.Min.X + 0xf + 0x9b, r.Min.Y + 0xf + 0x1e - weapon.Height / 2, r.Min.X + 0xf + 0x9b + weapon.Width, r.Min.Y + 0xf + 0x1e + weapon.Height - weapon.Height / 2), true);
 		foreach (var label in HudLayout.Labels(hud, PlayKeyName))
 			c.TextFont(RectI.From(r.Min.X + label.X, r.Min.Y + label.Y, r.Min.X + label.X + 200, r.Min.Y + label.Y + label.Size * 2), label.Text, (int)(label.Size * 0.9), "Arial", label.White ? new Rgba(255, 255, 255) : new Rgba(0, 0, 0), TextAlign.Start);
 	}

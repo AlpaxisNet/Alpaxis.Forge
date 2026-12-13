@@ -17,6 +17,9 @@ public sealed class OfflineScripts
     /// <summary>The pixel size of a picture by name, for the levels made from now on.</summary>
     public Func<string, (int Width, int Height)?> Sizes { get; set; } = _ => null;
 
+    /// <summary>The script an animation carries by its name, run for each object that shows it.</summary>
+    public Func<string, string>? AnimationScript { get; set; }
+
     public OfflineScripts(IReadOnlyList<NwLevel> levels, int rows, Func<string, string?>? read = null) => (_levels, _rows, _read) = (levels, rows, read ?? (_ => null));
 
     /// <summary>Keeps what stays with the player from another set of levels.</summary>
@@ -60,7 +63,7 @@ public sealed class OfflineScripts
         int column = (int)x / Board.Size, row = (int)y / Board.Size, at = column * _rows + row;
         if (x < 0 || y < 0 || row >= _rows || at >= _levels.Count) return null;
         bool made = _worlds.TryGetValue(at, out OnlineWorld? world);
-        world ??= Peopled(_worlds[at] = new() { Corner = (column, row), ReadScript = _read, Sizes = Sizes }, _levels[at]);
+        world ??= Peopled(_worlds[at] = new() { Corner = (column, row), ReadScript = _read, Sizes = Sizes, AnimationScript = AnimationScript }, _levels[at]);
         (world.Self.X, world.Self.Y) = (x - column * Board.Size, y - row * Board.Size);
         if (_last is not null && _last != world) world.Take(_last, _keepSettings);
         _last = world;

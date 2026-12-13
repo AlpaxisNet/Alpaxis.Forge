@@ -39,9 +39,9 @@ public sealed partial class ForgeEditor
 		if (key.Name == KeyNames.Escape)
 			_playMenuOpen = false;
 		else if (count > 0 && (key.Name == KeyNames.LeftArrow || key.Name == KeyNames.UpArrow || key.Name == "A" || key.Name == "W"))
-			_playWeaponSel = (_playWeaponSel + count - 1) % count;
+			_scriptWorld?.SelectWeapon(_playWeaponSel = (_playWeaponSel + count - 1) % count);
 		else if (count > 0 && (key.Name == KeyNames.RightArrow || key.Name == KeyNames.DownArrow || key.Name == "D" || key.Name == "S"))
-			_playWeaponSel = (_playWeaponSel + 1) % count;
+			_scriptWorld?.SelectWeapon(_playWeaponSel = (_playWeaponSel + 1) % count);
 		else if (key.Name == KeyNames.Space || key.Name == KeyNames.Return || key.Name == KeyNames.Enter || key.Name == "F")
 			_playMenuOpen = false;
 		return true;
