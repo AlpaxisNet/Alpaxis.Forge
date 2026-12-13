@@ -13,7 +13,6 @@
     <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
     <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
     <PublishTrimmed>true</PublishTrimmed>
-    <PublishReadyToRun>true</PublishReadyToRun>
     <TieredPGO>false</TieredPGO>
     <TrimMode>partial</TrimMode>
     <TrimmerSingleWarn>true</TrimmerSingleWarn>

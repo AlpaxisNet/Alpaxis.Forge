@@ -175,6 +175,8 @@ public sealed partial class ForgeEditor : IForgeScreen
 		DrawTabDragPreview(c);
 		c.DrawTooltip(window);
 		DrawPerfOverlay(c, window);
+		if (ShouldAnimate())
+			c.Invalidate();
 		RecordPerf(frameStart, (DateTime.UtcNow - frameStart).TotalMilliseconds);
 	}
 
