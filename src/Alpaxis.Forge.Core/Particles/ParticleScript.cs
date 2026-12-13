@@ -56,6 +56,12 @@ public static partial class ParticleScript
 	public static ParticleConfig Parse(string code)
 	{
 		var original = code;
+		if (ParticleFlatten.Run(code) is { Length: > 0 } flat)
+		{
+			var flattened = Parse(flat);
+			flattened.Script = original;
+			return flattened;
+		}
 		code = BlockComment.Replace(LineComment.Replace(code.Replace("\r", "", StringComparison.Ordinal), ""), "");
 		var statics = StaticImages(code);
 		if (ParseAdvanced(code) is { } advanced)
