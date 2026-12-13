@@ -129,6 +129,14 @@ public sealed class SettingsData
 	[JsonPropertyName("showMinimap")]
 	public bool? ShowMinimap { get; set; }
 
+	/// <summary>Whether play mode draws the heads-up display.</summary>
+	[JsonPropertyName("showHud")]
+	public bool? ShowHud { get; set; }
+
+	/// <summary>Whether terrain maps dress the player in the human2 animations.</summary>
+	[JsonPropertyName("human2Terrain")]
+	public bool? Human2Terrain { get; set; }
+
 	/// <summary>The canvas background colour as #rrggbb.</summary>
 	[JsonPropertyName("voidColor")]
 	public string? VoidColor { get; set; }
@@ -403,6 +411,8 @@ public sealed partial class ForgeEditor
 		Autosave = s.Autosave ?? Autosave;
 		FadeLayers = s.FadeLayers ?? FadeLayers;
 		ShowMinimap = s.ShowMinimap ?? ShowMinimap;
+		ShowHud = s.ShowHud ?? ShowHud;
+		Human2Terrain = s.Human2Terrain ?? Human2Terrain;
 		if (s.VoidColor is not null && ParseHexColor(s.VoidColor, out var voidColor))
 			VoidColor = voidColor;
 		if (s.SelBorderColor is not null && ParseHexColor(s.SelBorderColor, out var borderColor))
@@ -462,6 +472,8 @@ public sealed partial class ForgeEditor
 			Autosave = Autosave,
 			FadeLayers = FadeLayers,
 			ShowMinimap = ShowMinimap,
+			ShowHud = ShowHud,
+			Human2Terrain = Human2Terrain,
 			VoidColor = HexColor(VoidColor),
 			SelBorderColor = HexColor(SelBorderColor),
 			SelBorderWidth = SelBorderWidth,

@@ -11,9 +11,14 @@ namespace Alpaxis.Forge.Imaging;
 /// <summary>Reads pictures from PNG, JPEG, GIF and BMP bytes and writes PNG.</summary>
 public static class ImageCodec
 {
+	/// <summary>Decodes formats the built-in reader lacks, such as WebP; set by the host.</summary>
+	public static Func<byte[], PixelImage?>? Fallback { get; set; }
+
 	/// <summary>Decodes a picture; null when the bytes are not a picture of a known format.</summary>
 	public static PixelImage? Decode(byte[] data)
 	{
+		if (data.Length > 12 && data[0] == (byte)'R' && data[1] == (byte)'I' && data[8] == (byte)'W' && data[9] == (byte)'E' && data[10] == (byte)'B' && data[11] == (byte)'P')
+			return Fallback?.Invoke(data);
 		try
 		{
 			var result = ImageResult.FromMemory(data, ReadComponents.RedGreenBlueAlpha);

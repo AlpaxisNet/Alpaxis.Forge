@@ -13,6 +13,7 @@
     <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
     <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
     <PublishTrimmed>true</PublishTrimmed>
+    <TieredPGO>false</TieredPGO>
     <TrimMode>partial</TrimMode>
     <TrimmerSingleWarn>true</TrimmerSingleWarn>
     <NoWarn>$(NoWarn);IL2026;IL2075;IL2076;IL2104</NoWarn>

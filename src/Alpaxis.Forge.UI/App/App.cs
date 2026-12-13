@@ -11,7 +11,7 @@ using Alpaxis.Forge.UI.Toolkit;
 namespace Alpaxis.Forge.UI.App;
 
 /// <summary>The editor as a whole: the open documents, the chrome around them and every dialog.</summary>
-public sealed partial class ForgeEditor : IForgeScreen
+public sealed partial class ForgeEditor : IThemedScreen
 {
 	private readonly Dictionary<string, ButtonState> _btn = [];
 	private readonly Dictionary<string, PointerArea> _areas = [];
@@ -168,13 +168,25 @@ public sealed partial class ForgeEditor : IForgeScreen
 			DrawTitleBar(c, RectI.From(0, 0, window.Max.X, titleHeight));
 		}
 		var body = RectI.From(0, titleHeight, window.Max.X, window.Max.Y);
+		if (c.Frame.Router.PressedThisFrame)
+			c.Frame.Focus(null);
+		if (c.Frame.Keys.Focus is null)
+			c.Frame.Focus(this);
+		HandlePlayKeys(c);
 		DrawDocument(c, body);
 		DrawOverlays(c, window);
 		HandleResize(c, window);
+		DrawPaletteGhost(c, window);
+		if (PlayMode)
+			DrawPlayOverlays(c, window);
+		if (PlayMode)
+			DrawPlayMenu(c, window);
 		CaptureTabPreview(c, new PointI(window.Dx, window.Dy));
 		DrawTabDragPreview(c);
 		c.DrawTooltip(window);
 		DrawPerfOverlay(c, window);
+		if (ShouldAnimate())
+			c.Invalidate();
 		RecordPerf(frameStart, (DateTime.UtcNow - frameStart).TotalMilliseconds);
 	}
 
@@ -200,6 +212,8 @@ public sealed partial class ForgeEditor : IForgeScreen
 			return;
 		}
 		var doc = Docs[Active];
+		if (PlayMode && !ReferenceEquals(doc.Level, PlayingLevel))
+			EndPlay();
 		if (PlayMode && !(PlayBypass && ActiveLevel() == PlayingLevel))
 		{
 			var y = body.Min.Y;

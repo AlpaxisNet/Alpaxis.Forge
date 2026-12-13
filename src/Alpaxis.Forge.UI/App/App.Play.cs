@@ -5,6 +5,7 @@ using Alpaxis.Forge.Editing;
 using Alpaxis.Forge.Geometry;
 using Alpaxis.Forge.Gani;
 using Alpaxis.Forge.Imaging;
+using Alpaxis.Forge.Levels;
 using Alpaxis.Forge.Theme;
 using Alpaxis.Forge.UI.Drawing;
 using Alpaxis.Forge.UI.Toolkit;
@@ -36,6 +37,9 @@ public sealed partial class ForgeEditor
 	private double _playZoom = 1;
 	private int _playDir = 2;
 	private double _playNickTimer;
+	private string _playEmoticon = "";
+	private DateTime _playEmoticonUntil;
+	private readonly Dictionary<string, List<(PixelImage Frame, int DelayMilliseconds)>> _emoticonFrames = [];
 	private bool _playMouseTile;
 	private bool _playColDebug;
 	private bool _playNoclip;
@@ -68,6 +72,17 @@ public sealed partial class ForgeEditor
 	private string PGani(int index, string fallback) => index >= 0 && index < Player.Ganis.Length && Player.Ganis[index] != "" ? Player.Ganis[index] : fallback;
 
 	/// <summary>Turns play mode on for the active level, or off.</summary>
+	private void EndPlay()
+	{
+		PlayMode = false;
+		StopPlayScripts();
+		RestorePlayLifts();
+		_playSignOpen = false;
+		_playChatOpen = false;
+		_playChatMsg = "";
+		_keyLeft = _keyRight = _keyUp = _keyDown = false;
+	}
+
 	private void TogglePlay()
 	{
 		if (Active < 0 || Active >= Docs.Count || Docs[Active].Kind != DocKind.Level)
@@ -111,11 +126,13 @@ public sealed partial class ForgeEditor
 			_playThrows = [];
 			_playLeaps = [];
 			_playGaniCache = [];
+			StartPlayScripts(level);
 			_playLinkActive = [];
 			_playWarpCooldown = 0;
 		}
 		else
 		{
+			StopPlayScripts();
 			RestorePlayLifts();
 			_playSignOpen = false;
 			_playChatOpen = false;
@@ -152,6 +169,8 @@ public sealed partial class ForgeEditor
 			PlayFlowers = PlayFlowers,
 			FlowerTime = _playFlowersTime,
 			GifAnimations = GifAnimations,
+			NpcOverride = _playNpcView,
+			NpcOverrideArea = _playNpcArea,
 			GifTime = (c.Frame.Now - DateTime.UnixEpoch).TotalSeconds,
 			NickSize = NickFontSize,
 			ChatSize = ChatFontSize,
@@ -169,13 +188,18 @@ public sealed partial class ForgeEditor
 			DrawPlayNick(c, r, level, zoom, raise);
 		if (_playChatMsg != "")
 			DrawPlayChatMessage(c, r, zoom);
-		var overlay = c.Dp(34);
-		var grid = RectI.From(r.Min.X + 4, r.Min.Y + 4, r.Min.X + 4 + overlay, r.Min.Y + 4 + overlay);
-		if (c.Button(Bs("playGrid"), grid, "", new ButtonOptions { Kind = ButtonKind.Toolbar, Icon = Assets.IconTinted("th", 32, IconWhite), IconSize = 16, Tooltip = LevelTip("Toggle Grid", "toggleGrid") }))
-			level.ShowGrid = !level.ShowGrid;
-		if (c.Button(Bs("playSnap"), grid.Add(new PointI(overlay + 4, 0)), "", new ButtonOptions { Kind = ButtonKind.Toolbar, Icon = Assets.IconTinted("magnet", 32, IconWhite), IconSize = 16, Active = level.Snap, ActiveFill = new Rgba(0x88, 0x88, 0x88), Tooltip = LevelTip("Snap to Grid", "snapGrid") }))
-			level.Snap = !level.Snap;
+		DrawPlayEmoticon(c, r, level, zoom, raise);
+		DrawPlayNpcSays(c, r, level, zoom);
+		if (ShowHud)
+			DrawPlayHud(c, r);
 		DrawPlayStatus(c, r, level, zoom);
+		if (_scriptWorld is { } scripted)
+		{
+			var mouse = Area("playMouse").Update(c.Frame, r, PointerCursor.Default);
+			scripted.Pointer = ((PlayX - 24) / 16 + (mouse.Position.X - r.Dx / 2) / (16 * zoom) - scripted.Corner.Column * 64, (PlayY - 25) / 16 + (mouse.Position.Y - r.Dy / 2) / (16 * zoom) - scripted.Corner.Row * 64);
+			if (mouse.Started)
+				scripted.MousePressed(mouse.Button == PointerButtons.Secondary ? "right" : "left");
+		}
 		var wheel = Area("playCanvas").UpdateWheel(c.Frame, r);
 		if (wheel.Y != 0)
 			_playZoom = LevelDocument.ZoomStep(zoom, -Math.Sign(wheel.Y));
@@ -236,6 +260,7 @@ public sealed partial class ForgeEditor
 		var dt = Math.Max(0, Math.Min(0.1, (now - _playStart).TotalSeconds));
 		_playStart = now;
 		UpdatePlay(level, dt);
+		StepPlayScripts(dt);
 	}
 
 	private void HandlePlayKeys(UiContext c)
@@ -261,6 +286,14 @@ public sealed partial class ForgeEditor
 				TogglePerfOverlay();
 			return;
 		}
+		if (PlayMode && !_playChatOpen && key.Pressed && (key.Modifiers & (KeyModifiers.Ctrl | KeyModifiers.Shift | KeyModifiers.Alt)) == KeyModifiers.Ctrl && key.Name.Length == 1 && char.IsAsciiLetter(key.Name[0]) && ChooseEmoticon(char.ToLowerInvariant(key.Name[0])) is { } emoticon)
+		{
+			_playEmoticon = emoticon;
+			_playEmoticonUntil = emoticon.EndsWith("stay.png", StringComparison.OrdinalIgnoreCase) || emoticon.EndsWith("stay.mng", StringComparison.OrdinalIgnoreCase) ? DateTime.MaxValue : DateTime.UtcNow.AddSeconds(2.5);
+			return;
+		}
+		if (PlayMode && HandlePlayMenuKey(key))
+			return;
 		if (HandleLevelKey(key) || HandleGaniKey(key) || HandleToolKey(key))
 			return;
 		if (_playChatOpen)
@@ -307,6 +340,7 @@ public sealed partial class ForgeEditor
 				TryPlayGrab();
 			if (key.Name == "F" && !reading)
 			{
+				_scriptWorld?.FireWeapon();
 				if (_playCarrying != "")
 					ThrowPlayObject();
 				else if (!ObjectPickup || !TryLiftPlayObject())
@@ -542,10 +576,13 @@ public sealed partial class ForgeEditor
 			animation.Defaults["SHIELD"] = Player.Shield;
 		if (Player.Sword != "")
 			animation.Defaults["SWORD"] = Player.Sword;
+		if (Human2Terrain && level.Terrain() is not null)
+			foreach (var (part, file) in new[] { ("HEAD", "khead0.png"), ("BODY", "kmbody100.png"), ("ATTR1", "khairs0.png"), ("ATTR4", "bshield0.png"), ("ATTR5", "klegs0.png"), ("ATTR6", "kmarms100.png") })
+				animation.Defaults[part] = file;
 		var sx = canvas.Min.X + level.PanX + (int)((PlayX - 24) * zoom);
 		var sy = canvas.Min.Y + level.PanY + (int)((PlayY - 25) * zoom);
 		_playSignTop = sy + LevelDocument.Scaled(48, zoom);
-		var skip = new Dictionary<string, bool> { ["ATTR1"] = Player.Hat == "", ["ATTR2"] = true, ["ATTR3"] = true, ["HORSE"] = true };
+		var skip = new Dictionary<string, bool> { ["ATTR1"] = Player.Hat == "" && !(Human2Terrain && level.Terrain() is not null), ["ATTR2"] = true, ["ATTR3"] = true, ["HORSE"] = true };
 		if (Player.Hat != "")
 		{
 			animation.Defaults["ATTR1"] = Player.Hat;
@@ -606,7 +643,9 @@ public sealed partial class ForgeEditor
 			return cached;
 		var name = _playGani.EndsWith(".gani", StringComparison.Ordinal) ? _playGani : _playGani + ".gani";
 		Animation? animation = null;
-		if (Assets.Read("ganis/" + name) is { } data)
+		if (Human2Terrain && PlayingLevel?.Terrain() is not null && !name.StartsWith("human2_", StringComparison.Ordinal) && Assets.Read("ganis/human2_" + name) is { } human)
+			animation = Animation.Parse(human);
+		else if (Assets.Read("ganis/" + name) is { } data)
 			animation = Animation.Parse(data);
 		if (animation is null && name != "idle.gani" && Assets.Read("ganis/idle.gani") is { } fallback)
 			animation = Animation.Parse(fallback);
@@ -660,6 +699,77 @@ public sealed partial class ForgeEditor
 	}
 
 	/// <summary>Draws the debug overlay and the status line at the bottom left.</summary>
+	private string? ChooseEmoticon(char key)
+	{
+		var prefix = "emoticon_" + key;
+		foreach (var file in Assets.ListFiles("images"))
+		{
+			var name = System.IO.Path.GetFileName(file);
+			if (name.StartsWith(prefix, StringComparison.OrdinalIgnoreCase) && (name.EndsWith(".png", StringComparison.OrdinalIgnoreCase) || name.EndsWith(".mng", StringComparison.OrdinalIgnoreCase)))
+				return name;
+		}
+		return null;
+	}
+
+	private void DrawPlayEmoticon(UiContext c, RectI r, LevelDocument level, double zoom, int raise)
+	{
+		if (_playEmoticon == "")
+			return;
+		if (DateTime.UtcNow >= _playEmoticonUntil)
+		{
+			_playEmoticon = "";
+			return;
+		}
+		if (!_emoticonFrames.TryGetValue(_playEmoticon, out var frames))
+			_emoticonFrames[_playEmoticon] = frames = Assets.Read("images/" + _playEmoticon) is { } bytes ? MngReader.Read(bytes) : [];
+		if (frames.Count == 0)
+			return;
+		var total = 0;
+		foreach (var f in frames)
+			total += f.DelayMilliseconds;
+		var at = (int)(c.Frame.Now - DateTime.UnixEpoch).TotalMilliseconds % Math.Max(1, total);
+		var shown = frames[^1].Frame;
+		foreach (var f in frames)
+		{
+			if (at < f.DelayMilliseconds)
+			{
+				shown = f.Frame;
+				break;
+			}
+			at -= f.DelayMilliseconds;
+		}
+		var w = LevelDocument.Scaled(shown.Width, zoom);
+		var h = LevelDocument.Scaled(shown.Height, zoom);
+		var x = r.Min.X + level.PanX + (int)(PlayX * zoom) - w / 2;
+		var y = r.Min.Y + level.PanY - raise + (int)((PlayY - 25) * zoom) - h;
+		c.DrawSubImage(shown, shown.Bounds, RectI.From(x, y, x + w, y + h), true);
+		c.Invalidate();
+	}
+
+	private void DrawPlayHud(UiContext c, RectI r)
+	{
+		if (Assets.Image("images/state.png") is not { } sheet)
+			return;
+		var self = _scriptWorld?.Self;
+		var hud = self is null ? new HudState { Width = r.Dx } : new HudState { Width = r.Dx, Rupees = self.Rupees, Bombs = self.Bombs, Darts = self.Arrows, MaxHearts = self.MaxHearts, Hearts = self.HalfHearts / 2.0 };
+		foreach (var p in HudLayout.Counters(hud))
+			if (p.Width > 0)
+				c.DrawSubImage(sheet, RectI.From(p.SourceX, p.SourceY, p.SourceX + p.Width, p.SourceY + p.Height), RectI.From(r.Min.X + p.X, r.Min.Y + p.Y, r.Min.X + p.X + p.Width, r.Min.Y + p.Y + p.Height), true);
+		if (PlayerImage(self?.Sword is { Length: > 0 } worn ? worn : Player.Sword) is { } sword)
+		{
+			var sx = r.Min.X + 0xf + 0x41 + 0x19;
+			var sy = r.Min.Y + 0xf + 0x10;
+			c.DrawSubImage(sword, RectI.From(0, 12, 12, 36), RectI.From(sx, sy, sx + 12, sy + 24), true);
+			var power = (self?.SwordPower ?? 1).ToString(CultureInfo.InvariantCulture);
+			c.TextFont(RectI.From(sx + 21, sy + 1, sx + 61, sy + 25), power, 14, "Arial", new Rgba(0, 0, 0), TextAlign.Start);
+			c.TextFont(RectI.From(sx + 20, sy, sx + 60, sy + 24), power, 14, "Arial", new Rgba(255, 255, 255), TextAlign.Start);
+		}
+		if (_scriptWorld is { SelectedWeapon: >= 0 } held && held.SelectedWeapon < held.Weapons.Count && (Assets.Image("images/" + held.Weapons[held.SelectedWeapon].Image) ?? Assets.Image(held.Weapons[held.SelectedWeapon].Image)) is { } weapon)
+			c.DrawImage(weapon, RectI.From(r.Min.X + 0xf + 0x9b, r.Min.Y + 0xf + 0x1e - weapon.Height / 2, r.Min.X + 0xf + 0x9b + weapon.Width, r.Min.Y + 0xf + 0x1e + weapon.Height - weapon.Height / 2), true);
+		foreach (var label in HudLayout.Labels(hud, PlayKeyName))
+			c.TextFont(RectI.From(r.Min.X + label.X, r.Min.Y + label.Y, r.Min.X + label.X + 200, r.Min.Y + label.Y + label.Size * 2), label.Text, (int)(label.Size * 0.9), "Arial", label.White ? new Rgba(255, 255, 255) : new Rgba(0, 0, 0), TextAlign.Start);
+	}
+
 	private void DrawPlayStatus(UiContext c, RectI canvas, LevelDocument level, double zoom)
 	{
 		var extra = DrawPlayDebug(c, canvas, level, zoom);

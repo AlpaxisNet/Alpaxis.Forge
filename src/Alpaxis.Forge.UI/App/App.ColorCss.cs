@@ -120,15 +120,23 @@ public sealed partial class ForgeEditor
 			_status = "Saved " + saved.Name;
 	});
 
+	/// <summary>Draws a dialog title with its icon, both centred on the bar.</summary>
+	private void DialogHeading(UiContext c, RectI bar, string icon, string text, float size)
+	{
+		var mid = (bar.Min.Y + bar.Max.Y) / 2;
+		c.DrawIcon(Icon(icon, c.Th.Text), RectI.From(bar.Min.X + 14, mid - 8, bar.Min.X + 30, mid + 8));
+		c.TextMid(RectI.From(bar.Min.X + 38, bar.Min.Y, bar.Max.X, bar.Max.Y), text, size, c.Th.Text, TextAlign.Start);
+	}
+
 	/// <summary>Opens a dialog with a title bar over the content; returns the area under the bar.</summary>
-	private RectI DialogFrame(UiContext c, RectI r, string id, string title)
+	private RectI DialogFrame(UiContext c, RectI r, string id, string title, string icon = "gear")
 	{
 		var bar = RectI.From(r.Min.X + 2, r.Min.Y + 2, r.Max.X - 2, r.Min.Y + c.Dp(34));
 		c.MarkRect(id, r);
 		c.Fill(r, c.Th.DialogBg);
 		c.Stroke(r, 2, c.Th.Border);
 		c.Fill(bar, c.Th.DialogTitle);
-		c.TextMid(RectI.From(bar.Min.X + 10, bar.Min.Y, bar.Max.X, bar.Max.Y), title, 13, c.Th.Text, TextAlign.Start);
+		DialogHeading(c, bar, icon, title, 13);
 		return RectI.From(r.Min.X + 2, bar.Max.Y, r.Max.X - 2, r.Max.Y - 2);
 	}
 
@@ -298,7 +306,7 @@ public sealed partial class ForgeEditor
 		c.Stroke(r, 2, c.Th.Border);
 		var title = RectI.From(r.Min.X + 2, r.Min.Y + 2, r.Max.X - 2, r.Min.Y + c.Dp(36));
 		c.Fill(title, c.Th.DialogTitle);
-		c.TextMid(RectI.From(title.Min.X + c.Dp(12), title.Min.Y, title.Max.X, title.Max.Y), "Custom CSS", 13, c.Th.Text, TextAlign.Start);
+		DialogHeading(c, title, "code", "Custom CSS", 13);
 		c.TextMid(RectI.From(title.Min.X, title.Min.Y, title.Max.X - c.Dp(12), title.Max.Y), "applied over the color scheme", 11, c.Th.TextDim, TextAlign.End);
 		var footer = r.Max.Y - c.Dp(46);
 		var area = RectI.From(r.Min.X + 2, title.Max.Y, r.Max.X - 2, footer);

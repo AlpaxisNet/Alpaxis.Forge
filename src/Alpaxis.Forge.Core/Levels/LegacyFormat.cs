@@ -17,7 +17,7 @@ public static class LegacyFormat
 	{
 		var header = isZelda ? "Z3-V1.04" : level.Heights is not null ? "GR-V1.04" : "GR-V1.03";
 		var bits = isZelda ? 12 : 13;
-		var output = new List<byte>(Encoding.ASCII.GetBytes(header)) { 0 };
+		var output = new List<byte>(Encoding.ASCII.GetBytes(header));
 		uint buffer = 0;
 		var pending = 0;
 		void Write(uint value)
@@ -41,11 +41,10 @@ public static class LegacyFormat
 			output.AddRange(ByteText.Encode(text));
 			output.Add((byte)'\n');
 		}
-		Line("#");
-		Line("#");
 		foreach (var item in level.Objects)
 			if (item.Type == LevelObjectKind.Link)
 				Line(string.Create(CultureInfo.InvariantCulture, $"{(item.NextLevel == "" ? "-" : item.NextLevel)} {GoNumber.FormatCoordinate(item.X)} {GoNumber.FormatCoordinate(item.Y)} {item.Width} {item.Height} {(item.NextX == "" ? "0" : item.NextX)} {(item.NextY == "" ? "0" : item.NextY)}"));
+		Line("#");
 		foreach (var item in level.Objects)
 		{
 			if (item.Type != LevelObjectKind.Baddy)
@@ -73,6 +72,7 @@ public static class LegacyFormat
 				}
 				output.Add((byte)'\n');
 			}
+			Line("#");
 			foreach (var item in level.Objects)
 			{
 				if (item.Type != LevelObjectKind.Chest)
@@ -83,6 +83,7 @@ public static class LegacyFormat
 				output.Add(unchecked((byte)(item.SignIndex + 32)));
 				output.Add((byte)'\n');
 			}
+			Line("#");
 		}
 		foreach (var item in level.Objects)
 		{
@@ -93,15 +94,18 @@ public static class LegacyFormat
 			output.AddRange(SignText.Encode(item.Text));
 			output.Add((byte)'\n');
 		}
-		Line("HEIGHTS");
-		for (var row = 0; row < 9; row++)
+		if (level.Heights is not null)
 		{
-			var values = new string[9];
-			for (var column = 0; column < 9; column++)
-				values[column] = GoNumber.FormatCoordinate(level.Heights is null ? 0 : level.Heights[row * 9 + column]);
-			Line(string.Join(',', values));
+			Line("HEIGHTS");
+			for (var row = 0; row < 9; row++)
+			{
+				var values = new string[9];
+				for (var column = 0; column < 9; column++)
+					values[column] = GoNumber.FormatCoordinate(level.Heights[row * 9 + column]);
+				Line(string.Join(',', values));
+			}
+			Line("HEIGHTSEND");
 		}
-		Line("HEIGHTSEND");
 		return [.. output];
 	}
 

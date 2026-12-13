@@ -1,3 +1,6 @@
+using System.Collections.Generic;
+using Alpaxis.Forge.Geometry;
+using Alpaxis.Forge.Levels;
 using System;
 using Alpaxis.Forge.Editing;
 using Alpaxis.Forge.Theme;
@@ -60,6 +63,12 @@ public sealed class RenderOptions
 
 	/// <summary>Whether character NPCs are hidden.</summary>
 	public bool HideCharacters { get; set; }
+
+	/// <summary>When set, the NPCs inside <see cref="NpcOverrideArea"/> are drawn from this list instead of from the level.</summary>
+	public List<LevelObject>? NpcOverride { get; set; }
+
+	/// <summary>The area in tiles whose NPCs <see cref="NpcOverride"/> replaces.</summary>
+	public RectI NpcOverrideArea { get; set; }
 
 	/// <summary>Whether chests are hidden.</summary>
 	public bool HideChests { get; set; }

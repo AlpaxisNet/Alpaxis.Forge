@@ -156,7 +156,7 @@ public sealed partial class ForgeEditor
 		}
 		var r = RectI.From(0, 0, width, height).Add(new PointI(window.Min.X + (window.Dx - width) / 2, window.Min.Y + c.Dp(48)));
 		Area("updateBlock").Update(c.Frame, r, PointerCursor.Default);
-		var body = DialogFrame(c, r, "updateDialog", d.Version != "" ? "Update Available" : "Check for Updates");
+		var body = DialogFrame(c, r, "updateDialog", d.Version != "" ? "Update Available" : "Check for Updates", "sync");
 		var closeR = RectI.From(r.Max.X - c.Dp(32), r.Min.Y + c.Dp(6), r.Max.X - c.Dp(8), r.Min.Y + c.Dp(30));
 		c.MarkRect("updateClose", closeR);
 		if (c.Button(Bs("updateClose"), closeR, "×", new ButtonOptions { Kind = ButtonKind.TitleBar }))

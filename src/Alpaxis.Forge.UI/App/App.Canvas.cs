@@ -75,7 +75,17 @@ public sealed partial class ForgeEditor
 		for (var index = level.Level.Objects.Count - 1; index >= 0; index--)
 		{
 			var item = level.Level.Objects[index];
-			if (level.ObjectOrigin(item, r.Min, zoom).In(near) && p.In(ObjectScreenRect(level, item, r, zoom)) && (best < 0 || ObjectRank(item.Type) < ObjectRank(level.Level.Objects[best].Type)))
+			if (!level.ObjectOrigin(item, r.Min, zoom).In(near) || !p.In(ObjectScreenRect(level, item, r, zoom)))
+				continue;
+			if (best < 0)
+			{
+				best = index;
+				continue;
+			}
+			var rank = ObjectRank(item.Type) - ObjectRank(level.Level.Objects[best].Type);
+			var area = ObjectScreenRect(level, item, r, zoom);
+			var bestArea = ObjectScreenRect(level, level.Level.Objects[best], r, zoom);
+			if (rank < 0 || (rank == 0 && area.Dx * area.Dy < bestArea.Dx * bestArea.Dy))
 				best = index;
 		}
 		return best;

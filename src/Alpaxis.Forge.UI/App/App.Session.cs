@@ -5,6 +5,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using Alpaxis.Forge.Editing;
 using Alpaxis.Forge.Levels;
+using Alpaxis.Forge.Text;
 
 namespace Alpaxis.Forge.UI.App;
 
@@ -242,7 +243,7 @@ public sealed partial class ForgeEditor
 					else
 					{
 						var name = string.IsNullOrEmpty(tab.Path) ? tab.Title : tab.Path;
-						level = LevelDocument.Load(Assets, Art, tab.Data, name);
+						level = string.IsNullOrEmpty(tab.Path) && GoPath.Ext(name).Equals(".gmap", StringComparison.OrdinalIgnoreCase) ? LoadBundledLevel(GoPath.Join("levels", name), tab.Data) : LevelDocument.Load(Assets, Art, tab.Data, name);
 					}
 				}
 				catch (Exception failure) when (failure is System.IO.IOException or UnauthorizedAccessException or LevelFormatException or ArgumentException)
