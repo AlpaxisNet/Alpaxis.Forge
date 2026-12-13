@@ -185,8 +185,8 @@ public sealed partial class UiContext
 		var gutter = state.LineNumbers ? (int)Math.Ceiling(digits * Painter.Advance('0', font)) + Dp(state.GutterGap) * 2 : Dp(state.GutterGap);
 		var content = RectI.From(rect.Min.X + gutter, rect.Min.Y, rect.Max.X, rect.Max.Y);
 		var focused = Frame.IsFocused(state);
-		state.ScrollY -= info.Scroll.Y;
-		state.ScrollX -= info.Scroll.X;
+		state.ScrollY += info.Scroll.Y;
+		state.ScrollX += info.Scroll.X;
 		if (state.Wrap)
 			state.ScrollX = 0;
 		if (info.Started)
