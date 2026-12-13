@@ -21,7 +21,7 @@ public sealed partial class ForgeEditor
 		c.Stroke(r, 2, c.Th.Border);
 		var title = Rc(r.Min.X, r.Min.Y, r.Max.X, r.Min.Y + 34);
 		c.Fill(title, c.Th.DialogTitle);
-		c.Text(Rc(title.Min.X + 12, title.Min.Y, title.Max.X - 12, title.Max.Y), "Import Sprites from Gani", c.Metrics.BodySize, c.Th.Text, TextAlign.Start);
+		DialogHeading(c, title, "file-import", "Import Sprites from Gani", c.Metrics.BodySize);
 		var list = Rc(r.Min.X + 8, title.Max.Y + 8, r.Max.X - 8, r.Max.Y - 46);
 		c.Fill(list, c.Th.PanelDark);
 		c.Stroke(list, 1, c.Th.Border);
@@ -111,7 +111,7 @@ public sealed partial class ForgeEditor
 		c.Stroke(r, 2, c.Th.Border);
 		var title = Rc(r.Min.X, r.Min.Y, r.Max.X, r.Min.Y + 34);
 		c.Fill(title, c.Th.DialogTitle);
-		c.Text(Rc(title.Min.X + 12, title.Min.Y, title.Max.X - 12, title.Max.Y), "Workspace Images", c.Metrics.BodySize, c.Th.Text, TextAlign.Start);
+		DialogHeading(c, title, "folder-open", "Workspace Images", c.Metrics.BodySize);
 		var list = Rc(r.Min.X + 8, title.Max.Y + 8, r.Max.X - 8, r.Max.Y - 46);
 		c.Fill(list, c.Th.PanelDark);
 		c.Stroke(list, 1, c.Th.Border);

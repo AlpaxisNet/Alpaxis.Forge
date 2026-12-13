@@ -201,7 +201,7 @@ public sealed partial class ForgeEditor
 	{
 		var d = _tsDlg!;
 		var r = Centered(window, c.Dp(300), c.Dp(300));
-		var body = DialogFrame(c, r, "tilesetOrderDialog", "Order Tilesets");
+		var body = DialogFrame(c, r, "tilesetOrderDialog", "Order Tilesets", "sync");
 		var list = RectI.From(body.Min.X, body.Min.Y, body.Max.X - c.Dp(40), body.Max.Y - c.Dp(40));
 		c.Fill(list, c.Th.InputBg);
 		var names = TilesetNames();
@@ -239,7 +239,7 @@ public sealed partial class ForgeEditor
 	{
 		var d = _tsDlg!;
 		var r = Centered(window, c.Dp(560), c.Dp(324));
-		var body = DialogFrame(c, r, "tiledefDialog", "Tile Definitions");
+		var body = DialogFrame(c, r, "tiledefDialog", "Tile Definitions", "code");
 		var widths = new[] { 56, 0, 130, 70, 36, 36 };
 		widths[1] = body.Dx - c.Dp(56 + 130 + 70 + 36 + 36);
 		RectI[] Cells(int y, int h)
@@ -387,7 +387,7 @@ public sealed partial class ForgeEditor
 		var d = _tsDlg!;
 		var f = d.Form!;
 		var r = Centered(window, c.Dp(440), c.Dp(200));
-		var body = DialogFrame(c, r, "tiledefForm", "Edit Tile Definition");
+		var body = DialogFrame(c, r, "tiledefForm", "Edit Tile Definition", "pencil");
 		RectI Row(int index) => RectI.From(body.Min.X + c.Dp(14), body.Min.Y + c.Dp(12 + index * 36), body.Max.X - c.Dp(14), body.Min.Y + c.Dp(38 + index * 36));
 		void Label(RectI at, int x, string text) => c.TextMid(RectI.From(at.Min.X + c.Dp(x), at.Min.Y, at.Min.X + c.Dp(x + 60), at.Max.Y), text, 12, c.Th.TextDim, TextAlign.Start);
 		var first = Row(0);
@@ -434,7 +434,7 @@ public sealed partial class ForgeEditor
 	{
 		var f = _tsDlg!.Form!;
 		var r = Centered(window, c.Dp(320), window.Dy * 70 / 100);
-		var body = DialogFrame(c, r, "tiledefPicker", "Pick Image");
+		var body = DialogFrame(c, r, "tiledefPicker", "Pick Image", "folder-open");
 		var (filter, changed) = c.Input(f.FilterInput, RectI.From(body.Min.X + c.Dp(8), body.Min.Y + c.Dp(6), body.Max.X - c.Dp(8), body.Min.Y + c.Dp(32)), "", "Filter...");
 		if (changed)
 			f.Scroll = 0;
