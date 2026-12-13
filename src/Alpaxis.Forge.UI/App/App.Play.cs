@@ -278,6 +278,8 @@ public sealed partial class ForgeEditor
 			_playEmoticonUntil = emoticon.EndsWith("stay.png", StringComparison.OrdinalIgnoreCase) || emoticon.EndsWith("stay.mng", StringComparison.OrdinalIgnoreCase) ? DateTime.MaxValue : DateTime.UtcNow.AddSeconds(2.5);
 			return;
 		}
+		if (PlayMode && HandlePlayMenuKey(key))
+			return;
 		if (HandleLevelKey(key) || HandleGaniKey(key) || HandleToolKey(key))
 			return;
 		if (_playChatOpen)
@@ -559,10 +561,13 @@ public sealed partial class ForgeEditor
 			animation.Defaults["SHIELD"] = Player.Shield;
 		if (Player.Sword != "")
 			animation.Defaults["SWORD"] = Player.Sword;
+		if (Human2Terrain && level.Terrain() is not null)
+			foreach (var (part, file) in new[] { ("HEAD", "khead0.png"), ("BODY", "kmbody100.png"), ("ATTR1", "khairs0.png"), ("ATTR4", "bshield0.png"), ("ATTR5", "klegs0.png"), ("ATTR6", "kmarms100.png") })
+				animation.Defaults[part] = file;
 		var sx = canvas.Min.X + level.PanX + (int)((PlayX - 24) * zoom);
 		var sy = canvas.Min.Y + level.PanY + (int)((PlayY - 25) * zoom);
 		_playSignTop = sy + LevelDocument.Scaled(48, zoom);
-		var skip = new Dictionary<string, bool> { ["ATTR1"] = Player.Hat == "", ["ATTR2"] = true, ["ATTR3"] = true, ["HORSE"] = true };
+		var skip = new Dictionary<string, bool> { ["ATTR1"] = Player.Hat == "" && !(Human2Terrain && level.Terrain() is not null), ["ATTR2"] = true, ["ATTR3"] = true, ["HORSE"] = true };
 		if (Player.Hat != "")
 		{
 			animation.Defaults["ATTR1"] = Player.Hat;
@@ -730,9 +735,12 @@ public sealed partial class ForgeEditor
 	{
 		if (Assets.Image("images/state.png") is not { } sheet)
 			return;
-		foreach (var p in HudLayout.Counters(new HudState { Width = r.Dx }))
+		var hud = new HudState { Width = r.Dx };
+		foreach (var p in HudLayout.Counters(hud))
 			if (p.Width > 0)
 				c.DrawSubImage(sheet, RectI.From(p.SourceX, p.SourceY, p.SourceX + p.Width, p.SourceY + p.Height), RectI.From(r.Min.X + p.X, r.Min.Y + p.Y, r.Min.X + p.X + p.Width, r.Min.Y + p.Y + p.Height), true);
+		foreach (var label in HudLayout.Labels(hud, PlayKeyName))
+			c.TextFont(RectI.From(r.Min.X + label.X, r.Min.Y + label.Y, r.Min.X + label.X + 200, r.Min.Y + label.Y + label.Size * 2), label.Text, (int)(label.Size * 0.9), "Arial", label.White ? new Rgba(255, 255, 255) : new Rgba(0, 0, 0), TextAlign.Start);
 	}
 
 	private void DrawPlayStatus(UiContext c, RectI canvas, LevelDocument level, double zoom)

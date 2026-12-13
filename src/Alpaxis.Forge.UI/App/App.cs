@@ -179,6 +179,8 @@ public sealed partial class ForgeEditor : IForgeScreen
 		DrawPaletteGhost(c, window);
 		if (PlayMode)
 			DrawPlayOverlays(c, window);
+		if (PlayMode)
+			DrawPlayMenu(c, window);
 		CaptureTabPreview(c, new PointI(window.Dx, window.Dy));
 		DrawTabDragPreview(c);
 		c.DrawTooltip(window);

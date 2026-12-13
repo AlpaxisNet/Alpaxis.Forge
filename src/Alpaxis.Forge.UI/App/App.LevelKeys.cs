@@ -23,7 +23,7 @@ public sealed partial class ForgeEditor
 		new("selectTool", "Select Tool", "s"), new("drawTool", "Draw Tool", "d"), new("eraseTool", "Erase Tool", "e"), new("fillTool", "Flood Fill Tool", "f"),
 		new("toggleGrid", "Toggle Grid", "g"), new("centerView", "Center View", "c"), new("snapGrid", "Snap to Grid", "m"), new("swapTiles", "Swap Primary/Secondary Tile", "x"),
 		new("", "Play Mode", ""),
-		new("openChat", "Open Chat", "Enter"), new("debugInfo", "Debug Info", "1"), new("debugOverlay", "Debug Overlay", "2"), new("editBypass", "Edit Bypass", "3"), new("grab", "Grab/Interact", "e"), new("hide", "Hide/Unhide", "e"),
+		new("openChat", "Open Chat", "Enter"), new("debugInfo", "Debug Info", "1"), new("debugOverlay", "Debug Overlay", "2"), new("editBypass", "Edit Bypass", "3"), new("grab", "Grab/Interact", "e"), new("hide", "Hide/Unhide", "e"), new("qmenu", "Weapon Menu", "q"),
 	];
 
 	private static readonly Dictionary<string, string> RefKeyNames = new()

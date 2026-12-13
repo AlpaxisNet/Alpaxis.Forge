@@ -1,6 +1,9 @@
 using System;
 using System.Collections.Generic;
 namespace Alpaxis.Forge.Levels;
+/// <summary>A key name written over the display: its size in pixels, where it goes and whether it is the white text or the black shadow.</summary>
+public readonly record struct HudLabel(string Text, int Size, int X, int Y, bool White);
+
 /// <summary>A piece of the status picture and where it goes.</summary>
 public readonly record struct HudSprite(int X, int Y, int SourceX, int SourceY, int Width, int Height);
 /// <summary>What the heads-up display shows.</summary>
@@ -31,6 +34,28 @@ public sealed class HudState
 public static class HudLayout
 {
 	private static readonly int[] Rows = { 5, 11, 16, 22, 27 };
+	/// <summary>The key names on the three buttons and beside them, each as a shadow then the white text.</summary>
+	public static List<HudLabel> Labels(HudState s, Func<int, string> keyName)
+	{
+		var l = new List<HudLabel>();
+		if ((s.Parts & 1) == 0) return l;
+		int x = 0xf, y = 0xf + 0x11;
+		for (var slot = 0; slot < 3; slot++)
+		{
+			var text = keyName(6 - slot);
+			int size = text.Length > 2 ? 0xf : text.Length == 2 ? 0x14 : 0x1a, top = y + (text.Length > 1 ? (0x1a - size) / 2 : 0);
+			l.Add(new(text, size, x + slot * 0x41 + 2, top + 1, false));
+			l.Add(new(text, size, x + slot * 0x41 + 1, top, true));
+			if (!s.WeaponsEnabled) break;
+		}
+		if (s.WeaponsEnabled)
+		{
+			var text = keyName(9);
+			l.Add(new(text, 0xa, x + 0x84, 0xf + 0xd, false));
+			l.Add(new(text, 0xa, x + 0x83, 0xf + 0xc, true));
+		}
+		return l;
+	}
 	/// <summary>The sprites for the parts the state asks for.</summary>
 	public static List<HudSprite> Counters(HudState s)
 	{
