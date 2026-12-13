@@ -172,6 +172,20 @@ public sealed partial class ForgeEditor
 		_resizingSel = false;
 	}
 
+	/// <summary>Draws the armed or dragged palette selection at the pointer, over the level canvas.</summary>
+	private void DrawPaletteGhost(UiContext c, RectI window)
+	{
+		var canvas = CanvasRect;
+		if (!(StampArmed || (PaletteDragFrom && PaletteDragMoved)) || PaletteSel.IsEmpty || !PaletteDragPos.In(canvas.Intersect(window)))
+			return;
+		var level = ActiveLevel();
+		if (level?.Tileset is null)
+			return;
+		var at = PaletteDragPos - canvas.Min;
+		var (tileX, tileY, _) = level.SelectedTileCoords(at.X, at.Y);
+		c.WithClip(canvas, () => c.WithOpacity(0.7, () => DrawTiles(c, level, StampTiles(level), PaletteSel.Dx, tileX, tileY, canvas.Min + new PointI(level.PanX, level.PanY))));
+	}
+
 	private void DrawSelectionTiles(UiContext c, RectI canvas, LevelDocument level)
 	{
 		if (!Selection.Active || _moveTiles is null || level.Tileset is null || (!ReferenceEquals(_floatEd, level) && !_movingSel && !_resizingSel))
