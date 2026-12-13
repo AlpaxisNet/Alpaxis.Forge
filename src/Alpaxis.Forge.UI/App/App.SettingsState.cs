@@ -53,6 +53,9 @@ public sealed partial class ForgeEditor
 	/// <summary>Whether play mode draws the heads-up display.</summary>
 	public bool ShowHud { get; set; } = true;
 
+	/// <summary>Whether terrain maps dress the player in the human2 animations.</summary>
+	public bool Human2Terrain { get; set; } = true;
+
 	/// <summary>The colour of the border around selected objects.</summary>
 	public Rgba SelBorderColor { get; set; } = new(0x00, 0xff, 0x00);
 
@@ -141,6 +144,7 @@ public sealed partial class ForgeEditor
 		FadeLayers = true;
 		ShowMinimap = true;
 		ShowHud = true;
+		Human2Terrain = true;
 		SelBorderColor = new Rgba(0x00, 0xff, 0x00);
 		SelBorderWidth = 2;
 		SelBorderOpacity = 100;

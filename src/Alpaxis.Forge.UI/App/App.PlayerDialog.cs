@@ -94,7 +94,21 @@ public sealed partial class ForgeEditor
 		Player.Hat = Field(px, py, lw, "HAT", "pc_hat", Player.Hat);
 		py += 30;
 		Player.Nick = Field(px, py, lw, "Nick", "pc_nick", Player.Nick);
-		py += 36;
+		py += 30;
+		var human2Box = RectI.From(px, py, px + 16, py + 16);
+		c.MarkRect("player.check:human2", human2Box);
+		c.Fill(human2Box, Human2Terrain ? new Rgba(0x4a, 0x9e, 0xff) : c.Th.InputBg);
+		if (Human2Terrain)
+			c.CheckMark(human2Box, IconWhite);
+		else
+			c.Stroke(human2Box, 1, c.Th.BorderHover);
+		c.Text(RectI.From(px + 24, py - 1, left.Max.X - 8, py + 17), "Human2 in terrain maps", 12, dim, TextAlign.Start);
+		if (Area("pc_human2").Update(c.Frame, RectI.From(px, py, left.Max.X - 8, py + 18), PointerCursor.Pointer).Clicked)
+		{
+			Human2Terrain = !Human2Terrain;
+			_playGaniCache = [];
+		}
+		py += 26;
 		c.Text(RectI.From(px, py, left.Max.X - 8, py + 16), "COLORS", 11, heading, TextAlign.Start);
 		py += 20;
 		string[] colorLabels = ["Skin", "Coat", "Sleeves", "Shoes", "Belt"];

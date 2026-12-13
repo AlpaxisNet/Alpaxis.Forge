@@ -623,7 +623,9 @@ public sealed partial class ForgeEditor
 			return cached;
 		var name = _playGani.EndsWith(".gani", StringComparison.Ordinal) ? _playGani : _playGani + ".gani";
 		Animation? animation = null;
-		if (Assets.Read("ganis/" + name) is { } data)
+		if (Human2Terrain && PlayingLevel?.Terrain() is not null && !name.StartsWith("human2_", StringComparison.Ordinal) && Assets.Read("ganis/human2_" + name) is { } human)
+			animation = Animation.Parse(human);
+		else if (Assets.Read("ganis/" + name) is { } data)
 			animation = Animation.Parse(data);
 		if (animation is null && name != "idle.gani" && Assets.Read("ganis/idle.gani") is { } fallback)
 			animation = Animation.Parse(fallback);

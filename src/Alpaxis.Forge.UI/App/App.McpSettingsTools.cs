@@ -158,6 +158,7 @@ public sealed partial class ForgeEditor
 		["ui_scale"] = new McpAppSetting(() => UiScale / 100.0, value => UiScale = (int)Math.Round(value!.GetValue<double>() * 100, MidpointRounding.AwayFromZero), value => McpAppIsNumber(value) && value!.GetValue<double>() >= 0.5 && value.GetValue<double>() <= 2 ? "" : "must be from 0.5 to 2"),
 		["swap_keys"] = McpAppFlag(() => SwapKeys, value => SwapKeys = value),
 		["pixel_rendering"] = McpAppFlag(() => PixelPerfect, value => PixelPerfect = value),
+		["human2_terrain"] = McpAppFlag(() => Human2Terrain, value => Human2Terrain = value),
 		["show_hud"] = McpAppFlag(() => ShowHud, value => ShowHud = value),
 		["auto_save"] = McpAppFlag(() => Autosave, value => Autosave = value),
 		["show_gani_guides"] = McpAppFlag(() => GaniGuides, value => GaniGuides = value),
