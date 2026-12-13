@@ -403,14 +403,21 @@ public sealed class LevelRenderer(AssetCatalog assets, LevelArt art, GaniDrawer 
 			if (visible)
 				DrawObject(c, at, item, zoom, option);
 		}
+		IEnumerable<LevelObject> Items()
+		{
+			if (option.NpcOverride is null)
+				return doc.Level.Objects;
+			var area = option.NpcOverrideArea;
+			return doc.Level.Objects.Where(item => item.Type != LevelObjectKind.Npc || !new PointI((int)item.X, (int)item.Y).In(area)).Concat(option.NpcOverride);
+		}
 		if (option.Actor is null)
 		{
-			foreach (var item in doc.Level.Objects)
+			foreach (var item in Items())
 				Draw(item);
 			return;
 		}
 		var sorted = new List<(LevelObject Item, double Depth)>();
-		foreach (var item in doc.Level.Objects)
+		foreach (var item in Items())
 		{
 			if (Visible(item).Visible && item.Type is LevelObjectKind.Npc or LevelObjectKind.Baddy)
 				sorted.Add((item, art.ObjectDepth(doc.Placed(item))));

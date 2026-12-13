@@ -75,6 +75,7 @@ public sealed partial class ForgeEditor
 	private void EndPlay()
 	{
 		PlayMode = false;
+		StopPlayScripts();
 		RestorePlayLifts();
 		_playSignOpen = false;
 		_playChatOpen = false;
@@ -125,6 +126,7 @@ public sealed partial class ForgeEditor
 			_playThrows = [];
 			_playLeaps = [];
 			_playGaniCache = [];
+			StartPlayScripts(level);
 			_playLinkActive = [];
 			_playWarpCooldown = 0;
 		}
@@ -166,6 +168,8 @@ public sealed partial class ForgeEditor
 			PlayFlowers = PlayFlowers,
 			FlowerTime = _playFlowersTime,
 			GifAnimations = GifAnimations,
+			NpcOverride = _playNpcView,
+			NpcOverrideArea = _playNpcArea,
 			GifTime = (c.Frame.Now - DateTime.UnixEpoch).TotalSeconds,
 			NickSize = NickFontSize,
 			ChatSize = ChatFontSize,
@@ -247,6 +251,7 @@ public sealed partial class ForgeEditor
 		var dt = Math.Max(0, Math.Min(0.1, (now - _playStart).TotalSeconds));
 		_playStart = now;
 		UpdatePlay(level, dt);
+		StepPlayScripts(dt);
 	}
 
 	private void HandlePlayKeys(UiContext c)
