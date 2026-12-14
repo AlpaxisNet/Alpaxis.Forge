@@ -2,6 +2,7 @@ using System;
 using System.Buffers.Binary;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Runtime.InteropServices;
 using Alpaxis.Forge.Assets;
 using Alpaxis.Forge.Geometry;
 using Alpaxis.Forge.Gani;
@@ -54,6 +55,10 @@ public sealed partial class ParticleRenderer
 		public int Height { get; } = height;
 
 		public byte[] Pixels { get; } = pixels;
+
+		private uint[]? _words;
+
+		public uint[] Words => _words ??= MemoryMarshal.Cast<byte, uint>(Pixels.AsSpan()).ToArray();
 	}
 
 	private readonly record struct GaniFrame(PixelImage? Image, RectI Box);
@@ -216,6 +221,15 @@ public sealed partial class ParticleRenderer
 		return low | (((a >> 8 & 0x00ff00ff) * (256 - t) + (b >> 8 & 0x00ff00ff) * t) & 0xff00ff00);
 	}
 
+	private static uint SampleWords(uint[] words, int width, int height, double u, double v, bool smooth)
+	{
+		var a = Axis(u, width, smooth);
+		var b = Axis(v, height, smooth);
+		if (!smooth)
+			return words[b.I * width + a.I];
+		return Lerp(Lerp(words[b.I * width + a.I], words[b.I * width + a.J], a.T), Lerp(words[b.J * width + a.I], words[b.J * width + a.J], a.T), b.T);
+	}
+
 	private static uint Sample(double u, double v, int width, int height, bool smooth, Func<int, int, uint> at)
 	{
 		var a = Axis(u, width, smooth);
@@ -228,16 +242,20 @@ public sealed partial class ParticleRenderer
 	/// <summary>Blends a premultiplied pixel over another by the particle's blend mode.</summary>
 	private static void BlendPixel(Span<byte> dst, uint r, uint g, uint b, uint a, double mode)
 	{
-		int sa = (int)a, da = dst[3];
-		ReadOnlySpan<uint> source = [r, g, b];
-		for (var i = 0; i < 3; i++)
+		int sa = (int)a, da = dst[3], keep = 255 - sa;
+		if (mode == 2)
 		{
-			var v = (int)source[i] + dst[i] * (255 - sa) / 255;
-			if (mode == 2)
-				v = ((int)source[i] * (255 - da) + dst[i] * (255 - sa) + (int)source[i] * dst[i]) / 255;
-			dst[i] = (byte)Math.Min(v, 255);
+			dst[0] = (byte)Math.Min(((int)r * (255 - da) + dst[0] * keep + (int)r * dst[0]) / 255, 255);
+			dst[1] = (byte)Math.Min(((int)g * (255 - da) + dst[1] * keep + (int)g * dst[1]) / 255, 255);
+			dst[2] = (byte)Math.Min(((int)b * (255 - da) + dst[2] * keep + (int)b * dst[2]) / 255, 255);
 		}
-		dst[3] = (byte)Math.Min(sa + da * (255 - sa) / 255, 255);
+		else
+		{
+			dst[0] = (byte)Math.Min((int)r + dst[0] * keep / 255, 255);
+			dst[1] = (byte)Math.Min((int)g + dst[1] * keep / 255, 255);
+			dst[2] = (byte)Math.Min((int)b + dst[2] * keep / 255, 255);
+		}
+		dst[3] = (byte)Math.Min(sa + da * keep / 255, 255);
 	}
 
 	/// <summary>Renders the frame an animation particle shows at its age, with the box it covers around the particle.</summary>

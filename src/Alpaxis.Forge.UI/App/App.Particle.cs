@@ -151,7 +151,7 @@ public sealed partial class ForgeEditor
 		{
 			p.CodeSeen = text;
 			p.Code.Tokens = ScriptHighlighter.Highlight(text);
-			p.System = new ParticleSystem(ParticleScript.Parse(text));
+			p.System = new ParticleSystem(ParticleScript.Parse(text, p.MouseTile.X, p.MouseTile.Y));
 			p.Preset = -1;
 		}
 	}
@@ -168,7 +168,7 @@ public sealed partial class ForgeEditor
 				_status = "Could not find an editable emitter in the current code";
 				return;
 			}
-			p.System = new ParticleSystem(ParticleScript.Parse(code));
+			p.System = new ParticleSystem(ParticleScript.Parse(code, p.MouseTile.X, p.MouseTile.Y));
 			p.Preset = -1;
 		}
 		p.ShowCode = false;
@@ -274,6 +274,15 @@ public sealed partial class ForgeEditor
 			p.ZoomAt(info.ScrollAt.X - r.Dx / 2.0, info.ScrollAt.Y - r.Dy / 2.0, info.ScrollSteps);
 		if (info.RightClick && !info.Pressed)
 			OpenColorDialog("Canvas Background", p.Bg, col => p.Bg = col);
+		if (info.Hover && p.Code is not null && p.System is not null && p.Code.Text.Contains("mouse", StringComparison.OrdinalIgnoreCase))
+		{
+			var tile = (Math.Round((info.Position.X - (r.Dx / 2.0 + p.PanX)) / (16 * p.Zoom), 2), Math.Round((info.Position.Y - (r.Dy / 2.0 + p.PanY)) / (16 * p.Zoom), 2));
+			if (tile != p.MouseTile)
+			{
+				p.MouseTile = tile;
+				p.System.Retarget(ParticleScript.Parse(p.Code.Text, tile.Item1, tile.Item2));
+			}
+		}
 		c.DrawImage(RenderParticleViewport(p, r.Dx, r.Dy), r, true);
 		if (c.Button(Bs("peResetView"), RectI.From(r.Min.X + 4, r.Min.Y + 4, r.Min.X + 90, r.Min.Y + 34), "Reset View", new ButtonOptions { Kind = ButtonKind.Toolbar, PadX = 2 }))
 		{

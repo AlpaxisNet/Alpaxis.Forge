@@ -60,6 +60,9 @@ public sealed class CodeEditorState
 	/// <summary>The vertical scroll in pixels.</summary>
 	public int ScrollY { get; set; }
 
+	/// <summary>The state of the vertical scrollbar.</summary>
+	public ButtonState Bar { get; } = new();
+
 	/// <summary>The horizontal scroll in pixels.</summary>
 	public int ScrollX { get; set; }
 
@@ -182,8 +185,8 @@ public sealed partial class UiContext
 		var gutter = state.LineNumbers ? (int)Math.Ceiling(digits * Painter.Advance('0', font)) + Dp(state.GutterGap) * 2 : Dp(state.GutterGap);
 		var content = RectI.From(rect.Min.X + gutter, rect.Min.Y, rect.Max.X, rect.Max.Y);
 		var focused = Frame.IsFocused(state);
-		state.ScrollY -= info.Scroll.Y;
-		state.ScrollX -= info.Scroll.X;
+		state.ScrollY += info.Scroll.Y;
+		state.ScrollX += info.Scroll.X;
 		if (state.Wrap)
 			state.ScrollX = 0;
 		if (info.Started)
@@ -300,6 +303,8 @@ public sealed partial class UiContext
 			if (focused)
 				Painter.Fill(state.CaretRect, Map(colors.Foreground));
 		});
+		if (maxScrollY > 0)
+			state.ScrollY = Math.Max(0, Math.Min(maxScrollY, Scrollbar(state.Bar, RectI.From(rect.Max.X - Dp(7), rect.Min.Y, rect.Max.X, rect.Max.Y), state.ScrollY, contentHeight, rect.Dy)));
 	}
 
 	private static int GoMathRound(double value) => (int)Math.Round(value, MidpointRounding.AwayFromZero);
