@@ -151,7 +151,7 @@ public sealed partial class ForgeEditor
 		{
 			p.CodeSeen = text;
 			p.Code.Tokens = ScriptHighlighter.Highlight(text);
-			p.System = new ParticleSystem(ParticleScript.Parse(text));
+			p.System = new ParticleSystem(ParticleScript.Parse(text, p.MouseTile.X, p.MouseTile.Y));
 			p.Preset = -1;
 		}
 	}
@@ -168,7 +168,7 @@ public sealed partial class ForgeEditor
 				_status = "Could not find an editable emitter in the current code";
 				return;
 			}
-			p.System = new ParticleSystem(ParticleScript.Parse(code));
+			p.System = new ParticleSystem(ParticleScript.Parse(code, p.MouseTile.X, p.MouseTile.Y));
 			p.Preset = -1;
 		}
 		p.ShowCode = false;
@@ -274,7 +274,16 @@ public sealed partial class ForgeEditor
 			p.ZoomAt(info.ScrollAt.X - r.Dx / 2.0, info.ScrollAt.Y - r.Dy / 2.0, info.ScrollSteps);
 		if (info.RightClick && !info.Pressed)
 			OpenColorDialog("Canvas Background", p.Bg, col => p.Bg = col);
-		c.DrawImage(RenderParticleViewport(p, r.Dx, r.Dy), r, p.Reduction == 1);
+		if (info.Hover && p.Code is not null && p.System is not null && p.Code.Text.Contains("mouse", StringComparison.OrdinalIgnoreCase))
+		{
+			var tile = (Math.Round((info.Position.X - (r.Dx / 2.0 + p.PanX)) / (16 * p.Zoom), 2), Math.Round((info.Position.Y - (r.Dy / 2.0 + p.PanY)) / (16 * p.Zoom), 2));
+			if (tile != p.MouseTile)
+			{
+				p.MouseTile = tile;
+				p.System.Retarget(ParticleScript.Parse(p.Code.Text, tile.Item1, tile.Item2));
+			}
+		}
+		c.DrawImage(RenderParticleViewport(p, r.Dx, r.Dy), r, true);
 		if (c.Button(Bs("peResetView"), RectI.From(r.Min.X + 4, r.Min.Y + 4, r.Min.X + 90, r.Min.Y + 34), "Reset View", new ButtonOptions { Kind = ButtonKind.Toolbar, PadX = 2 }))
 		{
 			p.Zoom = 1;
@@ -290,9 +299,8 @@ public sealed partial class ForgeEditor
 	/// <summary>Paints the background, the grid and the particles into the picture of the preview.</summary>
 	private PixelImage RenderParticleViewport(ParticleView p, int w, int h)
 	{
-		var reduction = Math.Max(1, p.Reduction);
-		w = Math.Max(1, (w + reduction - 1) / reduction);
-		h = Math.Max(1, (h + reduction - 1) / reduction);
+		w = Math.Max(1, w);
+		h = Math.Max(1, h);
 		if (p.Pixels is null || p.ViewWidth != w || p.ViewHeight != h)
 		{
 			p.Pixels = new byte[w * h * 4];
@@ -307,9 +315,9 @@ public sealed partial class ForgeEditor
 			img[i + 2] = bg.B;
 			img[i + 3] = 255;
 		}
-		var view = (p.Zoom <= 0 ? 1 : p.Zoom) / reduction;
-		var originX = w / 2.0 + p.PanX / reduction;
-		var originY = h / 2.0 + p.PanY / reduction;
+		var view = p.Zoom <= 0 ? 1 : p.Zoom;
+		var originX = w / 2.0 + p.PanX;
+		var originY = h / 2.0 + p.PanY;
 		static byte Light(byte v) => (byte)(v + 0.4 * (255 - v));
 		byte[] grid = [Light(bg.R), Light(bg.G), Light(bg.B), 153];
 		void FillWorld(double x0, double y0, double x1, double y1)
@@ -331,11 +339,7 @@ public sealed partial class ForgeEditor
 			FillWorld(1024, v, 1025, Math.Min(v + 2, 1024.5));
 			FillWorld(v, 1024, Math.Min(v + 2, 1024.5), 1025);
 		}
-		var started = System.Diagnostics.Stopwatch.GetTimestamp();
 		ParticlePainter.Draw(img, w, h, p.System!, originX, originY, view);
-		var spent = System.Diagnostics.Stopwatch.GetElapsedTime(started).TotalMilliseconds * reduction * reduction;
-		p.DrawMs = p.DrawMs == 0 ? spent : p.DrawMs * 0.8 + spent * 0.2;
-		p.Reduction = p.DrawMs > 24 && reduction < 4 ? reduction * 2 : p.DrawMs < 6 && reduction > 1 ? reduction / 2 : reduction;
 		return new PixelImage(w, h, img, true);
 	}
 }

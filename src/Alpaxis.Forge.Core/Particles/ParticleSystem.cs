@@ -32,27 +32,45 @@ public sealed class ParticleSystem
 			x = fixedX;
 		if (config.Y is { } fixedY)
 			y = fixedY;
-		Config = config.Clone();
+		Config = Prepared(config);
 		Emit = config.EmitAutomatically;
 		X = x;
 		Y = y;
 		Frozen = config.Frozen;
 		_pending = config.AdvanceTime;
-		if (Config.MaxParticles <= 0)
-			Config.MaxParticles = 100000;
-		Config.MaxParticles = Math.Min(Config.MaxParticles, 100000);
-		Config.NrofParticles = Math.Max(0, Math.Min(Config.NrofParticles, 1000));
-		if (Config.ParticleTypes <= 0)
-			Config.ParticleTypes = Math.Max(1, config.Particles.Count);
-		if (Config.ParticleLifetime == 0)
-			Config.ParticleLifetime = 1;
 		foreach (var child in config.Emitters)
 			_children.Add(new ParticleSystem(child));
 		_delay = ParticleRandom.Between(config.DelayMin, config.DelayMax);
 	}
 
 	/// <summary>The configuration, with the system's own copies of the particle types.</summary>
-	public ParticleConfig Config { get; }
+	public ParticleConfig Config { get; private set; }
+
+	private static ParticleConfig Prepared(ParticleConfig source)
+	{
+		var config = source.Clone();
+		if (config.MaxParticles <= 0)
+			config.MaxParticles = 100000;
+		config.MaxParticles = Math.Min(config.MaxParticles, 100000);
+		config.NrofParticles = Math.Max(0, Math.Min(config.NrofParticles, 1000));
+		if (config.ParticleTypes <= 0)
+			config.ParticleTypes = Math.Max(1, source.Particles.Count);
+		if (config.ParticleLifetime == 0)
+			config.ParticleLifetime = 1;
+		return config;
+	}
+
+	/// <summary>Takes the settings and positions of a changed configuration of the same emitters while the live particles keep flying.</summary>
+	public void Retarget(ParticleConfig next)
+	{
+		Config = Prepared(next);
+		if (next.X is { } fixedX)
+			X = fixedX;
+		if (next.Y is { } fixedY)
+			Y = fixedY;
+		for (var index = 0; index < _children.Count && index < next.Emitters.Count; index++)
+			_children[index].Retarget(next.Emitters[index]);
+	}
 
 	/// <summary>The live particles.</summary>
 	public List<Particle> Particles { get; private set; } = [];

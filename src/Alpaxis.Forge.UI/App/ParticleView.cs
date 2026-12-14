@@ -25,11 +25,8 @@ public sealed class ParticleView
 	/// <summary>The index of the preset the system was made from; -1 when it comes from script text.</summary>
 	public int Preset { get; set; }
 
-	/// <summary>How many screen pixels one drawn pixel covers; raised while drawing is slow.</summary>
-	public int Reduction { get; set; } = 1;
-
-	/// <summary>The smoothed milliseconds a frame takes to draw.</summary>
-	public double DrawMs { get; set; }
+	/// <summary>The tile under the pointer in the preview, which scripts read as mousex and mousey.</summary>
+	public (double X, double Y) MouseTile { get; set; }
 
 	/// <summary>The zoom of the preview.</summary>
 	public double Zoom { get; set; }

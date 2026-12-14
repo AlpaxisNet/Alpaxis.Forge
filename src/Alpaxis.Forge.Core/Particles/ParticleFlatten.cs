@@ -10,13 +10,13 @@ namespace Alpaxis.Forge.Particles;
 internal static class ParticleFlatten
 {
 	/// <summary>The script as plain emitter statements, or null when it defines no functions or cannot be run.</summary>
-	public static string? Run(string code)
+	public static string? Run(string code, double mouseX = 0, double mouseY = 0)
 	{
 		if (!code.Contains("function", StringComparison.OrdinalIgnoreCase))
 			return null;
 		try
 		{
-			var machine = new Machine();
+			var machine = new Machine { MouseX = mouseX, MouseY = mouseY };
 			new Parser(Lexer.Tokens(code), machine).Program();
 			machine.Start();
 			return machine.Render();
@@ -133,6 +133,8 @@ internal static class ParticleFlatten
 		public readonly SortedDictionary<int, Image> Images = [];
 		public readonly List<Target> With = [];
 		public Dictionary<string, object?> Locals = new(StringComparer.OrdinalIgnoreCase);
+		public double MouseX { get; init; }
+		public double MouseY { get; init; }
 
 		public void Step()
 		{
@@ -184,6 +186,7 @@ internal static class ParticleFlatten
 				"min" => Math.Min(Number(0), Number(1)),
 				"max" => Math.Max(Number(0), Number(1)),
 				"random" => (Number(0) + Number(1)) / 2,
+				"getangle" => (Math.Atan2(-Number(1), Number(0)) + 2 * Math.PI) % (2 * Math.PI),
 				_ => 0.0,
 			};
 		}
@@ -646,9 +649,14 @@ internal static class ParticleFlatten
 						current = key == "findimg" ? new ImageTarget((int)Machine.Convert(arguments.FirstOrDefault())) : machine.With.Count > 0 && machine.With[^1] is EmitterTarget emitter && !machine.Functions.ContainsKey(name) ? machine.Method(emitter, name, arguments) : machine.Call(name, arguments);
 						continue;
 					}
-					if (key is "temp" or "this" or "player")
+					if (key is "temp" or "this" or "player" or "thiso")
 					{
-						scope = key;
+						scope = key == "thiso" ? "this" : key;
+						continue;
+					}
+					if (key is "mousex" or "mousey" && !machine.Locals.ContainsKey(name))
+					{
+						current = key == "mousex" ? machine.MouseX : machine.MouseY;
 						continue;
 					}
 					if (key == "pi")

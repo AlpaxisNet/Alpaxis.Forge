@@ -210,10 +210,11 @@ public sealed partial class ParticleRenderer
 			return;
 		if (makeTexture is not null)
 			tex = makeTexture();
-		if (additive && tex is not null && angle == 0 && x0 == -x1 && y0 == -y1)
+		var over = !additive && !shadowed && pt.Mode != 2;
+		if ((additive || over) && tex is not null && angle == 0 && x0 == -x1 && y0 == -y1)
 		{
 			var added = new Sprite(Texels(tex, scale), tex.Width, tex.Height, cx, cy, zx, zy, RectI.From(first, from, last, to));
-			jobs.Add(new Job(from, to, (top, bottom, scratch) => AddSprite(pixels, w, added, top, bottom, scratch)));
+			jobs.Add(new Job(from, to, (top, bottom, scratch) => AddSprite(pixels, w, added, top, bottom, scratch, over)));
 			return;
 		}
 		var texWords = tex?.Words;
@@ -316,8 +317,18 @@ public sealed partial class ParticleRenderer
 		});
 	}
 
+	/// <summary>Scales all four channels of a packed pixel by keep out of 255, rounding down like the per-channel division.</summary>
+	private static uint Attenuate(uint d, uint keep)
+	{
+		var low = (d & 0x00ff00ff) * keep;
+		var high = (d >> 8 & 0x00ff00ff) * keep;
+		low = (low + 0x00010001 + (low >> 8 & 0x00ff00ff) >> 8) & 0x00ff00ff;
+		high = (high + 0x00010001 + (high >> 8 & 0x00ff00ff) >> 8) & 0x00ff00ff;
+		return low | high << 8;
+	}
+
 	/// <summary>Additively paints the rows of a sprite between top and bottom, adding all four channels of a pixel at once with saturation.</summary>
-	private static void AddSprite(byte[] pixels, int width, Sprite sprite, int top, int bottom, Scratch scratch)
+	private static void AddSprite(byte[] pixels, int width, Sprite sprite, int top, int bottom, Scratch scratch, bool normal)
 	{
 		int from = Math.Max(top, sprite.Area.Min.Y), to = Math.Min(bottom, sprite.Area.Max.Y);
 		if (from >= to)
@@ -370,13 +381,15 @@ public sealed partial class ParticleRenderer
 			{
 				var column = columns[i];
 				var d = row[i];
-				if (d == 0xffffffff)
+				if (!normal && d == 0xffffffff)
 					continue;
 				var s = source[column.I];
 				if (smooth)
 					s = Lerp(s, source[column.J], column.T);
 				if (s == 0)
 					continue;
+				if (normal)
+					d = Attenuate(d, 255 - (s >> 24));
 				var sum = ((d & 0x7f7f7f7f) + (s & 0x7f7f7f7f)) ^ ((d ^ s) & 0x80808080);
 				var over = ((d & s) | ((d | s) & ~sum)) & 0x80808080;
 				row[i] = sum | ((over >> 7) * 0xff);

@@ -52,11 +52,11 @@ public static partial class ParticleScript
 	private static readonly Regex IndexedParticle = new(@"emitter\.particles?\[?(\d+)?\]?\.(\w+)\s*=\s*(.+);?$", Flags);
 	private static readonly Regex DropParticle = new(@"particle\.(\w+)\s*=\s*(.+?)(?:;|$)");
 
-	/// <summary>Reads a GS2 particle script into an emitter configuration.</summary>
-	public static ParticleConfig Parse(string code)
+	/// <summary>Reads a GS2 particle script into an emitter configuration; mouseX and mouseY are the pointer's tile position the script sees.</summary>
+	public static ParticleConfig Parse(string code, double mouseX = 0, double mouseY = 0)
 	{
 		var original = code;
-		if (ParticleFlatten.Run(code) is { Length: > 0 } flat)
+		if (ParticleFlatten.Run(code, mouseX, mouseY) is { Length: > 0 } flat)
 		{
 			var flattened = Parse(flat);
 			flattened.Script = original;
