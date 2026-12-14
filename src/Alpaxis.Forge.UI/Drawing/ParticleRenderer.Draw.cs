@@ -10,11 +10,12 @@ namespace Alpaxis.Forge.UI.Drawing;
 
 public sealed partial class ParticleRenderer
 {
+
 	/// <summary>One unrotated additive sprite waiting to be painted.</summary>
-	private readonly record struct Sprite(uint[] Texels, int Width, int Height, double Cx, double Cy, double Zx, double Zy, RectI Area);
+	private readonly record struct Sprite(uint[] Texels, int Width, int Height, double Cy, double Zx, double Zy, RectI Area, Pair[] Columns, int Start);
 
 	/// <summary>One particle waiting to be painted: the rows it covers and the painting of any range of them.</summary>
-	private readonly record struct Job(int From, int To, Action<int, int, Scratch> Run);
+	private readonly record struct Job(int From, int To, Action<int, int, Scratch> Run, int Width);
 
 	/// <summary>The buffers one painting worker reuses between sprites.</summary>
 	private sealed class Scratch
@@ -213,8 +214,28 @@ public sealed partial class ParticleRenderer
 		var over = !additive && !shadowed && pt.Mode != 2;
 		if ((additive || over) && tex is not null && angle == 0 && x0 == -x1 && y0 == -y1)
 		{
-			var added = new Sprite(Texels(tex, scale), tex.Width, tex.Height, cx, cy, zx, zy, RectI.From(first, from, last, to));
-			jobs.Add(new Job(from, to, (top, bottom, scratch) => AddSprite(pixels, w, added, top, bottom, scratch, over)));
+			var columns = new List<Pair>();
+			var start = 0;
+			for (var x = first; x < last; x++)
+			{
+				var u = (x + 0.5 - cx) / zx;
+				if (u < -tex.Width / 2.0 || u >= tex.Width / 2.0)
+					continue;
+				if (columns.Count == 0)
+					start = x;
+				columns.Add(Axis(u + tex.Width / 2.0, tex.Width, smooth));
+			}
+			var added = new Sprite(Texels(tex, scale), tex.Width, tex.Height, cy, zx, zy, RectI.From(first, from, last, to), [.. columns], start);
+			jobs.Add(new Job(from, to, (top, bottom, scratch) => AddSprite(pixels, w, added, top, bottom, scratch, over), last - first));
+			return;
+		}
+		if ((additive || over) && tex is not null)
+		{
+			var scaled = Texels(tex, scale);
+			int tw = tex.Width, th = tex.Height;
+			bool bilinear = smooth, add = additive;
+			double bx0 = x0, by0 = y0, bx1 = x1, by1 = y1;
+			jobs.Add(new Job(from, to, (top, bottom, _) => RotatedRows(pixels, w, scaled, tw, th, cx, cy, ux, uy, vx, vy, bx0, by0, bx1, by1, first, last, bilinear, add, top, bottom), last - first));
 			return;
 		}
 		var texWords = tex?.Words;
@@ -273,7 +294,56 @@ public sealed partial class ParticleRenderer
 			}
 		}
 		}
-		jobs.Add(new Job(from, to, (top, bottom, _) => Rows(top, bottom)));
+		jobs.Add(new Job(from, to, (top, bottom, _) => Rows(top, bottom), last - first));
+	}
+
+	/// <summary>Paints the rows of a rotated or off-centre picture with packed blending, stepping the texture position along each row.</summary>
+	private static void RotatedRows(byte[] pixels, int w, uint[] texels, int tw, int th, double cx, double cy, double ux, double uy, double vx, double vy, double x0, double y0, double x1, double y1, int first, int last, bool smooth, bool additive, int rowFrom, int rowTo)
+	{
+		var words = MemoryMarshal.Cast<byte, uint>(pixels.AsSpan());
+		int stepU = (int)Math.Round(ux * 65536), stepV = (int)Math.Round(vx * 65536), limitU = tw << 16, limitV = th << 16;
+		for (var y = rowFrom; y < rowTo; y++)
+		{
+			var dy = y + 0.5 - cy;
+			double rowU = dy * uy, rowV = dy * vy;
+			double lo = first - cx, hi = last - cx;
+			Narrow(ref lo, ref hi, rowU, ux, x0, x1);
+			Narrow(ref lo, ref hi, rowV, vx, y0, y1);
+			int xFrom = Math.Max(first, (int)Math.Floor(lo + cx) - 1), xTo = Math.Min(last, (int)Math.Ceiling(hi + cx) + 1);
+			if (xFrom >= xTo)
+				continue;
+			var row = words.Slice(y * w, w);
+			var dx = xFrom + 0.5 - cx;
+			int fu = (int)((dx * ux + rowU - x0 - 0.5) * 65536), fv = (int)((dx * vx + rowV - y0 - 0.5) * 65536);
+			for (var x = xFrom; x < xTo; x++, fu += stepU, fv += stepV)
+			{
+				if ((uint)(fu + 32768) >= (uint)limitU || (uint)(fv + 32768) >= (uint)limitV)
+					continue;
+				var d = row[x];
+				if (additive && d == uint.MaxValue)
+					continue;
+				uint s;
+				if (smooth)
+				{
+					int iu = fu >> 16, iv = fv >> 16, ub = Math.Min(iu + 1, tw - 1), vb = Math.Min(iv + 1, th - 1) * tw;
+					uint tu = (uint)(fu >> 8 & 255), tv = (uint)(fv >> 8 & 255);
+					iu = Math.Max(iu, 0);
+					var va = Math.Max(iv, 0) * tw;
+					s = Lerp(Lerp(texels[va + iu], texels[va + ub], tu), Lerp(texels[vb + iu], texels[vb + ub], tu), tv);
+				}
+				else
+				{
+					s = texels[(fv + 32768 >> 16) * tw + (fu + 32768 >> 16)];
+				}
+				if (s >> 24 == 0)
+					continue;
+				if (!additive)
+					d = Attenuate(d, 255 - (s >> 24));
+				var sum = ((d & 0x7f7f7f7f) + (s & 0x7f7f7f7f)) ^ ((d ^ s) & 0x80808080);
+				var over = ((d & s) | ((d | s) & ~sum)) & 0x80808080;
+				row[x] = sum | ((over >> 7) * 0xff);
+			}
+		}
 	}
 
 	private static void Narrow(ref double lo, ref double hi, double rowBase, double step, double min, double max)
@@ -303,11 +373,34 @@ public sealed partial class ParticleRenderer
 				job.Run(job.From, job.To, scratch);
 			return;
 		}
-		var bands = Math.Max(workers * 4, height / 4);
+		var rise = new long[height + 1];
+		foreach (var job in jobs)
+		{
+			rise[job.From] += job.Width;
+			rise[job.To] -= job.Width;
+		}
+		var rows = new long[height];
+		long running = 0, total = 0;
+		for (var row = 0; row < height; row++)
+		{
+			running += rise[row];
+			total += rows[row] = running + 64;
+		}
+		var bands = Math.Min(height, workers * 3);
+		var edges = new int[bands + 1];
+		long seen = 0;
+		for (int row = 0, band = 1; row < height && band < bands; row++)
+		{
+			seen += rows[row];
+			if (seen * bands >= total * band)
+				edges[band++] = row + 1;
+		}
+		for (var band = 1; band <= bands; band++)
+			edges[band] = band == bands ? height : Math.Max(edges[band], edges[band - 1]);
 		Parallel.For(0, bands, new ParallelOptions { MaxDegreeOfParallelism = workers }, band =>
 		{
 			var scratch = new Scratch();
-			int top = band * height / bands, bottom = (band + 1) * height / bands;
+			int top = edges[band], bottom = edges[band + 1];
 			foreach (var job in jobs)
 			{
 				int rowFrom = Math.Max(top, job.From), rowTo = Math.Min(bottom, job.To);
@@ -334,23 +427,12 @@ public sealed partial class ParticleRenderer
 		if (from >= to)
 			return;
 		int sizeX = sprite.Width, sizeY = sprite.Height;
-		double zx = sprite.Zx, zy = sprite.Zy;
-		double halfW = sizeX / 2.0, halfH = sizeY / 2.0;
-		var start = 0;
-		var smooth = Enlarged(zx, zy);
-		var columns = scratch.Columns;
-		columns.Clear();
-		for (var x = sprite.Area.Min.X; x < sprite.Area.Max.X; x++)
-		{
-			var u = (x + 0.5 - sprite.Cx) / zx;
-			if (u >= -halfW && u < halfW)
-			{
-				if (columns.Count == 0)
-					start = x;
-				columns.Add(Axis(u + halfW, sizeX, smooth));
-			}
-		}
-		if (columns.Count == 0)
+		double zy = sprite.Zy;
+		double halfH = sizeY / 2.0;
+		var start = sprite.Start;
+		var smooth = Enlarged(sprite.Zx, zy);
+		var columns = sprite.Columns;
+		if (columns.Length == 0)
 			return;
 		if (scratch.Line.Length < sizeX)
 			scratch.Line = new uint[sizeX];
@@ -376,8 +458,8 @@ public sealed partial class ParticleRenderer
 				}
 				source = line.AsSpan(0, sizeX);
 			}
-			var row = words.Slice(y * width + start, columns.Count);
-			for (var i = 0; i < columns.Count; i++)
+			var row = words.Slice(y * width + start, columns.Length);
+			for (var i = 0; i < columns.Length; i++)
 			{
 				var column = columns[i];
 				var d = row[i];

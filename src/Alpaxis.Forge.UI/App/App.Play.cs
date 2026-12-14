@@ -280,7 +280,7 @@ public sealed partial class ForgeEditor
 
 	private void HandlePlayKey(KeyEventData key)
 	{
-		if ((key.Name == "[" || key.Name == "{") && (key.Modifiers & (KeyModifiers.Ctrl | KeyModifiers.Shift)) == (KeyModifiers.Ctrl | KeyModifiers.Shift))
+		if ((key.Name is "[" or "{" or "]" or "}") &&(key.Modifiers & (KeyModifiers.Ctrl | KeyModifiers.Shift)) == (KeyModifiers.Ctrl | KeyModifiers.Shift))
 		{
 			if (key.Pressed)
 				TogglePerfOverlay();
