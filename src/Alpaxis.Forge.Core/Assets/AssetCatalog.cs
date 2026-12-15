@@ -141,7 +141,8 @@ public sealed class AssetCatalog(IAssetSource data)
 			if (_missing.TryGetValue(name, out var miss) && Clock() - miss.At < MissingMemory)
 				return null;
 		}
-		var candidates = Path.GetExtension(name) == "" ? new[] { name + ".png", name + ".gif", name + ".jpg", name + ".bmp" } : [name];
+		var extension = Path.GetExtension(name).ToLowerInvariant();
+		var candidates = extension == "" ? new[] { name + ".png", name + ".gif", name + ".jpg", name + ".bmp" } : extension == ".png" ? [name, Path.ChangeExtension(name, ".gif")] : [name];
 		foreach (var candidate in candidates)
 		{
 			var bytes = data.Read(candidate) ?? ReadWorkspace(candidate);

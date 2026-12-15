@@ -69,7 +69,36 @@ public sealed partial class ForgeEditor
 	private Dictionary<string, Animation?> _playGaniCache = [];
 
 	/// <summary>The animation the player plays: the name of the configured one at an index, or a default.</summary>
-	private string PGani(int index, string fallback) => index >= 0 && index < Player.Ganis.Length && Player.Ganis[index] != "" ? Player.Ganis[index] : fallback;
+	private string PGani(int index, string fallback) => PlayPlayer is var p && index >= 0 && index < p.Ganis.Length && p.Ganis[index] != "" ? p.Ganis[index] : fallback;
+
+	/// <summary>Whether the level dresses the player in the terrain look and animations.</summary>
+	private bool TerrainDressed(LevelDocument? level) => Human2Terrain && level?.Terrain() is not null;
+
+	/// <summary>The player settings play mode uses on the level being played.</summary>
+	private PlayerSettings PlayPlayer => TerrainDressed(PlayingLevel) ? TerrainPlayer : Player;
+
+	/// <summary>Puts the player's pictures into an animation's defaults and says which parts are left out.</summary>
+	private static Dictionary<string, bool> DressPlayer(Animation animation, PlayerSettings player, bool terrain)
+	{
+		if (player.Head != "")
+			animation.Defaults["HEAD"] = player.Head;
+		if (player.Body != "")
+			animation.Defaults["BODY"] = player.Body;
+		if (player.Sword != "")
+			animation.Defaults["SWORD"] = player.Sword;
+		if (terrain)
+		{
+			animation.Defaults["ATTR5"] = "klegs0.png";
+			animation.Defaults["ATTR6"] = "kmarms100.png";
+			if (player.Shield != "")
+				animation.Defaults["ATTR4"] = player.Shield;
+		}
+		else if (player.Shield != "")
+			animation.Defaults["SHIELD"] = player.Shield;
+		if (player.Hat != "")
+			animation.Defaults["ATTR1"] = player.Hat;
+		return new Dictionary<string, bool> { ["ATTR1"] = player.Hat == "", ["ATTR2"] = true, ["ATTR3"] = true, ["HORSE"] = true };
+	}
 
 	/// <summary>Turns play mode on for the active level, or off.</summary>
 	private void EndPlay()
@@ -144,6 +173,7 @@ public sealed partial class ForgeEditor
 	/// <summary>Draws the play screen: the level around the player with its overlays.</summary>
 	private void DrawPlay(UiContext c, RectI r)
 	{
+		_playArea = r;
 		var level = PlayingLevel;
 		if (level is null)
 		{
@@ -568,28 +598,10 @@ public sealed partial class ForgeEditor
 		var animation = PlayGaniAnim();
 		if (animation is null)
 			return;
-		if (Player.Head != "")
-			animation.Defaults["HEAD"] = Player.Head;
-		if (Player.Body != "")
-			animation.Defaults["BODY"] = Player.Body;
-		if (Player.Shield != "")
-			animation.Defaults["SHIELD"] = Player.Shield;
-		if (Player.Sword != "")
-			animation.Defaults["SWORD"] = Player.Sword;
-		if (Human2Terrain && level.Terrain() is not null)
-			foreach (var (part, file) in new[] { ("HEAD", "khead0.png"), ("BODY", "kmbody100.png"), ("ATTR1", "khairs0.png"), ("ATTR4", "bshield0.png"), ("ATTR5", "klegs0.png"), ("ATTR6", "kmarms100.png") })
-				animation.Defaults[part] = file;
+		var skip = DressPlayer(animation, PlayPlayer, TerrainDressed(level));
 		var sx = canvas.Min.X + level.PanX + (int)((PlayX - 24) * zoom);
 		var sy = canvas.Min.Y + level.PanY + (int)((PlayY - 25) * zoom);
 		_playSignTop = sy + LevelDocument.Scaled(48, zoom);
-		var skip = new Dictionary<string, bool> { ["ATTR1"] = Player.Hat == "" && !(Human2Terrain && level.Terrain() is not null), ["ATTR2"] = true, ["ATTR3"] = true, ["HORSE"] = true };
-		if (Player.Hat != "")
-		{
-			animation.Defaults["ATTR1"] = Player.Hat;
-			skip["ATTR1"] = false;
-		}
-		if (Player.Shield != "" && Player.Shield != "no-shield.png")
-			skip["SHIELD"] = false;
 		_playDrawer ??= new GaniDrawer(new GaniRenderer(Assets));
 		_playDrawer.RenderAt(c, sx, sy, animation, _playFrame, _playDir, zoom, skip);
 		if (_playHidden)
@@ -611,9 +623,9 @@ public sealed partial class ForgeEditor
 	{
 		var output = new Rgba[5];
 		var any = false;
-		for (var index = 0; index < 5 && index < Player.Colors.Length; index++)
+		for (var index = 0; index < 5 && index < PlayPlayer.Colors.Length; index++)
 		{
-			var name = (Player.Colors[index] ?? "").Trim().ToLowerInvariant();
+			var name = (PlayPlayer.Colors[index] ?? "").Trim().ToLowerInvariant();
 			if (name == "")
 				continue;
 			var found = -1;

@@ -308,13 +308,7 @@ public sealed partial class ForgeEditor
 		}
 		var img = p.Pixels;
 		var bg = p.Bg.A == 0 ? ParticleDefaultBg : p.Bg;
-		for (var i = 0; i < img.Length; i += 4)
-		{
-			img[i] = bg.R;
-			img[i + 1] = bg.G;
-			img[i + 2] = bg.B;
-			img[i + 3] = 255;
-		}
+		System.Runtime.InteropServices.MemoryMarshal.Cast<byte, uint>(img.AsSpan()).Fill((uint)(bg.R | bg.G << 8 | bg.B << 16 | 255 << 24));
 		var view = p.Zoom <= 0 ? 1 : p.Zoom;
 		var originX = w / 2.0 + p.PanX;
 		var originY = h / 2.0 + p.PanY;

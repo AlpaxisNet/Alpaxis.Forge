@@ -70,6 +70,7 @@ public static class ParticlePresets
 			],
 		},
 		ParticleScript.Scripted("Teleporter", TeleporterScript.Text),
+		ParticleScript.Scripted("Jetstream", JetstreamScript.Text),
 	];
 
 	/// <summary>The preset labels.</summary>

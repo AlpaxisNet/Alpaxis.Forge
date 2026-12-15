@@ -30,7 +30,7 @@ public sealed class DesktopHost(Window window, ForgeSurface surface) : IForgeHos
 
 	public bool DrawsTitleBar => true;
 
-	public bool CanCheckForUpdates => false;
+	public bool CanCheckForUpdates => Updater.Available;
 
 	public string SettingsFolder => System.IO.Path.Combine(ConfigRoot(), "AlpaxisForge");
 
@@ -69,9 +69,20 @@ public sealed class DesktopHost(Window window, ForgeSurface surface) : IForgeHos
 		}
 	}
 
-	public System.Threading.Tasks.Task<UpdateOffer?> CheckForUpdateAsync() => System.Threading.Tasks.Task.FromResult<UpdateOffer?>(null);
+	private Updater.Release? _release;
 
-	public System.Threading.Tasks.Task InstallUpdateAsync() => throw new NotSupportedException("this build cannot update itself");
+	public async System.Threading.Tasks.Task<UpdateOffer?> CheckForUpdateAsync()
+	{
+		_release = await Updater.LatestAsync().ConfigureAwait(true);
+		return _release is null ? null : new UpdateOffer(_release.Version, _release.Notes);
+	}
+
+	public async System.Threading.Tasks.Task InstallUpdateAsync()
+	{
+		var release = _release ?? await Updater.LatestAsync().ConfigureAwait(true) ?? throw new InvalidOperationException("no update is available");
+		await Updater.InstallAsync(release).ConfigureAwait(true);
+		Close();
+	}
 
 	public async System.Threading.Tasks.Task<string> RegisterFileAssociationsAsync()
 	{
@@ -138,20 +149,20 @@ public sealed class DesktopHost(Window window, ForgeSurface surface) : IForgeHos
 
 	public void SetTitle(string title) => window.Title = title;
 
-	public void Minimize() => window.WindowState = WindowState.Minimized;
+	public void Minimize() => Dispatcher.UIThread.Post(() => window.WindowState = WindowState.Minimized);
 
-	public void ToggleMaximize() => window.WindowState = window.WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized;
+	public void ToggleMaximize() => Dispatcher.UIThread.Post(() => window.WindowState = window.WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized);
 
 	public void Close() => Dispatcher.UIThread.Post(window.Close);
 
 	public bool CanResize => window.WindowState == WindowState.Normal;
 
-	public void ResizeWindow(int width, int height)
+	public void ResizeWindow(int width, int height) => Dispatcher.UIThread.Post(() =>
 	{
 		var scale = window.RenderScaling;
 		window.Width = width / scale;
 		window.Height = height / scale;
-	}
+	});
 
 	public void BeginMove() => window.BeginMoveDrag(surface.LastPointerPressed!);
 

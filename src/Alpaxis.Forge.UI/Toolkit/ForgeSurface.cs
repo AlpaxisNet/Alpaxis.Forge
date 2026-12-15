@@ -18,6 +18,9 @@ public class ForgeSurface : Control
 	private readonly KeyInput _keys = new();
 	private readonly PaintCache _cache = new();
 	private bool _redrawQueued;
+	private bool _animationQueued;
+	private DateTime _frameStarted;
+	private static readonly TimeSpan AnimationPace = TimeSpan.FromSeconds(1.0 / 60);
 
 	/// <summary>Raised with the local paths of files dropped on the surface.</summary>
 	public event Action<IReadOnlyList<string>>? FilesDropped;
@@ -53,10 +56,30 @@ public class ForgeSurface : Control
 		}, DispatcherPriority.Render);
 	}
 
+	/// <summary>Asks for the next frame of an animation, no sooner than the animation pace after the last frame began.</summary>
+	private void RequestAnimationFrame()
+	{
+		var wait = _frameStarted + AnimationPace - DateTime.UtcNow;
+		if (wait <= TimeSpan.Zero)
+		{
+			RequestFrame();
+			return;
+		}
+		if (_animationQueued)
+			return;
+		_animationQueued = true;
+		DispatcherTimer.RunOnce(() =>
+		{
+			_animationQueued = false;
+			RequestFrame();
+		}, wait, DispatcherPriority.Render);
+	}
+
 	/// <inheritdoc/>
 	public override void Render(DrawingContext context)
 	{
 		base.Render(context);
+		_frameStarted = DateTime.UtcNow;
 		var scale = TopLevel.GetTopLevel(this)?.RenderScaling ?? 1.0;
 		var window = RectI.From(0, 0, (int)Math.Ceiling(Bounds.Width * scale), (int)Math.Ceiling(Bounds.Height * scale));
 		using (context.PushClip(new Rect(Bounds.Size)))
@@ -79,8 +102,10 @@ public class ForgeSurface : Control
 				if (clipboard is not null)
 					_ = Avalonia.Input.Platform.ClipboardExtensions.SetTextAsync(clipboard, outgoing);
 			}
-			if (frame.InvalidateRequested || _router.HasPending || _keys.HasPending)
+			if (_router.HasPending || _keys.HasPending)
 				RequestFrame();
+			else if (frame.InvalidateRequested)
+				RequestAnimationFrame();
 		}
 	}
 

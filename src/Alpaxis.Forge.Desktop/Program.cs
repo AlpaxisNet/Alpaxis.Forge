@@ -22,7 +22,7 @@ internal static class Program
 	{
 		if (args.Contains("--mcp-stdio"))
 			return RunMcpStdio();
-		return AppBuilder.Configure<DesktopApp>().UsePlatformDetect().UseForgeFonts().StartWithClassicDesktopLifetime(args);
+		return AppBuilder.Configure<DesktopApp>().UsePlatformDetect().UseForgeFonts().StartWithClassicDesktopLifetime(Updater.FinishPrevious(args));
 	}
 
 	/// <summary>Serves MCP over standard input and output for clients that start a command; it brings the editor up when it is not running.</summary>

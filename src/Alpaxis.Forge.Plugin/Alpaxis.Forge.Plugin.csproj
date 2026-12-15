@@ -20,6 +20,7 @@
     <ProjectReference Include="..\Alpaxis.Forge.Mcp\Alpaxis.Forge.Mcp.csproj" Private="false" />
     <ProjectReference Include="..\Alpaxis.Forge.Assets\Alpaxis.Forge.Assets.csproj" Private="false" />
     <Compile Include="..\Alpaxis.Forge.Desktop\DesktopHost.cs" />
+    <Compile Include="..\Alpaxis.Forge.Desktop\Updater.cs" />
     <Compile Include="..\Alpaxis.Forge.Desktop\WindowFrame.cs" />
     <None Include="extension.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>

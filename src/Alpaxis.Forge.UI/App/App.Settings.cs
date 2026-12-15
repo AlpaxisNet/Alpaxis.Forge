@@ -55,6 +55,19 @@ public sealed class PlayerSettings
 		Ganis = ["idle.gani", "walk.gani", "sit.gani", "push.gani", "pull.gani", "grab.gani", "sword.gani", "sleep.gani"],
 	};
 
+	/// <summary>The settings a fresh install starts with for terrain maps: the human2 look and animations; the hat is the hair.</summary>
+	public static PlayerSettings TerrainDefault() => new()
+	{
+		Head = "khead0.png",
+		Body = "kmbody100.png",
+		Shield = "bshield0.png",
+		Sword = "sword1.png",
+		Hat = "khairs0.png",
+		Nick = "unknown",
+		Colors = ["", "", "", "", ""],
+		Ganis = ["human2_idle.gani", "human2_walk.gani", "human2_sit.gani", "human2_push.gani", "human2_pull.gani", "human2_grab.gani", "human2_sword_swing.gani", "sleep.gani"],
+	};
+
 	/// <summary>A copy that shares nothing with this one.</summary>
 	public PlayerSettings Copy() => new()
 	{
@@ -221,6 +234,10 @@ public sealed class SettingsData
 	[JsonPropertyName("player")]
 	public PlayerSettings? Player { get; set; }
 
+	/// <summary>The player character of play mode in terrain maps.</summary>
+	[JsonPropertyName("terrainPlayer")]
+	public PlayerSettings? TerrainPlayer { get; set; }
+
 	/// <summary>The custom style sheet.</summary>
 	[JsonPropertyName("customCSS")]
 	public string? CustomCss { get; set; }
@@ -290,6 +307,9 @@ public sealed partial class ForgeEditor
 
 	/// <summary>The player character of play mode.</summary>
 	public PlayerSettings Player { get; set; } = PlayerSettings.Default();
+
+	/// <summary>The player character of play mode in terrain maps, when <see cref="Human2Terrain"/> is on.</summary>
+	public PlayerSettings TerrainPlayer { get; set; } = PlayerSettings.TerrainDefault();
 
 	/// <summary>The custom style sheet laid over the colour scheme.</summary>
 	public string CustomCss { get; set; } = "";
@@ -437,6 +457,11 @@ public sealed partial class ForgeEditor
 			s.Player.Normalize();
 			Player = s.Player;
 		}
+		if (s.TerrainPlayer is not null)
+		{
+			s.TerrainPlayer.Normalize();
+			TerrainPlayer = s.TerrainPlayer;
+		}
 		SetUiFont(s.UiFont ?? "", s.UiFontStyle ?? UiFontStyle, s.UiFontSize ?? 0);
 		CustomCss = s.CustomCss ?? CustomCss;
 		SkipUpdate = s.SkipUpdate ?? SkipUpdate;
@@ -495,6 +520,7 @@ public sealed partial class ForgeEditor
 			PlayFlowers = PlayFlowers,
 			ObjectPickup = ObjectPickup,
 			Player = Player,
+			TerrainPlayer = TerrainPlayer,
 			CustomCss = CustomCss,
 			WorkingDir = Assets.Workspace,
 			SkipUpdate = SkipUpdate,
