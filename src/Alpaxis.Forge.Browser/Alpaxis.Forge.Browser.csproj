@@ -4,6 +4,8 @@
     <OutputType>Exe</OutputType>
     <AssemblyName>AlpaxisForge</AssemblyName>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <WasmBuildNative>true</WasmBuildNative>
+    <RunAOTCompilation>true</RunAOTCompilation>
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Avalonia.Browser" Version="11.3.23" />
