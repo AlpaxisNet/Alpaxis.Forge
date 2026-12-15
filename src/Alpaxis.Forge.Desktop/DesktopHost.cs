@@ -30,7 +30,7 @@ public sealed class DesktopHost(Window window, ForgeSurface surface) : IForgeHos
 
 	public bool DrawsTitleBar => true;
 
-	public bool CanCheckForUpdates => Updater.Platform != "" && Environment.ProcessPath is not null;
+	public bool CanCheckForUpdates => Updater.Available;
 
 	public string SettingsFolder => System.IO.Path.Combine(ConfigRoot(), "AlpaxisForge");
 

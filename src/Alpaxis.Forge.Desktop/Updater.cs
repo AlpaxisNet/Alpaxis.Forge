@@ -27,6 +27,9 @@ internal static class Updater
 	/// <summary>The key of this system's build in update.json; empty where no build is published.</summary>
 	public static string Platform => RuntimeInformation.ProcessArchitecture != Architecture.X64 ? "" : OperatingSystem.IsWindows() ? "windows-x64" : OperatingSystem.IsLinux() ? "linux-x64" : "";
 
+	/// <summary>Whether this process is the standalone program with a published build, and not a host such as Remote Control running the plugin.</summary>
+	public static bool Available => Platform != "" && Environment.ProcessPath is { } program && Path.GetFileNameWithoutExtension(program) == "AlpaxisForge";
+
 	private static string Current => typeof(Updater).Assembly.GetName().Version?.ToString(3) ?? "0.0.0";
 
 	/// <summary>A published release's build for this system.</summary>
@@ -76,7 +79,9 @@ internal static class Updater
 	/// <summary>Downloads the release, checks its size, digest and signature, puts it in place of this program and starts it; the caller then closes.</summary>
 	public static async Task InstallAsync(Release release)
 	{
-		var program = Environment.ProcessPath ?? throw new InvalidOperationException("the program's path is not known");
+		if (!Available)
+			throw new InvalidOperationException("this build cannot update itself");
+		var program = Environment.ProcessPath!;
 		var staged = program + ".new";
 		var old = program + ".old";
 		try
