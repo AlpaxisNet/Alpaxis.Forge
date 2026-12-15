@@ -1,5 +1,28 @@
 [
   {
+    "version": "1.0.43",
+    "date": "2026-12-14",
+    "tag": "Forge",
+    "changes": [
+      "Forge is rewritten in C# on Avalonia and ships as one self-contained executable for Windows, Linux and macOS",
+      "The window is borderless with rounded corners and the system drop shadow",
+      "Forge runs inside Remote Control as a plugin, opened from a button in its header",
+      "The MCP server is built in, over loopback HTTP or with --mcp-stdio",
+      "Levels in the legacy binary format open and save back in that format, and animations can be imported with the Gani import dialog",
+      "Particle scripts run functions with parameters, conditions and loops, so scripts that build their emitters in function calls produce every emitter",
+      "Particle scripts read the pointer as mousex and mousey while the live particles keep flying",
+      "The particle preview paints on every processor core, and animated views redraw at most 60 times a second instead of at the monitor's refresh rate",
+      "The image list of the particle visual editor also offers the pictures of the workspace folder",
+      "Code editors draw a vertical scrollbar when the text is longer than the area, and the mouse wheel scrolls them in the same direction as every other area",
+      "The debug overlay also opens with Ctrl+Shift+]",
+      "Play mode starts the player with the Bow and Bomb weapons",
+      "The play mode weapons menu stays inside the play area instead of covering the toolbar",
+      "Player Settings has a Terrain tab with its own look, colours, animations and preview for terrain maps; swinging the sword there plays human2_sword_swing.gani",
+      "Player Settings previews the idle animation with the chosen look",
+      "Check for Updates on Windows and Linux downloads the newest release, checks its signature and replaces the program, then starts it again"
+    ]
+  },
+  {
     "version": "1.0.42",
     "date": "2026-12-03",
     "tag": "Forge",

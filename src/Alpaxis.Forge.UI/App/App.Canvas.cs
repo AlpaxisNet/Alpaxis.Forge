@@ -719,6 +719,7 @@ public sealed partial class ForgeEditor
 		Renderer.Render(c, canvas, level, option);
 		if (bypass)
 		{
+			_playArea = canvas;
 			c.WithClip(canvas, () =>
 			{
 				DrawPlayPlayer(c, canvas, level, level.Scale);

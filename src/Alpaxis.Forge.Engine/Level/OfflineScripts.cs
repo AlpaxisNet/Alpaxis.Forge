@@ -54,6 +54,8 @@ public sealed class OfflineScripts
         (world.Self.ShieldPower, world.Self.SwordPower, world.Self.Sword, world.Self.Status) = (1, 1, "sword1.png", world.Self.Status | 0x10);
         (world.Self.Arrows, world.Self.Bombs, world.Self.Glove, world.Self.MaxHearts, world.Self.HalfHearts) = (5, 10, 1, 3, 6);
         world.Populate(level.Baddies);
+        world.GiveBuiltIn(7);
+        world.GiveBuiltIn(8);
         return world;
     }
 

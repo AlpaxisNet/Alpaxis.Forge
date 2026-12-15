@@ -10,6 +10,7 @@ public sealed partial class ForgeEditor
 {
 	private bool _playMenuOpen;
 	private int _playWeaponSel;
+	private RectI _playArea;
 
 	/// <summary>The weapons the player holds, by name and picture.</summary>
 	public List<(string Name, string Image)> PlayWeapons { get; } = [];

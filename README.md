@@ -45,6 +45,10 @@ dotnet publish src/Alpaxis.Forge.Desktop/Alpaxis.Forge.Desktop.csproj -c Release
 
 Use `linux-x64`, `osx-x64` or `osx-arm64` as the runtime identifier for the other systems.
 
+## Releases and updates
+
+Pushing a tag `v<version>` (or running the "Release Forge" workflow with a version) builds `AlpaxisForge.exe` for Windows and `AlpaxisForge` for Linux, each one file, and publishes them with `update.json`. The version must match `ForgeVersion` in `Directory.Build.props` and the newest entry of `changelog.json`. `update.json` lists each build's size, SHA-256 and an ECDSA P-256 signature made with the repository secret `FORGE_UPDATER_PRIVATE_KEY`; `packaging/update-manifest.py` writes it and checks it against the public key in `src/Alpaxis.Forge.Desktop/Updater.cs`. The editor's "Check for Updates" reads the latest release's `update.json`, downloads the build for its system, checks it and replaces itself.
+
 ## Use it inside Remote Control
 
 `Alpaxis.Forge.Plugin` is the editor as a plugin library for Remote Control. Build it with `dotnet build src/Alpaxis.Forge.Plugin/Alpaxis.Forge.Plugin.csproj -c Release`, copy the contents of `bin/plugin` into a folder of its own under Remote Control's `extensions/` (for example `extensions/forge/`), turn on "Extensions" in the RC options and restart. A "Alpaxis Forge" item then appears in the Misc menu of the main window and opens the editor in its own window. `lib/RemoteControl.Plugins.dll` is the plugin contract the project builds against.
