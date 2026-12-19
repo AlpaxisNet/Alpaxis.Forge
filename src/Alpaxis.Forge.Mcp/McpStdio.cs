@@ -124,18 +124,79 @@ public sealed class McpStdio
 			if (body.Trim().Length > 0)
 				await Write(body).ConfigureAwait(false);
 		}
+		catch (IdleException)
+		{
+			var answer = Idle(message);
+			if (answer != "")
+				await Write(answer).ConfigureAwait(false);
+		}
 		catch (Exception failure) when (failure is InvalidOperationException or HttpRequestException or IOException or OperationCanceledException)
 		{
 			await Fail(message, failure).ConfigureAwait(false);
 		}
 	}
 
+	/// <summary>Raised for a message that does not justify starting the program while it is not running.</summary>
+	private sealed class IdleException() : InvalidOperationException("Forge is not running");
+
+	private string CachePath => Path.Combine(_configDir, "tools-cache.json");
+
+	private static string Method(string message)
+	{
+		try
+		{
+			return Rpc.Str((JsonNode.Parse(message) as JsonObject)?["method"]);
+		}
+		catch (JsonException)
+		{
+			return "";
+		}
+	}
+
+	/// <summary>Answers a message from what is known while the program is not running, so a client that connects does not start the editor.</summary>
+	private string Idle(string message)
+	{
+		var request = JsonNode.Parse(message) as JsonObject;
+		if (request is null || Rpc.IsNotification(request))
+			return "";
+		var method = Rpc.Str(request["method"]);
+		JsonNode? result = null;
+		switch (method)
+		{
+			case "initialize":
+				var requested = Rpc.Str(request["params"]?["protocolVersion"]);
+				result = new JsonObject
+				{
+					["protocolVersion"] = Array.IndexOf(Rpc.ProtocolVersions, requested) >= 0 ? requested : Rpc.ProtocolVersions[0],
+					["capabilities"] = new JsonObject { ["tools"] = new JsonObject() },
+					["serverInfo"] = new JsonObject { ["name"] = "forge", ["version"] = "1" },
+					["instructions"] = Rpc.FallbackInstructions,
+				};
+				break;
+			case "ping":
+				result = new JsonObject();
+				break;
+			case "tools/list":
+				result = JsonNode.Parse(File.ReadAllText(CachePath));
+				break;
+			case "resources/list":
+				result = new JsonObject { ["resources"] = new JsonArray() };
+				break;
+			case "prompts/list":
+				result = new JsonObject { ["prompts"] = new JsonArray() };
+				break;
+		}
+		return (result is null ? Rpc.Response(request["id"], null, new RpcError(Rpc.InternalError, "Forge is not running")) : Rpc.Response(request["id"], result, null)).ToWireString();
+	}
+
 	private async Task<string> Post(string message, CancellationToken ct)
 	{
 		Exception? last = null;
+		var method = Method(message);
+		var launch = method == "tools/call" || (method == "tools/list" && !File.Exists(CachePath));
 		for (var attempt = 0; attempt < 2; attempt++)
 		{
-			var endpoint = await Endpoint(ct, attempt > 0).ConfigureAwait(false);
+			var endpoint = await Endpoint(ct, attempt > 0, launch).ConfigureAwait(false);
 			using var request = new HttpRequestMessage(HttpMethod.Post, endpoint) { Content = new StringContent(message, new UTF8Encoding(false), "application/json") };
 			request.Headers.TryAddWithoutValidation("Accept", "application/json, text/event-stream");
 			Authorize(request);
@@ -147,6 +208,8 @@ public sealed class McpStdio
 					return "";
 				if (response.StatusCode != System.Net.HttpStatusCode.OK && !IsJson(body))
 					throw new InvalidOperationException("Forge answered " + (int)response.StatusCode + " " + response.ReasonPhrase + ": " + body.Trim());
+				if (method == "tools/list" && IsJson(body) && JsonNode.Parse(body)?["result"] is { } tools)
+					File.WriteAllText(CachePath, tools.ToJsonString());
 				return body;
 			}
 			catch (HttpRequestException failure)
@@ -197,7 +260,7 @@ public sealed class McpStdio
 	}
 
 	/// <summary>Returns the program's MCP URL, starting the program if it is not running.</summary>
-	private async Task<string> Endpoint(CancellationToken ct, bool refresh)
+	private async Task<string> Endpoint(CancellationToken ct, bool refresh, bool launch)
 	{
 		await _connectGate.WaitAsync(ct).ConfigureAwait(false);
 		try
@@ -218,6 +281,8 @@ public sealed class McpStdio
 			}
 			if (!McpConfig.Load(_configDir).WithEnvironment().Enabled)
 				throw new InvalidOperationException("the Forge MCP server is turned off; enable it in Forge with the MCP button in the title bar");
+			if (!launch)
+				throw new IdleException();
 			if (_options.Launch is null)
 				throw new InvalidOperationException("Forge is not running; start Forge and try again");
 			_log("forge mcp: starting Forge");
