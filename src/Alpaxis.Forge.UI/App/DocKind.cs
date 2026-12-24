@@ -16,7 +16,7 @@ public enum DocKind
 	LevelGen,
 
 	/// <summary>The map generator.</summary>
-	GmapGen,
+	MapGen,
 
 	/// <summary>The setshape editor.</summary>
 	Setshape,

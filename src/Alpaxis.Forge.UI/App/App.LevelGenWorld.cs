@@ -1,11 +1,9 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
-using System.IO;
-using System.IO.Compression;
 using System.Linq;
 using System.Text;
-using Alpaxis.Forge.Text;
+using Alpaxis.Forge.Levels;
 
 namespace Alpaxis.Forge.UI.App;
 
@@ -72,17 +70,10 @@ public sealed class LgOverlayPatterns
 	public LgPattern CenterWall { get; init; }
 }
 
-/// <summary>A file of a generated world.</summary>
-/// <param name="Name">The file name.</param>
-/// <param name="Text">What it holds.</param>
-public sealed record LgGenFile(string Name, string Text);
-
 public sealed partial class ForgeEditor
 {
 	/// <summary>The tile number that leaves a tile as it is.</summary>
 	public const int LgSkip = 0xffff;
-
-	private const string LgAlphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
 
 	private static LgPattern P(int w, params int[] t) => new(w, t);
 
@@ -99,29 +90,16 @@ public sealed partial class ForgeEditor
 
 	private static string LgLevelStem(string prefix, string name) => prefix.EndsWith('_') || prefix.EndsWith('-') ? prefix + name : prefix + "_" + name;
 
-	private static string LgLevelText(int[] tiles, List<string> links)
+	/// <summary>Makes a level of tile ids; ids that are missing are ground.</summary>
+	private static Level LgLevel(int[] tiles)
 	{
-		var b = new StringBuilder("GLEVNW01\n");
-		for (var y = 0; y < 64; y++)
-		{
-			b.Append(CultureInfo.InvariantCulture, $"BOARD 0 {y} 64 0 ");
-			for (var x = 0; x < 64; x++)
-			{
-				var tile = 0x7ff;
-				var i = y * 64 + x;
-				if (i < tiles.Length)
-					tile = tiles[i];
-				b.Append(LgAlphabet[(tile >> 6) & 63]);
-				b.Append(LgAlphabet[tile & 63]);
-			}
-			b.Append('\n');
-		}
-		foreach (var link in links)
-			b.Append(link).Append('\n');
-		return b.ToString();
+		var level = GroundLevel();
+		for (var i = 0; i < Math.Min(tiles.Length, level.Layers[0].Tiles.Length); i++)
+			level.Layers[0].Tiles[i] = NwFormat.NwTile(tiles[i] & 0xfff);
+		return level;
 	}
 
-	private static string LevelGenGmapName(string prefix)
+	private static string LevelGenMapName(string prefix)
 	{
 		var b = new StringBuilder();
 		foreach (var r in prefix)
@@ -668,61 +646,14 @@ public sealed partial class ForgeEditor
 	}
 
 	/// <summary>Makes the level files and the map file of a world from the grid.</summary>
-	private static (List<LgGenFile> Files, string GmapName) BuildLevelGenFiles(LevelGenState g, string prefix, bool links)
+	private static (List<WorldFile> Files, string Map) BuildLevelGenFiles(LevelGenState g, string prefix, bool links)
 	{
 		if (g.W % 64 != 0 || g.H % 64 != 0)
 			throw new InvalidOperationException("Map width and height must both be multiples of 64.");
 		int cols = g.W / 64, rows = g.H / 64;
 		var levels = PaintLevelGenWorld(g);
-		var files = new List<LgGenFile>(cols * rows + 1);
-		string Stem(int col, int row) => LgLevelStem(prefix, LgLevelName(col, row, cols, rows));
-		for (var row = 0; row < rows; row++)
-		{
-			for (var col = 0; col < cols; col++)
-			{
-				var name = LgLevelName(col, row, cols, rows);
-				var linkLines = new List<string>();
-				if (links)
-				{
-					if (col > 0)
-						linkLines.Add($"LINK {Stem(col - 1, row)}.nw 0 0 1 64 61 playery");
-					if (col + 1 < cols)
-						linkLines.Add($"LINK {Stem(col + 1, row)}.nw 63 0 1 64 0 playery");
-					if (row > 0)
-						linkLines.Add($"LINK {Stem(col, row - 1)}.nw 0 0 64 1 playerx 61");
-					if (row + 1 < rows)
-						linkLines.Add($"LINK {Stem(col, row + 1)}.nw 0 63 64 1 playerx 0");
-				}
-				files.Add(new LgGenFile(LgLevelStem(prefix, name) + ".nw", LgLevelText(levels[row * cols + col], linkLines)));
-			}
-		}
-		var gmapName = LevelGenGmapName(prefix);
-		var names = new List<string>();
-		for (var row = 0; row < rows; row++)
-			names.Add(string.Join(",", Enumerable.Range(0, cols).Select(col => "\"" + Stem(col, row) + ".nw\"")));
-		files.Add(new LgGenFile(gmapName + ".gmap", string.Create(CultureInfo.InvariantCulture, $"GRMAP001\r\nWIDTH {cols}\r\nHEIGHT {rows}\r\nLEVELNAMES\r\n") + string.Join("\r\n", names) + "\r\nLEVELNAMESEND\r\n"));
-		return (files, gmapName);
-	}
-
-	private async System.Threading.Tasks.Task WriteLevelGenFilesAsync(string dir, List<LgGenFile> files)
-	{
-		foreach (var file in files)
-			await Storage.WriteAsync(System.IO.Path.Combine(dir, file.Name), ByteText.Encode(file.Text)).ConfigureAwait(true);
-	}
-
-	private static byte[] LevelGenZip(List<LgGenFile> files)
-	{
-		using var buffer = new MemoryStream();
-		using (var archive = new ZipArchive(buffer, ZipArchiveMode.Create, true))
-		{
-			foreach (var file in files)
-			{
-				var entry = archive.CreateEntry(file.Name);
-				using var stream = entry.Open();
-				var bytes = ByteText.Encode(file.Text);
-				stream.Write(bytes, 0, bytes.Length);
-			}
-		}
-		return buffer.ToArray();
+		var names = Enumerable.Range(0, rows).Select(row => Enumerable.Range(0, cols).Select(col => LgLevelStem(prefix, LgLevelName(col, row, cols, rows)) + ApxFormat.Extension).ToList()).ToList();
+		var map = LevelGenMapName(prefix);
+		return (WorldFiles(map, ApmFormat.Write(names, ""), names, links, (col, row) => LgLevel(levels[row * cols + col])), map);
 	}
 }

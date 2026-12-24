@@ -87,7 +87,7 @@ public sealed partial class ForgeEditor
 		if (layer < lv.Layers.Count)
 			return;
 		if (t.Ed.GMap is not null)
-			throw McpToolError.Failf("A gmap has layers 0-{0}; got {1}.", lv.Layers.Count - 1, layer);
+			throw McpToolError.Failf("A map has layers 0-{0}; got {1}.", lv.Layers.Count - 1, layer);
 		if (lv.SourceFormat is LegacyFormat.Classic or "zelda")
 			throw McpToolError.Failf("{0} is a .{1} level, which only has layer 0.", t.Name, lv.SourceFormat);
 		if (layer >= McpMaxLayers)
@@ -383,7 +383,7 @@ public sealed partial class ForgeEditor
 						if (to < 0 || to >= lv.Layers.Count || to == layer)
 							throw McpToolError.Failf("Give to: a position from 0 to {0} other than {1}.", lv.Layers.Count - 1, layer);
 						if ((layer == 0 || to == 0) && ed.GMap is { HasTerrain: true })
-							throw new McpToolError("In a gmap with heightmap terrain the ground layer is drawn by the terrain and cannot be moved.");
+							throw new McpToolError("In a map with heightmap terrain the ground layer is drawn by the terrain and cannot be moved.");
 						ed.ClearHistory();
 						var moved = lv.Layers[layer];
 						var visible = ed.Visible.ToList();
@@ -399,7 +399,7 @@ public sealed partial class ForgeEditor
 						break;
 					case "remove":
 						if (ed.GMap is not null)
-							throw new McpToolError("A gmap always has three layers.");
+							throw new McpToolError("A map always has three layers.");
 						if (layer == 0)
 							throw new McpToolError("Layer 0 is the ground and cannot be removed. To clear it, fill it with level_fill_rect.");
 						ed.ClearHistory();

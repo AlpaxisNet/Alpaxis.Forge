@@ -28,7 +28,7 @@ One program with its own title bar and toolkit, built in layers so that the edit
 | Level editor | Build `.apx`, `.nw` and binary levels with layers, NPC scripts, tiles and objects, and try them in play mode |
 | Level generator | Paint a terrain map, then generate linked `.nw` levels and a `.gmap` |
 | Format converter | Turn `.nw`, `.gani` and `.gmap` files into the Alpaxis formats `.apx`, `.apa` and `.apm`, one file or a whole folder at a time; [FORMATS.md](FORMATS.md) describes them |
-| GMAP generator | Assemble and save connected world maps |
+| Map Gen | Makes connected levels (`.apx`) and their map (`.apm`), with terrain when wanted |
 | ParticleEmu | Preview GS2 particle effects with raw code, visual and node graph editors |
 | Setshape2 / setimgpart editor | Build tile shapes and generate GS1 or GS2 output |
 | Script help | Completion, call help, error marks, go to definition (F12) and uses (Shift+F12) across the scripts of the connected server |

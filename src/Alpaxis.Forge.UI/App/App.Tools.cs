@@ -221,5 +221,5 @@ public sealed partial class ForgeEditor
 			DrawLevelGenGenerate(c, r, Host.CanChooseFolder);
 	}
 
-	private void DrawGmapGen(UiContext c, RectI r) => DrawGmapDialog(c, r);
+	private void DrawMapGen(UiContext c, RectI r) => DrawMapGenDialog(c, r);
 }

@@ -32,7 +32,7 @@ public sealed partial class ForgeEditor
 	public bool ShowConfirm { get; set; }
 
 	/// <summary>Whether any dialog that blocks the editor is open.</summary>
-	public bool AnyDialogOpen() => McpOpen || ShowGmap || ShowPlayer || NpcModal is not null || SmallDialogOpen();
+	public bool AnyDialogOpen() => McpOpen || ShowMapGen || ShowPlayer || NpcModal is not null || SmallDialogOpen();
 
 	/// <summary>Whether a dialog without a tutorial is open.</summary>
 	private bool SmallDialogOpen() => ShowAbout || ShowSettings || ShowNewFile || ShowDefaults || ShowSignIn || ShowBackup || ShowConvert || ShowConfirm || _questions.Count > 0 || ShowGaniExport || ShowGaniImport || ShowGaniImages || ShowParticleExport || ShowObject || _cssEditor is not null || _tsDlg is not null || _tileDlg != TileDlgNone;
@@ -86,8 +86,8 @@ public sealed partial class ForgeEditor
 			DrawNpcDialog(c, body);
 		if (_tileDlg != TileDlgNone)
 			DrawTileObjectDialog(c, body);
-		if (ShowGmap)
-			DrawGmapDialog(c, body);
+		if (ShowMapGen)
+			DrawMapGenDialog(c, body);
 		DrawReference(c, body);
 		if (ShowGaniExport)
 			DrawGaniExport(c, window);

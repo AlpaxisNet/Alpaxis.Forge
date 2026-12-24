@@ -16,6 +16,18 @@ public static class ApmFormat
 	private static readonly (string Old, string New)[] Terrain = [("GENSEED", "seed"), ("GENBASE", "base"), ("GENEVENBORDERS", "evenborders"), ("GENHEIGHT", "height"), ("GENCHAOS", "chaos"), ("LEVHEIGHT", "levelheight"), ("LEVCHAOS", "levelchaos")];
 	private static readonly (string Old, string New)[] Tables = [("HEIGHTMAP", "heightmap"), ("RANDOMSEEDS", "seeds")];
 
+	/// <summary>Writes a map of levels that lie side by side.</summary>
+	/// <param name="levels">The file names, row by row; an empty name is a place without a level.</param>
+	/// <param name="tileset">The tileset of the whole map, or nothing.</param>
+	/// <returns>The bytes of the file.</returns>
+	public static byte[] Write(IReadOnlyList<IReadOnlyList<string>> levels, string tileset)
+	{
+		var text = ApxText.Begin(ApxText.MapHeader).Append(CultureInfo.InvariantCulture, $"size {levels[0].Count} {levels.Count}\n");
+		if (tileset != "")
+			text.Append("tileset").Value(tileset).Append('\n');
+		return ByteText.Encode(text.Append("levels").Block(levels.Select(row => row.Aggregate(new StringBuilder(), (line, name) => name == "" ? line.Append(" -") : line.Value(name)).ToString().Trim())).ToString());
+	}
+
 	/// <summary>Turns an Alpaxis map into the lines of the older format.</summary>
 	/// <param name="data">The bytes of the file.</param>
 	/// <returns>The bytes in the older format.</returns>

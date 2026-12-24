@@ -206,7 +206,7 @@ public sealed partial class ForgeEditor
 		foreach (var m in ed.Members)
 		{
 			if (m.Level is null)
-				Report("error", "gmap", m.X * size, m.Y * size, "Member level " + m.Name + " is not loaded: its file was not found, so this part of the map is empty and will not be saved.", "Put the level file next to the .gmap and reopen it, or rebuild the gmap with gmap_from_levels.");
+				Report("error", "map", m.X * size, m.Y * size, "Member level " + m.Name + " is not loaded: its file was not found, so this part of the map is empty and will not be saved.", "Put the level file next to the .gmap and reopen it, or rebuild the gmap with gmap_from_levels.");
 		}
 		McpObjectIds(lvl);
 		var walk = new McpWalk(ed);
@@ -250,7 +250,7 @@ public sealed partial class ForgeEditor
 		var sorted = problems.OrderBy(p => order[p.Severity]).ToList();
 		var errorCount = sorted.Count(p => p.Severity == "error");
 		var warningCount = sorted.Count(p => p.Severity == "warning");
-		var result = Map(("level", name), ("kind", gmap ? "gmap" : "level"), ("checked", Map(("tiles", width * height * lvl.Layers.Count), ("objects", lvl.Objects.Count), ("links", links))), ("errors", errorCount), ("warnings", warningCount), ("saved", !ed.Dirty && McpEntryPath(ed) != ""), ("problems", sorted.Take(McpMaxProblems).Select(p => (object?)p.Item).ToList()));
+		var result = Map(("level", name), ("kind", gmap ? "map" : "level"), ("checked", Map(("tiles", width * height * lvl.Layers.Count), ("objects", lvl.Objects.Count), ("links", links))), ("errors", errorCount), ("warnings", warningCount), ("saved", !ed.Dirty && McpEntryPath(ed) != ""), ("problems", sorted.Take(McpMaxProblems).Select(p => (object?)p.Item).ToList()));
 		if (sorted.Count > McpMaxProblems)
 			result["more_problems"] = sorted.Count - McpMaxProblems;
 		if (errorCount == 0 && warningCount == 0)
@@ -283,7 +283,7 @@ public sealed partial class ForgeEditor
 		}
 		var isMap = FileTypes.IsMap(target);
 		if (isMap)
-			Fail("error", "This link targets the gmap file \"" + target + "\". The game warps to levels, not gmaps.", "Target the member level the player should arrive in, with coordinates inside that level (0-63).");
+			Fail("error", "This link targets the map file \"" + target + "\". The game warps to levels, not maps.", "Target the member level the player should arrive in, with coordinates inside that level (0-63).");
 		if (target.IndexOfAny([' ', '\t']) >= 0)
 			Fail("warning", "The target level name \"" + target + "\" contains a space, which link lines in level files cannot carry reliably.", "Rename the level file without spaces.");
 		var (destination, ox, oy, member) = McpOpenTarget(target);
@@ -308,7 +308,7 @@ public sealed partial class ForgeEditor
 			}
 			else if (!inside)
 			{
-				var hint = gmap || member != "" ? " Targets into a gmap are given inside the member level, not in world coordinates." : "";
+				var hint = gmap || member != "" ? " Targets into a map are given inside the member level, not in world coordinates." : "";
 				Fail("error", axis + " is " + values[i] + ", outside a level (0-63)." + hint, "Set " + axis + " to a position inside " + target + ".");
 			}
 		}

@@ -119,7 +119,7 @@ public sealed partial class ForgeEditor
 				if ((int)o.X / 64 == m.X && (int)o.Y / 64 == m.Y)
 					home = "; it is in " + m.Name;
 			}
-			throw McpToolError.Failf("Object \"{0}\" is not in {1}{2}. Pass that level, or the gmap, as level.", id, t.Label, home);
+			throw McpToolError.Failf("Object \"{0}\" is not in {1}{2}. Pass that level, or the map, as level.", id, t.Label, home);
 		}
 		return i;
 	}
@@ -157,7 +157,7 @@ public sealed partial class ForgeEditor
 			if (target.Trim() == "")
 				throw new McpToolError("target_level is empty.");
 			if (FileTypes.IsMap(target))
-				throw McpToolError.Failf("A link targets a level, not a gmap: name the member level of {0} to arrive in, with coordinates inside that level (0-63).", target);
+				throw McpToolError.Failf("A link targets a level, not a map: name the member level of {0} to arrive in, with coordinates inside that level (0-63).", target);
 		}
 		foreach (var (key, word) in new[] { ("target_x", "playerx"), ("target_y", "playery") })
 		{
@@ -168,7 +168,7 @@ public sealed partial class ForgeEditor
 				throw McpToolError.Failf("{0} must be a number or \"{1}\", got \"{2}\".", key, word, value);
 			var n = GoNumber.ParseFloat(value);
 			if (n < -1 || n > 63)
-				throw McpToolError.Failf("{0} is {1}, outside a level (0-63). A target inside a gmap is given in the member level's own coordinates.", key, value);
+				throw McpToolError.Failf("{0} is {1}, outside a level (0-63). A target inside a map is given in the member level's own coordinates.", key, value);
 		}
 	}
 

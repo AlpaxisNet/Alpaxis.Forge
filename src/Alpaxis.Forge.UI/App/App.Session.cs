@@ -380,7 +380,7 @@ public sealed partial class ForgeEditor
 				Docs[^1].Title = tab.Title;
 				Docs[^1].GaniDirty = tab.Dirty;
 				return true;
-			case DocKind.Particle or DocKind.LevelGen or DocKind.GmapGen or DocKind.Setshape or DocKind.Beautify:
+			case DocKind.Particle or DocKind.LevelGen or DocKind.MapGen or DocKind.Setshape or DocKind.Beautify:
 				OpenDocument(new Doc { Kind = tab.Kind, Title = tab.Title });
 				return true;
 			case DocKind.Motion when Host is IMotionHost:

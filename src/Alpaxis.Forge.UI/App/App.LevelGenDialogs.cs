@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Numerics;
 using Alpaxis.Forge.Editing;
+using Alpaxis.Forge.Formats;
 using Alpaxis.Forge.Geometry;
 using Alpaxis.Forge.Imaging;
 using Alpaxis.Forge.Levels;
@@ -31,9 +32,9 @@ public sealed partial class ForgeEditor
 		("Puddle stone", "Puddle stone"),
 	];
 
-	private const string LgDocPara1 = "Draw a small color map and generate a world outline from it. Each pixel is interpreted as terrain, then expanded into aligned .nw levels and a .gmap by the generator.";
+	private const string LgDocPara1 = "Draw a small color map and generate a world outline from it. Each pixel is interpreted as terrain, then expanded into aligned .apx levels and an .apm map by the generator.";
 	private const string LgDocPara2 = "Use image sizes from 8x8 to 128x128. A 64x64 map is one level, 128x64 is two levels wide, and so on.";
-	private const string LgDocPara3 = "Generated output includes linked levels named from the selected prefix and a matching .gmap. Offline maps can be loaded with if (created) loadmap worldname; or via loadgmaps.txt.";
+	private const string LgDocPara3 = "Generated output includes linked levels named from the selected prefix and a matching .apm map.";
 	private const string LgDocPara4 = "Running generation over existing levels adds terrain on top of them instead of replacing the whole level, so multiple passes can layer trees, bushes, sand, and mountains.";
 
 	private void DrawLevelGenInfo(UiContext c, RectI window)
@@ -265,11 +266,11 @@ public sealed partial class ForgeEditor
 			return;
 		}
 		g.GenStatus = "Generating world...";
-		List<LgGenFile> files;
-		string gmapName;
+		List<WorldFile> files;
+		string map;
 		try
 		{
-			(files, gmapName) = BuildLevelGenFiles(g, prefix, g.Links);
+			(files, map) = BuildLevelGenFiles(g, prefix, g.Links);
 		}
 		catch (InvalidOperationException failure)
 		{
@@ -284,12 +285,12 @@ public sealed partial class ForgeEditor
 			{
 				if (desktop)
 				{
-					await WriteLevelGenFilesAsync(output, files).ConfigureAwait(true);
-					g.GenStatus = string.Create(CultureInfo.InvariantCulture, $"Generated {n} level{plural} and {gmapName}.gmap.");
+					await WriteWorldAsync(output, files).ConfigureAwait(true);
+					g.GenStatus = string.Create(CultureInfo.InvariantCulture, $"Generated {n} level{plural} and {map}{FileTypes.Map}.");
 					return;
 				}
-				var saved = await Host.SaveFileAsync(gmapName + ".zip", LevelGenZip(files)).ConfigureAwait(true);
-				g.GenStatus = saved is null ? LevelGenGenStatus(g, false) : string.Create(CultureInfo.InvariantCulture, $"Downloaded {gmapName}.zip with {n} level{plural}.");
+				var saved = await Host.SaveFileAsync(map + ".zip", WorldZip(files)).ConfigureAwait(true);
+				g.GenStatus = saved is null ? LevelGenGenStatus(g, false) : string.Create(CultureInfo.InvariantCulture, $"Downloaded {map}.zip with {n} level{plural}.");
 			}
 			catch (Exception failure) when (failure is System.IO.IOException or UnauthorizedAccessException or ArgumentException)
 			{

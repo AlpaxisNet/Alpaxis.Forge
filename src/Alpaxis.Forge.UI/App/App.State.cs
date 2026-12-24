@@ -38,7 +38,7 @@ public sealed partial class ForgeEditor
 	public bool ShowAbout { get; set; }
 
 	/// <summary>Whether the map generator dialog is open.</summary>
-	public bool ShowGmap { get; set; }
+	public bool ShowMapGen { get; set; }
 
 	/// <summary>Whether the animation export dialog is open.</summary>
 	public bool ShowGaniExport { get; set; }
@@ -58,7 +58,7 @@ public sealed partial class ForgeEditor
 	/// <summary>Closes every dialog and menu.</summary>
 	public void CloseModals()
 	{
-		ShowNewFile = ShowDefaults = ShowSettings = ShowAbout = ShowGmap = ShowGaniExport = false;
+		ShowNewFile = ShowDefaults = ShowSettings = ShowAbout = ShowMapGen = ShowGaniExport = false;
 		Menu = "";
 		CloseDialogs();
 	}

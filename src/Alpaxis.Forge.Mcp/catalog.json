@@ -1,5 +1,5 @@
 {
- "instructions": "# Working in Forge\n\nForge is an editor suite for online game content, and you are driving the running app: every edit you make appears live in its window. You can build levels (.nw), gmaps (grids of levels forming one seamless world), NPC scripts (GameScript), animations (.gani) and GS2 particle effects.\n\n## Before you build\n1. Call app_get_state to see what is open and where files live.\n2. Read app_get_guide \"world-building\" before creating a world, and the format guide for whatever you are making (\"gscript\", \"gani-format\", \"particles\", \"tiles\").\n3. Agree a folder for the work, create it, and make it the workspace (workspace_set_directory) so images and levels resolve by name.\n\n## Conventions that never change\n- Positions are in tiles (16 pixels), x right, y down. A level is 64x64 tiles.\n- In a gmap, pass the gmap's name as `level` for world coordinates, or a member level's name for that level's own 0-63 coordinates.\n- A tile index is row * 128 + column in the classic 128-column tileset image (in general: row * the tileset's columns + column). Never guess indices: use world_generate, the tile object library (level_list_tile_objects) or tiles you have read with level_get_tiles / level_view_tileset.\n- A player takes up 2x2 tiles on the ground, half a tile right of and one tile below its position.\n- File paths are absolute. Level file names are lowercase with no spaces.\n\n## Tiles\n- Build land with world_generate and structures with level_place_tile_object; it returns each footprint. Keep footprints from overlapping each other, water and cliffs, and keep a structure inside one 64x64 level of a gmap.\n- After every batch of edits take a level_screenshot and look at it: wrong tiles, cut-off buildings and overlaps are only visible there. Zoom into each structure you placed. Fix what is wrong before going on; level_undo reverts a step.\n\n## Links between levels\nA link is a rectangle that warps the player. Get every one of these right:\n- The target is a level file name. To arrive in a gmap, name the member level and give coordinates inside it (0-63), never the .gmap and never world coordinates.\n- Put the link on ground the player can reach: for a door, the walkable row directly in front of it, 2 tiles wide (level_get_walkability shows it). Door tiles themselves are solid.\n- target_x / target_y are the player's position. To arrive on the free 2x2 block whose top-left tile is (c, r), use (c - 0.5, r - 1). Arrive beside the link that leads back, not on it.\n- Every link needs a way back: a door into a house needs a link out of that house that arrives in front of the door.\n- The target level must exist: create it and save it into the same folder.\n\n## NPCs and scripts\n- Do not write GameScript from memory. Confirm a function's name and argument order with script_reference (api.gscript.dev), and search the user's own script folders with script_examples_search. The guide \"gscript\" is the short version.\n- In GS2, join strings with @ (never +) and give every variable its prefix (this., temp., player., client., server.). Event names are exact and case-sensitive (onPlayerTouchsMe).\n- Run script_check on every script you write.\n- An NPC's image must exist: app_list_bundled_files and workspace_find_files list what does; app_view_image shows one.\n\n## Verify before you say it is done\n- level_check on the gmap and on every separate level, until none reports an error. It finds unreachable and dangling links, arrivals inside walls, missing images, script errors and unset tiles.\n- Walk the important routes in play mode (play_start, play_move): from the start point to each door, through it, and back out. Stop play mode before editing another level.\n- Look at animations with gani_render_sheet and at particle effects with particle_render.\n- Save with level_save (a gmap saves all its member levels) and gani_save, then confirm the files with fs_list_directory. Nothing is on disk until saved.\n\n## Live servers\nEverything above works on local files. The rc_* tools and remote_upload / remote_download act on a real game server with players on it: the one the studio is connected to, or those of Remote Control while the studio has none and the user allowed that.\n- Touch a server only when the user asked for that in this conversation. Being asked to build something is not being asked to upload it.\n- Start with remote_status, read the guide \"remote-control\", and name the server in every call.\n- Read before you write. Send only what you checked and saved locally, and run remote_upload with dry_run first.\n- The user is normally asked before a change (remote_status says whether that is on). If they decline, stop and ask what they want: no retrying, no other route. If it does not ask, get the user's go-ahead yourself first. Never change these settings, in the studio, in Remote Control or in their files.\n\n## Conduct\n- Each call that edits tiles, objects, sprites or frames is one undo step (level_undo, gani_undo); settings, layers and tilesets are not undoable. No tool opens a dialog. If the app seems stuck, check app_dialogs.\n- Report what you built, where the files are, and anything you could not verify.",
+ "instructions": "# Working in Forge\n\nForge is an editor suite for online game content, and you are driving the running app: every edit you make appears live in its window. You can build levels (.apx), maps (.apm, grids of levels forming one seamless world), NPC scripts (GameScript), animations (.apa) and GS2 particle effects.\n\n## Before you build\n1. Call app_get_state to see what is open and where files live.\n2. Read app_get_guide \"world-building\" before creating a world, and the format guide for whatever you are making (\"gscript\", \"gani-format\", \"particles\", \"tiles\").\n3. Agree a folder for the work, create it, and make it the workspace (workspace_set_directory) so images and levels resolve by name.\n\n## Conventions that never change\n- Positions are in tiles (16 pixels), x right, y down. A level is 64x64 tiles.\n- In a map, pass the map's name as `level` for world coordinates, or a member level's name for that level's own 0-63 coordinates.\n- A tile index is row * 128 + column in the classic 128-column tileset image (in general: row * the tileset's columns + column). Never guess indices: use world_generate, the tile object library (level_list_tile_objects) or tiles you have read with level_get_tiles / level_view_tileset.\n- A player takes up 2x2 tiles on the ground, half a tile right of and one tile below its position.\n- File paths are absolute. Level file names are lowercase with no spaces.\n\n## Tiles\n- Build land with world_generate and structures with level_place_tile_object; it returns each footprint. Keep footprints from overlapping each other, water and cliffs, and keep a structure inside one 64x64 level of a map.\n- After every batch of edits take a level_screenshot and look at it: wrong tiles, cut-off buildings and overlaps are only visible there. Zoom into each structure you placed. Fix what is wrong before going on; level_undo reverts a step.\n\n## Links between levels\nA link is a rectangle that warps the player. Get every one of these right:\n- The target is a level file name. To arrive in a map, name the member level and give coordinates inside it (0-63), never the map file and never world coordinates.\n- Put the link on ground the player can reach: for a door, the walkable row directly in front of it, 2 tiles wide (level_get_walkability shows it). Door tiles themselves are solid.\n- target_x / target_y are the player's position. To arrive on the free 2x2 block whose top-left tile is (c, r), use (c - 0.5, r - 1). Arrive beside the link that leads back, not on it.\n- Every link needs a way back: a door into a house needs a link out of that house that arrives in front of the door.\n- The target level must exist: create it and save it into the same folder.\n\n## NPCs and scripts\n- Do not write GameScript from memory. Confirm a function's name and argument order with script_reference (api.gscript.dev), and search the user's own script folders with script_examples_search. The guide \"gscript\" is the short version.\n- In GS2, join strings with @ (never +) and give every variable its prefix (this., temp., player., client., server.). Event names are exact and case-sensitive (onPlayerTouchsMe).\n- Run script_check on every script you write.\n- An NPC's image must exist: app_list_bundled_files and workspace_find_files list what does; app_view_image shows one.\n\n## Verify before you say it is done\n- level_check on the map and on every separate level, until none reports an error. It finds unreachable and dangling links, arrivals inside walls, missing images, script errors and unset tiles.\n- Walk the important routes in play mode (play_start, play_move): from the start point to each door, through it, and back out. Stop play mode before editing another level.\n- Look at animations with gani_render_sheet and at particle effects with particle_render.\n- Save with level_save (a map saves all its member levels) and gani_save, then confirm the files with fs_list_directory. Nothing is on disk until saved.\n\n## Live servers\nEverything above works on local files. The rc_* tools and remote_upload / remote_download act on a real game server with players on it: the one the studio is connected to, or those of Remote Control while the studio has none and the user allowed that.\n- Touch a server only when the user asked for that in this conversation. Being asked to build something is not being asked to upload it.\n- Start with remote_status, read the guide \"remote-control\", and name the server in every call.\n- Read before you write. Send only what you checked and saved locally, and run remote_upload with dry_run first.\n- The user is normally asked before a change (remote_status says whether that is on). If they decline, stop and ask what they want: no retrying, no other route. If it does not ask, get the user's go-ahead yourself first. Never change these settings, in the studio, in Remote Control or in their files.\n\n## Conduct\n- Each call that edits tiles, objects, sprites or frames is one undo step (level_undo, gani_undo); settings, layers and tilesets are not undoable. No tool opens a dialog. If the app seems stuck, check app_dialogs.\n- Report what you built, where the files are, and anything you could not verify.",
  "tools": [
   {
    "name": "app_get_state",
@@ -110,7 +110,7 @@
   {
    "name": "app_open_file",
    "title": "Open a file",
-   "description": "Open a file from disk in the editor that handles it: .nw, .\u0067\u0072\u0061\u0061\u006c and .zelda levels and .gmap maps open in the level editor, .gani animations in the gani editor. A gmap loads its member levels from the same folder.",
+   "description": "Open a file from disk in the editor that handles it: .apx, .nw, .\u0067\u0072\u0061\u0061\u006c and .zelda levels and .apm and .gmap maps open in the level editor, .apa and .gani animations in the gani editor. A map loads its member levels from the same folder.",
    "inputSchema": {
     "type": "object",
     "properties": {
@@ -210,7 +210,7 @@
   {
    "name": "fs_read_file",
    "title": "Read a file",
-   "description": "Read a file from disk. Text files (levels, gmaps, ganis, scripts) come back as text; pass encoding \"base64\" for binary files such as images. To edit a level or animation, open it with level_open / gani_open instead.",
+   "description": "Read a file from disk. Text files (levels, maps, ganis, scripts) come back as text; pass encoding \"base64\" for binary files such as images. To edit a level or animation, open it with level_open / gani_open instead.",
    "inputSchema": {
     "type": "object",
     "properties": {
@@ -251,7 +251,7 @@
   {
    "name": "fs_write_file",
    "title": "Write a file",
-   "description": "Write a file to disk, creating parent folders and replacing any existing file. Use it for assets and loose files (scripts, images, server option files). Levels, gmaps and ganis you are editing should be saved with level_save / gani_save so the editor keeps track of them.",
+   "description": "Write a file to disk, creating parent folders and replacing any existing file. Use it for assets and loose files (scripts, images, server option files). Levels, maps and ganis you are editing should be saved with level_save / gani_save so the editor keeps track of them.",
    "inputSchema": {
     "type": "object",
     "properties": {
@@ -389,7 +389,7 @@
   {
    "name": "fs_move_file",
    "title": "Move or rename a file",
-   "description": "Move one file to a new path, or rename it, creating parent folders. An existing file at the new path is kept unless overwrite is true. Levels refer to each other and to images by file name: after renaming a level, update the links and gmaps that name it (fs_search_text finds them). Close a level in the editor before moving its file.",
+   "description": "Move one file to a new path, or rename it, creating parent folders. An existing file at the new path is kept unless overwrite is true. Levels refer to each other and to images by file name: after renaming a level, update the links and maps that name it (fs_search_text finds them). Close a level in the editor before moving its file.",
    "inputSchema": {
     "type": "object",
     "properties": {
@@ -449,13 +449,13 @@
   {
    "name": "level_new",
    "title": "Create a level",
-   "description": "Create a new 64x64 level in the level editor and make it the active level. It starts filled with grass unless fill_tile says otherwise. The level exists only in the editor until level_save writes it. For a multi-level world use gmap_new or world_generate.",
+   "description": "Create a new 64x64 level in the level editor and make it the active level. It starts filled with grass unless fill_tile says otherwise. The level exists only in the editor until level_save writes it. For a multi-level world use map_new or world_generate.",
    "inputSchema": {
     "type": "object",
     "properties": {
      "name": {
       "type": "string",
-      "description": "File name of the level, e.g. \"town.nw\". The extension picks the format: .nw (default, text, layers), .\u0067\u0072\u0061\u0061\u006c or .zelda (legacy binary)."
+      "description": "File name of the level, e.g. \"town.apx\". The extension picks the format: .apx (default), .nw (older text format), .\u0067\u0072\u0061\u0061\u006c or .zelda (legacy binary)."
      },
      "fill_tile": {
       "type": "integer",
@@ -485,8 +485,8 @@
   },
   {
    "name": "level_open",
-   "title": "Open a level or gmap",
-   "description": "Open a level (.nw, .\u0067\u0072\u0061\u0061\u006c, .zelda) or a gmap (.gmap) from disk in the level editor. A gmap opens as one large level made of its member levels, which are read from the same folder. Opening a file that is already open just activates it. With `bundled`, opens one of the example levels that ship inside the app instead (finished levels to study: tile use, NPC scripts, links); with neither argument, lists those examples.",
+   "title": "Open a level or map",
+   "description": "Open a level (.apx, .nw, .\u0067\u0072\u0061\u0061\u006c, .zelda) or a map (.apm, .gmap) from disk in the level editor. A map opens as one large level made of its member levels, which are read from the same folder. Opening a file that is already open just activates it. With `bundled`, opens one of the example levels that ship inside the app instead (finished levels to study: tile use, NPC scripts, links); with neither argument, lists those examples.",
    "inputSchema": {
     "type": "object",
     "properties": {
@@ -503,7 +503,7 @@
     "additionalProperties": false
    },
    "annotations": {
-    "title": "Open a level or gmap",
+    "title": "Open a level or map",
     "readOnlyHint": false,
     "destructiveHint": false,
     "idempotentHint": false,
@@ -513,17 +513,17 @@
   {
    "name": "level_open_text",
    "title": "Open a level from text",
-   "description": "Open a .nw level given as text (GLEVNW01 format) without reading a file, e.g. a level you generated yourself. It opens unsaved; use level_save to write it.",
+   "description": "Open a level given as text (.apx or .nw format) without reading a file, e.g. a level you generated yourself. It opens unsaved; use level_save to write it.",
    "inputSchema": {
     "type": "object",
     "properties": {
      "name": {
       "type": "string",
-      "description": "File name for the level, e.g. \"cave.nw\""
+      "description": "File name for the level, e.g. \"cave.apx\""
      },
      "text": {
       "type": "string",
-      "description": "The .nw level text, starting with GLEVNW01"
+      "description": "The level text, starting with APXLEVEL 1 or GLEVNW01"
      }
     },
     "required": [
@@ -543,13 +543,13 @@
   {
    "name": "level_get_info",
    "title": "Describe a level",
-   "description": "Size, layers, tileset, object counts and save state of a level. For a gmap it also gives the grid of member level names; pass a member name as `level` to look at one member.",
+   "description": "Size, layers, tileset, object counts and save state of a level. For a map it also gives the grid of member level names; pass a member name as `level` to look at one member.",
    "inputSchema": {
     "type": "object",
     "properties": {
      "level": {
       "type": "string",
-      "description": "Level to act on: its name (a level tab, a gmap, or a member level of an open gmap) or its index from app_get_state. Defaults to the active level."
+      "description": "Level to act on: its name (a level tab, a map, or a member level of an open map) or its index from app_get_state. Defaults to the active level."
      }
     },
     "required": [],
@@ -565,21 +565,21 @@
   },
   {
    "name": "level_get_text",
-   "title": "Get a level as .nw text",
-   "description": "The level serialized in the .nw text format (what level_save would write). For a gmap pass a member level name; with the gmap itself it returns the .gmap text.",
+   "title": "Get a level as text",
+   "description": "The level in the text format of its file (what level_save would write). For a map pass a member level name; with the map itself it returns the text of the map.",
    "inputSchema": {
     "type": "object",
     "properties": {
      "level": {
       "type": "string",
-      "description": "Level to act on: its name (a level tab, a gmap, or a member level of an open gmap) or its index from app_get_state. Defaults to the active level."
+      "description": "Level to act on: its name (a level tab, a map, or a member level of an open map) or its index from app_get_state. Defaults to the active level."
      }
     },
     "required": [],
     "additionalProperties": false
    },
    "annotations": {
-    "title": "Get a level as .nw text",
+    "title": "Get a level as text",
     "readOnlyHint": true,
     "destructiveHint": false,
     "idempotentHint": true,
@@ -588,25 +588,25 @@
   },
   {
    "name": "level_save",
-   "title": "Save a level or gmap",
-   "description": "Write a level to disk. Give a path the first time; later saves reuse it. Saving a gmap writes the .gmap file and every member level into the same folder. Returns the files written.",
+   "title": "Save a level or map",
+   "description": "Write a level to disk. Give a path the first time; later saves reuse it. Saving a map writes the map file and every member level into the same folder. Returns the files written.",
    "inputSchema": {
     "type": "object",
     "properties": {
      "level": {
       "type": "string",
-      "description": "Level to act on: its name (a level tab, a gmap, or a member level of an open gmap) or its index from app_get_state. Defaults to the active level."
+      "description": "Level to act on: its name (a level tab, a map, or a member level of an open map) or its index from app_get_state. Defaults to the active level."
      },
      "path": {
       "type": "string",
-      "description": "Absolute path to save to (.nw, .\u0067\u0072\u0061\u0061\u006c, .zelda, or .gmap for a gmap). Omit to save where it was opened from or last saved."
+      "description": "Absolute path to save to (.apx, .nw, .\u0067\u0072\u0061\u0061\u006c, .zelda, or .apm or .gmap for a map). Omit to save where it was opened from or last saved."
      }
     },
     "required": [],
     "additionalProperties": false
    },
    "annotations": {
-    "title": "Save a level or gmap",
+    "title": "Save a level or map",
     "readOnlyHint": false,
     "destructiveHint": false,
     "idempotentHint": true,
@@ -616,7 +616,7 @@
   {
    "name": "level_save_all",
    "title": "Save every unsaved level",
-   "description": "Save every open level and gmap that has unsaved changes and already has a path. Levels that were never saved are reported so you can save them with level_save and a path.",
+   "description": "Save every open level and map that has unsaved changes and already has a path. Levels that were never saved are reported so you can save them with level_save and a path.",
    "inputSchema": {
     "type": "object",
     "properties": {},
@@ -634,13 +634,13 @@
   {
    "name": "level_close",
    "title": "Close a level",
-   "description": "Close a level or gmap tab. Unsaved changes are only discarded when discard_changes is true.",
+   "description": "Close a level or map tab. Unsaved changes are only discarded when discard_changes is true.",
    "inputSchema": {
     "type": "object",
     "properties": {
      "level": {
       "type": "string",
-      "description": "Level to act on: its name (a level tab, a gmap, or a member level of an open gmap) or its index from app_get_state. Defaults to the active level."
+      "description": "Level to act on: its name (a level tab, a map, or a member level of an open map) or its index from app_get_state. Defaults to the active level."
      },
      "discard_changes": {
       "type": "boolean",
@@ -693,7 +693,7 @@
     "properties": {
      "level": {
       "type": "string",
-      "description": "Level to act on: its name (a level tab, a gmap, or a member level of an open gmap) or its index from app_get_state. Defaults to the active level."
+      "description": "Level to act on: its name (a level tab, a map, or a member level of an open map) or its index from app_get_state. Defaults to the active level."
      },
      "redo": {
       "type": "boolean",
@@ -728,7 +728,7 @@
     "properties": {
      "level": {
       "type": "string",
-      "description": "Level to act on: its name (a level tab, a gmap, or a member level of an open gmap) or its index from app_get_state. Defaults to the active level."
+      "description": "Level to act on: its name (a level tab, a map, or a member level of an open map) or its index from app_get_state. Defaults to the active level."
      },
      "x": {
       "type": "integer",
@@ -779,7 +779,7 @@
     "properties": {
      "level": {
       "type": "string",
-      "description": "Level to act on: its name (a level tab, a gmap, or a member level of an open gmap) or its index from app_get_state. Defaults to the active level."
+      "description": "Level to act on: its name (a level tab, a map, or a member level of an open map) or its index from app_get_state. Defaults to the active level."
      },
      "x": {
       "type": "integer",
@@ -806,7 +806,7 @@
      },
      "layer": {
       "type": "integer",
-      "description": "Layer to paint. Layer 0 is the ground; higher layers draw on top and are created as needed (.nw only).",
+      "description": "Layer to paint. Layer 0 is the ground; higher layers draw on top and are created as needed (.apx and .nw only).",
       "default": 0,
       "minimum": 0
      }
@@ -835,7 +835,7 @@
     "properties": {
      "level": {
       "type": "string",
-      "description": "Level to act on: its name (a level tab, a gmap, or a member level of an open gmap) or its index from app_get_state. Defaults to the active level."
+      "description": "Level to act on: its name (a level tab, a map, or a member level of an open map) or its index from app_get_state. Defaults to the active level."
      },
      "x": {
       "type": "integer",
@@ -1016,7 +1016,7 @@
     "properties": {
      "level": {
       "type": "string",
-      "description": "Level to act on: its name (a level tab, a gmap, or a member level of an open gmap) or its index from app_get_state. Defaults to the active level."
+      "description": "Level to act on: its name (a level tab, a map, or a member level of an open map) or its index from app_get_state. Defaults to the active level."
      },
      "name": {
       "type": "string",
@@ -1092,7 +1092,7 @@
     "properties": {
      "level": {
       "type": "string",
-      "description": "Level to act on: its name (a level tab, a gmap, or a member level of an open gmap) or its index from app_get_state. Defaults to the active level."
+      "description": "Level to act on: its name (a level tab, a map, or a member level of an open map) or its index from app_get_state. Defaults to the active level."
      },
      "name": {
       "type": "string",
@@ -1246,13 +1246,13 @@
   {
    "name": "level_get_tile_info",
    "title": "Look up tiles",
-   "description": "For tile indices, give the position in the tileset image, the tile id used by scripts (tiles[x,y]) and .nw files, and the collision type (normal, blocking, water, chair, bed, swamp, lava, ...). Give `tiles`, or a level position to inspect what is there on every layer.",
+   "description": "For tile indices, give the position in the tileset image, the tile id used by scripts (tiles[x,y]) and level files, and the collision type (normal, blocking, water, chair, bed, swamp, lava, ...). Give `tiles`, or a level position to inspect what is there on every layer.",
    "inputSchema": {
     "type": "object",
     "properties": {
      "level": {
       "type": "string",
-      "description": "Level to act on: its name (a level tab, a gmap, or a member level of an open gmap) or its index from app_get_state. Defaults to the active level."
+      "description": "Level to act on: its name (a level tab, a map, or a member level of an open map) or its index from app_get_state. Defaults to the active level."
      },
      "tiles": {
       "type": "array",
@@ -1294,7 +1294,7 @@
     "properties": {
      "level": {
       "type": "string",
-      "description": "Level to act on: its name (a level tab, a gmap, or a member level of an open gmap) or its index from app_get_state. Defaults to the active level."
+      "description": "Level to act on: its name (a level tab, a map, or a member level of an open map) or its index from app_get_state. Defaults to the active level."
      },
      "x": {
       "type": "integer",
@@ -1333,13 +1333,13 @@
   {
    "name": "level_set_layers",
    "title": "Add, remove or hide layers",
-   "description": "Manage the layers of a .nw level: add a layer on top, remove one of the upper layers, move a layer to another position in the stack (objects keep the layer number they had), or show/hide a layer in the editor. Layer 0 is the ground and cannot be removed; tiles on higher layers draw over it. Painting tools create layers on demand, so this is mostly for removing and hiding. Adding or removing a layer cannot be undone, and removing one clears the level's undo history.",
+   "description": "Manage the layers of an .apx or .nw level: add a layer on top, remove one of the upper layers, move a layer to another position in the stack (objects keep the layer number they had), or show/hide a layer in the editor. Layer 0 is the ground and cannot be removed; tiles on higher layers draw over it. Painting tools create layers on demand, so this is mostly for removing and hiding. Adding or removing a layer cannot be undone, and removing one clears the level's undo history.",
    "inputSchema": {
     "type": "object",
     "properties": {
      "level": {
       "type": "string",
-      "description": "Level to act on: its name (a level tab, a gmap, or a member level of an open gmap) or its index from app_get_state. Defaults to the active level."
+      "description": "Level to act on: its name (a level tab, a map, or a member level of an open map) or its index from app_get_state. Defaults to the active level."
      },
      "action": {
       "type": "string",
@@ -1379,13 +1379,13 @@
   {
    "name": "level_set_tileset",
    "title": "Change the tileset",
-   "description": "Set which tileset image a level (or a whole gmap) draws its tiles from, and the collision table used with it. Levels that name none use the default tileset of the settings. Any tileset image in the workspace folder also works.",
+   "description": "Set which tileset image a level (or a whole map) draws its tiles from, and the collision table used with it. Levels that name none use the default tileset of the settings. Any tileset image in the workspace folder also works.",
    "inputSchema": {
     "type": "object",
     "properties": {
      "level": {
       "type": "string",
-      "description": "Level to act on: its name (a level tab, a gmap, or a member level of an open gmap) or its index from app_get_state. Defaults to the active level."
+      "description": "Level to act on: its name (a level tab, a map, or a member level of an open map) or its index from app_get_state. Defaults to the active level."
      },
      "tileset": {
       "type": "string",
@@ -1447,7 +1447,7 @@
      },
      "level": {
       "type": "string",
-      "description": "Level to act on: its name (a level tab, a gmap, or a member level of an open gmap) or its index from app_get_state. Defaults to the active level."
+      "description": "Level to act on: its name (a level tab, a map, or a member level of an open map) or its index from app_get_state. Defaults to the active level."
      }
     },
     "required": [
@@ -1497,7 +1497,7 @@
     "properties": {
      "level": {
       "type": "string",
-      "description": "Level to act on: its name (a level tab, a gmap, or a member level of an open gmap) or its index from app_get_state. Defaults to the active level."
+      "description": "Level to act on: its name (a level tab, a map, or a member level of an open map) or its index from app_get_state. Defaults to the active level."
      }
     },
     "required": [],
@@ -1520,7 +1520,7 @@
     "properties": {
      "level": {
       "type": "string",
-      "description": "Level to act on: its name (a level tab, a gmap, or a member level of an open gmap) or its index from app_get_state. Defaults to the active level."
+      "description": "Level to act on: its name (a level tab, a map, or a member level of an open map) or its index from app_get_state. Defaults to the active level."
      },
      "action": {
       "type": "string",
@@ -1636,7 +1636,7 @@
     "properties": {
      "level": {
       "type": "string",
-      "description": "Level to act on: its name (a level tab, a gmap, or a member level of an open gmap) or its index from app_get_state. Defaults to the active level."
+      "description": "Level to act on: its name (a level tab, a map, or a member level of an open map) or its index from app_get_state. Defaults to the active level."
      },
      "column": {
       "type": "integer",
@@ -1693,7 +1693,7 @@
     "properties": {
      "level": {
       "type": "string",
-      "description": "Level to act on: its name (a level tab, a gmap, or a member level of an open gmap) or its index from app_get_state. Defaults to the active level."
+      "description": "Level to act on: its name (a level tab, a map, or a member level of an open map) or its index from app_get_state. Defaults to the active level."
      },
      "type": {
       "type": "string",
@@ -1732,7 +1732,7 @@
     "properties": {
      "level": {
       "type": "string",
-      "description": "Level to act on: its name (a level tab, a gmap, or a member level of an open gmap) or its index from app_get_state. Defaults to the active level."
+      "description": "Level to act on: its name (a level tab, a map, or a member level of an open map) or its index from app_get_state. Defaults to the active level."
      },
      "id": {
       "type": "string",
@@ -1761,7 +1761,7 @@
     "properties": {
      "level": {
       "type": "string",
-      "description": "Level to act on: its name (a level tab, a gmap, or a member level of an open gmap) or its index from app_get_state. Defaults to the active level."
+      "description": "Level to act on: its name (a level tab, a map, or a member level of an open map) or its index from app_get_state. Defaults to the active level."
      },
      "x": {
       "type": "number",
@@ -1787,7 +1787,7 @@
      },
      "layer": {
       "type": "integer",
-      "description": "Layer the object is on, as written in the .nw file (0 is the ground layer, the usual one). The editor keeps and saves it; .\u0067\u0072\u0061\u0061\u006c and .zelda files cannot hold it.",
+      "description": "Layer the object is on, as written in the level file (0 is the ground layer, the usual one). The editor keeps and saves it; .\u0067\u0072\u0061\u0061\u006c and .zelda files cannot hold it.",
       "default": 0,
       "minimum": 0,
       "maximum": 7
@@ -1810,13 +1810,13 @@
   {
    "name": "level_add_link",
    "title": "Add a link (warp)",
-   "description": "Add a link: a rectangle that warps the player to another level when touched. target_level is a level file name; to arrive in a gmap, name the member level and give coordinates inside that level (0-63), as the game expects. target_x / target_y are the position the player is given. On the ground a player takes up a 2x2 block of tiles that starts half a tile right of and one tile below its position, so to arrive on the block whose top-left tile is (c, r) use target (c - 0.5, r - 1), and make sure that block is walkable and not on the link itself (level_get_walkability). The keywords \"playerx\" and \"playery\" keep that coordinate, which is how edge links between neighbouring levels work. A link must lie on tiles the player can reach: for a door, the walkable row just in front of it, 2 tiles wide.",
+   "description": "Add a link: a rectangle that warps the player to another level when touched. target_level is a level file name; to arrive in a map, name the member level and give coordinates inside that level (0-63), as the game expects. target_x / target_y are the position the player is given. On the ground a player takes up a 2x2 block of tiles that starts half a tile right of and one tile below its position, so to arrive on the block whose top-left tile is (c, r) use target (c - 0.5, r - 1), and make sure that block is walkable and not on the link itself (level_get_walkability). The keywords \"playerx\" and \"playery\" keep that coordinate, which is how edge links between neighbouring levels work. A link must lie on tiles the player can reach: for a door, the walkable row just in front of it, 2 tiles wide.",
    "inputSchema": {
     "type": "object",
     "properties": {
      "level": {
       "type": "string",
-      "description": "Level to act on: its name (a level tab, a gmap, or a member level of an open gmap) or its index from app_get_state. Defaults to the active level."
+      "description": "Level to act on: its name (a level tab, a map, or a member level of an open map) or its index from app_get_state. Defaults to the active level."
      },
      "x": {
       "type": "integer",
@@ -1844,7 +1844,7 @@
      },
      "target_level": {
       "type": "string",
-      "description": "File name of the level to warp to, e.g. \"house1.nw\""
+      "description": "File name of the level to warp to, e.g. \"house1.apx\""
      },
      "target_x": {
       "type": "string",
@@ -1858,7 +1858,7 @@
      },
      "layer": {
       "type": "integer",
-      "description": "Layer the object is on, as written in the .nw file (0 is the ground layer, the usual one). The editor keeps and saves it; .\u0067\u0072\u0061\u0061\u006c and .zelda files cannot hold it.",
+      "description": "Layer the object is on, as written in the level file (0 is the ground layer, the usual one). The editor keeps and saves it; .\u0067\u0072\u0061\u0061\u006c and .zelda files cannot hold it.",
       "default": 0,
       "minimum": 0,
       "maximum": 7
@@ -1895,7 +1895,7 @@
     "properties": {
      "level": {
       "type": "string",
-      "description": "Level to act on: its name (a level tab, a gmap, or a member level of an open gmap) or its index from app_get_state. Defaults to the active level."
+      "description": "Level to act on: its name (a level tab, a map, or a member level of an open map) or its index from app_get_state. Defaults to the active level."
      },
      "x": {
       "type": "integer",
@@ -1913,7 +1913,7 @@
      },
      "layer": {
       "type": "integer",
-      "description": "Layer the object is on, as written in the .nw file (0 is the ground layer, the usual one). The editor keeps and saves it; .\u0067\u0072\u0061\u0061\u006c and .zelda files cannot hold it.",
+      "description": "Layer the object is on, as written in the level file (0 is the ground layer, the usual one). The editor keeps and saves it; .\u0067\u0072\u0061\u0061\u006c and .zelda files cannot hold it.",
       "default": 0,
       "minimum": 0,
       "maximum": 7
@@ -1943,7 +1943,7 @@
     "properties": {
      "level": {
       "type": "string",
-      "description": "Level to act on: its name (a level tab, a gmap, or a member level of an open gmap) or its index from app_get_state. Defaults to the active level."
+      "description": "Level to act on: its name (a level tab, a map, or a member level of an open map) or its index from app_get_state. Defaults to the active level."
      },
      "x": {
       "type": "integer",
@@ -1968,7 +1968,7 @@
      },
      "layer": {
       "type": "integer",
-      "description": "Layer the object is on, as written in the .nw file (0 is the ground layer, the usual one). The editor keeps and saves it; .\u0067\u0072\u0061\u0061\u006c and .zelda files cannot hold it.",
+      "description": "Layer the object is on, as written in the level file (0 is the ground layer, the usual one). The editor keeps and saves it; .\u0067\u0072\u0061\u0061\u006c and .zelda files cannot hold it.",
       "default": 0,
       "minimum": 0,
       "maximum": 7
@@ -1997,7 +1997,7 @@
     "properties": {
      "level": {
       "type": "string",
-      "description": "Level to act on: its name (a level tab, a gmap, or a member level of an open gmap) or its index from app_get_state. Defaults to the active level."
+      "description": "Level to act on: its name (a level tab, a map, or a member level of an open map) or its index from app_get_state. Defaults to the active level."
      },
      "x": {
       "type": "integer",
@@ -2025,7 +2025,7 @@
      },
      "layer": {
       "type": "integer",
-      "description": "Layer the object is on, as written in the .nw file (0 is the ground layer, the usual one). The editor keeps and saves it; .\u0067\u0072\u0061\u0061\u006c and .zelda files cannot hold it.",
+      "description": "Layer the object is on, as written in the level file (0 is the ground layer, the usual one). The editor keeps and saves it; .\u0067\u0072\u0061\u0061\u006c and .zelda files cannot hold it.",
       "default": 0,
       "minimum": 0,
       "maximum": 7
@@ -2054,7 +2054,7 @@
     "properties": {
      "level": {
       "type": "string",
-      "description": "Level to act on: its name (a level tab, a gmap, or a member level of an open gmap) or its index from app_get_state. Defaults to the active level."
+      "description": "Level to act on: its name (a level tab, a map, or a member level of an open map) or its index from app_get_state. Defaults to the active level."
      },
      "id": {
       "type": "string",
@@ -2130,7 +2130,7 @@
      },
      "layer": {
       "type": "integer",
-      "description": "Layer the object is on, as written in the .nw file",
+      "description": "Layer the object is on, as written in the level file",
       "minimum": 0,
       "maximum": 7
      },
@@ -2163,7 +2163,7 @@
     "properties": {
      "level": {
       "type": "string",
-      "description": "Level to act on: its name (a level tab, a gmap, or a member level of an open gmap) or its index from app_get_state. Defaults to the active level."
+      "description": "Level to act on: its name (a level tab, a map, or a member level of an open map) or its index from app_get_state. Defaults to the active level."
      },
      "ids": {
       "type": "array",
@@ -2252,7 +2252,7 @@
     "properties": {
      "level": {
       "type": "string",
-      "description": "Level to act on: its name (a level tab, a gmap, or a member level of an open gmap) or its index from app_get_state. Defaults to the active level."
+      "description": "Level to act on: its name (a level tab, a map, or a member level of an open map) or its index from app_get_state. Defaults to the active level."
      },
      "id": {
       "type": "string",
@@ -2279,14 +2279,14 @@
   },
   {
    "name": "level_screenshot",
-   "title": "Screenshot a level or gmap",
-   "description": "Render a level as an image so you can see what you built: tiles on every layer plus NPCs, signs, links, chests and baddies. Works on a single level, a whole gmap (pass the gmap name: every member level in one picture, with yellow lines between levels), one gmap member (pass its name), or any rectangle of tiles for a closer look. Tile coordinates are printed along the top and left edges. NPC images load on first use, so a first shot may miss some; take it again if so. To keep the picture as a file, use level_export_image.",
+   "title": "Screenshot a level or map",
+   "description": "Render a level as an image so you can see what you built: tiles on every layer plus NPCs, signs, links, chests and baddies. Works on a single level, a whole map (pass the map name: every member level in one picture, with yellow lines between levels), one map member (pass its name), or any rectangle of tiles for a closer look. Tile coordinates are printed along the top and left edges. NPC images load on first use, so a first shot may miss some; take it again if so. To keep the picture as a file, use level_export_image.",
    "inputSchema": {
     "type": "object",
     "properties": {
      "level": {
       "type": "string",
-      "description": "Level to act on: its name (a level tab, a gmap, or a member level of an open gmap) or its index from app_get_state. Defaults to the active level."
+      "description": "Level to act on: its name (a level tab, a map, or a member level of an open map) or its index from app_get_state. Defaults to the active level."
      },
      "x": {
       "type": "integer",
@@ -2360,7 +2360,7 @@
     "additionalProperties": false
    },
    "annotations": {
-    "title": "Screenshot a level or gmap",
+    "title": "Screenshot a level or map",
     "readOnlyHint": true,
     "destructiveHint": false,
     "idempotentHint": true,
@@ -2369,14 +2369,14 @@
   },
   {
    "name": "level_export_image",
-   "title": "Save a picture of a level or gmap",
-   "description": "Write a picture of a level, a gmap or part of one to a PNG file, replacing a file already there: a map of the world for a minimap or an overview, a preview to keep beside the level files. Takes the same area and layer arguments as level_screenshot; the grid is off unless asked for. The picture is returned as well.",
+   "title": "Save a picture of a level or map",
+   "description": "Write a picture of a level, a map or part of one to a PNG file, replacing a file already there: a map of the world for a minimap or an overview, a preview to keep beside the level files. Takes the same area and layer arguments as level_screenshot; the grid is off unless asked for. The picture is returned as well.",
    "inputSchema": {
     "type": "object",
     "properties": {
      "level": {
       "type": "string",
-      "description": "Level to act on: its name (a level tab, a gmap, or a member level of an open gmap) or its index from app_get_state. Defaults to the active level."
+      "description": "Level to act on: its name (a level tab, a map, or a member level of an open map) or its index from app_get_state. Defaults to the active level."
      },
      "x": {
       "type": "integer",
@@ -2456,7 +2456,7 @@
     "additionalProperties": false
    },
    "annotations": {
-    "title": "Save a picture of a level or gmap",
+    "title": "Save a picture of a level or map",
     "readOnlyHint": false,
     "destructiveHint": true,
     "idempotentHint": true,
@@ -2464,15 +2464,15 @@
    }
   },
   {
-   "name": "gmap_new",
-   "title": "Create a gmap",
-   "description": "Create a gmap: a grid of 64x64 levels that join seamlessly into one big world. It opens in the level editor as a single large level, so every level_* tool works across it (coordinates are in tiles from the map's top-left corner; pass a member level name as `level` to work in that level's own 0-63 coordinates). Levels start filled with one tile, or as copies of a template level you prepared (its tiles, layers and objects). To start from generated terrain instead, use world_generate. With folder, existing files of the same names are refused unless overwrite is set.",
+   "name": "map_new",
+   "title": "Create a map",
+   "description": "Create a map: a grid of 64x64 levels that join seamlessly into one big world. It opens in the level editor as a single large level, so every level_* tool works across it (coordinates are in tiles from the map's top-left corner; pass a member level name as `level` to work in that level's own 0-63 coordinates). Levels start filled with one tile, or as copies of a template level you prepared (its tiles, layers and objects). To start from generated terrain instead, use world_generate. With folder, existing files of the same names are refused unless overwrite is set.",
    "inputSchema": {
     "type": "object",
     "properties": {
      "name": {
       "type": "string",
-      "description": "Name of the world, e.g. \"myworld\". It names the .gmap file and prefixes the member levels (myworld_a1.nw, myworld_b1.nw, ...)."
+      "description": "Name of the world, e.g. \"myworld\". It names the .apm file and prefixes the member levels (myworld_a1.apx, myworld_b1.apx, ...)."
      },
      "columns": {
       "type": "integer",
@@ -2488,7 +2488,7 @@
      },
      "folder": {
       "type": "string",
-      "description": "Absolute path of a folder to save the gmap and its levels into right away. Omit to keep it unsaved in the editor."
+      "description": "Absolute path of a folder to save the map and its levels into right away. Omit to keep it unsaved in the editor."
      },
      "overwrite": {
       "type": "boolean",
@@ -2503,7 +2503,7 @@
        "generator_numbered",
        "generator_lettered"
       ],
-      "description": "Member level names: \"letters\" gives name_a1.nw, name_b1.nw (column letter, row number); \"numbered\" gives name_00-00.nw, name_01-00.nw (two-digit column, then row). The other two are the Gmap Generator's schemes: \"generator_lettered\" gives name_aa-aa.nw, name_ab-aa.nw (two letters each for column and row), \"generator_numbered\" numbers outwards from center_x, center_y (the same as \"numbered\" when the centre is 1,1)",
+      "description": "Member level names: \"letters\" gives name_a1.apx, name_b1.apx (column letter, row number); \"numbered\" gives name_00-00.apx, name_01-00.apx (two-digit column, then row). The other two are Map Gen's schemes: \"generator_lettered\" gives name_aa-aa.apx, name_ab-aa.apx (two letters each for column and row), \"generator_numbered\" numbers outwards from center_x, center_y (the same as \"numbered\" when the centre is 1,1)",
       "default": "letters"
      },
      "center_x": {
@@ -2520,7 +2520,7 @@
      },
      "edge_links": {
       "type": "boolean",
-      "description": "Also add links along level edges, for servers that do not load the gmap itself",
+      "description": "Also add links along level edges, for servers that do not load the map itself",
       "default": false
      },
      "fill_tile": {
@@ -2536,7 +2536,7 @@
      },
      "template": {
       "type": "string",
-      "description": "Absolute path of a .nw level that every member level starts as a copy of, instead of fill_tile"
+      "description": "Absolute path of a level that every member level starts as a copy of, instead of fill_tile"
      }
     },
     "required": [
@@ -2547,7 +2547,7 @@
     "additionalProperties": false
    },
    "annotations": {
-    "title": "Create a gmap",
+    "title": "Create a map",
     "readOnlyHint": false,
     "destructiveHint": false,
     "idempotentHint": false,
@@ -2555,15 +2555,15 @@
    }
   },
   {
-   "name": "gmap_from_levels",
-   "title": "Assemble a gmap from levels",
-   "description": "Create a gmap from existing level files by laying them out on a grid. The levels are read from the folder; the .gmap file is written there and opened. Every row must have the same number of names. An existing .gmap file of that name is refused unless overwrite is set.",
+   "name": "map_from_levels",
+   "title": "Assemble a map from levels",
+   "description": "Create a map from existing level files by laying them out on a grid. The levels are read from the folder; the .apm file is written there and opened. Every row must have the same number of names. An existing .apm file of that name is refused unless overwrite is set.",
    "inputSchema": {
     "type": "object",
     "properties": {
      "name": {
       "type": "string",
-      "description": "Name of the gmap, e.g. \"overworld\""
+      "description": "Name of the map, e.g. \"overworld\""
      },
      "folder": {
       "type": "string",
@@ -2581,7 +2581,7 @@
      },
      "overwrite": {
       "type": "boolean",
-      "description": "Replace the .gmap file if it already exists. By default the tool fails.",
+      "description": "Replace the .apm file if it already exists. By default the tool fails.",
       "default": false
      }
     },
@@ -2593,7 +2593,7 @@
     "additionalProperties": false
    },
    "annotations": {
-    "title": "Assemble a gmap from levels",
+    "title": "Assemble a map from levels",
     "readOnlyHint": false,
     "destructiveHint": false,
     "idempotentHint": false,
@@ -2601,15 +2601,15 @@
    }
   },
   {
-   "name": "gmap_set_terrain",
-   "title": "Give a gmap heightmap terrain",
-   "description": "Turn on, generate or shape heightmap terrain for a gmap: hills and valleys drawn with the default terrain tileset of the settings, as on newer game servers. Painted tiles on layer 0 are replaced by the terrain surface in the editor view; layers 1 and 2 and all objects stay. Two ways to work, which combine: generate heights from a seed (seed, map_height, chaos ...), or place them yourself. `controls` set the height at the corners where levels meet (a grid of columns+1 by rows+1 points; the land between is interpolated), which is how to put a valley, a plateau or a basin for a lake where you want it. `spots` then adjust single points inside levels, every 8 tiles. Giving only controls, spots, shift or clear_spots keeps the generated map as it is. The result lists the corner heights. level_undo takes the heights back but not the switch to the terrain tileset (level_set_tileset does that).",
+   "name": "map_set_terrain",
+   "title": "Give a map heightmap terrain",
+   "description": "Turn on, generate or shape heightmap terrain for a map: hills and valleys drawn with the default terrain tileset of the settings, as on newer game servers. Painted tiles on layer 0 are replaced by the terrain surface in the editor view; layers 1 and 2 and all objects stay. Two ways to work, which combine: generate heights from a seed (seed, map_height, chaos ...), or place them yourself. `controls` set the height at the corners where levels meet (a grid of columns+1 by rows+1 points; the land between is interpolated), which is how to put a valley, a plateau or a basin for a lake where you want it. `spots` then adjust single points inside levels, every 8 tiles. Giving only controls, spots, shift or clear_spots keeps the generated map as it is. The result lists the corner heights. level_undo takes the heights back but not the switch to the terrain tileset (level_set_tileset does that).",
    "inputSchema": {
     "type": "object",
     "properties": {
      "level": {
       "type": "string",
-      "description": "The gmap; defaults to the active level"
+      "description": "The map; defaults to the active level"
      },
      "seed": {
       "type": "integer",
@@ -2655,7 +2655,7 @@
        "levels",
        "none"
       ],
-      "description": "\"map\" draws new corner heights from the seed (discarding controls set by hand); \"levels\" keeps the corner heights and redraws the detail inside levels; \"none\" changes no heights. Defaults to \"map\" when a generation setting is given or the gmap has no terrain yet, otherwise \"none\"."
+      "description": "\"map\" draws new corner heights from the seed (discarding controls set by hand); \"levels\" keeps the corner heights and redraws the detail inside levels; \"none\" changes no heights. Defaults to \"map\" when a generation setting is given or the map has no terrain yet, otherwise \"none\"."
      },
      "controls": {
       "type": "array",
@@ -2728,7 +2728,7 @@
     "additionalProperties": false
    },
    "annotations": {
-    "title": "Give a gmap heightmap terrain",
+    "title": "Give a map heightmap terrain",
     "readOnlyHint": false,
     "destructiveHint": false,
     "idempotentHint": false,
@@ -2738,13 +2738,13 @@
   {
    "name": "world_generate",
    "title": "Generate a world from a terrain map",
-   "description": "Build a whole overworld with the Level Generator: you describe the land as a terrain map and it paints real tiles with proper shorelines, cliffs, forest edges and scattered detail, split into 64x64 levels joined by a gmap. Describe the map with `map` (rows of characters), `shapes` (rectangles and ellipses painted over it), or both. Map characters: \".\" grass, \"T\" trees, \"~\" water, \"M\" mountains, \"f\" flowers, \"s\" sand, \"o\" sand_stones, \"O\" big_sand_stone, \"%\" swamp, \"b\" bushes, \"p\" puddle, \"P\" puddle_stone. Each character covers scale x scale tiles, so a world of C x R levels needs R*64/scale rows of C*64/scale characters (scale 4: 16 characters per level). Water, mountains and trees form in blocks about 6 tiles wide, so draw them at least that large; thin strokes vanish. Lakes and mountains come out ringed by cliffs that block walking, as in the classic overworld: check with level_get_walkability, and open a way in with tile objects (the Platform and Bridge pieces) where the player should get through. The result opens as a gmap ready for towns, NPCs and links (level_place_tile_object, level_add_npc, ...). Returns an overview picture. With folder, existing files of the same names are refused unless overwrite is set.",
+   "description": "Build a whole overworld with the Level Generator: you describe the land as a terrain map and it paints real tiles with proper shorelines, cliffs, forest edges and scattered detail, split into 64x64 levels joined by a map. Describe the map with `map` (rows of characters), `shapes` (rectangles and ellipses painted over it), or both. Map characters: \".\" grass, \"T\" trees, \"~\" water, \"M\" mountains, \"f\" flowers, \"s\" sand, \"o\" sand_stones, \"O\" big_sand_stone, \"%\" swamp, \"b\" bushes, \"p\" puddle, \"P\" puddle_stone. Each character covers scale x scale tiles, so a world of C x R levels needs R*64/scale rows of C*64/scale characters (scale 4: 16 characters per level). Water, mountains and trees form in blocks about 6 tiles wide, so draw them at least that large; thin strokes vanish. Lakes and mountains come out ringed by cliffs that block walking, as in the classic overworld: check with level_get_walkability, and open a way in with tile objects (the Platform and Bridge pieces) where the player should get through. The result opens as a map ready for towns, NPCs and links (level_place_tile_object, level_add_npc, ...). Returns an overview picture. With folder, existing files of the same names are refused unless overwrite is set.",
    "inputSchema": {
     "type": "object",
     "properties": {
      "name": {
       "type": "string",
-      "description": "Name of the world, e.g. \"myworld\". It names the .gmap file and prefixes the member levels (myworld_a1.nw, myworld_b1.nw, ...)."
+      "description": "Name of the world, e.g. \"myworld\". It names the .apm file and prefixes the member levels (myworld_a1.apx, myworld_b1.apx, ...)."
      },
      "columns": {
       "type": "integer",
@@ -2760,7 +2760,7 @@
      },
      "folder": {
       "type": "string",
-      "description": "Absolute path of a folder to save the gmap and its levels into right away. Omit to keep it unsaved in the editor."
+      "description": "Absolute path of a folder to save the map and its levels into right away. Omit to keep it unsaved in the editor."
      },
      "overwrite": {
       "type": "boolean",
@@ -2775,7 +2775,7 @@
        "generator_numbered",
        "generator_lettered"
       ],
-      "description": "Member level names: \"letters\" gives name_a1.nw, name_b1.nw (column letter, row number); \"numbered\" gives name_00-00.nw, name_01-00.nw (two-digit column, then row). The other two are the Gmap Generator's schemes: \"generator_lettered\" gives name_aa-aa.nw, name_ab-aa.nw (two letters each for column and row), \"generator_numbered\" numbers outwards from center_x, center_y (the same as \"numbered\" when the centre is 1,1)",
+      "description": "Member level names: \"letters\" gives name_a1.apx, name_b1.apx (column letter, row number); \"numbered\" gives name_00-00.apx, name_01-00.apx (two-digit column, then row). The other two are Map Gen's schemes: \"generator_lettered\" gives name_aa-aa.apx, name_ab-aa.apx (two letters each for column and row), \"generator_numbered\" numbers outwards from center_x, center_y (the same as \"numbered\" when the centre is 1,1)",
       "default": "letters"
      },
      "center_x": {
@@ -2792,7 +2792,7 @@
      },
      "edge_links": {
       "type": "boolean",
-      "description": "Also add links along level edges, for servers that do not load the gmap itself",
+      "description": "Also add links along level edges, for servers that do not load the map itself",
       "default": false
      },
      "base": {
@@ -2937,7 +2937,7 @@
   {
    "name": "workspace_find_files",
    "title": "Find files in the workspace",
-   "description": "Search the workspace folder by file name (images, ganis, levels and gmaps; case-insensitive substring match). Use it to find the exact name of an image for an NPC, a tileset, or a level to link to.",
+   "description": "Search the workspace folder by file name (images, ganis, levels and maps; case-insensitive substring match). Use it to find the exact name of an image for an NPC, a tileset, or a level to link to.",
    "inputSchema": {
     "type": "object",
     "properties": {
@@ -2979,13 +2979,13 @@
   {
    "name": "play_start",
    "title": "Start play mode",
-   "description": "Enter the level editor's play mode: a player character you can walk around the level to test it: collisions, water, signs and links. The player's body covers 2x2 tiles; x,y is the top-left tile of that block, which must be free of walls. Move with play_move, look with level_screenshot (the player is drawn in it), stop with play_stop. Links work between levels that are open in the editor, including into a member of an open gmap. Play mode emulates movement and the tiles; it does not run NPC scripts. Stop play mode before editing a different level.",
+   "description": "Enter the level editor's play mode: a player character you can walk around the level to test it: collisions, water, signs and links. The player's body covers 2x2 tiles; x,y is the top-left tile of that block, which must be free of walls. Move with play_move, look with level_screenshot (the player is drawn in it), stop with play_stop. Links work between levels that are open in the editor, including into a member of an open map. Play mode emulates movement and the tiles; it does not run NPC scripts. Stop play mode before editing a different level.",
    "inputSchema": {
     "type": "object",
     "properties": {
      "level": {
       "type": "string",
-      "description": "Level to act on: its name (a level tab, a gmap, or a member level of an open gmap) or its index from app_get_state. Defaults to the active level."
+      "description": "Level to act on: its name (a level tab, a map, or a member level of an open map) or its index from app_get_state. Defaults to the active level."
      },
      "x": {
       "type": "number",
@@ -3103,21 +3103,21 @@
   },
   {
    "name": "level_check",
-   "title": "Check a level or gmap for problems",
-   "description": "Audit a level or gmap and list what is wrong with it, each with where it is and how to fix it. It checks links (target level exists, target position is inside the level, the link can be touched, the player arrives on free ground and can walk on from there, a link leads back), tiles (unset tiles, tiles outside the tileset, missing gmap members), objects (NPC images that do not exist, script syntax errors, duplicates, objects cut by a gmap level border, chests pointing at a missing sign). Run it on every level and gmap before saving, and again after fixing: a world is not finished while it reports errors. It cannot judge how things look; use level_screenshot for that.",
+   "title": "Check a level or map for problems",
+   "description": "Audit a level or map and list what is wrong with it, each with where it is and how to fix it. It checks links (target level exists, target position is inside the level, the link can be touched, the player arrives on free ground and can walk on from there, a link leads back), tiles (unset tiles, tiles outside the tileset, missing map members), objects (NPC images that do not exist, script syntax errors, duplicates, objects cut by a map level border, chests pointing at a missing sign). Run it on every level and map before saving, and again after fixing: a world is not finished while it reports errors. It cannot judge how things look; use level_screenshot for that.",
    "inputSchema": {
     "type": "object",
     "properties": {
      "level": {
       "type": "string",
-      "description": "Level to act on: its name (a level tab, a gmap, or a member level of an open gmap) or its index from app_get_state. Defaults to the active level."
+      "description": "Level to act on: its name (a level tab, a map, or a member level of an open map) or its index from app_get_state. Defaults to the active level."
      }
     },
     "required": [],
     "additionalProperties": false
    },
    "annotations": {
-    "title": "Check a level or gmap for problems",
+    "title": "Check a level or map for problems",
     "readOnlyHint": true,
     "destructiveHint": false,
     "idempotentHint": true,
@@ -5696,7 +5696,7 @@
   {
    "name": "remote_upload",
    "title": "Send files to a live server",
-   "description": "Send local files (levels, gmaps, images, ganis, sounds) to the connected game server, then ask the server to reload the levels that changed. A .gmap brings its member levels with it. Each file goes to the server folder whose pattern matches its name, unless folder says otherwise. Files the server already has with the same bytes are left out. Run it with dry_run first: that reports per file where it would go and whether it is new, changed or unchanged, without sending or asking anyone. For the real run the user is asked once for the files and once more for the reload, and keeps a backup of every file it replaces (rc_backups, rc_restore_backup). This sends files from disk, not unsaved edits: save first (level_save), and run level_check before sending levels.",
+   "description": "Send local files (levels, maps, images, ganis, sounds) to the connected game server, then ask the server to reload the levels that changed. A .gmap brings its member levels with it. Each file goes to the server folder whose pattern matches its name, unless folder says otherwise. Files the server already has with the same bytes are left out. Run it with dry_run first: that reports per file where it would go and whether it is new, changed or unchanged, without sending or asking anyone. For the real run the user is asked once for the files and once more for the reload, and keeps a backup of every file it replaces (rc_backups, rc_restore_backup). This sends files from disk, not unsaved edits: save first (level_save), and run level_check before sending levels.",
    "inputSchema": {
     "type": "object",
     "properties": {
@@ -5748,7 +5748,7 @@
   {
    "name": "remote_download",
    "title": "Fetch files from a live server",
-   "description": "Copy files from the connected game server to a local folder, to work on them in Forge: name them, or give a server folder and a name filter. Nothing on the server changes. Existing local files are kept unless overwrite is true. With open, downloaded levels and gmaps are opened in the level editor (a gmap needs its member levels in the same folder, so fetch those too).",
+   "description": "Copy files from the connected game server to a local folder, to work on them in Forge: name them, or give a server folder and a name filter. Nothing on the server changes. Existing local files are kept unless overwrite is true. With open, downloaded levels and maps are opened in the level editor (a map needs its member levels in the same folder, so fetch those too).",
    "inputSchema": {
     "type": "object",
     "properties": {
@@ -5783,7 +5783,7 @@
      },
      "open": {
       "type": "boolean",
-      "description": "Open the downloaded levels and gmaps in the level editor",
+      "description": "Open the downloaded levels and maps in the level editor",
       "default": false
      }
     },
@@ -5803,7 +5803,7 @@
   {
    "name": "app_get_guide",
    "title": "Read a guide",
-   "description": "Built-in guides for working with Forge. Topics: \"rules\" (The operating rules for agents: conventions, linking, verification. Read first); \"remote-control\" (The rc_* tools and remote_upload: who decides what is allowed, sending a world to a server, fetching files, undoing); \"overview\" (What the app edits and how the tools are organised); \"world-building\" (A workflow from empty folder to a playable, saved world); \"tiles\" (Tile indices, the tileset image, tile objects, collision types); \"level-format\" (Text format of a level file, line by line); \"gmap-format\" (How levels join into a world, and the .gmap file); \"gscript\" (What NPC scripts need and how to look up the rest); \"gani-format\" (Sprites, defaults, frames and sounds of an animation file); \"particles\" (Writing emitter scripts and previewing them). Read \"rules\" first (it is also this server's instructions), and \"world-building\" before creating a world.",
+   "description": "Built-in guides for working with Forge. Topics: \"rules\" (The operating rules for agents: conventions, linking, verification. Read first); \"remote-control\" (The rc_* tools and remote_upload: who decides what is allowed, sending a world to a server, fetching files, undoing); \"overview\" (What the app edits and how the tools are organised); \"world-building\" (A workflow from empty folder to a playable, saved world); \"tiles\" (Tile indices, the tileset image, tile objects, collision types); \"level-format\" (Text format of a level file, line by line); \"map-format\" (How levels join into a world, and the .apm file); \"gscript\" (What NPC scripts need and how to look up the rest); \"gani-format\" (Sprites, defaults, frames and sounds of an animation file); \"particles\" (Writing emitter scripts and previewing them). Read \"rules\" first (it is also this server's instructions), and \"world-building\" before creating a world.",
    "inputSchema": {
     "type": "object",
     "properties": {
@@ -5816,7 +5816,7 @@
        "world-building",
        "tiles",
        "level-format",
-       "gmap-format",
+       "map-format",
        "gscript",
        "gani-format",
        "particles"
@@ -5845,7 +5845,7 @@
    "name": "guide-rules",
    "title": "Working in Forge: the rules",
    "description": "The operating rules for agents: conventions, linking, verification. Read first",
-   "text": "# Working in Forge\n\nForge is an editor suite for online game content, and you are driving the running app: every edit you make appears live in its window. You can build levels (.nw), gmaps (grids of levels forming one seamless world), NPC scripts (GameScript), animations (.gani) and GS2 particle effects.\n\n## Before you build\n1. Call app_get_state to see what is open and where files live.\n2. Read app_get_guide \"world-building\" before creating a world, and the format guide for whatever you are making (\"gscript\", \"gani-format\", \"particles\", \"tiles\").\n3. Agree a folder for the work, create it, and make it the workspace (workspace_set_directory) so images and levels resolve by name.\n\n## Conventions that never change\n- Positions are in tiles (16 pixels), x right, y down. A level is 64x64 tiles.\n- In a gmap, pass the gmap's name as `level` for world coordinates, or a member level's name for that level's own 0-63 coordinates.\n- A tile index is row * 128 + column in the classic 128-column tileset image (in general: row * the tileset's columns + column). Never guess indices: use world_generate, the tile object library (level_list_tile_objects) or tiles you have read with level_get_tiles / level_view_tileset.\n- A player takes up 2x2 tiles on the ground, half a tile right of and one tile below its position.\n- File paths are absolute. Level file names are lowercase with no spaces.\n\n## Tiles\n- Build land with world_generate and structures with level_place_tile_object; it returns each footprint. Keep footprints from overlapping each other, water and cliffs, and keep a structure inside one 64x64 level of a gmap.\n- After every batch of edits take a level_screenshot and look at it: wrong tiles, cut-off buildings and overlaps are only visible there. Zoom into each structure you placed. Fix what is wrong before going on; level_undo reverts a step.\n\n## Links between levels\nA link is a rectangle that warps the player. Get every one of these right:\n- The target is a level file name. To arrive in a gmap, name the member level and give coordinates inside it (0-63), never the .gmap and never world coordinates.\n- Put the link on ground the player can reach: for a door, the walkable row directly in front of it, 2 tiles wide (level_get_walkability shows it). Door tiles themselves are solid.\n- target_x / target_y are the player's position. To arrive on the free 2x2 block whose top-left tile is (c, r), use (c - 0.5, r - 1). Arrive beside the link that leads back, not on it.\n- Every link needs a way back: a door into a house needs a link out of that house that arrives in front of the door.\n- The target level must exist: create it and save it into the same folder.\n\n## NPCs and scripts\n- Do not write GameScript from memory. Confirm a function's name and argument order with script_reference (api.gscript.dev), and search the user's own script folders with script_examples_search. The guide \"gscript\" is the short version.\n- In GS2, join strings with @ (never +) and give every variable its prefix (this., temp., player., client., server.). Event names are exact and case-sensitive (onPlayerTouchsMe).\n- Run script_check on every script you write.\n- An NPC's image must exist: app_list_bundled_files and workspace_find_files list what does; app_view_image shows one.\n\n## Verify before you say it is done\n- level_check on the gmap and on every separate level, until none reports an error. It finds unreachable and dangling links, arrivals inside walls, missing images, script errors and unset tiles.\n- Walk the important routes in play mode (play_start, play_move): from the start point to each door, through it, and back out. Stop play mode before editing another level.\n- Look at animations with gani_render_sheet and at particle effects with particle_render.\n- Save with level_save (a gmap saves all its member levels) and gani_save, then confirm the files with fs_list_directory. Nothing is on disk until saved.\n\n## Live servers\nEverything above works on local files. The rc_* tools and remote_upload / remote_download act on a real game server with players on it: the one the studio is connected to, or those of Remote Control while the studio has none and the user allowed that.\n- Touch a server only when the user asked for that in this conversation. Being asked to build something is not being asked to upload it.\n- Start with remote_status, read the guide \"remote-control\", and name the server in every call.\n- Read before you write. Send only what you checked and saved locally, and run remote_upload with dry_run first.\n- The user is normally asked before a change (remote_status says whether that is on). If they decline, stop and ask what they want: no retrying, no other route. If it does not ask, get the user's go-ahead yourself first. Never change these settings, in the studio, in Remote Control or in their files.\n\n## Conduct\n- Each call that edits tiles, objects, sprites or frames is one undo step (level_undo, gani_undo); settings, layers and tilesets are not undoable. No tool opens a dialog. If the app seems stuck, check app_dialogs.\n- Report what you built, where the files are, and anything you could not verify."
+   "text": "# Working in Forge\n\nForge is an editor suite for online game content, and you are driving the running app: every edit you make appears live in its window. You can build levels (.apx), maps (.apm, grids of levels forming one seamless world), NPC scripts (GameScript), animations (.apa) and GS2 particle effects.\n\n## Before you build\n1. Call app_get_state to see what is open and where files live.\n2. Read app_get_guide \"world-building\" before creating a world, and the format guide for whatever you are making (\"gscript\", \"gani-format\", \"particles\", \"tiles\").\n3. Agree a folder for the work, create it, and make it the workspace (workspace_set_directory) so images and levels resolve by name.\n\n## Conventions that never change\n- Positions are in tiles (16 pixels), x right, y down. A level is 64x64 tiles.\n- In a map, pass the map's name as `level` for world coordinates, or a member level's name for that level's own 0-63 coordinates.\n- A tile index is row * 128 + column in the classic 128-column tileset image (in general: row * the tileset's columns + column). Never guess indices: use world_generate, the tile object library (level_list_tile_objects) or tiles you have read with level_get_tiles / level_view_tileset.\n- A player takes up 2x2 tiles on the ground, half a tile right of and one tile below its position.\n- File paths are absolute. Level file names are lowercase with no spaces.\n\n## Tiles\n- Build land with world_generate and structures with level_place_tile_object; it returns each footprint. Keep footprints from overlapping each other, water and cliffs, and keep a structure inside one 64x64 level of a map.\n- After every batch of edits take a level_screenshot and look at it: wrong tiles, cut-off buildings and overlaps are only visible there. Zoom into each structure you placed. Fix what is wrong before going on; level_undo reverts a step.\n\n## Links between levels\nA link is a rectangle that warps the player. Get every one of these right:\n- The target is a level file name. To arrive in a map, name the member level and give coordinates inside it (0-63), never the map file and never world coordinates.\n- Put the link on ground the player can reach: for a door, the walkable row directly in front of it, 2 tiles wide (level_get_walkability shows it). Door tiles themselves are solid.\n- target_x / target_y are the player's position. To arrive on the free 2x2 block whose top-left tile is (c, r), use (c - 0.5, r - 1). Arrive beside the link that leads back, not on it.\n- Every link needs a way back: a door into a house needs a link out of that house that arrives in front of the door.\n- The target level must exist: create it and save it into the same folder.\n\n## NPCs and scripts\n- Do not write GameScript from memory. Confirm a function's name and argument order with script_reference (api.gscript.dev), and search the user's own script folders with script_examples_search. The guide \"gscript\" is the short version.\n- In GS2, join strings with @ (never +) and give every variable its prefix (this., temp., player., client., server.). Event names are exact and case-sensitive (onPlayerTouchsMe).\n- Run script_check on every script you write.\n- An NPC's image must exist: app_list_bundled_files and workspace_find_files list what does; app_view_image shows one.\n\n## Verify before you say it is done\n- level_check on the map and on every separate level, until none reports an error. It finds unreachable and dangling links, arrivals inside walls, missing images, script errors and unset tiles.\n- Walk the important routes in play mode (play_start, play_move): from the start point to each door, through it, and back out. Stop play mode before editing another level.\n- Look at animations with gani_render_sheet and at particle effects with particle_render.\n- Save with level_save (a map saves all its member levels) and gani_save, then confirm the files with fs_list_directory. Nothing is on disk until saved.\n\n## Live servers\nEverything above works on local files. The rc_* tools and remote_upload / remote_download act on a real game server with players on it: the one the studio is connected to, or those of Remote Control while the studio has none and the user allowed that.\n- Touch a server only when the user asked for that in this conversation. Being asked to build something is not being asked to upload it.\n- Start with remote_status, read the guide \"remote-control\", and name the server in every call.\n- Read before you write. Send only what you checked and saved locally, and run remote_upload with dry_run first.\n- The user is normally asked before a change (remote_status says whether that is on). If they decline, stop and ask what they want: no retrying, no other route. If it does not ask, get the user's go-ahead yourself first. Never change these settings, in the studio, in Remote Control or in their files.\n\n## Conduct\n- Each call that edits tiles, objects, sprites or frames is one undo step (level_undo, gani_undo); settings, layers and tilesets are not undoable. No tool opens a dialog. If the app seems stuck, check app_dialogs.\n- Report what you built, where the files are, and anything you could not verify."
   },
   {
    "mimeType": "text/markdown",
@@ -5861,7 +5861,7 @@
    "name": "guide-overview",
    "title": "Forge and its MCP tools",
    "description": "What the app edits and how the tools are organised",
-   "text": "# Forge and its MCP tools\n\nForge edits the content of online 2D games. These tools drive the running app, so the person at the screen sees every change as you make it.\n\n## What you can build\n- **Levels**: 64x64-tile maps (`.nw` text format; `.\u0067\u0072\u0061\u0061\u006c`/`.zelda` legacy binary). Layers of tiles from a tileset image, plus objects: NPCs (scripted objects), links (warps), signs, chests and baddies.\n- **Gmaps**: a `.gmap` file lays levels out on a grid so they join into one seamless world. In the editor a gmap is one big level.\n- **NPC scripts**: GameScript (GS1 or GS2) stored in each NPC. See the guide \"gscript\" and confirm functions with script_reference.\n- **Animations**: `.gani` files: sprites cut from images, placed per frame and per direction. A `.gani` can also be a **movie**: a cutscene with actors, texts, sprites and sounds placed on a timeline by keyframes.\n- **Particle effects**: GS2 emitter scripts, previewed in ParticleEmu and exported as GIF, animated PNG or video.\n- **Shapes**: setshape2 / setimgpart statements for NPC collision and sprite sheets.\n\n## Tool groups\n| Prefix | For |\n|---|---|\n| app_ | app state, tabs, guides, settings, theme, screenshots, bundled files, viewing images |\n| fs_, workspace_ | files on disk and the workspace folder Forge resolves images and levels from |\n| level_ | everything inside a level or gmap: tiles, tile objects, NPCs, links, signs, chests, baddies, layers, tilesets, screenshots, saving |\n| gmap_, world_ | creating gmaps, heightmap terrain, generating a world from a terrain map |\n| play_ | walking through a level in play mode to test it |\n| npc_library_ | NPC templates shipped with the app |\n| gani_ | animations and movies: sprites, frames, keyframes, pictures of them, GIF and video export |\n| particle_ | particle effects: the script, pictures of it over time, export |\n| setshape_, script_ | setshape2/setimgpart code, formatting, syntax check, the function reference (api.gscript.dev) and examples from the user's own script folders |\n| remote_, rc_ | a live game server through Remote Control, only when the user turned that bridge on (guide \"remote-control\") |\n\n## Conventions\n- **Coordinates** are in tiles (1 tile = 16 pixels), x to the right, y down, from the top-left corner. A level is 64x64. NPC positions may use half tiles.\n- **`level` argument**: a level name or index. For a gmap, pass the gmap name to use world coordinates (0 to columns*64), or a member level name to use that level's own 0-63 coordinates.\n- **Tile index**: `row * 128 + column` in the tileset image (the classic tileset is 128 columns by 32 rows of 16px tiles; a narrower tileset uses its own column count). `-1` is empty. See the guide \"tiles\".\n- **Nothing is on disk until you save.** level_save and gani_save write files; paths are absolute. app_get_state gives the home, documents and workspace folders.\n- **Undo**: each tool call that edits tiles, objects, sprites or frames is one undo step (level_undo, gani_undo); every open level and animation has its own history.\n- **See your work**: level_screenshot, gani_render_sheet, gani_render, gani_render_movie, particle_render and app_screenshot return images; level_export_image writes a picture of a level or gmap to a PNG file.\n- **Learn from what ships with the app**: level_open with bundled opens finished example levels, gani_open with bundled the classic player animations, and npc_library_list the NPC templates.\n"
+   "text": "# Forge and its MCP tools\n\nForge edits the content of online 2D games. These tools drive the running app, so the person at the screen sees every change as you make it.\n\n## What you can build\n- **Levels**: 64x64 tiles (`.apx` text format; `.nw`, `.\u0067\u0072\u0061\u0061\u006c` and `.zelda` are older ones). Layers of tiles from a tileset image, plus objects: NPCs (scripted objects), links (warps), signs, chests and baddies.\n- **Maps**: an `.apm` file (`.gmap` is the older one) lays levels out on a grid so they join into one seamless world. In the editor a map is one big level.\n- **NPC scripts**: GameScript (GS1 or GS2) stored in each NPC. See the guide \"gscript\" and confirm functions with script_reference.\n- **Animations**: `.gani` files: sprites cut from images, placed per frame and per direction. A `.gani` can also be a **movie**: a cutscene with actors, texts, sprites and sounds placed on a timeline by keyframes.\n- **Particle effects**: GS2 emitter scripts, previewed in ParticleEmu and exported as GIF, animated PNG or video.\n- **Shapes**: setshape2 / setimgpart statements for NPC collision and sprite sheets.\n\n## Tool groups\n| Prefix | For |\n|---|---|\n| app_ | app state, tabs, guides, settings, theme, screenshots, bundled files, viewing images |\n| fs_, workspace_ | files on disk and the workspace folder Forge resolves images and levels from |\n| level_ | everything inside a level or map: tiles, tile objects, NPCs, links, signs, chests, baddies, layers, tilesets, screenshots, saving |\n| map_, world_ | creating maps, heightmap terrain, generating a world from a terrain map |\n| play_ | walking through a level in play mode to test it |\n| npc_library_ | NPC templates shipped with the app |\n| gani_ | animations and movies: sprites, frames, keyframes, pictures of them, GIF and video export |\n| particle_ | particle effects: the script, pictures of it over time, export |\n| setshape_, script_ | setshape2/setimgpart code, formatting, syntax check, the function reference (api.gscript.dev) and examples from the user's own script folders |\n| remote_, rc_ | a live game server through Remote Control, only when the user turned that bridge on (guide \"remote-control\") |\n\n## Conventions\n- **Coordinates** are in tiles (1 tile = 16 pixels), x to the right, y down, from the top-left corner. A level is 64x64. NPC positions may use half tiles.\n- **`level` argument**: a level name or index. For a map, pass the map name to use world coordinates (0 to columns*64), or a member level name to use that level's own 0-63 coordinates.\n- **Tile index**: `row * 128 + column` in the tileset image (the classic tileset is 128 columns by 32 rows of 16px tiles; a narrower tileset uses its own column count). `-1` is empty. See the guide \"tiles\".\n- **Nothing is on disk until you save.** level_save and gani_save write files; paths are absolute. app_get_state gives the home, documents and workspace folders.\n- **Undo**: each tool call that edits tiles, objects, sprites or frames is one undo step (level_undo, gani_undo); every open level and animation has its own history.\n- **See your work**: level_screenshot, gani_render_sheet, gani_render, gani_render_movie, particle_render and app_screenshot return images; level_export_image writes a picture of a level or map to a PNG file.\n- **Learn from what ships with the app**: level_open with bundled opens finished example levels, gani_open with bundled the classic player animations, and npc_library_list the NPC templates.\n"
   },
   {
    "mimeType": "text/markdown",
@@ -5869,7 +5869,7 @@
    "name": "guide-world-building",
    "title": "Building a game world step by step",
    "description": "A workflow from empty folder to a playable, saved world",
-   "text": "# Building a game world step by step\n\n1. **Pick a folder.** app_get_state lists the home and documents folders. Create a folder for the world (fs_make_directory) and make it the workspace (workspace_set_directory) so images and linked levels resolve by name.\n\n2. **Lay out the land.** world_generate turns a terrain map into a gmap of real levels: grass, forest, water with shorelines, mountains with cliffs, sand, swamp. Draw features at least 6 tiles wide. For a hand-built map start from gmap_new (flat grass) or level_new (one level).\n\n3. **Look at it.** level_screenshot on the gmap shows every level at once with tile coordinates on the edges and yellow lines between levels. Zoom in by passing a member level name or a region.\n\n4. **Add structures.** level_list_tile_objects lists ready-made pieces (Tree, House, Bush, Well, Bridge, fences, castle walls, ...). level_place_tile_object stamps them; it returns each footprint so you can keep paths clear. level_fill_rect repeats a small object over an area (paths, floors). For anything else, study existing tiles with level_get_tiles and level_view_tileset, then paint with level_set_tiles.\n\n5. **Build interiors as their own levels.** level_new, fill with \"Blackness\", lay a floor (\"HouseGround\") and walls (the WallN/WallS/WallE/WallW and Corner objects of the \"House Inside\" group), add furniture.\n\n6. **Connect levels.** level_add_link puts a warp rectangle: in front of the house door outside, pointing at the interior, and on the interior's doorway pointing back. Gmap members join automatically; links are only needed between separate levels.\n   - A link has to lie on tiles the player can reach. Buildings block on their whole footprint, door tiles included, so the link goes on the first walkable row in front of the door. level_get_walkability shows that row; make the link 2 tiles wide.\n   - To come back out into a gmap, target the member level by name with coordinates inside that level.\n   - On the ground a player takes up a 2x2 block of tiles, half a tile right of and one tile below its position. target_x / target_y set the position: to arrive on the block whose top-left tile is (c, r), use (c - 0.5, r - 1). Choose a free block next to the link, not on it, or the player warps straight back.\n\n7. **Bring it to life.** level_add_npc with a script (guide \"gscript\"), level_add_sign for readable signs, level_add_chest, level_add_baddy. npc_library_list has working examples.\n\n8. **Check it.** level_check audits a level or gmap: links that cannot be reached or lead nowhere, arrivals inside walls, missing images, script errors, unset tiles. Run it on the gmap and on every separate level, and fix every error it reports.\n\n9. **Test it.** play_start drops a player into the level; play_move walks and reports where the player ends up and what stopped it, so walls, water and links can be checked. level_screenshot shows the player. Links are followed when the target level is open in the editor. Stop play mode (play_stop) before editing a different level.\n\n10. **Save.** level_save with a path the first time (a gmap is saved as its .gmap plus every member level in the same folder). level_save_all saves the rest. Animations: gani_save.\n\n## Tips\n- Screenshot after each batch of edits and compare with what you intended.\n- Keep door positions in mind: the \"House\" object is 13x14 tiles with its door on the front wall, 4-6 tiles from its left edge. Check with level_get_walkability and a screenshot before placing the door's link.\n- In a gmap, keep buildings and their door links inside one 64x64 level (clear of the yellow lines in the screenshot): each object is saved into the level its top-left tile is in.\n- Lakes and mountains from world_generate are ringed by cliffs that block walking. That is how the classic overworld looks; add a way through only where the player should pass.\n- Images for NPCs and animations: app_list_bundled_files lists what ships with Forge (door.png, heads, bodies, sprites.png, ...), workspace_find_files what is in the world's folder, and app_view_image shows any of them with pixel coordinates.\n- Everything a tile object covers replaces what was there, including grass under tree canopies; that is how the originals are drawn too.\n- Server-side, an offline gmap is loaded with `if (created) loadmap worldname;` in an NPC, or by listing it in the server's gmap list."
+   "text": "# Building a game world step by step\n\n1. **Pick a folder.** app_get_state lists the home and documents folders. Create a folder for the world (fs_make_directory) and make it the workspace (workspace_set_directory) so images and linked levels resolve by name.\n\n2. **Lay out the land.** world_generate turns a terrain map into a map of real levels: grass, forest, water with shorelines, mountains with cliffs, sand, swamp. Draw features at least 6 tiles wide. For a hand-built map start from map_new (flat grass) or level_new (one level).\n\n3. **Look at it.** level_screenshot on the map shows every level at once with tile coordinates on the edges and yellow lines between levels. Zoom in by passing a member level name or a region.\n\n4. **Add structures.** level_list_tile_objects lists ready-made pieces (Tree, House, Bush, Well, Bridge, fences, castle walls, ...). level_place_tile_object stamps them; it returns each footprint so you can keep paths clear. level_fill_rect repeats a small object over an area (paths, floors). For anything else, study existing tiles with level_get_tiles and level_view_tileset, then paint with level_set_tiles.\n\n5. **Build interiors as their own levels.** level_new, fill with \"Blackness\", lay a floor (\"HouseGround\") and walls (the WallN/WallS/WallE/WallW and Corner objects of the \"House Inside\" group), add furniture.\n\n6. **Connect levels.** level_add_link puts a warp rectangle: in front of the house door outside, pointing at the interior, and on the interior's doorway pointing back. Map members join automatically; links are only needed between separate levels.\n   - A link has to lie on tiles the player can reach. Buildings block on their whole footprint, door tiles included, so the link goes on the first walkable row in front of the door. level_get_walkability shows that row; make the link 2 tiles wide.\n   - To come back out into a map, target the member level by name with coordinates inside that level.\n   - On the ground a player takes up a 2x2 block of tiles, half a tile right of and one tile below its position. target_x / target_y set the position: to arrive on the block whose top-left tile is (c, r), use (c - 0.5, r - 1). Choose a free block next to the link, not on it, or the player warps straight back.\n\n7. **Bring it to life.** level_add_npc with a script (guide \"gscript\"), level_add_sign for readable signs, level_add_chest, level_add_baddy. npc_library_list has working examples.\n\n8. **Check it.** level_check audits a level or map: links that cannot be reached or lead nowhere, arrivals inside walls, missing images, script errors, unset tiles. Run it on the map and on every separate level, and fix every error it reports.\n\n9. **Test it.** play_start drops a player into the level; play_move walks and reports where the player ends up and what stopped it, so walls, water and links can be checked. level_screenshot shows the player. Links are followed when the target level is open in the editor. Stop play mode (play_stop) before editing a different level.\n\n10. **Save.** level_save with a path the first time (a map is saved as its .apm plus every member level in the same folder). level_save_all saves the rest. Animations: gani_save.\n\n## Tips\n- Screenshot after each batch of edits and compare with what you intended.\n- Keep door positions in mind: the \"House\" object is 13x14 tiles with its door on the front wall, 4-6 tiles from its left edge. Check with level_get_walkability and a screenshot before placing the door's link.\n- In a map, keep buildings and their door links inside one 64x64 level (clear of the yellow lines in the screenshot): each object is saved into the level its top-left tile is in.\n- Lakes and mountains from world_generate are ringed by cliffs that block walking. That is how the classic overworld looks; add a way through only where the player should pass.\n- Images for NPCs and animations: app_list_bundled_files lists what ships with Forge (door.png, heads, bodies, sprites.png, ...), workspace_find_files what is in the world's folder, and app_view_image shows any of them with pixel coordinates.\n- Everything a tile object covers replaces what was there, including grass under tree canopies; that is how the originals are drawn too.\n- Server-side, an offline map is loaded with `if (created) loadmap worldname;` in an NPC, or by listing it in the server's map list."
   },
   {
    "mimeType": "text/markdown",
@@ -5877,7 +5877,7 @@
    "name": "guide-tiles",
    "title": "Tiles, tilesets and layers",
    "description": "Tile indices, the tileset image, tile objects, collision types",
-   "text": "# Tiles, tilesets and layers\n\n## Tile index\nEvery tile is a 16x16 piece of the tileset image. The tools identify it by **tile index = row * columns + column**, counting columns and rows of tiles from the top-left of the image, where `columns` is how many tiles wide the image is. A classic tileset is 2048x512 pixels: 128 columns by 32 rows, so the index is row * 128 + column, 0-4095. Terrain tilesets are 1024 pixels wide: 64 columns. `-1` means empty.\n\n- level_view_tileset draws the tileset with a labelled grid so you can pick tiles by sight.\n- level_get_tile_info translates indices and reports the collision type.\n- In the default tileset, tile **4031** is plain grass.\n\n## Tile ids\n`.nw` files and scripts (`tiles[x,y]`) use the tile id, which numbers the tileset in eight 16-column strips: `id = floor(column / 16) * 512 + (column % 16) + row * 16`. Back again: `column = (id & 15) + 16 * floor((id >> 4) / 32)`, `row = (id >> 4) % 32`. Grass is id 2047 (0x7FF). level_get_tile_info gives both numbers.\n\n## Tile objects\nMost scenery is built from groups of tiles. The editor ships a library (level_list_tile_objects): Standard (Tree, House, Bush, Sign, Stone, Well, Bridge, fences, platforms, ...), Castle, House Inside, Snow and Volcano. level_place_tile_object stamps one; level_fill_rect with `tile_object` repeats a small one over an area.\n\n## Layers\nA `.nw` level has layer 0 (the ground, always fully filled) and optional higher layers drawn on top of it; empty cells on higher layers are transparent. Gmaps always have layers 0-2. Painting tools take a `layer` argument and create layers as needed.\n\n## Collision types\nEach tile has a type used for movement: normal, blocking (walls), throw_through (blocks walking, but thrown things pass over it: fences, low walls), water, shallow_water, swamp, lava, chair, bed_upper / bed_lower, hurt, jumping. level_get_walkability maps them. The table depends on the level's tileset type (0 classic, 1 newer layout, 5 terrain).\n\n## Other tilesets\nlevel_set_tileset switches a level to another image: any image in the workspace folder. The tile objects library is drawn for the classic tile layout. level_list_tilesets shows the editor's list; level_add_tileset loads an image file into it.\n\n## Tile definitions\nA level can replace its tileset, or lay an image over part of it, with a tile definition. The kind a game server understands is a line in an NPC script: `addtiledef(\"image.png\", \"levelprefix\", 0);` replaces the tileset for every level whose name starts with the prefix, and `addtiledef2(\"image.png\", \"levelprefix\", x, y);` draws the image over the tileset at pixel x, y. Put it in an NPC with level_add_npc and the editor applies it at once. level_get_tiledefs lists what applies to a level. (level_set_tiledefs changes the editor's own list of definitions, which is not saved in the level file.)\n\n## Your own tile objects\nlevel_create_tile_object saves a rectangle of a level, or rows of tile indices you give, as a tile object; level_export_tile_objects and level_import_tile_objects carry such a library between projects."
+   "text": "# Tiles, tilesets and layers\n\n## Tile index\nEvery tile is a 16x16 piece of the tileset image. The tools identify it by **tile index = row * columns + column**, counting columns and rows of tiles from the top-left of the image, where `columns` is how many tiles wide the image is. A classic tileset is 2048x512 pixels: 128 columns by 32 rows, so the index is row * 128 + column, 0-4095. Terrain tilesets are 1024 pixels wide: 64 columns. `-1` means empty.\n\n- level_view_tileset draws the tileset with a labelled grid so you can pick tiles by sight.\n- level_get_tile_info translates indices and reports the collision type.\n- In the default tileset, tile **4031** is plain grass.\n\n## Tile ids\n`.nw` files and scripts (`tiles[x,y]`) use the tile id, which numbers the tileset in eight 16-column strips: `id = floor(column / 16) * 512 + (column % 16) + row * 16`. Back again: `column = (id & 15) + 16 * floor((id >> 4) / 32)`, `row = (id >> 4) % 32`. Grass is id 2047 (0x7FF). level_get_tile_info gives both numbers.\n\n## Tile objects\nMost scenery is built from groups of tiles. The editor ships a library (level_list_tile_objects): Standard (Tree, House, Bush, Sign, Stone, Well, Bridge, fences, platforms, ...), Castle, House Inside, Snow and Volcano. level_place_tile_object stamps one; level_fill_rect with `tile_object` repeats a small one over an area.\n\n## Layers\nA `.nw` level has layer 0 (the ground, always fully filled) and optional higher layers drawn on top of it; empty cells on higher layers are transparent. Maps always have layers 0-2. Painting tools take a `layer` argument and create layers as needed.\n\n## Collision types\nEach tile has a type used for movement: normal, blocking (walls), throw_through (blocks walking, but thrown things pass over it: fences, low walls), water, shallow_water, swamp, lava, chair, bed_upper / bed_lower, hurt, jumping. level_get_walkability maps them. The table depends on the level's tileset type (0 classic, 1 newer layout, 5 terrain).\n\n## Other tilesets\nlevel_set_tileset switches a level to another image: any image in the workspace folder. The tile objects library is drawn for the classic tile layout. level_list_tilesets shows the editor's list; level_add_tileset loads an image file into it.\n\n## Tile definitions\nA level can replace its tileset, or lay an image over part of it, with a tile definition. The kind a game server understands is a line in an NPC script: `addtiledef(\"image.png\", \"levelprefix\", 0);` replaces the tileset for every level whose name starts with the prefix, and `addtiledef2(\"image.png\", \"levelprefix\", x, y);` draws the image over the tileset at pixel x, y. Put it in an NPC with level_add_npc and the editor applies it at once. level_get_tiledefs lists what applies to a level. (level_set_tiledefs changes the editor's own list of definitions, which is not saved in the level file.)\n\n## Your own tile objects\nlevel_create_tile_object saves a rectangle of a level, or rows of tile indices you give, as a tile object; level_export_tile_objects and level_import_tile_objects carry such a library between projects."
   },
   {
    "mimeType": "text/markdown",
@@ -5889,11 +5889,11 @@
   },
   {
    "mimeType": "text/markdown",
-   "uri": "forge://guide/gmap-format",
-   "name": "guide-gmap-format",
-   "title": "Gmaps",
-   "description": "How levels join into a world, and the .gmap file",
-   "text": "# Gmaps\n\nA gmap lays levels out on a grid; the game joins them into one continuous world with no loading between them. Each member is an ordinary 64x64 level file in the same folder as the `.gmap`.\n\n```\nGRMAP001\nWIDTH 2\nHEIGHT 2\nLEVELNAMES\n\"world_a1.nw\",\"world_b1.nw\"\n\"world_a2.nw\",\"world_b2.nw\"\nLEVELNAMESEND\n```\n\n- Rows of LEVELNAMES run top to bottom, names left to right.\n- An optional `TILESET name` line sets the tileset for the whole map.\n- Terrain maps add heightmap settings (GENSEED, GENHEIGHT, HEIGHTMAP, ...) that gmap_set_terrain manages.\n\n## In Forge\nA gmap opens as one level of `columns*64` by `rows*64` tiles with three layers. Use the gmap's name as `level` for world coordinates, or a member's name for that level's own coordinates. level_save on a gmap writes the `.gmap` and every member level; an object belongs to the member level its top-left tile is in.\n\nCreate one with gmap_new (flat), world_generate (from a terrain map) or gmap_from_levels (from existing level files)."
+   "uri": "forge://guide/map-format",
+   "name": "guide-map-format",
+   "title": "Maps",
+   "description": "How levels join into a world, and the .apm file",
+   "text": "# Maps\n\nA map lays levels out on a grid; the game joins them into one continuous world with no loading between them. Each member is an ordinary 64x64 level file in the same folder as the `.apm`.\n\n```\nAPXMAP 1\nsize 2 2\nlevels:\n\tworld_a1.apx world_b1.apx\n\tworld_a2.apx world_b2.apx\nend\n```\n\n- The rows of `levels` run top to bottom, names left to right. A name with spaces stands in quotes; `-` is a place without a level.\n- An optional `tileset name` line sets the tileset for the whole map.\n- Terrain maps add heightmap settings (`terrain`, `heightmap`, ...) that map_set_terrain manages.\n- Older maps are `.gmap` files, which start with `GRMAP001`; they open and save as before.\n\n## In Forge\nA map opens as one level of `columns*64` by `rows*64` tiles with three layers. Use the map's name as `level` for world coordinates, or a member's name for that level's own coordinates. level_save on a map writes the map file and every member level; an object belongs to the member level its top-left tile is in.\n\nCreate one with map_new (flat), world_generate (from a terrain map) or map_from_levels (from existing level files)."
   },
   {
    "mimeType": "text/markdown",

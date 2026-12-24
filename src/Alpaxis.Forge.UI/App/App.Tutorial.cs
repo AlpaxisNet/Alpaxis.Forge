@@ -32,7 +32,7 @@ public sealed partial class ForgeEditor
 			new("New and Open", "Make a blank level or gani, open a single file, or pick any gani or level from your folder with the book.", "mainToolbar:new", "mainToolbar:open", "mainToolbar:defaults"),
 			new("Save", "Save, Save As and Save All.", "mainToolbar:save", "mainToolbar:saveAs", "mainToolbar:saveAll"),
 			new("Tabs", "Everything you open gets a tab. Drag tabs to reorder them.", "tabs"),
-			new("More tools", "Particles, Level Generator, Setshape2, Gmap Generator, Code Beautify and the GameScript Reference.", "titlebar:tbParticle", "titlebar:tbLevelGen", "titlebar:tbShapes", "titlebar:tbGmap", "titlebar:tbBeautify", "titlebar:tbReference"),
+			new("More tools", "Particles, Level Generator, Setshape2, Map Gen, Code Beautify and the GameScript Reference.", "titlebar:tbParticle", "titlebar:tbLevelGen", "titlebar:tbShapes", "titlebar:tbMapGen", "titlebar:tbBeautify", "titlebar:tbReference"),
 			new("Import Motion", "Turns a video of a person into a gani.", "mainToolbar:importMotion"),
 			new("Settings", "Fonts, canvas options and every shortcut. You can start this tutorial again from here.", "mainToolbar:settings"),
 		],
@@ -122,14 +122,14 @@ public sealed partial class ForgeEditor
 			new("Process", "Click to tidy up the script.", "bfRun"),
 			new("Output", "The result. Copy puts it on your clipboard.", "beautify.output"),
 		],
-		["gmap"] =
+		["map"] =
 		[
-			new("Gmap Generator", "Makes a map of many levels at once. Prefix is what every level name starts with.", "gmPrefix", "gmTileset"),
+			new("Map Gen", "Makes a map of many levels at once. Prefix is what every level name starts with.", "gmPrefix", "gmTileset"),
 			new("Size", "How many levels wide and high the map is, and which one is the center.", "gmW", "gmH", "gmCX", "gmCY"),
 			new("Links and terrain", "Add links between neighboring levels, or let Terrain make a landscape.", "gmLinks", "gmTerrain"),
 			new("Level names", "Number the levels or use letters.", "gmNumbered", "gmLettered"),
 			new("Template", "Pick a level to copy into every level of the map.", "gmTemplate", "gmBrowse", "gmClear"),
-			new("Generate", "Makes the levels and the .gmap file.", "gmGenerate"),
+			new("Generate", "Makes the levels and the .apm file.", "gmGenerate"),
 		],
 		["reference"] =
 		[
@@ -177,7 +177,7 @@ public sealed partial class ForgeEditor
 		SaveSettings();
 	}
 
-	private string ToolWindow() => _ref.Open ? "reference" : NpcModal is not null ? "npc" : ShowGmap ? "gmap" : McpOpen ? "mcp" : ShowPlayer ? "player" : "";
+	private string ToolWindow() => _ref.Open ? "reference" : NpcModal is not null ? "npc" : ShowMapGen ? "map" : McpOpen ? "mcp" : ShowPlayer ? "player" : "";
 
 	private string NextTutorial()
 	{

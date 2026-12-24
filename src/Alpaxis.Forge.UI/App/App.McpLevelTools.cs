@@ -102,7 +102,7 @@ public sealed partial class ForgeEditor
 	{
 		var docs = McpLevels();
 		if (docs.Count == 0)
-			throw new McpToolError("No level is open. Create one with level_new or gmap_new, or open one with level_open.");
+			throw new McpToolError("No level is open. Create one with level_new or map_new, or open one with level_open.");
 		McpLevelTarget Target(int i, int member)
 		{
 			var t = new McpLevelTarget { Doc = docs[i], Ed = docs[i].Level!, Index = i, Member = member, W = docs[i].Level!.Level.Width, H = docs[i].Level!.Level.Height };
@@ -207,14 +207,14 @@ public sealed partial class ForgeEditor
 		}
 		string name = t.Name, kind = "level";
 		if (t.Member >= 0)
-			(name, kind) = (t.Ed.Members[t.Member].Name, "gmap member");
+			(name, kind) = (t.Ed.Members[t.Member].Name, "map member");
 		else if (t.Ed.GMap is not null)
-			kind = "gmap";
+			kind = "map";
 		var tileset = t.Ed.TilesetFile;
 		var info = Map(("name", name), ("kind", kind), ("index", t.Index), ("path", Slash(McpEntryPath(t.Ed))), ("unsaved", t.Ed.Dirty), ("active", Active >= 0 && Active < Docs.Count && Docs[Active] == t.Doc), ("width", t.W), ("height", t.H), ("layers", layers), ("tileset", tileset), ("tileset_type", lv.TilesetType), ("objects", counts));
 		if (t.Member >= 0)
 		{
-			info["gmap"] = Map(("name", t.Name), ("offset_x", t.Ox), ("offset_y", t.Oy));
+			info["map"] = Map(("name", t.Name), ("offset_x", t.Ox), ("offset_y", t.Oy));
 		}
 		else if (t.Ed.GMap is { } map)
 		{
@@ -223,7 +223,7 @@ public sealed partial class ForgeEditor
 			foreach (var row in grid)
 				columns = Math.Max(columns, row.Count);
 			var missing = t.Ed.Members.Where(m => m.Level is null).Select(m => m.Name).ToList();
-			info["gmap"] = Map(("columns", columns), ("rows", grid.Count), ("members", grid), ("missing_members", missing), ("terrain", map.HasTerrain));
+			info["map"] = Map(("columns", columns), ("rows", grid.Count), ("members", grid), ("missing_members", missing), ("terrain", map.HasTerrain));
 		}
 		else
 		{
@@ -369,7 +369,7 @@ public sealed partial class ForgeEditor
 		var data = await Storage.ReadAsync(target).ConfigureAwait(true) ?? throw McpToolError.Failf("No such file: {0}", target);
 		string name = GoPath.Base(target), ext = GoPath.Ext(target).TrimStart('.').ToLowerInvariant();
 		if (ext == "gmap" && !McpStartsWith(data, "GRMAP001"))
-			throw McpToolError.Failf("{0} is not a gmap: it does not start with GRMAP001.", name);
+			throw McpToolError.Failf("{0} is not a map: it does not start with GRMAP001.", name);
 		if (ext == "nw" && !McpStartsWith(data, "GLEVNW01"))
 			throw McpToolError.Failf("{0} is not a .nw level: it does not start with GLEVNW01.", name);
 		if (!FileTypes.IsLevel(name) && !FileTypes.IsMap(name))
@@ -392,7 +392,7 @@ public sealed partial class ForgeEditor
 		{
 			var name = args.Str("name");
 			if (!McpLevelNamePattern.IsMatch(name))
-				name += ".nw";
+				name += ApxFormat.Extension;
 			if (name.IndexOfAny([' ', '\t', '\r', '\n', '\\', '/']) >= 0)
 			{
 				var pieces = name.Split([' ', '\t', '\r', '\n', '\\', '/'], StringSplitOptions.RemoveEmptyEntries);

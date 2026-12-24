@@ -154,7 +154,7 @@ public sealed partial class ForgeEditor
 					var entry = McpAppMap();
 					entry["index"] = levels.Count;
 					entry["name"] = McpAppDocName(doc);
-					entry["kind"] = doc.Level.GMap is not null ? "gmap" : "level";
+					entry["kind"] = doc.Level.GMap is not null ? "map" : "level";
 					entry["path"] = doc.Level.Path;
 					entry["unsaved"] = doc.Level.Dirty;
 					entry["active"] = i == Active;
@@ -297,7 +297,7 @@ public sealed partial class ForgeEditor
 			var dialogs = new List<object?>();
 			foreach (var (open, id) in new (bool, string)[]
 			{
-				(ShowAbout, "about"), (ShowSettings, "settings"), (ShowNewFile, "newFile"), (ShowDefaults, "openDefault"), (ShowGmap, "gmapGenerator"), (ShowPlayer, "player"), (ShowConfirm, "confirm"),
+				(ShowAbout, "about"), (ShowSettings, "settings"), (ShowNewFile, "newFile"), (ShowDefaults, "openDefault"), (ShowMapGen, "mapGen"), (ShowPlayer, "player"), (ShowConfirm, "confirm"),
 				(ShowParticleExport, "particleExport"), (ShowGaniImport, "ganiImport"), (ShowGaniImages, "ganiImages"), (ShowGaniExport, "ganiExport"), (ShowObject, "levelObject"), (_shotOpen, "screenshotOptions"),
 				(McpOpen, "mcpServer"), (ShowBackup, "serverBackup"), (ShowConvert, "convertFiles"), (NpcModal is not null, "npcEditor"), (_cssEditor is not null, "customCSS"), (_tsDlg is not null, "tilesets"), (_tileDlg != TileDlgNone, "tileObject"), (_ref.Open, "gscriptReference"),
 			})

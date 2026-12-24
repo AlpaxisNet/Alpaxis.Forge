@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using Alpaxis.Forge.Editing;
 using Alpaxis.Forge.Geometry;
 using Alpaxis.Forge.Imaging;
+using Alpaxis.Forge.Levels;
 using Alpaxis.Forge.UI.Toolkit;
 
 namespace Alpaxis.Forge.UI.App;
@@ -143,8 +144,8 @@ public sealed class LevelGenState
 	public LgPreview Preview { get; } = new();
 }
 
-/// <summary>The state of the gmap generator.</summary>
-public sealed class GmapGenState
+/// <summary>The state of the map generator.</summary>
+public sealed class MapGenState
 {
 	/// <summary>The width in levels.</summary>
 	public string W { get; set; } = "";
@@ -188,8 +189,8 @@ public sealed class GmapGenState
 	/// <summary>Whether the level names use numbers.</summary>
 	public bool Numbered { get; set; }
 
-	/// <summary>The text of the template level.</summary>
-	public string Template { get; set; } = "";
+	/// <summary>The level every level starts as a copy of; null for plain ground.</summary>
+	public Level? Template { get; set; }
 
 	/// <summary>The name of the template file.</summary>
 	public string TemplateName { get; set; } = "";
@@ -395,8 +396,8 @@ public sealed class ToolState
 	/// <summary>The level generator.</summary>
 	public LevelGenState LevelGen { get; set; } = new();
 
-	/// <summary>The gmap generator.</summary>
-	public GmapGenState GmapGen { get; set; } = new();
+	/// <summary>The map generator.</summary>
+	public MapGenState MapGen { get; set; } = new();
 
 	/// <summary>The setshape editor.</summary>
 	public SetshapeState Setshape { get; } = new();

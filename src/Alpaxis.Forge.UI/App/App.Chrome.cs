@@ -142,10 +142,10 @@ public sealed partial class ForgeEditor
 			new("tbParticle", Bitmap("particleemu"), "Particle Emulator", 20, false, () => OpenUtility(DocKind.Particle, "Particle Emulator")),
 			new("tbLevelGen", Bitmap("levelgen"), "Level Generator", 20, false, () => OpenUtility(DocKind.LevelGen, "Level Generator")),
 			new("tbShapes", Bitmap("setshape"), "Setshape2 Editor", 20, false, () => OpenUtility(DocKind.Setshape, "Setshape2")),
-			new("tbGmap", Bitmap("gmapgen"), "Gmap Generator", 20, false, () =>
+			new("tbMapGen", Bitmap("mapgen"), "Map Gen", 20, false, () =>
 			{
 				CloseModals();
-				ShowGmap = true;
+				ShowMapGen = true;
 			}),
 			new("tbBeautify", Icon("code", IconWhite), "Code Beautify", 14, true, () => OpenUtility(DocKind.Beautify, "Code Beautify")),
 			new("tbReference", Icon("book-outline", IconWhite), "GameScript Reference", 14, true, () => OpenReference()),
@@ -191,8 +191,8 @@ public sealed partial class ForgeEditor
 			case DocKind.LevelGen:
 				DrawLevelGen(c, r);
 				break;
-			case DocKind.GmapGen:
-				DrawGmapGen(c, r);
+			case DocKind.MapGen:
+				DrawMapGen(c, r);
 				break;
 			case DocKind.Setshape:
 				DrawSetshape(c, r);
