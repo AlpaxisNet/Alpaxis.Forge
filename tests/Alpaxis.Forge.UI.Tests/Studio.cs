@@ -77,6 +77,19 @@ internal sealed class Studio : IDisposable
 		Draw();
 	}
 
+	/// <summary>Clicks an entry of the menu that is open.</summary>
+	public void ClickMenu(int index, int count)
+	{
+		Draw();
+		var place = Rects["popupMenu.menu"];
+		var at = new Point(place.Min.X + 40, place.Min.Y + place.Dy * (index + 0.5) / count);
+		_window.MouseMove(at);
+		Draw();
+		_window.MouseDown(at, MouseButton.Left);
+		_window.MouseUp(at, MouseButton.Left);
+		Draw();
+	}
+
 	/// <summary>Drags from the middle of a place in several moves that all arrive before the next frame.</summary>
 	public void Drag(string rect, int fromTop, int down)
 	{

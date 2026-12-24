@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using System.Text.RegularExpressions;
+using Alpaxis.Forge.Formats;
 using Alpaxis.Forge.Geometry;
 using Alpaxis.Forge.Gani;
 using Alpaxis.Forge.Numerics;
@@ -412,19 +413,18 @@ public sealed partial class ForgeEditor
 		var key = name.Trim().ToLowerInvariant();
 		if (key == "")
 			key = "idle";
-		if (!key.EndsWith(".gani", StringComparison.Ordinal))
-			key += ".gani";
+		key = FileTypes.AnimationName(key);
 		if (_movieGanis.TryGetValue(key, out var cached))
 			return cached;
 		Animation? animation = null;
 		foreach (var candidate in new[] { key, key.StartsWith("cn_", StringComparison.Ordinal) ? key[3..] : key })
 		{
-			if (animation is null && Assets.ReadWorkspace(candidate) is { } data)
+			if (animation is null && Assets.ReadWorkspaceAnimation(candidate) is { } data)
 				animation = Animation.Parse(data);
 		}
-		if (animation is null && Assets.Read("ganis/" + key) is { } bundled)
+		if (animation is null && Assets.ReadAnimation(key) is { } bundled)
 			animation = Animation.Parse(bundled);
-		if (animation is null && key.StartsWith("cn_", StringComparison.Ordinal) && Assets.Read("ganis/" + key[3..]) is { } trimmed)
+		if (animation is null && key.StartsWith("cn_", StringComparison.Ordinal) && Assets.ReadAnimation(key[3..]) is { } trimmed)
 			animation = Animation.Parse(trimmed);
 		_movieGanis[key] = animation;
 		return animation;

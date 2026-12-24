@@ -149,22 +149,23 @@ internal sealed partial class BrowserHost(ForgeSurface surface) : IForgeHost
 		return new PickedFile(files[0].Name, "", memory.ToArray());
 	}
 
-	public async Task<PickedFile?> SaveFileAsync(string suggestedName, byte[] content)
+	public async Task<PickedFile?> SaveFileAsync(string suggestedName, Func<string, byte[]> content)
 	{
 		var top = TopLevel.GetTopLevel(surface) ?? throw new InvalidOperationException("the page has no view yet");
 		var file = await top.StorageProvider.SaveFilePickerAsync(new Avalonia.Platform.Storage.FilePickerSaveOptions { SuggestedFileName = suggestedName }).ConfigureAwait(true);
 		if (file is null)
 			return null;
+		var data = content(file.Name);
 		await using (var stream = await file.OpenWriteAsync().ConfigureAwait(true))
-			await stream.WriteAsync(content).ConfigureAwait(true);
-		return new PickedFile(file.Name, "", content);
+			await stream.WriteAsync(data).ConfigureAwait(true);
+		return new PickedFile(file.Name, "", data);
 	}
 
 	public void OpenFolder(string path) => RequestFrame();
 
 	public async Task<string?> PickFolderAsync(Action<string>? report = null)
 	{
-		var count = await PickFolder(".png .gif .jpg .jpeg .bmp .gani .nw .\x67\x72\x61\x61\x6c .zelda .gmap .npc .txt .wav .mp3 .ogg .ttf .otf").ConfigureAwait(true);
+		var count = await PickFolder(".png .gif .jpg .jpeg .bmp .apa .apx .apm .gani .nw .\x67\x72\x61\x61\x6c .zelda .gmap .npc .txt .wav .mp3 .ogg .ttf .otf").ConfigureAwait(true);
 		if (count < 0)
 			return null;
 		if (count == 0)

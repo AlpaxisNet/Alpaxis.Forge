@@ -28,7 +28,13 @@ internal sealed class TestHost(ForgeSurface surface) : IForgeHost, IForgeMcpHost
 		return true;
 	}
 	public Task<PickedFile?> PickFileAsync(params string[] extensions) => Task.FromResult<PickedFile?>(null);
-	public Task<PickedFile?> SaveFileAsync(string suggestedName, byte[] content) => Task.FromResult<PickedFile?>(null);
+	public string SaveAs { get; set; } = "";
+	public string Suggested { get; private set; } = "";
+	public Task<PickedFile?> SaveFileAsync(string suggestedName, Func<string, byte[]> content)
+	{
+		Suggested = suggestedName;
+		return Task.FromResult(SaveAs == "" ? null : new PickedFile(SaveAs, "", content(SaveAs)));
+	}
 	public string? Folder { get; set; }
 	public string OpenedFolder { get; private set; } = "";
 	public Task<string?> PickFolderAsync(Action<string>? report = null) => Task.FromResult(Folder);

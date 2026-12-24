@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Runtime.InteropServices;
 using Alpaxis.Forge.Assets;
+using Alpaxis.Forge.Formats;
 using Alpaxis.Forge.Geometry;
 using Alpaxis.Forge.Gani;
 using Alpaxis.Forge.Imaging;
@@ -261,20 +262,19 @@ public sealed partial class ParticleRenderer
 	/// <summary>Renders the frame an animation particle shows at its age, with the box it covers around the particle.</summary>
 	private (GaniFrame Frame, string Key) GaniAt(string name, int dir, double age)
 	{
-		if (!name.EndsWith(".gani", StringComparison.OrdinalIgnoreCase))
-			name += ".gani";
+		name = FileTypes.AnimationName(name);
 		if (!_ganis.TryGetValue(name, out var an))
 		{
-			foreach (var path in new[] { "ganis/" + name, name })
+			foreach (var data in new[] { _assets.ReadAnimation(name), _assets.ReadWorkspaceAnimation(name) })
 			{
-				if (_assets.Read(path) is not { } data)
+				if (data is null)
 					continue;
 				try
 				{
 					an = Animation.Parse(data);
 					break;
 				}
-				catch (Exception failure) when (failure is FormatException or ArgumentException or InvalidOperationException or IndexOutOfRangeException or OverflowException)
+				catch (Exception failure) when (failure is FormatException or Alpaxis.Forge.Levels.LevelFormatException or ArgumentException or InvalidOperationException or IndexOutOfRangeException or OverflowException)
 				{
 					an = null;
 				}

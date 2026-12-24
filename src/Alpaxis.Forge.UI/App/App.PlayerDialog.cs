@@ -1,5 +1,6 @@
 using System;
 using System.Globalization;
+using Alpaxis.Forge.Formats;
 using Alpaxis.Forge.Gani;
 using Alpaxis.Forge.Geometry;
 using Alpaxis.Forge.Imaging;
@@ -227,10 +228,10 @@ public sealed partial class ForgeEditor
 	{
 		if (name == "")
 			return null;
-		var file = name.EndsWith(".gani", StringComparison.OrdinalIgnoreCase) ? name : name + ".gani";
+		var file = FileTypes.AnimationName(name);
 		if (_playerPreviews.TryGetValue(file, out var cached))
 			return cached;
-		var bytes = Assets.ReadWorkspace(file) ?? Assets.Read("ganis/" + file);
+		var bytes = Assets.ReadWorkspaceAnimation(file) ?? Assets.ReadAnimation(file);
 		return _playerPreviews[file] = bytes is null ? null : Animation.Parse(bytes);
 	}
 }

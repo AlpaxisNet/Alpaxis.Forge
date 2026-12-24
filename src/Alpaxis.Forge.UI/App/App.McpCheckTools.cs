@@ -7,6 +7,7 @@ using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using Alpaxis.Forge.Editing;
+using Alpaxis.Forge.Formats;
 using Alpaxis.Forge.Levels;
 using Alpaxis.Forge.Mcp;
 using Alpaxis.Forge.Scripts;
@@ -108,7 +109,7 @@ public sealed partial class ForgeEditor
 	private static string McpLevelStem(string name)
 	{
 		name = name.Trim().ToLowerInvariant();
-		foreach (var ext in new[] { ".nw", LegacyFormat.ClassicExtension, ".zelda" })
+		foreach (var ext in FileTypes.Levels)
 		{
 			if (name.EndsWith(ext, StringComparison.Ordinal))
 				return name[..^ext.Length];
@@ -280,7 +281,7 @@ public sealed partial class ForgeEditor
 			Fail("error", "This link has no target level.", "Set target_level with level_update_object or delete the link.");
 			return;
 		}
-		var isMap = target.EndsWith(".gmap", StringComparison.OrdinalIgnoreCase);
+		var isMap = FileTypes.IsMap(target);
 		if (isMap)
 			Fail("error", "This link targets the gmap file \"" + target + "\". The game warps to levels, not gmaps.", "Target the member level the player should arrive in, with coordinates inside that level (0-63).");
 		if (target.IndexOfAny([' ', '\t']) >= 0)
@@ -336,7 +337,7 @@ public sealed partial class ForgeEditor
 			Fail("error", "The player arrives in " + arrive + " inside something solid: position " + o.NextX + "," + o.NextY + " puts its 2x2 body on tiles " + G(ax - ox) + "," + G(ay - oy) + ", which are blocked.", "Pick a free 2x2 block next to the door there (level_get_walkability on " + arrive + "); for a block whose top-left tile is (c, r) the target is (c - 0.5, r - 1).");
 			return;
 		}
-		var here = new List<string> { McpLevelStem(McpLevelDocName(doc).EndsWith(".gmap", StringComparison.Ordinal) ? McpLevelDocName(doc)[..^5] : McpLevelDocName(doc)) };
+		var here = new List<string> { McpLevelStem(FileTypes.IsMap(McpLevelDocName(doc)) ? Path.GetFileNameWithoutExtension(McpLevelDocName(doc)) : McpLevelDocName(doc)) };
 		foreach (var m in ed.Members)
 			here.Add(McpLevelStem(m.Name));
 		var exits = new List<LevelObject>();

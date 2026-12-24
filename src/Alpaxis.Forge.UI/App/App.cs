@@ -4,6 +4,7 @@ using Alpaxis.Forge.Assets;
 using Alpaxis.Forge.Editing;
 using Alpaxis.Forge.Geometry;
 using Alpaxis.Forge.Imaging;
+using Alpaxis.Forge.Levels;
 using Alpaxis.Forge.Remote;
 using Alpaxis.Forge.Storage;
 using Alpaxis.Forge.Theme;
@@ -44,7 +45,7 @@ public sealed partial class ForgeEditor : IThemedScreen
 		_tabBar.DragFrom = -1;
 		ApplyDefaultSettings();
 		var level = new LevelDocument(assets, Art) { Zoom = 2, CenterPending = true };
-		Docs.Add(new Doc { Kind = DocKind.Level, Title = "new 1.nw", Level = level });
+		Docs.Add(new Doc { Kind = DocKind.Level, Title = "new 1" + ApxFormat.Extension, Level = level });
 		Active = 0;
 		_reloadTimer = new System.Threading.Timer(_ =>
 		{

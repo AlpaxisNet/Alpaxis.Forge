@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using Alpaxis.Forge.Formats;
 using Alpaxis.Forge.Geometry;
 using Alpaxis.Forge.Gani;
 using Alpaxis.Forge.UI.Toolkit;
@@ -25,7 +26,7 @@ public sealed partial class ForgeEditor
 		var list = Rc(r.Min.X + 8, title.Max.Y + 8, r.Max.X - 8, r.Max.Y - 46);
 		c.Fill(list, c.Th.PanelDark);
 		c.Stroke(list, 1, c.Th.Border);
-		var names = Assets.ListFiles("ganis").Where(file => file.EndsWith(".gani", StringComparison.OrdinalIgnoreCase)).Select(Path.GetFileName).OfType<string>().ToList();
+		var names = Assets.ListFiles("ganis").Where(FileTypes.IsAnimation).Select(Path.GetFileName).OfType<string>().ToList();
 		var rowHeight = c.Dp(24);
 		var info = Area("ganiImportList").Update(c.Frame, list, PointerCursor.Default);
 		GaniImportScroll.Offset += info.Scroll.Y;

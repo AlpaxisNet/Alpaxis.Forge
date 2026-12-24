@@ -25,6 +25,7 @@ public sealed partial class ForgeEditor
 		["Material Dark"] = (0x121212, 0xffffff),
 		["Ayu Mirage"] = (0x1f2430, 0xcbccc6),
 		["Dracula"] = (0x282a36, 0xf8f8f2),
+		["Monokai"] = (0x33322b, 0xf8f8f2),
 	};
 
 	private readonly List<WeakReference<CodeEditorState>> _codeStates = [];
@@ -37,7 +38,7 @@ public sealed partial class ForgeEditor
 	public static readonly IReadOnlyList<string> CodeSchemeNames =
 	[
 		"Default", "Fusion Light", "Fusion Dark", "Dark Style", "Dark Orange", "Aqua",
-		"Elegant Dark", "Material Dark", "Light Style", "Ayu Mirage", "Dracula",
+		"Elegant Dark", "Material Dark", "Light Style", "Ayu Mirage", "Dracula", "Monokai",
 	];
 
 	/// <summary>The editor colours of a colour scheme.</summary>
@@ -72,9 +73,9 @@ public sealed partial class ForgeEditor
 		}
 		else
 		{
-			(background, foreground, selection, line, lineNumber) = (0x33322b, 0xf8f8f2, 0x444444, 0x333333, 0xbebeba);
-			(comment, quoted, number, keyword, builtin) = (0x75715e, 0xe6db74, 0xbe84ff, 0xf92672, 0xbe84ff);
-			(extras, function, property, op, delimiter) = (0xf57900, 0xa6e22b, 0x3f8c61, 0xf92672, 0xffffff);
+			(background, foreground, selection, line, lineNumber) = (0x1c1e22, 0xd8dee9, 0x2b4a6f, 0x2a2e35, 0x6a7380);
+			(comment, quoted, number, keyword, builtin) = (0x748091, 0x98c98f, 0xe8a56b, 0x5fa8f5, 0xb79bf0);
+			(extras, function, property, op, delimiter) = (0xe58fb0, 0xf0cf7a, 0x7fd0d8, 0x9fb3c8, 0xa9b4c2);
 		}
 		return new CodeColors
 		{

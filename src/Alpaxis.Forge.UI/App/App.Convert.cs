@@ -1,0 +1,342 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
+using Alpaxis.Forge.Editing;
+using Alpaxis.Forge.Formats;
+using Alpaxis.Forge.Geometry;
+using Alpaxis.Forge.Levels;
+using Alpaxis.Forge.Remote;
+using Alpaxis.Forge.Text;
+using Alpaxis.Forge.UI.Toolkit;
+
+namespace Alpaxis.Forge.UI.App;
+
+public sealed partial class ForgeEditor
+{
+	private readonly InputState _convertFolder = new();
+	private readonly ScrollState _convertScroll = new();
+	private readonly List<string> _convertLog = [];
+	private List<string>? _convertFiles;
+	private ConversionOptions _convertOptions = new();
+	private FormatConversion? _conversion;
+	private CancellationTokenSource? _convertStop;
+	private bool _convertHeld;
+
+	/// <summary>Whether the window that converts files to the Alpaxis formats is open.</summary>
+	public bool ShowConvert { get; set; }
+
+	/// <summary>Whether files are being converted.</summary>
+	public bool ConvertRuns => _convertStop is not null;
+
+	/// <summary>Opens the window that converts files.</summary>
+	/// <param name="source">The folder or file it begins with.</param>
+	/// <param name="files">The files to convert instead of a folder.</param>
+	private void OpenConvert(string source, List<string>? files = null)
+	{
+		CloseModals();
+		ShowConvert = true;
+		if (ConvertRuns)
+			return;
+		_convertFiles = files;
+		_convertFolder.SetText(source);
+		_conversion = null;
+		_convertLog.Clear();
+	}
+
+	private async Task<IReadOnlyList<(string Name, bool IsFolder)>> BrowseForConversionAsync(string folder)
+	{
+		if (!ServerPath.TryParse(folder, out var server, out var place))
+			return [.. (await BrowseOwnAsync(folder).ConfigureAwait(false)).Select(entry => (entry.Name, entry.IsFolder))];
+		return [.. (await OpenServer(server).Files.BrowseAsync(place).ConfigureAwait(false)).Where(entry => !entry.Name.EndsWith(".txt", StringComparison.OrdinalIgnoreCase)).Select(entry => (entry.Name, entry.IsFolder))];
+	}
+
+	private void StartConvert()
+	{
+		var sources = _convertFiles ?? [_convertFolder.Text.Trim()];
+		if (ConvertRuns || sources is [""])
+			return;
+		if (ServerPath.TryParse(sources[0], out var server, out _))
+			AskConfirm($"The new files are written to {server} next to the older ones. Go on?", false, () => RunConvert(sources, _convertOptions with { MoveOld = false }, null));
+		else
+			RunConvert(sources, _convertOptions, null);
+	}
+
+	private void RunConvert(List<string> sources, ConversionOptions options, Action<FormatConversion>? then)
+	{
+		if (ConvertRuns)
+		{
+			_status = "Other files are still being converted.";
+			return;
+		}
+		_convertLog.Clear();
+		_convertHeld = false;
+		var stop = _convertStop = new CancellationTokenSource();
+		var conversion = _conversion = new FormatConversion(Storage, BrowseForConversionAsync, options) { Changed = Host.RequestFrame };
+		Fire(async () =>
+		{
+			try
+			{
+				await Task.Run(() => conversion.RunAsync(sources, stop.Token)).ConfigureAwait(true);
+				_status = string.Create(CultureInfo.InvariantCulture, $"Converted {conversion.Converted} of {conversion.Total} files");
+				then?.Invoke(conversion);
+			}
+			catch (OperationCanceledException)
+			{
+				conversion.Lines.Enqueue("Stopped");
+				_status = "The conversion was stopped";
+			}
+			finally
+			{
+				_convertStop = null;
+				stop.Dispose();
+				if (Assets.Workspace != "" && !ServerPath.IsServer(sources[0]))
+					Assets.SetWorkspace(Assets.Workspace);
+				RefreshOpenFolders(_explorerRoots);
+				Host.RequestFrame();
+			}
+		});
+	}
+
+	private void RefreshOpenFolders(IEnumerable<ExplorerNode> nodes)
+	{
+		foreach (var node in nodes.Where(node => node is { Open: true, Children: not null }))
+		{
+			RefreshOpenFolders(node.Children!);
+			if (node.Kind == NodeKind.Folder)
+				LoadNode(node);
+		}
+	}
+
+	/// <summary>Converts one file next to itself, after a question when the new name is taken.</summary>
+	/// <param name="path">The file.</param>
+	private void ConvertFile(string path)
+	{
+		if (FileTypes.IsMap(path))
+		{
+			Fire(() => ConvertMapAsync(path));
+			return;
+		}
+		void Run(bool replace) => RunConvert([path], new ConversionOptions { Replace = replace }, done =>
+		{
+			var name = GoPath.Base(path);
+			while (done.Lines.TryDequeue(out var line))
+				if (line.StartsWith("Could not", StringComparison.Ordinal))
+					_status = line;
+			if (done.Converted > 0)
+				_status = $"Converted {name} to {GoPath.Base(done.LastWritten)}" + (FileTypes.IsLevel(name) ? "; other files still link to " + name : "");
+			_server?.Report(_status);
+		});
+		var target = FormatConversion.NewName(path);
+		Fire(async () =>
+		{
+			if (await Storage.ExistsAsync(target).ConfigureAwait(true))
+				AskConfirm(GoPath.Base(target) + " exists already. Replace it?", false, () => Run(true));
+			else
+				Run(false);
+		});
+	}
+
+	/// <summary>Opens the window with a map and those of its levels that have an older format.</summary>
+	private async Task ConvertMapAsync(string path)
+	{
+		var map = GMap.Parse(await Storage.ReadAsync(path).ConfigureAwait(true) ?? throw new IOException(GoPath.Base(path) + " cannot be read."));
+		var folder = path.Replace('\\', '/') is var full ? full[..Math.Max(0, full.LastIndexOf('/'))] : "";
+		var near = (await BrowseForConversionAsync(folder).ConfigureAwait(true)).Select(entry => entry.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
+		var files = new List<string> { path };
+		foreach (var name in map.Grid().SelectMany(row => row).Where(FormatConversion.CanConvert).Distinct(StringComparer.OrdinalIgnoreCase))
+		{
+			if (near.Contains(name))
+				files.Add(folder + "/" + name);
+			else if (!ServerPath.IsServer(path) && Assets.TryFindWorkspaceFile(name, out var found))
+				files.Add(found);
+		}
+		OpenConvert(path, files);
+	}
+
+	/// <summary>The menu entry for the active tab, and whether it can be converted.</summary>
+	private (string Label, bool Enabled) ConvertActiveLabel()
+	{
+		if (ActiveGaniDoc() is { Gani: { } animation })
+			return (animation.Own ? "This animation is in the .apa format" : "Convert this animation to .apa", !animation.Own);
+		if (ActiveLevel() is not { } level)
+			return ("Convert this file", false);
+		if (level.GMap is { } map)
+			return (map.Own ? "This map is in the .apm format" : "Convert this map and its levels...", !map.Own);
+		var own = level.Level.SourceFormat == ApxFormat.Name;
+		return (own ? "This level is in the .apx format" : "Convert this level to .apx", !own);
+	}
+
+	/// <summary>Writes the active tab in its Alpaxis format next to the older file and goes on with the new file.</summary>
+	private void ConvertActive()
+	{
+		var gani = ActiveGaniDoc();
+		var level = gani is null ? ActiveLevel() : null;
+		if (gani?.Gani is null && level is null)
+			return;
+		var path = gani is not null ? gani.GaniPath : level!.Path;
+		if (level?.GMap is not null && path != "")
+		{
+			if (level.Dirty)
+				_status = "Save the map before it is converted.";
+			else
+				ConvertFile(path);
+			return;
+		}
+		var target = FormatConversion.CanConvert(path) ? FormatConversion.NewName(path) : "";
+		async Task WriteAsync()
+		{
+			if (gani is not null)
+			{
+				gani.Gani!.Own = true;
+				if (target == "")
+				{
+					(gani.Title, gani.GaniDirty) = (NewTitle(gani.Title, FileTypes.Animation), true);
+				}
+				else
+				{
+					(gani.GaniPath, gani.GaniDirty) = (target, true);
+					gani.Gani.Raw = await SaveGaniDocAsync(gani).ConfigureAwait(true);
+				}
+			}
+			else if (target == "")
+			{
+				var name = NewTitle(level!.Name, level.GMap is null ? ApxFormat.Extension : FileTypes.Map);
+				level.FormatFor(name);
+				(level.Name, level.Dirty) = (name, true);
+			}
+			else
+			{
+				var old = GoPath.Base(path);
+				foreach (var link in level!.Level.Objects.Where(item => item.NextLevel.Equals(old, StringComparison.OrdinalIgnoreCase)))
+					link.NextLevel = GoPath.Base(target);
+				await level.SaveAsAsync(Storage, target).ConfigureAwait(true);
+			}
+			SyncDocTitles();
+			_status = target == "" ? "Converted; save it to keep the new format" : "Converted to " + GoPath.Base(target) + "; " + GoPath.Base(path) + " stays as it was";
+			RefreshOpenFolders(_explorerRoots);
+		}
+		Fire(async () =>
+		{
+			if (target != "" && await Storage.ExistsAsync(target).ConfigureAwait(true))
+				AskConfirm(GoPath.Base(target) + " exists already. Replace it?", false, () => Fire(WriteAsync));
+			else
+				await WriteAsync().ConfigureAwait(true);
+		});
+	}
+
+	private static string NewTitle(string name, string extension) => (name = name.TrimStart('*')) == "" ? "untitled" + extension : name[..^GoPath.Ext(name).Length] + extension;
+
+	private void DrawConvert(UiContext c, RectI window)
+	{
+		while (_conversion is { } running && running.Lines.TryDequeue(out var line))
+			_convertLog.Add(line);
+		ModalBlockOnly(c, window);
+		var r = Centered(window, c.Dp(680), c.Dp(540));
+		c.MarkRect("convert", r);
+		c.FillRounded(r, c.Dp(8), c.Th.DialogBg);
+		c.StrokeRounded(r, c.Dp(8), 1, c.Th.BorderHover, c.Th.DialogBg);
+		var (left, right) = (r.Min.X + c.Dp(18), r.Max.X - c.Dp(18));
+		c.TextMid(RectI.From(left, r.Min.Y + c.Dp(12), right, r.Min.Y + c.Dp(36)), "Convert to the Alpaxis formats", 15, c.Th.Text, TextAlign.Start);
+		var y = r.Min.Y + c.Dp(40);
+		c.TextMid(RectI.From(left, y, right, y + c.Dp(17)), "Every new file is read back and compared before it is written.", c.Metrics.SmallSize, c.Th.TextDim, TextAlign.Start);
+		y += c.Dp(27);
+		var pickFile = RectI.From(right - c.Dp(64), y, right, y + c.Dp(28));
+		var pickFolder = RectI.From(pickFile.Min.X - c.Dp(84), y, pickFile.Min.X - c.Dp(6), y + c.Dp(28));
+		var source = RectI.From(left, y, pickFolder.Min.X - c.Dp(8), y + c.Dp(28));
+		c.MarkRect("convert.source", source);
+		if (_convertFiles is { Count: > 1 } files)
+			OneLine(c, source, string.Create(CultureInfo.InvariantCulture, $"{GoPath.Base(files[0])} and {files.Count - 1} of its levels"), c.Metrics.BodySize, c.Th.Text);
+		else if (ConvertRuns)
+			OneLine(c, source, _convertFolder.Text, c.Metrics.BodySize, c.Th.Text);
+		else
+		{
+			var before = _convertFolder.Text;
+			c.Input(_convertFolder, source, "", "A folder or a file");
+			_convertFiles = _convertFolder.Text == before ? _convertFiles : null;
+		}
+		c.MarkRect("convert.folder", pickFolder);
+		c.MarkRect("convert.file", pickFile);
+		void Chosen(string? path)
+		{
+			if (string.IsNullOrEmpty(path))
+				return;
+			_convertFiles = null;
+			_convertFolder.SetText(path);
+		}
+		if (c.Button(Bs("convert.folder"), pickFolder, "Folder...", new ButtonOptions { Kind = ButtonKind.Dialog, Disabled = ConvertRuns || !Host.CanChooseFolder }))
+			Fire(async () => Chosen(await Host.PickFolderAsync().ConfigureAwait(true)));
+		if (c.Button(Bs("convert.file"), pickFile, "File...", new ButtonOptions { Kind = ButtonKind.Dialog, Disabled = ConvertRuns || !Host.CanChooseFolder }))
+			Fire(async () => Chosen((await Host.PickFileAsync([.. FileTypes.All.Where(FormatConversion.CanConvert)]).ConfigureAwait(true))?.Path));
+		y = source.Max.Y + c.Dp(10);
+		var column = (right - left) / 3;
+		bool Check(string id, int at, string label, bool value)
+		{
+			var place = RectI.From(left + at * column, y, left + (at + 1) * column - c.Dp(6), y + c.Dp(22));
+			var next = c.Checkbox(Bs("convert." + id), place, label, value);
+			return ConvertRuns ? value : next;
+		}
+		var o = _convertOptions;
+		o = o with { Levels = Check("levels", 0, "Levels to .apx", o.Levels), Animations = Check("animations", 1, "Animations to .apa", o.Animations), Maps = Check("maps", 2, "Maps to .apm", o.Maps) };
+		y += c.Dp(24);
+		o = o with { Subfolders = Check("subfolders", 0, "Folders inside it too", o.Subfolders), Rename = Check("rename", 1, "Update links and names", o.Rename), Replace = Check("replace", 2, "Replace existing files", o.Replace) };
+		y += c.Dp(24);
+		if (!ServerPath.IsServer(_convertFolder.Text))
+		{
+			o = o with { MoveOld = c.Checkbox(Bs("convert.move"), RectI.From(left, y, right, y + c.Dp(22)), $"Move the older files into a folder named \"{FormatConversion.OldFolder}\"", o.MoveOld) };
+			y += c.Dp(24);
+		}
+		if (!ConvertRuns)
+			_convertOptions = o;
+		y += c.Dp(8);
+		var bar = RectI.From(left, y, right, y + c.Dp(8));
+		c.FillRounded(bar, c.Dp(4), c.Th.PanelDark);
+		if (_conversion is { Total: > 0, Done: > 0 } state)
+			c.FillRounded(RectI.From(bar.Min.X, bar.Min.Y, bar.Min.X + Math.Max(c.Dp(8), (int)((long)bar.Dx * Math.Min(state.Done, state.Total) / state.Total)), bar.Max.Y), c.Dp(4), c.Th.Accent);
+		y = bar.Max.Y + c.Dp(6);
+		var counts = _conversion is { } now ? string.Create(CultureInfo.InvariantCulture, $"{now.Converted} converted · {now.Skipped} left · {now.Failed} failed") : "";
+		c.TextMid(RectI.From(left, y, right, y + c.Dp(18)), counts, c.Metrics.SmallSize, c.Th.TextDim, TextAlign.End);
+		var log = RectI.From(left, y + c.Dp(24), right, r.Max.Y - c.Dp(54));
+		DrawLog(c, log, "convert", _convertLog, _convertScroll, ref _convertHeld);
+		var foot = r.Max.Y - c.Dp(42);
+		var close = RectI.From(right - c.Dp(84), foot, right, foot + c.Dp(28));
+		var go = RectI.From(close.Min.X - c.Dp(136), foot, close.Min.X - c.Dp(8), foot + c.Dp(28));
+		c.MarkRect("convert.close", close);
+		c.MarkRect("convert.go", go);
+		if (c.Button(Bs("convert.close"), close, ConvertRuns ? "Hide" : "Close", new ButtonOptions { Kind = ButtonKind.Dialog }))
+			ShowConvert = false;
+		if (ConvertRuns && c.Button(Bs("convert.stop"), go, "Stop", new ButtonOptions { Kind = ButtonKind.Dialog, Disabled = _convertStop!.IsCancellationRequested }))
+			_convertStop!.Cancel();
+		else if (!ConvertRuns && c.Button(Bs("convert.start"), go, "Convert", new ButtonOptions { Kind = ButtonKind.Dialog, Bold = true, Disabled = _convertFolder.Text.Trim() == "" || !(o.Levels || o.Animations || o.Maps) }))
+			StartConvert();
+	}
+
+	/// <summary>Draws the lines of a log that follows its end until it is scrolled up.</summary>
+	private void DrawLog(UiContext c, RectI log, string id, List<string> lines, ScrollState scroll, ref bool held)
+	{
+		c.MarkRect(id + ".log", log);
+		c.Fill(log, c.Th.PanelDark);
+		c.Stroke(log, 1, c.Th.Border);
+		var height = c.Dp(16);
+		var content = lines.Count * height + c.Dp(8);
+		var limit = Math.Max(0, content - log.Dy);
+		scroll.Offset = Clamp((held ? scroll.Offset : limit) + Area(id + ".scroll").UpdateScroll(c.Frame, log), 0, limit);
+		ScrollBar(c, id + ".bar", log, scroll, content, false);
+		held = scroll.Offset < limit;
+		c.WithClip(RectI.From(log.Min.X + 1, log.Min.Y + 1, log.Max.X - c.BarWidth, log.Max.Y - 1), () =>
+		{
+			for (var index = scroll.Offset / height; index < lines.Count; index++)
+			{
+				var top = log.Min.Y + c.Dp(4) + index * height - scroll.Offset;
+				if (top > log.Max.Y)
+					break;
+				var line = lines[index];
+				var failed = line.StartsWith("Could not", StringComparison.Ordinal) || line.StartsWith("Refused", StringComparison.Ordinal) || line.StartsWith("The backup failed", StringComparison.Ordinal);
+				c.TextMid(RectI.From(log.Min.X + c.Dp(8), top, log.Min.X + 4000, top + height), line, c.Metrics.SmallSize, failed ? c.Th.Error : c.Th.Text, TextAlign.Start);
+			}
+		});
+	}
+}

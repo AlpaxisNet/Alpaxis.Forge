@@ -1,0 +1,161 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using System.Text;
+using Alpaxis.Forge.Formats;
+using Alpaxis.Forge.Text;
+
+namespace Alpaxis.Forge.Levels;
+
+/// <summary>The Alpaxis level format (.apx); docs/formats.md describes it.</summary>
+public static class ApxFormat
+{
+	/// <summary>The name of the format.</summary>
+	public const string Name = "apx";
+
+	/// <summary>The extension of level files.</summary>
+	public const string Extension = "." + Name;
+
+	private const string NoTile = "//";
+
+	/// <summary>Writes a level.</summary>
+	/// <param name="level">The level.</param>
+	/// <returns>The bytes of the file.</returns>
+	public static byte[] Encode(Level level)
+	{
+		var text = ApxText.Begin(ApxText.LevelHeader);
+		if (level.TilesetName != "")
+			text.Append("tileset").Value(level.TilesetName).Named("type", level.TilesetType, 0).Append('\n');
+		for (var index = 0; index < level.Layers.Count; index++)
+			if (index == 0 || Array.Exists(level.Layers[index].Tiles, tile => tile >= 0))
+				text.Append(CultureInfo.InvariantCulture, $"layer {index}").Block(Rows(level, index));
+		foreach (var item in level.Objects)
+			AppendObject(text, item);
+		if (level.Heights is { } heights)
+			text.Append("heights").Block(Enumerable.Range(0, 9).Select(row => string.Join(' ', heights.Skip(row * 9).Take(9).Select(height => Math.Abs(height) < 0.0001 ? "0" : GoNumber.FormatPlain(height)))));
+		return ByteText.Encode(text.ToString());
+	}
+
+	/// <summary>Reads a level.</summary>
+	/// <param name="data">The bytes of the file.</param>
+	/// <returns>The level.</returns>
+	public static Level Decode(ReadOnlySpan<byte> data)
+	{
+		var level = Level.Create();
+		level.SourceFormat = Name;
+		foreach (var element in ApxText.Read(data, ApxText.LevelHeader))
+		{
+			switch (element.Name)
+			{
+				case "tileset":
+					(level.TilesetName, level.TilesetType) = (element.Value(0), element.Whole("type"));
+					break;
+				case "layer" when element.Block is { } rows && GoNumber.Atoi(element.Value(0)) is var layer and >= 0:
+					level.EnsureLayer(layer);
+					foreach (var row in rows)
+						ReadRow(level, layer, row);
+					break;
+				case "heights" when element.Block is { } rows:
+					level.Heights = new double[81];
+					for (var row = 0; row < 9 && row < rows.Count; row++)
+						foreach (var (value, column) in NwFormat.SplitValues(rows[row]).Take(9).Select((value, column) => (value, column)))
+							level.Heights[row * 9 + column] = GoNumber.ParseFloat(value);
+					break;
+				default:
+					if (ReadObject(element) is { } item)
+						level.AddObject(item);
+					break;
+			}
+		}
+		return level;
+	}
+
+	private static IEnumerable<string> Rows(Level level, int layer)
+	{
+		var tiles = level.Layers[layer].Tiles;
+		for (var y = 0; y < level.Height; y++)
+		{
+			var end = level.Width;
+			while (layer > 0 && end > 0 && tiles[y * level.Width + end - 1] < 0)
+				end--;
+			var start = 0;
+			while (layer > 0 && start < end && tiles[y * level.Width + start] < 0)
+				start++;
+			if (start >= end)
+				continue;
+			var row = new StringBuilder().Append(CultureInfo.InvariantCulture, $"{start} {y} ");
+			for (var x = start; x < end; x++)
+				row.Append(layer > 0 && tiles[y * level.Width + x] < 0 ? NoTile : NwFormat.EncodeTile(tiles[y * level.Width + x]));
+			yield return row.ToString();
+		}
+	}
+
+	private static void ReadRow(Level level, int layer, string row)
+	{
+		var words = row.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+		if (words.Length < 3)
+			return;
+		var (x, y, tiles) = (GoNumber.Atoi(words[0]), GoNumber.Atoi(words[1]), words[2]);
+		for (var at = 0; at + 1 < tiles.Length; at += 2, x++)
+			if (tiles.Substring(at, 2) is var pair && (layer == 0 || pair != NoTile) && NwFormat.TryDecodeTile(pair, out var tile))
+				level.SetTile(layer, x, y, tile);
+	}
+
+	private static StringBuilder Place(StringBuilder text, string name, LevelObject item) => text.Append(name).Append(" x=").Append(GoNumber.FormatCoordinate(item.X)).Append(" y=").Append(GoNumber.FormatCoordinate(item.Y));
+
+	private static void AppendObject(StringBuilder text, LevelObject item)
+	{
+		switch (item.Type)
+		{
+			case LevelObjectKind.Link:
+				Place(text, "link", item).Named("width", item.Width).Named("height", item.Height).Named("to", item.NextLevel).Named("newx", item.NextX == "" ? "0" : item.NextX).Named("newy", item.NextY == "" ? "0" : item.NextY).Named("newlayer", item.NextLayer, 0).Named("layer", item.LayerIndex, 0).Append('\n');
+				break;
+			case LevelObjectKind.Sign:
+				Place(text, "sign", item).Named("layer", item.LayerIndex, 0).Block(ApxText.Lines(item.Text));
+				break;
+			case LevelObjectKind.Chest:
+				Place(text, "chest", item).Named("item", item.ItemName == "" ? "greenrupee" : item.ItemName).Named("sign", item.SignIndex, -1).Named("layer", item.LayerIndex, 0).Append('\n');
+				break;
+			case LevelObjectKind.Baddy:
+				Place(text, "baddy", item).Named("type", item.BaddyType).Named("layer", item.LayerIndex, 0).Block(item.Verses.Take(3));
+				break;
+			case LevelObjectKind.Npc:
+				Place(text, "npc", item).Named("image", item.Image, "").Named("layer", item.LayerIndex, 0).Block(ApxText.Lines(item.Code.TrimEnd('\n')));
+				break;
+		}
+	}
+
+	private static LevelObject? ReadObject(ApxElement element)
+	{
+		var item = new LevelObject { X = element.Number("x"), Y = element.Number("y"), LayerIndex = element.Whole("layer") };
+		var block = element.Block ?? [];
+		switch (element.Name)
+		{
+			case "link":
+				item.Type = LevelObjectKind.Link;
+				(item.Width, item.Height, item.NextLevel, item.NextX, item.NextY, item.NextLayer) = (element.Whole("width", 1), element.Whole("height", 1), element.Text("to"), element.Text("newx", "0"), element.Text("newy", "0"), element.Whole("newlayer"));
+				return item;
+			case "sign":
+				item.Type = LevelObjectKind.Sign;
+				item.Text = string.Concat(block.Select(line => line + "\n"));
+				return item;
+			case "chest":
+				item.Type = LevelObjectKind.Chest;
+				(item.ItemName, item.SignIndex) = (element.Text("item", "greenrupee"), element.Whole("sign", -1));
+				return item;
+			case "baddy":
+				item.Type = LevelObjectKind.Baddy;
+				item.BaddyType = element.Whole("type");
+				for (var verse = 0; verse < 3 && verse < block.Count; verse++)
+					item.Verses[verse] = block[verse];
+				return item;
+			case "npc":
+				item.Type = LevelObjectKind.Npc;
+				(item.Image, item.Code) = (element.Text("image"), string.Join('\n', block).TrimEnd('\n'));
+				return item;
+			default:
+				return null;
+		}
+	}
+}

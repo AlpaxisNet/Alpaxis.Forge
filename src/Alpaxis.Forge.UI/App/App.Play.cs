@@ -4,6 +4,7 @@ using System.Globalization;
 using System.Linq;
 using Alpaxis.Forge.Editing;
 using Alpaxis.Forge.Engine.Level;
+using Alpaxis.Forge.Formats;
 using Alpaxis.Forge.Geometry;
 using Alpaxis.Forge.Gani;
 using Alpaxis.Forge.Imaging;
@@ -128,7 +129,7 @@ public sealed partial class ForgeEditor
 			_playMouseTile = false;
 			PlayBypass = false;
 			PlayingLevel = level;
-			_playGani = PGani(0, "idle.gani");
+			_playGani = FileTypes.AnimationName(PGani(0, "idle"));
 			_playFrame = 0;
 			_playFrameTimer = 0;
 			_playNoclip = false;
@@ -601,16 +602,16 @@ public sealed partial class ForgeEditor
 	private Animation? PlayGaniAnim()
 	{
 		if (_playGani == "")
-			_playGani = PGani(0, "idle.gani");
+			_playGani = FileTypes.AnimationName(PGani(0, "idle"));
 		if (_playGaniCache.TryGetValue(_playGani, out var cached))
 			return cached;
-		var name = _playGani.EndsWith(".gani", StringComparison.Ordinal) ? _playGani : _playGani + ".gani";
+		var name = _playGani;
 		Animation? animation = null;
-		if (Human2Terrain && PlayingLevel?.Terrain() is not null && !name.StartsWith("human2_", StringComparison.Ordinal) && Assets.Read("ganis/human2_" + name) is { } human)
+		if (Human2Terrain && PlayingLevel?.Terrain() is not null && !name.StartsWith("human2_", StringComparison.Ordinal) && Assets.ReadAnimation("human2_" + name) is { } human)
 			animation = Animation.Parse(human);
-		else if (Assets.Read("ganis/" + name) is { } data)
+		else if (Assets.ReadAnimation(name) is { } data)
 			animation = Animation.Parse(data);
-		if (animation is null && name != "idle.gani" && Assets.Read("ganis/idle.gani") is { } fallback)
+		if (animation is null && name != "idle" && Assets.ReadAnimation("idle") is { } fallback)
 			animation = Animation.Parse(fallback);
 		_playGaniCache[_playGani] = animation;
 		return animation;
@@ -626,8 +627,7 @@ public sealed partial class ForgeEditor
 
 	private void SetPlayGani(string name, bool keepParameters = false)
 	{
-		if (!name.EndsWith(".gani", StringComparison.OrdinalIgnoreCase))
-			name += ".gani";
+		name = FileTypes.AnimationName(name);
 		if (_playGani == name)
 			return;
 		if (!keepParameters)

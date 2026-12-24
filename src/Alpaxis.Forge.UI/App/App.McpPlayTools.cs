@@ -119,7 +119,7 @@ public sealed partial class ForgeEditor
 		position["y"] = McpPlayRound2((PlayY - 25) / 16);
 		state["position"] = position;
 		state["facing"] = McpAniDirections[_playDir & 3];
-		state["animation"] = _playGani.EndsWith(".gani", StringComparison.Ordinal) ? _playGani[..^5] : _playGani;
+		state["animation"] = _playGani;
 		state["standing_on"] = McpPlayTypeName(level.TileTypeAt(cx, cy));
 		if (_playSignOpen)
 		{

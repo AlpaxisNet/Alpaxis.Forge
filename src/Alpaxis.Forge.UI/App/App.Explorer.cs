@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using System.Threading.Tasks;
+using Alpaxis.Forge.Formats;
 using Alpaxis.Forge.Geometry;
 using Alpaxis.Forge.Imaging;
 using Alpaxis.Forge.Levels;
@@ -225,8 +226,8 @@ public sealed partial class ForgeEditor
 			NodeKind.Action => Icon("folder-plus", theme.Accent),
 			_ => GoPath.Ext(node.Label).ToLowerInvariant() switch
 			{
-				".nw" or LegacyFormat.ClassicExtension or ".zelda" or ".gmap" => Assets.Image("icons/rcfiles_nw.png"),
-				".gani" => Assets.Image("icons/actor_glyph.png"),
+				_ when FileTypes.IsLevel(node.Label) || FileTypes.IsMap(node.Label) => Assets.Image("icons/rcfiles_nw.png"),
+				_ when FileTypes.IsAnimation(node.Label) => Assets.Image("icons/actor_glyph.png"),
 				".png" or ".gif" or ".jpg" or ".bmp" or ".mng" => Icon("palette", new Rgba(0xce, 0x93, 0xd8)),
 				".wav" or ".mp3" or ".ogg" or ".mid" => Icon("volume-high", theme.TextDim),
 				_ => Icon("file", theme.TextDim),
@@ -287,7 +288,7 @@ public sealed partial class ForgeEditor
 			JoinChannel(node.Label);
 	}
 
-	private static bool IsServerLevel(ExplorerNode node) => node.Kind == NodeKind.File && ServerPath.IsServer(node.Path) && GoPath.Ext(node.Label).ToLowerInvariant() is ".nw" or LegacyFormat.ClassicExtension or ".zelda";
+	private static bool IsServerLevel(ExplorerNode node) => node.Kind == NodeKind.File && ServerPath.IsServer(node.Path) && FileTypes.IsLevel(node.Label);
 
 	private static List<(string Label, string Id)> ExplorerItems(ExplorerNode node)
 	{
@@ -298,8 +299,13 @@ public sealed partial class ForgeEditor
 			items.Add(("Join", "open"));
 		if (IsServerLevel(node))
 			items.Add(("Update Level for Players", "update"));
+		if (node.Kind == NodeKind.File && FormatConversion.CanConvert(node.Label))
+			items.Add((FileTypes.IsMap(node.Label) ? "Convert Map and Levels..." : "Convert to " + GoPath.Ext(FormatConversion.NewName(node.Label)), "convert"));
 		if (node.Kind == NodeKind.Folder)
+		{
 			items.Add(("Refresh", "refresh"));
+			items.Add(("Convert Files in Here...", "convertFolder"));
+		}
 		if (node.Id == "files")
 			items.Add(("Back Up All Files...", "backup"));
 		items.Add((node.Kind == NodeKind.Player ? "Copy Account" : "Copy Name", "copy"));
@@ -337,6 +343,12 @@ public sealed partial class ForgeEditor
 			case "refresh":
 				node.Open = true;
 				LoadNode(node);
+				break;
+			case "convert":
+				ConvertFile(node.Path);
+				break;
+			case "convertFolder":
+				OpenConvert(node.Path);
 				break;
 			case "backup":
 				OpenBackup();

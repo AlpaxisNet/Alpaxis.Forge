@@ -64,6 +64,13 @@ public sealed partial class ForgeEditor
 		}
 		if (AddButton("saveAll", "save-all", "Save All", false))
 			SaveAll();
+		var convertRect = RectI.From(x, y, x + size, y + size);
+		_menuTrig.Add(convertRect);
+		if (AddButton("convert", "exchange-alt", "Convert to the Alpaxis formats", Menu == "convert" || ShowConvert))
+		{
+			Menu = Menu == "convert" ? "" : "convert";
+			MenuRect = RectI.From(convertRect.Min.X, convertRect.Max.Y + 2, convertRect.Min.X + 260, convertRect.Max.Y + 2 + 62);
+		}
 		AddSeparator();
 		if (AddButton("workingDir", "folder", "Set Working Directory", false))
 			ChooseWorkingDirectory();

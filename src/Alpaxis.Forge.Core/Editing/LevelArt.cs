@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Text.RegularExpressions;
 using Alpaxis.Forge.Assets;
+using Alpaxis.Forge.Formats;
 using Alpaxis.Forge.Geometry;
 using Alpaxis.Forge.Gani;
 using Alpaxis.Forge.Imaging;
@@ -313,14 +314,13 @@ public sealed partial class LevelArt(AssetCatalog assets)
 
 	private Animation? CharacterAnimation(string name)
 	{
-		if (!name.EndsWith(".gani", StringComparison.OrdinalIgnoreCase))
-			name += ".gani";
+		name = FileTypes.AnimationName(name);
 		if (_characterAnis.TryGetValue(name, out var cached))
 			return cached;
 		Animation? animation = null;
-		if (Assets.Read("ganis/" + name) is { } data)
+		if (Assets.ReadAnimation(name) is { } data)
 			animation = Animation.Parse(data);
-		if (animation is null && name != "idle.gani")
+		if (animation is null && name != "idle")
 			animation = CharacterAnimation("idle");
 		_characterAnis[name] = animation;
 		return animation;

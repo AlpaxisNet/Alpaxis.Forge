@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Text;
 using System.Text.RegularExpressions;
+using Alpaxis.Forge.Formats;
 using Alpaxis.Forge.Geometry;
 using Alpaxis.Forge.Imaging;
 using Alpaxis.Forge.Levels;
@@ -24,13 +25,11 @@ public sealed partial class LevelDocument
 	public List<ScriptTiledef> ScriptTiledefs()
 	{
 		var name = Name.ToLowerInvariant();
-		if (name.EndsWith(".nw", StringComparison.Ordinal))
-			name = name[..^3];
+		name = FileTypes.IsLevel(name) ? name[..^GoPath.Ext(name).Length] : name;
 		bool Matches(string prefix)
 		{
 			var lower = prefix.ToLowerInvariant();
-			if (lower.EndsWith(".nw", StringComparison.Ordinal))
-				lower = lower[..^3];
+			lower = FileTypes.IsLevel(lower) ? lower[..^GoPath.Ext(lower).Length] : lower;
 			return lower is "this.level" or "this.level.name" or "this.gmap" or "this.gmap.name" || name.StartsWith(lower, StringComparison.Ordinal);
 		}
 		var found = new List<ScriptTiledef>();

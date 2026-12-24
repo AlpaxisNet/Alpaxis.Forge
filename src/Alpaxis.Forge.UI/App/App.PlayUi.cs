@@ -6,6 +6,7 @@ using System.Text;
 using System.Text.RegularExpressions;
 using Alpaxis.Forge.Editing;
 using Alpaxis.Forge.Engine.Level;
+using Alpaxis.Forge.Formats;
 using Alpaxis.Forge.Geometry;
 using Alpaxis.Forge.Imaging;
 using Alpaxis.Forge.Levels;
@@ -186,7 +187,7 @@ public sealed partial class ForgeEditor
 			["a"] = "",
 			["c"] = _playChatMsg,
 			["g"] = "",
-			["m"] = _playGani.EndsWith(".gani", StringComparison.Ordinal) ? _playGani[..^5] : _playGani,
+			["m"] = _playGani,
 			["n"] = Player.Nick,
 		};
 		if (Active >= 0 && Active < Docs.Count)
@@ -525,7 +526,7 @@ public sealed partial class ForgeEditor
 		if (raw == "")
 			return;
 		var baseName = raw;
-		foreach (var extension in new[] { ".nw", LegacyFormat.ClassicExtension, ".zelda" })
+		foreach (var extension in FileTypes.Levels)
 		{
 			if (baseName.EndsWith(extension, StringComparison.OrdinalIgnoreCase))
 			{
@@ -533,7 +534,7 @@ public sealed partial class ForgeEditor
 				break;
 			}
 		}
-		string[] candidates = [raw, baseName + ".nw", baseName + LegacyFormat.ClassicExtension, baseName + ".zelda"];
+		string[] candidates = [raw, .. FileTypes.Levels.Select(extension => baseName + extension)];
 		LevelDocument? target = null;
 		var targetIndex = -1;
 		for (var index = 0; index < Docs.Count && target is null; index++)

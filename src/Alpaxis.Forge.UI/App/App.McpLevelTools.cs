@@ -7,6 +7,7 @@ using System.Text;
 using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using Alpaxis.Forge.Editing;
+using Alpaxis.Forge.Formats;
 using Alpaxis.Forge.Levels;
 using Alpaxis.Forge.Mcp;
 using Alpaxis.Forge.Text;
@@ -67,7 +68,7 @@ public sealed partial class ForgeEditor
 	private const int McpGrassTile = 4031;
 	private const int McpMaxLayers = 8;
 
-	private static readonly Regex McpLevelNamePattern = new(@"\.(nw|\x67\x72\x61\x61\x6c|zelda)$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+	private static readonly Regex McpLevelNamePattern = new(@"\.(apx|nw|\x67\x72\x61\x61\x6c|zelda)$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
 	/// <summary>Registers the tools that edit levels: files, tiles, objects, pictures, worlds, checks, tile libraries, particles and setshape.</summary>
 	/// <param name="registry">The registry the handlers go into.</param>
@@ -310,12 +311,14 @@ public sealed partial class ForgeEditor
 	{
 		var ed = d.Level!;
 		var ext = GoPath.Ext(target).TrimStart('.').ToLowerInvariant();
-		if (ed.GMap is not null && ext != "gmap")
-			throw McpToolError.Failf("{0} is a gmap; save it to a path ending in .gmap. Its member levels are written next to it.", McpLevelDocName(d));
-		if (ed.GMap is null && ext is not ("nw" or LegacyFormat.Classic or "zelda"))
-			throw McpToolError.Failf("Save a level to a path ending in .nw; got \"{0}\".", target);
-		var (path, name, format) = (ed.Path, ed.Name, ed.Level.SourceFormat);
-		if (ed.GMap is null)
+		if (ed.GMap is not null && !FileTypes.IsMap(target))
+			throw McpToolError.Failf("{0} is a map of levels; save it to a path ending in .apm or .gmap. Its member levels are written next to it.", McpLevelDocName(d));
+		if (ed.GMap is null && !FileTypes.IsLevel(target))
+			throw McpToolError.Failf("Save a level to a path ending in .apx or .nw; got \"{0}\".", target);
+		var (path, name, format, own) = (ed.Path, ed.Name, ed.Level.SourceFormat, ed.GMap?.Own);
+		if (ed.GMap is { } map)
+			map.Own = ext == FileTypes.Map[1..];
+		else
 			ed.Level.SourceFormat = ext;
 		try
 		{
@@ -324,6 +327,8 @@ public sealed partial class ForgeEditor
 		catch (Exception failure) when (failure is IOException or UnauthorizedAccessException or InvalidOperationException or ArgumentException or NotSupportedException)
 		{
 			(ed.Path, ed.Name, ed.Level.SourceFormat) = (path, name, format);
+			if (ed.GMap is { } same)
+				same.Own = own == true;
 			throw McpToolError.Failf("Could not save {0}: {1}", name, failure.Message);
 		}
 		var written = new List<string> { GoPath.Base(target) };
@@ -367,8 +372,8 @@ public sealed partial class ForgeEditor
 			throw McpToolError.Failf("{0} is not a gmap: it does not start with GRMAP001.", name);
 		if (ext == "nw" && !McpStartsWith(data, "GLEVNW01"))
 			throw McpToolError.Failf("{0} is not a .nw level: it does not start with GLEVNW01.", name);
-		if (ext is not ("gmap" or "nw" or LegacyFormat.Classic or "zelda"))
-			throw McpToolError.Failf("The level editor opens .nw and .gmap files, not .{0}.", ext);
+		if (!FileTypes.IsLevel(name) && !FileTypes.IsMap(name))
+			throw McpToolError.Failf("The level editor opens .apx, .nw, .apm and .gmap files, not .{0}.", ext);
 		LevelDocument ed;
 		try
 		{
@@ -415,11 +420,12 @@ public sealed partial class ForgeEditor
 		{
 			var name = args.Str("name");
 			var text = args.Str("text").Replace("\r\n", "\n", StringComparison.Ordinal);
-			if (!name.EndsWith(".nw", StringComparison.OrdinalIgnoreCase))
-				name += ".nw";
+			var own = text.StartsWith(ApxText.LevelHeader + " ", StringComparison.Ordinal);
+			if (!GoPath.Ext(name).Equals(own ? ApxFormat.Extension : FileTypes.OldLevel, StringComparison.OrdinalIgnoreCase))
+				name += own ? ApxFormat.Extension : FileTypes.OldLevel;
 			McpUniqueLevelName(name);
-			if (!text.StartsWith("GLEVNW01", StringComparison.Ordinal))
-				throw new McpToolError("The text is not a .nw level: it must start with the line GLEVNW01. See the guide \"level-format\".");
+			if (!own && !text.StartsWith("GLEVNW01", StringComparison.Ordinal))
+				throw new McpToolError("The text is not a level: it must start with the line APXLEVEL 1 or GLEVNW01. See the guide \"level-format\".");
 			LevelDocument ed;
 			try
 			{
@@ -437,12 +443,12 @@ public sealed partial class ForgeEditor
 		{
 			var t = McpResolve(args.Str("level"));
 			if (t.Ed.GMap is null)
-				return Encoding.UTF8.GetString(NwFormat.Encode(t.Ed.Level));
+				return Encoding.UTF8.GetString(t.Ed.Level.SourceFormat == ApxFormat.Name ? ApxFormat.Encode(t.Ed.Level) : NwFormat.Encode(t.Ed.Level));
 			if (t.Member < 0)
 				return Encoding.UTF8.GetString(t.Ed.GMap.SaveText());
-			if (t.Ed.Member(t.Member) is { } sub && sub.SourceFormat is "nw" or "")
-				return Encoding.UTF8.GetString(NwFormat.Encode(sub));
-			throw McpToolError.Failf("{0} is a binary or missing member of {1}; it has no .nw text.", t.Ed.Members[t.Member].Name, t.Name);
+			if (t.Ed.Member(t.Member) is { } sub && sub.SourceFormat is "nw" or "" or ApxFormat.Name)
+				return Encoding.UTF8.GetString(LevelFormat.Encode(sub));
+			throw McpToolError.Failf("{0} is a binary or missing member of {1}; it has no text.", t.Ed.Members[t.Member].Name, t.Name);
 		});
 		r.Tool("level_save", async (args, _) =>
 		{

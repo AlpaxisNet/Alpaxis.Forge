@@ -5,6 +5,7 @@ using System.Linq;
 using System.Text;
 using System.Text.RegularExpressions;
 using System.Threading.Tasks;
+using Alpaxis.Forge.Formats;
 using Alpaxis.Forge.Levels;
 using Alpaxis.Forge.Mcp;
 using Alpaxis.Forge.Text;
@@ -155,7 +156,7 @@ public sealed partial class ForgeEditor
 			var target = args.Str("target_level");
 			if (target.Trim() == "")
 				throw new McpToolError("target_level is empty.");
-			if (target.EndsWith(".gmap", StringComparison.OrdinalIgnoreCase))
+			if (FileTypes.IsMap(target))
 				throw McpToolError.Failf("A link targets a level, not a gmap: name the member level of {0} to arrive in, with coordinates inside that level (0-63).", target);
 		}
 		foreach (var (key, word) in new[] { ("target_x", "playerx"), ("target_y", "playery") })

@@ -4,6 +4,7 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Alpaxis.Forge.Assets;
+using Alpaxis.Forge.Formats;
 using Alpaxis.Forge.Geometry;
 using Alpaxis.Forge.Imaging;
 using Alpaxis.Forge.Levels;
@@ -19,6 +20,9 @@ public sealed partial class LevelDocument
 	/// <summary>The width and height in tiles of one member level of a map.</summary>
 	public const int MemberSize = 64;
 
+	/// <summary>The name of a level that has none yet.</summary>
+	public const string Untitled = "untitled" + ApxFormat.Extension;
+
 	private static readonly double[] ZoomSteps = [0.25, 0.5, 0.75, 1, 1.5, 2, 3, 4, 6, 8];
 
 	private readonly List<HistoryState> _undo = [];
@@ -33,7 +37,8 @@ public sealed partial class LevelDocument
 		Assets = assets;
 		Art = art;
 		Level = Level.Create();
-		Name = "untitled.nw";
+		Level.SourceFormat = ApxFormat.Name;
+		Name = Untitled;
 		LoadTileset();
 	}
 
@@ -154,7 +159,7 @@ public sealed partial class LevelDocument
 	public int Revision => _revision;
 
 	/// <summary>The title with a marker when there are unsaved changes.</summary>
-	public string Title => (Name == "" ? "untitled.nw" : Name) is var title && Dirty ? "*" + title : title;
+	public string Title => (Name == "" ? Untitled : Name) is var title && Dirty ? "*" + title : title;
 
 	/// <summary>The lower-case file name extension of the path.</summary>
 	public string Ext => GoPath.Ext(Path).ToLowerInvariant();
@@ -166,7 +171,7 @@ public sealed partial class LevelDocument
 	public static LevelDocument Load(AssetCatalog assets, LevelArt art, byte[] data, string name)
 	{
 		var start = ByteText.Decode(data.AsSpan(0, Math.Min(data.Length, 64))).TrimStart();
-		if (start.StartsWith("GRMAP001", StringComparison.Ordinal))
+		if (start.StartsWith("GRMAP001", StringComparison.Ordinal) || ApxText.Is(data, ApxText.MapHeader))
 			return LoadMap(assets, art, data, name);
 		var document = new LevelDocument(assets, art, LevelFormat.Decode(data, name), name);
 		document.LoadTileset();
@@ -225,9 +230,22 @@ public sealed partial class LevelDocument
 	/// <summary>Writes the level to a new path.</summary>
 	public Task<byte[]> SaveAsAsync(IForgeStorage storage, string path, CancellationToken cancel = default)
 	{
+		FormatFor(path);
 		Path = path;
 		Name = GoPath.Base(path);
 		return SaveAsync(storage, cancel);
+	}
+
+	/// <summary>Takes the format that belongs to a name; a name with the same extension as now keeps the one the file has.</summary>
+	/// <param name="name">The name or path the level is saved under.</param>
+	public void FormatFor(string name)
+	{
+		if (GoPath.Ext(name).Equals(GoPath.Ext(Path == "" ? Name : Path), StringComparison.OrdinalIgnoreCase))
+			return;
+		if (GMap is { } map)
+			map.Own = GoPath.Ext(name).Equals(FileTypes.Map, StringComparison.OrdinalIgnoreCase);
+		else
+			Level.SourceFormat = FileTypes.LevelFormatOf(name, Level.SourceFormat);
 	}
 
 	/// <summary>Serialises the level without writing it.</summary>
@@ -550,12 +568,16 @@ public sealed partial class LevelDocument
 
 	private void Restore(HistoryState snapshot)
 	{
+		snapshot.Level.SourceFormat = Level.SourceFormat;
 		Level = snapshot.Level;
 		Selected = snapshot.Selected;
 		Layer = snapshot.Layer;
 		Holes = snapshot.Holes;
-		if (snapshot.Terrain is not null)
-			GMap = snapshot.Terrain;
+		if (snapshot.Terrain is { } terrain)
+		{
+			terrain.Own = GMap?.Own ?? terrain.Own;
+			GMap = terrain;
+		}
 	}
 
 	private sealed record HistoryState(Level Level, GMap? Terrain, int Selected, int Layer, HashSet<int> Holes);

@@ -27,7 +27,7 @@ internal sealed class McpReference
 	/// <summary>The largest file searched or read.</summary>
 	public const long MaximumFileBytes = 8 * 1024 * 1024;
 
-	private static readonly string[] TextExtensions = { ".md", ".txt", ".gs2", ".gs", ".nw", ".json", ".xml", ".ini", ".cfg", ".html", ".htm" };
+	private static readonly string[] TextExtensions = { ".md", ".txt", ".gs2", ".gs", ".apx", ".apa", ".apm", ".nw", ".json", ".xml", ".ini", ".cfg", ".html", ".htm" };
 
 	/// <summary>Makes the reference of the bundled folder and the folders of <c>mcpreferencefolders</c>.</summary>
 	/// <param name="bundled">The reference beside the program.</param>

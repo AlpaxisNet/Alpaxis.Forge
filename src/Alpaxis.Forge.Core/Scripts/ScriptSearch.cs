@@ -18,7 +18,7 @@ public sealed record TextMatch(string Path, int Line, string Text);
 public static class ScriptSearch
 {
 	private const int MaxFileBytes = 4 << 20;
-	private static readonly string[] DefaultExtensions = ["txt", "nw", "gmap", "gani", "gs", "gs2", "npc", "md"];
+	private static readonly string[] DefaultExtensions = ["txt", "apx", "apm", "apa", "nw", "gmap", "gani", "gs", "gs2", "npc", "md"];
 
 	/// <summary>Returns up to a limit of lines under a folder that hold every word, in any order and ignoring case.</summary>
 	public static Task<List<TextMatch>> WordsAsync(IForgeStorage storage, string folder, IEnumerable<string> words, IReadOnlyCollection<string> extensions, int limit, CancellationToken cancel = default)

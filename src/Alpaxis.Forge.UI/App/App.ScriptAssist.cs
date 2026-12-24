@@ -418,7 +418,7 @@ public sealed partial class ForgeEditor
 	private (Rgba Background, Rgba Foreground, Rgba Border, Rgba Selected) PopupColors(UiContext c)
 	{
 		if (DefaultCodeScheme)
-			return (Rgba.Rgb(0x33322b), Rgba.Rgb(0xf8f8f2), Rgba.Rgb(0x555753), Rgba.Rgb(0x444444));
+			return (Rgba.Rgb(0x26292f), Rgba.Rgb(0xd8dee9), Rgba.Rgb(0x464d58), Rgba.Rgb(0x2f4866));
 		return (c.Th.MenuBg, c.Th.MenuText, c.Th.BorderHover, c.Th.MenuHover);
 	}
 

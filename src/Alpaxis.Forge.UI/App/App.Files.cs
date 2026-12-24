@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using Alpaxis.Forge.Editing;
+using Alpaxis.Forge.Formats;
 using Alpaxis.Forge.Gani;
 using Alpaxis.Forge.Levels;
 using Alpaxis.Forge.Text;
@@ -11,8 +12,6 @@ namespace Alpaxis.Forge.UI.App;
 
 public sealed partial class ForgeEditor
 {
-	private static readonly string[] OpenExtensions = [".nw", LegacyFormat.ClassicExtension, ".zelda", ".gmap", ".gani"];
-
 	/// <summary>The folder files are looked for in: the working folder the user chose, or the program's own.</summary>
 	public string CurrentPath() => Assets.Workspace != "" ? Assets.Workspace : Host.CurrentFolder;
 
@@ -29,7 +28,7 @@ public sealed partial class ForgeEditor
 			return;
 		}
 		ReadAnew(path);
-		if (GoPath.Ext(path).Equals(".gani", StringComparison.OrdinalIgnoreCase))
+		if (FileTypes.IsAnimation(path))
 		{
 			var data = await Storage.ReadAsync(path).ConfigureAwait(true) ?? throw new System.IO.FileNotFoundException(path);
 			OpenGani(GoPath.Base(path), data, path);
@@ -52,7 +51,7 @@ public sealed partial class ForgeEditor
 	{
 		var extension = GoPath.Ext(name).ToLowerInvariant();
 		ShowDefaults = false;
-		if (path != "" && OpenExtensions.Contains(extension))
+		if (path != "" && FileTypes.All.Contains(extension))
 		{
 			var opened = Docs.Count;
 			try
@@ -72,7 +71,7 @@ public sealed partial class ForgeEditor
 			_status = "Opened " + name;
 			return;
 		}
-		if (extension == ".gani")
+		if (FileTypes.IsAnimation(name))
 		{
 			OpenGani(name, data, "");
 			_status = "Opened " + name;
@@ -97,7 +96,7 @@ public sealed partial class ForgeEditor
 
 	private void OpenNativeFile() => Fire(async () =>
 	{
-		var picked = await Host.PickFileAsync(".nw", LegacyFormat.ClassicExtension, ".zelda", ".gmap", ".gani", ".npc", ".txt").ConfigureAwait(true);
+		var picked = await Host.PickFileAsync([.. FileTypes.All, ".npc", ".txt"]).ConfigureAwait(true);
 		if (picked is not null)
 			await OpenFileDataAsync(picked.Name, picked.Path, picked.Content).ConfigureAwait(true);
 	});
@@ -128,8 +127,8 @@ public sealed partial class ForgeEditor
 	/// <summary>Saves the active document through the system dialog, naming it after the choice.</summary>
 	private void SaveAsActive() => Fire(async () =>
 	{
-		var name = "untitled.nw";
-		byte[] data;
+		var name = LevelDocument.Untitled;
+		Func<string, byte[]> data;
 		LevelDocument? level = null;
 		Doc? gani = null;
 		if (ActiveGaniDoc() is { Gani: { } animation } doc)
@@ -137,8 +136,8 @@ public sealed partial class ForgeEditor
 			gani = doc;
 			name = GoPath.Base(doc.Title);
 			if (name is "" or "untitled" || name.StartsWith('*'))
-				name = "untitled.gani";
-			data = !doc.GaniDirty && animation.Raw.Length > 0 ? animation.Raw : animation.Encode();
+				name = "untitled" + FileTypes.Animation;
+			data = chosen => !animation.FormatFor(chosen) && !doc.GaniDirty && animation.Raw.Length > 0 ? animation.Raw : animation.Encode();
 		}
 		else if (ActiveLevel() is { } active)
 		{
@@ -149,8 +148,12 @@ public sealed partial class ForgeEditor
 				name = GoPath.Base(active.Path);
 			name = name.TrimStart('*');
 			if (name == "")
-				name = "untitled.nw";
-			data = active.Data();
+				name = LevelDocument.Untitled;
+			data = chosen =>
+			{
+				active.FormatFor(chosen);
+				return active.Data();
+			};
 		}
 		else
 		{
@@ -172,6 +175,7 @@ public sealed partial class ForgeEditor
 			gani.Title = baseName;
 			gani.GaniPath = saved.Path;
 			gani.GaniDirty = saved.Path == "";
+			gani.Gani!.Raw = saved.Content;
 		}
 		_status = "Saved " + baseName;
 	});

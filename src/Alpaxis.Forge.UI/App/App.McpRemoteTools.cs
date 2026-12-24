@@ -9,6 +9,7 @@ using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
+using Alpaxis.Forge.Formats;
 using Alpaxis.Forge.Levels;
 using Alpaxis.Forge.Mcp;
 using Alpaxis.Forge.Remote.Tools;
@@ -34,7 +35,7 @@ public sealed partial class ForgeEditor
 
 	private static readonly Regex McpRcDriveRe = new(@"^[A-Za-z]:", RegexOptions.CultureInvariant);
 
-	private static readonly Regex McpRcLevelRe = new(@"\.(nw|\x67\x72\x61\x61\x6c|zelda)\z", RegexOptions.CultureInvariant | RegexOptions.IgnoreCase);
+	private static readonly Regex McpRcLevelRe = new(@"\.(apx|nw|\x67\x72\x61\x61\x6c|zelda)\z", RegexOptions.CultureInvariant | RegexOptions.IgnoreCase);
 
 	/// <summary>What Remote Control answered to a call.</summary>
 	/// <param name="Raw">The result as it came, or an empty one.</param>
@@ -316,7 +317,7 @@ public sealed partial class ForgeEditor
 		foreach (var target in paths)
 		{
 			Add(target, "");
-			if (!includeMembers || !string.Equals(Path.GetExtension(target), ".gmap", StringComparison.OrdinalIgnoreCase))
+			if (!includeMembers || !FileTypes.IsMap(target))
 				continue;
 			byte[] data;
 			try
@@ -822,7 +823,7 @@ public sealed partial class ForgeEditor
 		var members = new HashSet<string>();
 		foreach (var file in saved)
 		{
-			if (!string.Equals(Path.GetExtension(file), ".gmap", StringComparison.OrdinalIgnoreCase))
+			if (!FileTypes.IsMap(file))
 				continue;
 			order.Add(file);
 			try

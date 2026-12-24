@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Alpaxis.Forge.Editing;
 using Alpaxis.Forge.Engine.Level;
+using Alpaxis.Forge.Formats;
 using Alpaxis.Forge.Geometry;
 using Alpaxis.Forge.Levels;
 using Alpaxis.Forge.Theme;
@@ -69,9 +70,9 @@ public sealed partial class ForgeEditor
 
 	private string AnimationScriptOf(string name)
 	{
-		var file = name.EndsWith(".gani", StringComparison.OrdinalIgnoreCase) ? name : name + ".gani";
+		var file = FileTypes.AnimationName(name);
 		if (!_playGaniScripts.TryGetValue(file, out var script))
-			_playGaniScripts[file] = script = (Assets.ReadWorkspace(file) ?? Assets.Read("ganis/" + file)) is { } bytes ? Alpaxis.Forge.Gani.Animation.Parse(bytes).Script : "";
+			_playGaniScripts[file] = script = (Assets.ReadWorkspaceAnimation(file) ?? Assets.ReadAnimation(file)) is { } bytes ? Alpaxis.Forge.Gani.Animation.Parse(bytes).Script : "";
 		return script;
 	}
 

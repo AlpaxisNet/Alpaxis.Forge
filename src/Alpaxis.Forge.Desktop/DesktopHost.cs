@@ -21,7 +21,7 @@ public sealed class DesktopHost(Window window, ForgeSurface surface) : IForgeHos
 
 	public async System.Threading.Tasks.Task<string?> PickMotionFileAsync()
 	{
-		var options = new Avalonia.Platform.Storage.FilePickerOpenOptions { AllowMultiple = false, FileTypeFilter = [new Avalonia.Platform.Storage.FilePickerFileType("Videos, ganis, images and motion setups") { Patterns = ["*.motion", "*.rig", "*.gani", "*.mp4", "*.mov", "*.m4v", "*.webm", "*.mkv", "*.avi", "*.png", "*.gif", "*.jpg", "*.jpeg", "*.bmp"] }] };
+		var options = new Avalonia.Platform.Storage.FilePickerOpenOptions { AllowMultiple = false, FileTypeFilter = [new Avalonia.Platform.Storage.FilePickerFileType("Videos, ganis, images and motion setups") { Patterns = ["*.motion", "*.rig", "*.apa", "*.gani", "*.mp4", "*.mov", "*.m4v", "*.webm", "*.mkv", "*.avi", "*.png", "*.gif", "*.jpg", "*.jpeg", "*.bmp"] }] };
 		var files = await window.StorageProvider.OpenFilePickerAsync(options).ConfigureAwait(true);
 		return files.Count == 0 ? null : files[0].TryGetLocalPath();
 	}
@@ -105,7 +105,7 @@ public sealed class DesktopHost(Window window, ForgeSurface surface) : IForgeHos
 			await process.WaitForExitAsync().ConfigureAwait(true);
 			return process.ExitCode == 0;
 		}
-		foreach (var (extension, name) in new[] { ("nw", "Level"), ("gmap", "Map"), ("gani", "Animation"), ("zelda", "Level (Zelda)"), (Alpaxis.Forge.Levels.LegacyFormat.Classic, "Level") })
+		foreach (var (extension, name) in new[] { ("apx", "Level"), ("apm", "Map"), ("apa", "Animation"), ("nw", "Level"), ("gmap", "Map"), ("gani", "Animation"), ("zelda", "Level (Zelda)"), (Alpaxis.Forge.Levels.LegacyFormat.Classic, "Level") })
 		{
 			var progId = "AlpaxisForge." + extension;
 			if (!await Add(@"HKCU\Software\Classes\." + extension, progId).ConfigureAwait(true)
@@ -115,7 +115,7 @@ public sealed class DesktopHost(Window window, ForgeSurface surface) : IForgeHos
 		}
 		if (failed.Count != 0)
 			throw new InvalidOperationException("failed: " + string.Join(", ", failed));
-		return "Registered .nw .gmap .gani and the older level files";
+		return "Registered .apx .apm .apa and the older level and animation files";
 	}
 
 	public string CurrentFolder => Environment.CurrentDirectory;
@@ -135,17 +135,18 @@ public sealed class DesktopHost(Window window, ForgeSurface surface) : IForgeHos
 		using var shown = System.Diagnostics.Process.Start(OperatingSystem.IsWindows() ? new System.Diagnostics.ProcessStartInfo(path) { UseShellExecute = true } : new System.Diagnostics.ProcessStartInfo(OperatingSystem.IsMacOS() ? "open" : "xdg-open") { ArgumentList = { path } });
 	}
 
-	public async System.Threading.Tasks.Task<PickedFile?> SaveFileAsync(string suggestedName, byte[] content)
+	public async System.Threading.Tasks.Task<PickedFile?> SaveFileAsync(string suggestedName, Func<string, byte[]> content)
 	{
 		var file = await window.StorageProvider.SaveFilePickerAsync(new Avalonia.Platform.Storage.FilePickerSaveOptions { SuggestedFileName = suggestedName }).ConfigureAwait(true);
 		if (file is null)
 			return null;
+		var data = content(file.Name);
 		await using (var stream = await file.OpenWriteAsync().ConfigureAwait(true))
 		{
 			stream.SetLength(0);
-			await stream.WriteAsync(content).ConfigureAwait(true);
+			await stream.WriteAsync(data).ConfigureAwait(true);
 		}
-		return new PickedFile(file.Name, file.TryGetLocalPath() ?? "", content);
+		return new PickedFile(file.Name, file.TryGetLocalPath() ?? "", data);
 	}
 
 	public async System.Threading.Tasks.Task<PickedFile?> PickFileAsync(params string[] extensions)

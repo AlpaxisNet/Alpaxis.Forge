@@ -5,6 +5,7 @@ using System.IO;
 using System.Linq;
 using System.Text.Json.Nodes;
 using System.Threading.Tasks;
+using Alpaxis.Forge.Formats;
 using Alpaxis.Forge.Geometry;
 using Alpaxis.Forge.Imaging;
 using Alpaxis.Forge.Levels;
@@ -241,8 +242,8 @@ public static class McpLevelSupport
 	/// <param name="file">The file.</param>
 	public static string FileKind(string file) => GoPath.Ext(file).ToLowerInvariant() switch
 	{
-		".gani" => "gani",
-		".nw" or ".gmap" or LegacyFormat.ClassicExtension or ".zelda" => "level",
+		_ when FileTypes.IsAnimation(file) => "gani",
+		_ when FileTypes.IsLevel(file) || FileTypes.IsMap(file) => "level",
 		".png" or ".gif" or ".jpg" or ".jpeg" or ".webp" or ".bmp" or ".mng" => "image",
 		".wav" or ".mp3" or ".ogg" or ".mid" => "sound",
 		_ => "",

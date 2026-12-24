@@ -1,0 +1,146 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using System.Text;
+using Alpaxis.Forge.Formats;
+using Alpaxis.Forge.Text;
+
+namespace Alpaxis.Forge.Levels;
+
+/// <summary>The Alpaxis map format (.apm), read into and written from the lines of the older one; docs/formats.md describes it.</summary>
+public static class ApmFormat
+{
+	private static readonly (string Old, string New)[] Texts = [("MAPIMG", "image"), ("MINIMAPIMG", "minimap"), ("TILESET", "tileset"), ("GENERATED", "generated")];
+	private static readonly (string Old, string New)[] Flags = [("LOADFULLMAP", "loadall"), ("NOAUTOMAPPING", "noautomap")];
+	private static readonly (string Old, string New)[] Terrain = [("GENSEED", "seed"), ("GENBASE", "base"), ("GENEVENBORDERS", "evenborders"), ("GENHEIGHT", "height"), ("GENCHAOS", "chaos"), ("LEVHEIGHT", "levelheight"), ("LEVCHAOS", "levelchaos")];
+	private static readonly (string Old, string New)[] Tables = [("HEIGHTMAP", "heightmap"), ("RANDOMSEEDS", "seeds")];
+
+	/// <summary>Turns an Alpaxis map into the lines of the older format.</summary>
+	/// <param name="data">The bytes of the file.</param>
+	/// <returns>The bytes in the older format.</returns>
+	public static byte[] ToOld(ReadOnlySpan<byte> data)
+	{
+		var text = new StringBuilder("GRMAP001\n");
+		var (width, height) = (0, 0);
+		foreach (var element in ApxText.Read(data, ApxText.MapHeader))
+		{
+			var rows = element.Block ?? [];
+			switch (element.Name)
+			{
+				case "size":
+					(width, height) = (GoNumber.Atoi(element.Value(0)), GoNumber.Atoi(element.Value(1)));
+					text.Append(CultureInfo.InvariantCulture, $"WIDTH {width}\nHEIGHT {height}\n");
+					break;
+				case "tilemap":
+					text.Append("TILEMAP ").Append(string.Join(' ', element.Values)).Append('\n');
+					break;
+				case "terrain":
+					foreach (var (old, name) in Terrain)
+						if (element.Text(name) is { Length: > 0 } value)
+							text.Append(old).Append(' ').Append(value).Append('\n');
+					break;
+				case "levels":
+					Section(text, "LEVELNAMES", Enumerable.Range(0, height).Select(row => string.Join(',', Enumerable.Range(0, width).Select(column => Places(rows, row) is var names && column < names.Count && names[column] != "-" ? "\"" + names[column] + "\"" : "\"\""))));
+					break;
+				case "loadfirst":
+					Section(text, "LOADATSTART", rows.Select(row => string.Join(',', ApxText.Words(row).Select(name => "\"" + name + "\""))));
+					break;
+				case "heights":
+					text.Append("HEIGHTS ").Append(element.Value(0)).Append(" 8 8\n").AppendJoin('\n', rows).Append("\nHEIGHTSEND\n");
+					break;
+				default:
+					if (Find(Texts, element.Name) is { } word)
+						text.Append(word).Append(' ').Append(element.Value(0)).Append('\n');
+					else if (Find(Flags, element.Name) is { } flag)
+						text.Append(flag).Append('\n');
+					else if (Find(Tables, element.Name) is { } table)
+						Section(text, table, rows.Select(row => string.Join(',', NwFormat.SplitValues(row))));
+					break;
+			}
+		}
+		return ByteText.Encode(text.ToString());
+	}
+
+	/// <summary>Turns a map in the older format into an Alpaxis map.</summary>
+	/// <param name="data">The bytes in the older format.</param>
+	/// <returns>The bytes of the file.</returns>
+	public static byte[] FromOld(ReadOnlySpan<byte> data)
+	{
+		var text = ApxText.Begin(ApxText.MapHeader);
+		var lines = ByteText.Decode(data).Split('\n').Select(line => line.Trim()).ToArray();
+		string One(string key) => Array.Find(lines, line => Key(line) == key) is { } line ? line[key.Length..].Trim() : "";
+		var (width, height) = (GoNumber.Atoi(One("WIDTH")), GoNumber.Atoi(One("HEIGHT")));
+		text.Append(CultureInfo.InvariantCulture, $"size {width} {height}\n");
+		var terrain = false;
+		for (var index = 1; index < lines.Length; index++)
+		{
+			var key = Key(lines[index]);
+			var value = lines[index][key.Length..].Trim();
+			if (Array.Find(Texts, pair => pair.Old == key).New is { } word)
+				text.Append(word).Value(value).Append('\n');
+			else if (Array.Find(Flags, pair => pair.Old == key).New is { } flag && !value.Equals("false", StringComparison.OrdinalIgnoreCase))
+				text.Append(flag).Append('\n');
+			else if (Array.Find(Tables, pair => pair.Old == key).New is { } table)
+				text.Append(table).Block(Body(lines, ref index, key).Select(row => string.Join(' ', NwFormat.SplitValues(row))));
+			else if (!terrain && Array.Exists(Terrain, pair => pair.Old == key))
+			{
+				terrain = true;
+				text.Append("terrain");
+				foreach (var (old, name) in Terrain)
+					if (One(old) is { Length: > 0 } number)
+						text.Named(name, number);
+				text.Append('\n');
+			}
+			else if (key == "TILEMAP")
+			{
+				text.Append("tilemap");
+				foreach (var part in NwFormat.SplitValues(value))
+					text.Value(part);
+				text.Append('\n');
+			}
+			else if (key == "LEVELNAMES")
+				{
+				var rows = Body(lines, ref index, key);
+				text.Append("levels").Block(Enumerable.Range(0, height).Select(row => Names(row < rows.Count ? rows[row] : "", width)));
+			}
+			else if (key == "LOADATSTART")
+				text.Append("loadfirst").Block(Body(lines, ref index, key).Where(row => row != "").Select(row => Names(row)));
+			else if (key == "HEIGHTS")
+				text.Append("heights").Value(Member(value)).Block(Body(lines, ref index, key).Select(row => string.Join(' ', NwFormat.SplitValues(row))));
+		}
+		return ByteText.Encode(text.ToString());
+	}
+
+	private static List<string> Places(List<string> rows, int row) => row < rows.Count ? ApxText.Words(rows[row]) : [];
+
+	private static string? Find((string Old, string New)[] pairs, string name) => Array.Find(pairs, pair => pair.New == name).Old;
+
+	private static string Key(string line) => line.IndexOfAny([' ', '\t']) is >= 0 and var end ? line[..end] : line;
+
+	/// <summary>The level a HEIGHTS line names: everything before the two sizes at its end.</summary>
+	private static string Member(string value) => value.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries) is { Length: > 2 } words ? string.Join(' ', words[..^2]) : value;
+
+	/// <summary>The names of a row; with a width, every place up to it has a name or the sign for none.</summary>
+	private static string Names(string row, int width = 0)
+	{
+		var names = row.Split(',').Select(name => name.Trim().Trim('"')).ToList();
+		var text = new StringBuilder();
+		for (var column = 0; column < (width == 0 ? names.Count : width); column++)
+			if (column < names.Count && names[column] != "")
+				text.Value(names[column]);
+			else if (width > 0)
+				text.Append(" -");
+		return text.ToString().Trim();
+	}
+
+	private static List<string> Body(string[] lines, ref int index, string key)
+	{
+		var rows = new List<string>();
+		for (index++; index < lines.Length && lines[index] != key + "END"; index++)
+			rows.Add(lines[index]);
+		return rows;
+	}
+
+	private static void Section(StringBuilder text, string name, IEnumerable<string> rows) => text.Append(name).Append('\n').Append(string.Concat(rows.Select(row => row + "\n"))).Append(name).Append("END\n");
+}

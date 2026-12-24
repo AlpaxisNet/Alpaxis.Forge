@@ -1,5 +1,6 @@
 using System;
 using System.Text;
+using Alpaxis.Forge.Formats;
 using Alpaxis.Forge.Text;
 
 namespace Alpaxis.Forge.Levels;
@@ -11,6 +12,8 @@ public static class LevelFormat
 	public static Level Decode(byte[] data, string name)
 	{
 		var start = ByteText.Decode(data.AsSpan(0, Math.Min(data.Length, 64))).TrimStart();
+		if (ApxText.Is(data, ApxText.LevelHeader))
+			return ApxFormat.Decode(data);
 		if (start.StartsWith("GLEVNW01", StringComparison.Ordinal))
 			return NwFormat.Decode(data);
 		if (data.Length >= 8 && (data[0] == 'G' && data[1] == 'R' || data[0] == 'Z' && data[1] == '3'))
@@ -19,5 +22,10 @@ public static class LevelFormat
 	}
 
 	/// <summary>Writes a level back to the format it was read from; text levels lose nothing.</summary>
-	public static byte[] Encode(Level level) => level.SourceFormat is LegacyFormat.Classic or "zelda" ? LegacyFormat.Encode(level, level.SourceFormat == "zelda") : NwFormat.Encode(level);
+	public static byte[] Encode(Level level) => level.SourceFormat switch
+	{
+		ApxFormat.Name => ApxFormat.Encode(level),
+		LegacyFormat.Classic or "zelda" => LegacyFormat.Encode(level, level.SourceFormat == "zelda"),
+		_ => NwFormat.Encode(level),
+	};
 }

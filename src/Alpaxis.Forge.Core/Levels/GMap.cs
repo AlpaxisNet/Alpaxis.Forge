@@ -4,11 +4,12 @@ using System.Globalization;
 using System.Linq;
 using System.Text;
 using System.Text.RegularExpressions;
+using Alpaxis.Forge.Formats;
 using Alpaxis.Forge.Text;
 
 namespace Alpaxis.Forge.Levels;
 
-/// <summary>A GRMAP001 map of member levels with optional generated terrain.</summary>
+/// <summary>A map of member levels with optional generated terrain.</summary>
 public sealed partial class GMap
 {
 	private const int Grid9 = 9;
@@ -94,9 +95,18 @@ public sealed partial class GMap
 	[GeneratedRegex(@"^\s*HEIGHT(\s|$)", RegexOptions.ECMAScript)]
 	private static partial Regex HeightLinePattern();
 
-	/// <summary>Reads a GRMAP001 map.</summary>
+	/// <summary>Whether the map is written in the Alpaxis format.</summary>
+	public bool Own { get; set; }
+
+	/// <summary>Reads a map in either format.</summary>
 	public static GMap Parse(byte[] data)
 	{
+		if (ApxText.Is(data, ApxText.MapHeader))
+		{
+			var own = Parse(ApmFormat.ToOld(data));
+			own.Own = true;
+			return own;
+		}
 		var lines = ByteText.Decode(data).Replace("\r\n", "\n", StringComparison.Ordinal).Split('\n');
 		if (lines[0].Trim() != "GRMAP001")
 			throw new LevelFormatException("not a GRMAP001 terrain map");
@@ -468,8 +478,11 @@ public sealed partial class GMap
 		return copy;
 	}
 
-	/// <summary>Serialises the map, keeping the source lines and replacing the terrain sections.</summary>
-	public byte[] SaveText()
+	/// <summary>Serialises the map in its format.</summary>
+	public byte[] SaveText() => Own ? ApmFormat.FromOld(OldText()) : OldText();
+
+	/// <summary>Serialises the map in the older format, keeping the source lines and replacing the terrain sections.</summary>
+	private byte[] OldText()
 	{
 		if (!HasTerrain && !Modified)
 			return [.. Raw];

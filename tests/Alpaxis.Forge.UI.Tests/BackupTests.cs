@@ -63,8 +63,11 @@ public sealed partial class ServerTests
 		studio.Editor.ShowNewFile = true;
 		studio.Draw();
 		studio.Picture("25-new-file");
-		Assert.True(studio.Rects.ContainsKey("newNW") && studio.Rects.ContainsKey("newGani"));
-		studio.Click("newNW");
+		studio.Click("newLevel");
 		Assert.False(studio.Editor.ShowNewFile);
+		Assert.Equal(("apx", ".apx"), (studio.Editor.Docs[^1].Level!.Level.SourceFormat, System.IO.Path.GetExtension(studio.Editor.Docs[^1].Title)));
+		studio.Editor.ShowNewFile = true;
+		studio.Click("newAnimation");
+		Assert.True(studio.Editor.Docs[^1].Gani!.Own);
 	}
 }

@@ -431,7 +431,7 @@ internal static partial class McpServerTools
 			writer.WriteBoolean("created", !replaced);
 			writer.WriteBoolean("confirmed", answer.Answered);
 			WriteEdits(writer, notes);
-			if (folder.StartsWith("levels/", StringComparison.OrdinalIgnoreCase) && (name.EndsWith(".nw", StringComparison.OrdinalIgnoreCase) || name.EndsWith(".\u0067raal", StringComparison.OrdinalIgnoreCase)))
+			if (folder.StartsWith("levels/", StringComparison.OrdinalIgnoreCase) && Alpaxis.Forge.Formats.FileTypes.IsLevel(name))
 				writer.WriteString("hint", "Players see a changed level after rc_update_levels.");
 		});
 	}

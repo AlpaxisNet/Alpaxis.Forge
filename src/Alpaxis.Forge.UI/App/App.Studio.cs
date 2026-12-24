@@ -5,6 +5,7 @@ using System.Globalization;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using Alpaxis.Forge.Formats;
 using Alpaxis.Forge.Geometry;
 using Alpaxis.Forge.Imaging;
 using Alpaxis.Forge.Protocol.ListServer;
@@ -278,7 +279,7 @@ public sealed partial class ForgeEditor
 		_status = "Opening " + name;
 		Fire(async () =>
 		{
-			if (Array.IndexOf(OpenExtensions, extension) >= 0)
+			if (FileTypes.All.Contains(extension))
 			{
 				await OpenFileDataAsync(name, path, []).ConfigureAwait(true);
 				if (_status.StartsWith("Open failed", StringComparison.Ordinal))

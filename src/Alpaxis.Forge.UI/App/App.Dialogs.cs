@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using Alpaxis.Forge.Editing;
+using Alpaxis.Forge.Formats;
 using Alpaxis.Forge.Geometry;
 using Alpaxis.Forge.Gani;
 using Alpaxis.Forge.Levels;
@@ -34,7 +35,7 @@ public sealed partial class ForgeEditor
 	public bool AnyDialogOpen() => McpOpen || ShowGmap || ShowPlayer || NpcModal is not null || SmallDialogOpen();
 
 	/// <summary>Whether a dialog without a tutorial is open.</summary>
-	private bool SmallDialogOpen() => ShowAbout || ShowSettings || ShowNewFile || ShowDefaults || ShowSignIn || ShowBackup || ShowConfirm || _questions.Count > 0 || ShowGaniExport || ShowGaniImport || ShowGaniImages || ShowParticleExport || ShowObject || _cssEditor is not null || _tsDlg is not null || _tileDlg != TileDlgNone;
+	private bool SmallDialogOpen() => ShowAbout || ShowSettings || ShowNewFile || ShowDefaults || ShowSignIn || ShowBackup || ShowConvert || ShowConfirm || _questions.Count > 0 || ShowGaniExport || ShowGaniImport || ShowGaniImages || ShowParticleExport || ShowObject || _cssEditor is not null || _tsDlg is not null || _tileDlg != TileDlgNone;
 
 	/// <summary>Closes the dialogs and menus that closing every modal also takes away.</summary>
 	private void CloseDialogs()
@@ -46,6 +47,7 @@ public sealed partial class ForgeEditor
 		McpOpen = false;
 		ShowSignIn = false;
 		ShowBackup = false;
+		ShowConvert = false;
 		DropdownId = "";
 	}
 
@@ -104,6 +106,8 @@ public sealed partial class ForgeEditor
 			DrawPlayerSettings(c, body);
 		if (ShowBackup)
 			DrawBackup(c, body);
+		if (ShowConvert)
+			DrawConvert(c, body);
 		if (ShowConfirm)
 			DrawConfirm(c, body);
 		DrawToolQuestion(c, body);
@@ -127,8 +131,8 @@ public sealed partial class ForgeEditor
 		c.Text(RectI.From(r.Min.X + 30, r.Min.Y + 26, r.Max.X - 30, r.Min.Y + 46), "New File", 13, c.Th.Text, TextAlign.Start);
 		(string Id, string Label, string Format)[] items =
 		[
-			("newNW", "Level", "nw"),
-			("newGani", "Animation", "gani"),
+			("newLevel", "Level (" + ApxFormat.Extension + ")", ApxFormat.Extension),
+			("newAnimation", "Animation (" + FileTypes.Animation + ")", FileTypes.Animation),
 		];
 		var y = r.Min.Y + 49;
 		foreach (var item in items)
@@ -138,19 +142,18 @@ public sealed partial class ForgeEditor
 			if (c.Button(Bs(item.Id), br, item.Label, new ButtonOptions { Kind = ButtonKind.Small, AlignLeft = true, PadX = 5 }))
 			{
 				ShowNewFile = false;
-				if (item.Format == "gani")
+				if (item.Format == FileTypes.Animation)
 				{
-					OpenDocument(new Doc { Kind = DocKind.Gani, Title = string.Create(CultureInfo.InvariantCulture, $"New {NewCounter}.gani"), Gani = Animation.Create() });
+					OpenDocument(new Doc { Kind = DocKind.Gani, Title = string.Create(CultureInfo.InvariantCulture, $"new {NewCounter}{FileTypes.Animation}"), Gani = NewAnimation() });
 					NewCounter++;
 				}
 				else
 				{
 					var level = new LevelDocument(Assets, Art);
-					level.Level.SourceFormat = item.Format;
 					level.Zoom = 2;
 					level.CenterPending = true;
 					AddLevelTab(level);
-					Docs[Active].Title = string.Create(CultureInfo.InvariantCulture, $"new {NewCounter}.{item.Format}");
+					Docs[Active].Title = string.Create(CultureInfo.InvariantCulture, $"new {NewCounter}{item.Format}");
 					NewCounter++;
 				}
 			}
@@ -160,6 +163,13 @@ public sealed partial class ForgeEditor
 			ShowNewFile = false;
 	}
 
+	private static Animation NewAnimation()
+	{
+		var animation = Animation.Create();
+		animation.Own = true;
+		return animation;
+	}
+
 	private List<string> _defaultGanis = [];
 	private List<string> _defaultLevels = [];
 
@@ -167,8 +177,8 @@ public sealed partial class ForgeEditor
 	private void OpenDefaults()
 	{
 		var files = Assets.ListFiles("ganis").Concat(Assets.ListFiles("levels")).Concat(Assets.WorkspaceFiles()).DistinctBy(GoPath.Base, StringComparer.OrdinalIgnoreCase).OrderBy(GoPath.Base, StringComparer.OrdinalIgnoreCase).ToList();
-		_defaultGanis = [.. files.Where(file => GoPath.Ext(file).Equals(".gani", StringComparison.OrdinalIgnoreCase))];
-		_defaultLevels = [.. files.Where(file => GoPath.Ext(file).ToLowerInvariant() is ".nw" or LegacyFormat.ClassicExtension or ".zelda" or ".gmap")];
+		_defaultGanis = [.. files.Where(FileTypes.IsAnimation)];
+		_defaultLevels = [.. files.Where(file => FileTypes.IsLevel(file) || FileTypes.IsMap(file))];
 		_defaultScroll.Offset = 0;
 		Input("defaultFilter").SetText("");
 		ShowDefaults = true;
@@ -278,7 +288,7 @@ public sealed partial class ForgeEditor
 	private LevelDocument LoadBundledLevel(string file, byte[] data)
 	{
 		var name = GoPath.Base(file);
-		if (!GoPath.Ext(name).Equals(".gmap", StringComparison.OrdinalIgnoreCase))
+		if (!FileTypes.IsMap(name))
 		{
 			var level = LevelDocument.Load(Assets, Art, data, name);
 			level.Path = "";
@@ -410,6 +420,11 @@ public sealed partial class ForgeEditor
 				items.Add(new MenuItem { Separator = true });
 				items.Add(new MenuItem { Label = "Custom CSS...", Enabled = true, Accent = true });
 				break;
+			case "convert":
+				var (convertLabel, convertible) = ConvertActiveLabel();
+				items.Add(new MenuItem { Label = convertLabel, Enabled = convertible });
+				items.Add(new MenuItem { Label = "Convert a folder or file...", Enabled = true });
+				break;
 			case "functions":
 				items.Add(new MenuItem { Label = "Delete Edge Links", Enabled = true });
 				items.Add(new MenuItem { Label = "Trim Script Endings", Enabled = true });
@@ -450,6 +465,13 @@ public sealed partial class ForgeEditor
 					return;
 				}
 				Menu = "";
+				break;
+			case "convert":
+				Menu = "";
+				if (index == 0)
+					ConvertActive();
+				else
+					OpenConvert(_convertFolder.Text != "" ? _convertFolder.Text : Assets.Workspace);
 				break;
 			case "functions":
 				Menu = "";

@@ -5,6 +5,7 @@ using System.IO;
 using System.Linq;
 using System.Text;
 using System.Text.RegularExpressions;
+using Alpaxis.Forge.Formats;
 using Alpaxis.Forge.Geometry;
 using Alpaxis.Forge.Gani;
 using Alpaxis.Forge.Mcp;
@@ -244,7 +245,7 @@ public sealed partial class ForgeEditor
 	}
 
 	/// <summary>The file name of an animation, with its extension.</summary>
-	private static string McpAniFile(string name) => name.EndsWith(".gani", StringComparison.OrdinalIgnoreCase) ? name : name + ".gani";
+	private static string McpAniFile(string name) => FileTypes.IsAnimation(name) ? name : name + FileTypes.OldAnimation;
 
 	/// <summary>Describes a sprite for a result.</summary>
 	private static SortedDictionary<string, object?> McpAniDescribeSprite(Sprite sprite)
@@ -465,7 +466,7 @@ public sealed partial class ForgeEditor
 				var names = new List<string>();
 				foreach (var file in Assets.ListFiles("ganis"))
 				{
-					if (file.EndsWith(".gani", StringComparison.OrdinalIgnoreCase))
+					if (FileTypes.IsAnimation(file))
 						names.Add(file[(file.LastIndexOf('/') + 1)..]);
 				}
 				var listing = McpAppMap();
@@ -502,7 +503,7 @@ public sealed partial class ForgeEditor
 			else
 			{
 				name = McpAniFile(bundled);
-				data = Assets.Read("ganis/" + name) ?? throw McpToolError.Failf("No bundled animation \"{0}\". Call gani_open with no arguments to list them.", name);
+				data = Assets.ReadAnimation(name) ?? throw McpToolError.Failf("No bundled animation \"{0}\". Call gani_open with no arguments to list them.", name);
 			}
 			var opened = McpAniOpenText(name, Encoding.Latin1.GetString(data), Encoding.Latin1, target);
 			return McpAniOpened(opened, "opened");
@@ -541,9 +542,10 @@ public sealed partial class ForgeEditor
 				throw McpToolError.Failf("{0} has never been saved. Pass an absolute path, e.g. \"<folder>/{0}\".", name);
 			if (!Path.IsPathRooted(target))
 				throw McpToolError.Failf("path must be an absolute path.");
-			if (!string.Equals(Path.GetExtension(target), ".gani", StringComparison.OrdinalIgnoreCase))
-				throw McpToolError.Failf("Save an animation to a path ending in .gani; got \"{0}\".", target);
-			var data = doc.Gani!.Encode();
+			if (!FileTypes.IsAnimation(target))
+				throw McpToolError.Failf("Save an animation to a path ending in .apa or .gani; got \"{0}\".", target);
+			doc.Gani!.FormatFor(target);
+			var data = doc.Gani.Encode();
 			try
 			{
 				var folder = Path.GetDirectoryName(target);

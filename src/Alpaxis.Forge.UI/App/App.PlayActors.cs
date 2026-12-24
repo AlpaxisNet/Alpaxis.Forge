@@ -83,7 +83,7 @@ public sealed partial class ForgeEditor
 			self.ShieldPower = player.Shield == "" || player.Shield.Contains("no-shield", StringComparison.OrdinalIgnoreCase) ? 0 : Math.Max(1, self.ShieldPower);
 		}
 		var (left, top) = (world.Corner.Column * Board.Size, world.Corner.Row * Board.Size);
-		(self.Direction, self.Gani) = (_playDir, _playGani.EndsWith(".gani", StringComparison.OrdinalIgnoreCase) ? _playGani[..^5] : _playGani);
+		(self.Direction, self.Gani) = (_playDir, _playGani);
 		world.Swimming = PlaySurface(level).Swimming;
 		world.Blocked = (x, y) => PlaySolid(level, x + left, y + top);
 		world.InWater = (x, y) => level.TileTypeAt((x + left) * 16, (y + top) * 16) == 11;

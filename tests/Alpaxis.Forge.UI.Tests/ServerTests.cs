@@ -229,6 +229,33 @@ public sealed partial class ServerTests : IDisposable
 	}
 
 	[AvaloniaFact]
+	public async Task A_right_click_converts_a_file_or_a_folder_of_the_server()
+	{
+		await ConnectAsync();
+		_studio.Click("explorer:Server Files");
+		await _studio.ShownAsync("explorer:levels");
+		_studio.Click("explorer:levels");
+		await _studio.ShownAsync("explorer:start.nw");
+		_studio.Click("explorer:start.nw", MouseButton.Right);
+		_studio.Picture("28-convert-file");
+		_studio.ClickMenu(2, 4);
+		await _studio.WaitAsync(() => _game.Files.ContainsKey("levels/start.apx"), "the new file");
+		Assert.StartsWith("APXLEVEL 1\n", Encoding.UTF8.GetString(_game.Files["levels/start.apx"]), StringComparison.Ordinal);
+		Assert.Equal(Level(), _game.Files["levels/start.nw"]);
+		await _studio.ShownAsync("explorer:start.apx");
+		Assert.Equal("Converted start.nw to start.apx; other files still link to start.nw", _studio.Editor.Status);
+		_studio.Click("explorer:levels", MouseButton.Right);
+		_studio.ClickMenu(1, 3);
+		Assert.True(_studio.Editor.ShowConvert);
+		_studio.Click("convert.replace");
+		_studio.Click("convert.go");
+		Assert.True(_studio.Editor.ShowConfirm);
+		_studio.Click("confirm.yes");
+		await _studio.WaitAsync(() => !_studio.Editor.ConvertRuns, "the folder");
+		Assert.Equal("Converted 1 of 1 files", _studio.Editor.Status);
+	}
+
+	[AvaloniaFact]
 	public async Task Draws_a_level_with_the_tileset_of_the_server()
 	{
 		_game.FolderRights.Add("r world/images/*");

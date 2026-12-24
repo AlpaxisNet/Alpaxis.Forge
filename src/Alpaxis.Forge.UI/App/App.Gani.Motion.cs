@@ -6,6 +6,7 @@ using System.Runtime.InteropServices;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Threading.Tasks;
+using Alpaxis.Forge.Formats;
 using Alpaxis.Forge.Gani;
 using Alpaxis.Forge.Imaging;
 using Alpaxis.Forge.Text;
@@ -117,7 +118,7 @@ public sealed partial class ForgeEditor
 		}
 		else if (_motionImage is null)
 		{
-			if (Assets.Read("ganis/idle.gani") is { } data && Animation.Parse(data) is var idle && MotionCharacter(idle, 0, 2) is { } standing)
+			if (Assets.ReadAnimation("idle") is { } data && Animation.Parse(data) is var idle && MotionCharacter(idle, 0, 2) is { } standing)
 				UseMotionGani(idle, standing);
 			else
 				UseMotionImage(Assets.Image("images/no.png"));
@@ -282,7 +283,7 @@ public sealed partial class ForgeEditor
 	private async Task MotionPathAsync(IMotionHost host, string path)
 	{
 		var extension = GoPath.Ext(path).ToLowerInvariant();
-		if (extension is not (MotionSetupExtension or MotionRigExtension or ".gani" or ".png" or ".jpg" or ".jpeg" or ".bmp" or ".gif"))
+		if (extension is not (MotionSetupExtension or MotionRigExtension or FileTypes.Animation or FileTypes.OldAnimation or ".png" or ".jpg" or ".jpeg" or ".bmp" or ".gif"))
 		{
 			await MotionVideoAsync(host, path).ConfigureAwait(true);
 			return;
@@ -305,7 +306,7 @@ public sealed partial class ForgeEditor
 					throw new InvalidOperationException("This file is not a rig.");
 				return;
 			}
-			if (extension == ".gani")
+			if (FileTypes.IsAnimation(path))
 			{
 				var gani = Animation.Parse(data);
 				var shown = MotionCharacter(gani, 0, 2) ?? throw new InvalidOperationException("This gani shows no character.");
@@ -519,16 +520,17 @@ public sealed partial class ForgeEditor
 			throw new InvalidOperationException("Choose a video of a person or start a new motion first.");
 		var name = MotionFileName();
 		var (poses, options) = (_motionPoses, _motionOptions);
-		byte[] Made(string sheet)
+		byte[] Made(string file, string sheet)
 		{
 			var animation = linked?.Animate(poses, options) ?? _motionRig!.Animate(poses, sheet, options);
 			MotionSound.Put(animation, _motionSounds, options);
+			animation.FormatFor(file);
 			return animation.Encode();
 		}
-		if (await Host.SaveFileAsync(name + ".gani", Made(name + MotionSheet)).ConfigureAwait(true) is not { } saved)
+		if (await Host.SaveFileAsync(name + FileTypes.Animation, chosen => Made(chosen, MotionStem(chosen) + MotionSheet)).ConfigureAwait(true) is not { } saved)
 			return;
 		var sheet = MotionStem(saved.Name) + MotionSheet;
-		var data = Made(sheet);
+		var data = Made(saved.Name, sheet);
 		var picture = linked is null ? ImageCodec.EncodePng(_motionRig!.Sheet) : null;
 		if (saved.Path != "")
 		{

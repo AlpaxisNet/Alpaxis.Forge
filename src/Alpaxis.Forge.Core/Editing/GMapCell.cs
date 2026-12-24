@@ -1,4 +1,5 @@
 using System;
+using Alpaxis.Forge.Formats;
 using Alpaxis.Forge.Levels;
 using Alpaxis.Forge.Text;
 
@@ -26,11 +27,7 @@ public sealed class GMapCell
 	public byte[]? Saved { get; set; }
 
 	/// <summary>The file name the member is stored under.</summary>
-	public string File()
-	{
-		var extension = GoPath.Ext(Name).ToLowerInvariant();
-		return extension is ".nw" or LegacyFormat.ClassicExtension or ".zelda" ? Name : Name + ".nw";
-	}
+	public string File() => FileTypes.IsLevel(Name) ? Name : Name + FileTypes.OldLevel;
 
 	/// <summary>Makes a copy of the cell that holds the same level.</summary>
 	public GMapCell Copy() => (GMapCell)MemberwiseClone();

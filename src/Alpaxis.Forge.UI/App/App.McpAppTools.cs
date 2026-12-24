@@ -6,6 +6,7 @@ using System.Linq;
 using System.Text;
 using System.Text.Json.Nodes;
 using System.Threading.Tasks;
+using Alpaxis.Forge.Formats;
 using Alpaxis.Forge.Geometry;
 using Alpaxis.Forge.Gani;
 using Alpaxis.Forge.Imaging;
@@ -132,6 +133,7 @@ public sealed partial class ForgeEditor
 		_shotOpen = false;
 		McpOpen = false;
 		ShowBackup = false;
+		ShowConvert = false;
 		DropdownId = "";
 		Menu = "";
 	}
@@ -248,17 +250,15 @@ public sealed partial class ForgeEditor
 			var extension = Path.GetExtension(target).ToLowerInvariant();
 			switch (extension)
 			{
-				case ".gani":
+				case FileTypes.Animation:
+				case FileTypes.OldAnimation:
 					tool = "gani_open";
 					break;
-				case ".nw":
-				case LegacyFormat.ClassicExtension:
-				case ".zelda":
-				case ".gmap":
+				case var level when FileTypes.IsLevel(level) || FileTypes.IsMap(level):
 					tool = "level_open";
 					break;
 				default:
-					throw McpToolError.Failf("Forge cannot open {0} files. Supported: .nw, .gmap, .gani. Use fs_read_file to read other files.", extension);
+					throw McpToolError.Failf("Forge cannot open {0} files. Supported: .apx, .apm, .apa, .nw, .gmap, .gani. Use fs_read_file to read other files.", extension);
 			}
 			if (_mcpAppRegistry is null)
 				throw McpToolError.Failf("Internal error in Forge: the tool registry is not set.");
@@ -299,7 +299,7 @@ public sealed partial class ForgeEditor
 			{
 				(ShowAbout, "about"), (ShowSettings, "settings"), (ShowNewFile, "newFile"), (ShowDefaults, "openDefault"), (ShowGmap, "gmapGenerator"), (ShowPlayer, "player"), (ShowConfirm, "confirm"),
 				(ShowParticleExport, "particleExport"), (ShowGaniImport, "ganiImport"), (ShowGaniImages, "ganiImages"), (ShowGaniExport, "ganiExport"), (ShowObject, "levelObject"), (_shotOpen, "screenshotOptions"),
-				(McpOpen, "mcpServer"), (ShowBackup, "serverBackup"), (NpcModal is not null, "npcEditor"), (_cssEditor is not null, "customCSS"), (_tsDlg is not null, "tilesets"), (_tileDlg != TileDlgNone, "tileObject"), (_ref.Open, "gscriptReference"),
+				(McpOpen, "mcpServer"), (ShowBackup, "serverBackup"), (ShowConvert, "convertFiles"), (NpcModal is not null, "npcEditor"), (_cssEditor is not null, "customCSS"), (_tsDlg is not null, "tilesets"), (_tileDlg != TileDlgNone, "tileObject"), (_ref.Open, "gscriptReference"),
 			})
 			{
 				if (!open)

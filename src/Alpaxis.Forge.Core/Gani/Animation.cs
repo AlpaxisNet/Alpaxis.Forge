@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using System.Text;
+using Alpaxis.Forge.Formats;
 using Alpaxis.Forge.Geometry;
 using Alpaxis.Forge.Text;
 
@@ -14,6 +15,9 @@ public sealed class Animation
 	private static readonly Dictionary<string, string> TypeImages = new() { ["SPRITES"] = "sprites.png", ["HEAD"] = "head19.png", ["BODY"] = "body.png", ["SHIELD"] = "shield1.png", ["SWORD"] = "sword1.png", ["HORSE"] = "ride.png" };
 
 	private static readonly HashSet<string> KnownTypes = ["HEAD", "BODY", "SWORD", "SHIELD", "SPRITES", "HORSE", "PICS"];
+
+	/// <summary>Whether the file is written in the Alpaxis format.</summary>
+	public bool Own { get; set; }
 
 	/// <summary>Whether the file is a movie.</summary>
 	public bool Movie { get; set; }
@@ -85,9 +89,11 @@ public sealed class Animation
 		return animation;
 	}
 
-	/// <summary>Reads a Gani file.</summary>
+	/// <summary>Reads an animation in either format.</summary>
 	public static Animation Parse(byte[] data)
 	{
+		if (ApxText.Is(data, ApxText.AnimationHeader))
+			return ApaFormat.Decode(data);
 		var lines = ByteText.Decode(data).Replace("\r\n", "\n", StringComparison.Ordinal).Split('\n');
 		var animation = new Animation { Raw = [.. data] };
 		if (lines[0].Trim() == "GANI0002")
@@ -347,9 +353,20 @@ public sealed class Animation
 		return Frames.Count - 1;
 	}
 
-	/// <summary>Serialises the animation.</summary>
+	/// <summary>Takes the format that belongs to a file name; false when it has it already.</summary>
+	public bool FormatFor(string name)
+	{
+		var own = FileTypes.IsAnimation(name) ? GoPath.Ext(name).Equals(FileTypes.Animation, StringComparison.OrdinalIgnoreCase) : Own;
+		var changed = own != Own;
+		Own = own;
+		return changed;
+	}
+
+	/// <summary>Serialises the animation in its format.</summary>
 	public byte[] Encode()
 	{
+		if (Own)
+			return ApaFormat.Encode(this);
 		var text = new StringBuilder(Movie ? "GANI0002\n" : "GANI0001\n");
 		var other = new List<string>();
 		foreach (var index in Order)
@@ -465,7 +482,7 @@ public sealed class Animation
 
 	private static string[] Fields(string text) => text.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
 
-	private static bool IsCustomType(string type) => !KnownTypes.Contains(type) && !type.StartsWith("ATTR", StringComparison.Ordinal) && !type.StartsWith("PARAM", StringComparison.Ordinal);
+	internal static bool IsCustomType(string type) => !KnownTypes.Contains(type) && !type.StartsWith("ATTR", StringComparison.Ordinal) && !type.StartsWith("PARAM", StringComparison.Ordinal);
 
 	private void AppendScript(StringBuilder text)
 	{

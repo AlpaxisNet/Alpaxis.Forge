@@ -172,27 +172,7 @@ public sealed partial class ForgeEditor
 		OneLine(c, RectI.From(left, y, right - wide - c.Dp(14), y + c.Dp(18)), _backupProgress.Phase, c.Metrics.SmallSize, c.Th.Text);
 		c.TextMid(RectI.From(right - wide - 4, y, right, y + c.Dp(18)), counts, c.Metrics.SmallSize, c.Th.TextDim, TextAlign.End);
 		var log = RectI.From(left, y + c.Dp(26), right, r.Max.Y - c.Dp(54));
-		c.MarkRect("backup.log", log);
-		c.Fill(log, c.Th.PanelDark);
-		c.Stroke(log, 1, c.Th.Border);
-		var height = c.Dp(16);
-		var content = _backupLog.Count * height + c.Dp(8);
-		var limit = Math.Max(0, content - log.Dy);
-		_backupScroll.Offset = Clamp((_backupHeld ? _backupScroll.Offset : limit) + Area("backup.scroll").UpdateScroll(c.Frame, log), 0, limit);
-		ScrollBar(c, "backup.bar", log, _backupScroll, content, false);
-		_backupHeld = _backupScroll.Offset < limit;
-		c.WithClip(RectI.From(log.Min.X + 1, log.Min.Y + 1, log.Max.X - c.BarWidth, log.Max.Y - 1), () =>
-		{
-			for (var index = _backupScroll.Offset / height; index < _backupLog.Count; index++)
-			{
-				var top = log.Min.Y + c.Dp(4) + index * height - _backupScroll.Offset;
-				if (top > log.Max.Y)
-					break;
-				var line = _backupLog[index];
-				var failed = line.StartsWith("Could not", StringComparison.Ordinal) || line.StartsWith("Refused", StringComparison.Ordinal) || line.StartsWith("The backup failed", StringComparison.Ordinal);
-				c.TextMid(RectI.From(log.Min.X + c.Dp(8), top, log.Min.X + 4000, top + height), line, c.Metrics.SmallSize, failed ? c.Th.Error : c.Th.Text, TextAlign.Start);
-			}
-		});
+		DrawLog(c, log, "backup", _backupLog, _backupScroll, ref _backupHeld);
 		var foot = r.Max.Y - c.Dp(42);
 		var close = RectI.From(right - c.Dp(84), foot, right, foot + c.Dp(28));
 		var go = RectI.From(close.Min.X - c.Dp(136), foot, close.Min.X - c.Dp(8), foot + c.Dp(28));

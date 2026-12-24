@@ -24,9 +24,10 @@ One program with its own title bar and toolkit, built in layers so that the edit
 | --- | --- |
 | Explorer | Browse the working folder and, once signed in, a server's files, weapons, classes, NPCs and players; double-click to open one |
 | Server connection | Edit levels, animations, scripts and text files on a server in the same tabs as local ones, with staff and NPC server chat in the Output and a tab for each chat channel; saving asks first when someone else changed the file or script |
-| Gani editor | Edit `.gani` animations, sprites, effects, sounds and Movie Mode scenes, and export GIF or video previews |
-| Level editor | Build `.nw` and binary levels with layers, NPC scripts, tiles and objects, and try them in play mode |
+| Gani editor | Edit `.apa` and `.gani` animations, sprites, effects, sounds and Movie Mode scenes, and export GIF or video previews |
+| Level editor | Build `.apx`, `.nw` and binary levels with layers, NPC scripts, tiles and objects, and try them in play mode |
 | Level generator | Paint a terrain map, then generate linked `.nw` levels and a `.gmap` |
+| Format converter | Turn `.nw`, `.gani` and `.gmap` files into the Alpaxis formats `.apx`, `.apa` and `.apm`, one file or a whole folder at a time; [docs/formats.md](docs/formats.md) describes them |
 | GMAP generator | Assemble and save connected world maps |
 | ParticleEmu | Preview GS2 particle effects with raw code, visual and node graph editors |
 | Setshape2 / setimgpart editor | Build tile shapes and generate GS1 or GS2 output |
