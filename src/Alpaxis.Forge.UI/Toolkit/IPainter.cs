@@ -35,6 +35,12 @@ public interface IPainter
 	/// <summary>Paints an ellipse inscribed in a rectangle.</summary>
 	void FillEllipse(RectI rect, Rgba color);
 
+	/// <summary>Paints a rounded rectangle that runs from one colour at its top to another at its bottom.</summary>
+	void FillRounded(RectI rect, int radius, Rgba top, Rgba bottom);
+
+	/// <summary>How far the middle of the capital letters lies below the middle of a line; less than 0 when it lies above.</summary>
+	double CapOffset(FontSpec font);
+
 	/// <summary>Paints a polygon.</summary>
 	void FillPolygon(ReadOnlySpan<(double X, double Y)> points, Rgba color);
 

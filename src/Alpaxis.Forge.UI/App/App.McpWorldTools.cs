@@ -371,10 +371,8 @@ public sealed partial class ForgeEditor
 				template = data;
 				tileset = Default(tileset, lv.TilesetName);
 			}
-			tileset = Default(tileset, "pics1.png");
 			await McpRefuseExisting(g.Folder, McpGmapFiles(g.Stem, g.Names), g.Overwrite).ConfigureAwait(true);
-			var named = tileset == "pics1.png" ? "" : tileset;
-			var (t, saved) = await McpOpenGmap(g.Stem, McpGmapText(g.Names, named), g.Folder, (column, row) =>
+			var (t, saved) = await McpOpenGmap(g.Stem, McpGmapText(g.Names, tileset), g.Folder, (column, row) =>
 			{
 				Level lv;
 				if (template is not null)
@@ -489,8 +487,8 @@ public sealed partial class ForgeEditor
 				g.SetHeightSpot(s.Int("x"), s.Int("y"), s.Num("height"));
 			g.ShiftAll(args.Num("shift"));
 			(t.Ed.Level.TilesetType, t.Ed.TilesetType) = (5, 5);
-			if (first && (t.Ed.TilesetName is "" or "pics1.png") && !t.Ed.SetTileset("picso.png"))
-				throw new McpToolError("Tileset image \"picso.png\" was not found.");
+			if (first && t.Ed.TilesetName == "" && Assets.TerrainTileset != "" && !t.Ed.SetTileset(Assets.TerrainTileset))
+				throw McpToolError.Failf("Tileset image \"{0}\" was not found.", Assets.TerrainTileset);
 			McpCommit(t, false);
 			var corners = new List<List<double>>();
 			for (var row = 0; row <= g.Height; row++)
@@ -561,7 +559,7 @@ public sealed partial class ForgeEditor
 				var lv = members[row * g.Columns + column];
 				if (g.Edges)
 					lv.Objects.AddRange(McpEdgeLinks(g.Names, column, row));
-				lv.TilesetName = "pics1.png";
+				lv.TilesetName = "";
 				return lv;
 			}).ConfigureAwait(true);
 			var counts = new Dictionary<int, int>();

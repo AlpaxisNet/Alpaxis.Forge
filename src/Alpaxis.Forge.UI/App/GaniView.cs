@@ -321,9 +321,6 @@ public sealed class GaniView
 	/// <summary>The wheel area of the sprite edit panel.</summary>
 	public WheelArea SpriteEditWheel { get; } = new();
 
-	/// <summary>The wheel area of the movie panel.</summary>
-	public WheelArea MovieWheel { get; } = new();
-
 	/// <summary>The selected sound.</summary>
 	public int SoundSel { get; set; }
 

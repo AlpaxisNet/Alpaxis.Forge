@@ -250,6 +250,7 @@ public sealed partial class ForgeEditor
 	/// <param name="doc">The document.</param>
 	private void ResetGani(Doc doc) => Fire(async () =>
 	{
+		ReadAnew(doc.GaniPath);
 		var data = await Storage.ReadAsync(doc.GaniPath).ConfigureAwait(true);
 		if (data is null)
 			return;

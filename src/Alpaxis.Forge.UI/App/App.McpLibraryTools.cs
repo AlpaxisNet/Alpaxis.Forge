@@ -138,7 +138,7 @@ public sealed partial class ForgeEditor
 		var users = new List<string>();
 		foreach (var d in McpLevels())
 		{
-			var used = d.Level!.TilesetName == "" ? "pics1.png" : d.Level.TilesetName;
+			var used = d.Level!.TilesetFile;
 			if (string.Equals(used, name, StringComparison.OrdinalIgnoreCase))
 				users.Add(McpLevelDocName(d));
 		}
@@ -468,7 +468,7 @@ public sealed partial class ForgeEditor
 		{
 			var list = new List<object?>();
 			foreach (var name in TilesetNames())
-				list.Add(Map(("name", name), ("kind", BundledTilesets.Contains(name) ? "bundled" : "custom"), ("used_by", McpTilesetUsers(name))));
+				list.Add(Map(("name", name), ("kind", CustomTilesetNames().Contains(name) ? "custom" : "workspace"), ("used_by", McpTilesetUsers(name))));
 			return Map(("tilesets", list));
 		});
 		r.Tool("level_add_tileset", async (args, _) =>
@@ -480,8 +480,6 @@ public sealed partial class ForgeEditor
 				throw McpToolError.Failf("A tileset is a .png or .gif image, got \"{0}\".", name);
 			if (!McpTilesetNamePattern.IsMatch(name))
 				throw McpToolError.Failf("\"{0}\" cannot be used as a tileset name: use letters, digits, dots, dashes and underscores, without spaces. Rename the file.", name);
-			if (BundledTilesets.Contains(name.ToLowerInvariant()))
-				throw McpToolError.Failf("\"{0}\" is the name of a tileset that ships with the app. Rename the file.", name);
 			var data = await Storage.ReadAsync(target).ConfigureAwait(true) ?? throw McpToolError.Failf("No such file: {0}", target);
 			McpLevelTarget? t = null;
 			if (args.Bool("use"))
@@ -508,8 +506,8 @@ public sealed partial class ForgeEditor
 			if (i < 0)
 				throw McpToolError.Failf("There is no tileset \"{0}\" in the list. level_list_tilesets shows them.", wanted);
 			var name = names[i];
-			if (BundledTilesets.Contains(name))
-				throw McpToolError.Failf("{0} ships with the app and cannot be removed.", name);
+			if (!CustomTilesetNames().Contains(name))
+				throw McpToolError.Failf("{0} comes from the working folder or the server and cannot be removed.", name);
 			var users = McpTilesetUsers(name);
 			if (users.Count > 0)
 			{

@@ -304,7 +304,7 @@ public sealed partial class UiContext
 				Painter.Fill(state.CaretRect, Map(colors.Foreground));
 		});
 		if (maxScrollY > 0)
-			state.ScrollY = Math.Max(0, Math.Min(maxScrollY, Scrollbar(state.Bar, RectI.From(rect.Max.X - Dp(7), rect.Min.Y, rect.Max.X, rect.Max.Y), state.ScrollY, contentHeight, rect.Dy)));
+			state.ScrollY = Math.Max(0, Math.Min(maxScrollY, Scrollbar(state.Bar, RectI.From(rect.Max.X - BarWidth, rect.Min.Y, rect.Max.X, rect.Max.Y), state.ScrollY, contentHeight, rect.Dy)));
 	}
 
 	private static int GoMathRound(double value) => (int)Math.Round(value, MidpointRounding.AwayFromZero);

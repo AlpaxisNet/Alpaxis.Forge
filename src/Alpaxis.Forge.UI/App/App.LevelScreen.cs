@@ -49,7 +49,7 @@ public sealed partial class ForgeEditor
 			return;
 		}
 		var y = r.Min.Y;
-		var toolbar = c.Dp(51);
+		var toolbar = c.Dp(52);
 		var tabs = c.Dp(32);
 		var levelBar = c.Dp(39);
 		var status = c.Dp(24);
@@ -186,25 +186,28 @@ public sealed partial class ForgeEditor
 	private void DrawLevelBody(UiContext c, RectI r, LevelDocument level)
 	{
 		var split = c.Dp(4);
-		var leftWidth = Math.Max(180, LeftWidth);
+		var leftWidth = ShowExplorer ? 0 : Math.Max(180, LeftWidth);
 		var rightWidth = Math.Max(180, RightWidth);
 		if (leftWidth + rightWidth + split * 2 > r.Dx - 200)
 		{
-			leftWidth = r.Dx / 4;
+			leftWidth = ShowExplorer ? 0 : r.Dx / 4;
 			rightWidth = r.Dx / 4;
 		}
 		var left = RectI.From(r.Min.X, r.Min.Y, r.Min.X + leftWidth, r.Max.Y);
 		var splitLeft = RectI.From(left.Max.X, r.Min.Y, left.Max.X + split, r.Max.Y);
 		var right = RectI.From(r.Max.X - rightWidth, r.Min.Y, r.Max.X, r.Max.Y);
 		var splitRight = RectI.From(right.Min.X - split, r.Min.Y, right.Min.X, r.Max.Y);
-		var center = RectI.From(splitLeft.Max.X, r.Min.Y, splitRight.Min.X, r.Max.Y);
+		var center = RectI.From(ShowExplorer ? r.Min.X : splitLeft.Max.X, r.Min.Y, splitRight.Min.X, r.Max.Y);
 		c.MarkRect("left", left);
 		c.MarkRect("center", center);
 		c.MarkRect("right", right);
-		DrawObjectLibrary(c, left, level);
-		var dLeft = c.Splitter(_leftSplitter, splitLeft, true);
-		if (dLeft != 0)
-			LeftWidth += dLeft;
+		if (!ShowExplorer)
+		{
+			DrawObjectLibrary(c, left, level);
+			var dLeft = c.Splitter(_leftSplitter, splitLeft, true);
+			if (dLeft != 0)
+				LeftWidth += dLeft;
+		}
 		var dRight = c.Splitter(_rightSplitter, splitRight, true);
 		if (dRight != 0)
 			RightWidth -= dRight;

@@ -209,7 +209,7 @@ public sealed partial class ForgeEditor
 			(name, kind) = (t.Ed.Members[t.Member].Name, "gmap member");
 		else if (t.Ed.GMap is not null)
 			kind = "gmap";
-		var tileset = t.Ed.TilesetName == "" ? "pics1.png" : t.Ed.TilesetName;
+		var tileset = t.Ed.TilesetFile;
 		var info = Map(("name", name), ("kind", kind), ("index", t.Index), ("path", Slash(McpEntryPath(t.Ed))), ("unsaved", t.Ed.Dirty), ("active", Active >= 0 && Active < Docs.Count && Docs[Active] == t.Doc), ("width", t.W), ("height", t.H), ("layers", layers), ("tileset", tileset), ("tileset_type", lv.TilesetType), ("objects", counts));
 		if (t.Member >= 0)
 		{

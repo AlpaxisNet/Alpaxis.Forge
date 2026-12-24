@@ -328,6 +328,11 @@ public sealed partial class ForgeEditor
 					return true;
 			}
 		}
+		if (kind == DocKind.Script && LevelKeyIs(key, "save") && !AnyModal())
+		{
+			SaveActive();
+			return true;
+		}
 		if (kind == DocKind.Motion)
 			return HandleMotionKey(key);
 		if (kind != DocKind.Setshape)

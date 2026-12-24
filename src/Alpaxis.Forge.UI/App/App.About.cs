@@ -174,7 +174,7 @@ public sealed partial class ForgeEditor
 			_aboutScroll.Clamp(maxScroll);
 			if (maxScroll > 0)
 			{
-				var track = RectI.From(content.Max.X - 10, content.Min.Y, content.Max.X, content.Max.Y);
+				var track = RectI.From(content.Max.X - c.BarWidth, content.Min.Y, content.Max.X, content.Max.Y);
 				c.MarkRect("changelog.scrollbar", track);
 				_aboutScroll.Offset = c.Scrollbar(Bs("changelogBar"), track, _aboutScroll.Offset, maxScroll + content.Dy, content.Dy);
 				_aboutScroll.Clamp(maxScroll);

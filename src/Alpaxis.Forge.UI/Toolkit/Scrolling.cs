@@ -39,6 +39,9 @@ public sealed class WheelArea
 
 public sealed partial class UiContext
 {
+	/// <summary>How wide a scrollbar is.</summary>
+	public int BarWidth => Dp(12);
+
 	/// <summary>Draws a vertical scrollbar and returns the new offset.</summary>
 	public int Scrollbar(ButtonState state, RectI track, int offset, int content, int viewport) => ScrollbarBar(state, track, offset, content, viewport, false);
 
@@ -64,28 +67,22 @@ public sealed partial class UiContext
 			return offset;
 		var length = horizontal ? track.Dx : track.Dy;
 		var thick = horizontal ? track.Dy : track.Dx;
-		var size = Math.Max(20, viewport * viewport / content);
+		var size = Math.Min(length, Math.Max(Dp(32), (int)((long)length * viewport / content)));
 		var maxOffset = content - viewport;
 		var position = (int)((length - size) * (double)offset / maxOffset);
 		var thumb = horizontal
-			? RectI.From(track.Min.X + position, track.Min.Y + 1, track.Min.X + position + size, track.Min.Y + thick - 1)
-			: RectI.From(track.Min.X + 1, track.Min.Y + position, track.Max.X - 1, track.Min.Y + position + size);
+			? RectI.From(track.Min.X + position, track.Min.Y + 2, track.Min.X + position + size, track.Min.Y + thick - 2)
+			: RectI.From(track.Min.X + 2, track.Min.Y + position, track.Max.X - 2, track.Min.Y + position + size);
 		var info = state.Area.Update(Frame, track, PointerCursor.Pointer);
+		var pointer = horizontal ? info.Position.X : info.Position.Y;
+		var moved = pointer - (horizontal ? info.Origin.X : info.Origin.Y);
+		if (info.Started)
+			state.Grabbed = offset;
 		if (info.Dragging && length > size)
-		{
-			var delta = (horizontal ? info.DragDelta.X : info.DragDelta.Y) * maxOffset / Math.Max(1, length - size);
-			offset += delta;
-		}
-		if (info.Clicked && !info.Position.In(thumb))
-		{
-			if (horizontal)
-				offset += info.Position.X < position ? -viewport : viewport;
-			else
-				offset += info.Position.Y < position ? -viewport : viewport;
-		}
-		Fill(thumb, Th.ScrollThumb);
-		if (info.Hover || info.Pressed)
-			Fill(thumb, Th.ScrollThumb.Mix(Th.Text, 0.2f));
+			offset = state.Grabbed + (int)((long)moved * maxOffset / (length - size));
+		if (info.Clicked && Math.Abs(moved) < 3 && (pointer < position || pointer >= position + size))
+			offset += pointer < position ? -viewport : viewport;
+		FillRounded(thumb, (thick - 4) / 2, info.Dragging ? Th.Accent : Th.ScrollThumb.Mix(Th.Text, info.Hover || info.Pressed ? 0.35f : 0.12f));
 		return Math.Max(0, Math.Min(maxOffset, offset));
 	}
 }

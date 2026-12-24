@@ -813,7 +813,7 @@ public sealed partial class ForgeEditor
 		c.Fill(r, c.Th.PanelHeader);
 		c.Fill(RectI.From(r.Min.X, r.Min.Y, r.Max.X, r.Min.Y + 1), c.Th.PanelDark);
 		var y = r.Min.Y + 7;
-		void Label(int x, string text) => c.Text(RectI.From(r.Min.X + x, y, r.Min.X + x + 90, y + 18), text, c.Metrics.BodySize, c.Th.Text, TextAlign.Start);
+		void Label(int x, string text) => c.TextMid(RectI.From(r.Min.X + x, y, r.Min.X + x + 90, y + 18), text, c.Metrics.BodySize, c.Th.Text, TextAlign.Start);
 		void NumberBox(string id, int x, Func<int> get, Action<int> set, int min, int max)
 		{
 			var box = RectI.From(r.Min.X + x, y, r.Min.X + x + 29, y + 18);

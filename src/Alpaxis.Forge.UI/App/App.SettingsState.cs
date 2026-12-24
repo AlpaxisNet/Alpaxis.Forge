@@ -144,6 +144,7 @@ public sealed partial class ForgeEditor
 		ShowGrid = false;
 		SnapGrid = true;
 		Autosave = false;
+		Assets.ResetTilesets();
 		FadeLayers = true;
 		ShowMinimap = true;
 		ShowHud = true;

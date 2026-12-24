@@ -61,7 +61,7 @@ public sealed partial class ForgeEditor
 			}
 		}
 		if (Control("winClose", closeRect, new Rgba(0xc4, 0x2b, 0x1c), white, (p, ink) => Strokes(p, ink, 1.44, [(1, 1), (9, 9)], [(9, 1), (1, 9)])))
-			Host.Close();
+			AskBeforeLosing(Docs, "Close the program", Host.Close);
 		if (Control("winMax", maxRect, titleHover, hoverInk, (p, ink) => Strokes(p, ink, 1.2, [(0.5, 0.5), (9.5, 0.5), (9.5, 9.5), (0.5, 9.5), (0.5, 0.5), (9.5, 0.5)])))
 			ToggleMaximize();
 		if (Control("winMin", minRect, titleHover, hoverInk, (p, ink) => Strokes(p, ink, 1.2, [(0, 5), (10, 5)])))
@@ -222,7 +222,7 @@ public sealed partial class ForgeEditor
 		if (action >= 0)
 		{
 			Active = action;
-			_status = Docs[Active].Title;
+			_status = "";
 		}
 		else if (action <= -1000)
 		{
@@ -231,7 +231,12 @@ public sealed partial class ForgeEditor
 		}
 		else
 		{
-			CloseDoc(-2 - action);
+			var index = -2 - action;
+			if (index < Docs.Count)
+			{
+				var closing = Docs[index];
+				AskBeforeLosing([closing], "Close the tab", () => CloseDoc(Docs.IndexOf(closing)));
+			}
 		}
 	}
 
@@ -251,6 +256,8 @@ public sealed partial class ForgeEditor
 				return Assets.Image("icons/particleemu.png");
 			case DocKind.Motion:
 				return Assets.Image("icons/motion.png");
+			case DocKind.Picture:
+				return Assets.IconTinted("eye", 32, new Rgba(224, 224, 224));
 			case DocKind.Beautify or DocKind.Script:
 				return Assets.IconTinted("code", 32, new Rgba(224, 224, 224));
 		}

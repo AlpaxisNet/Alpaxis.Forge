@@ -27,13 +27,10 @@ public sealed partial class LevelDocument
 		}
 		columns = Math.Max(Math.Max(columns, map.Width), 1);
 		rows = Math.Max(Math.Max(rows, map.Height), 1);
-		var level = new Level { Width = columns * MemberSize, Height = rows * MemberSize, TilesetName = "pics1.png", SourceFormat = "nw" };
+		var level = new Level { Width = columns * MemberSize, Height = rows * MemberSize, SourceFormat = "nw" };
 		level.EnsureLayer(2);
 		if (map.HasTerrain)
-		{
 			level.TilesetType = 5;
-			level.TilesetName = "picso.png";
-		}
 		if (map.Tileset() is { Length: > 0 } tileset)
 			level.TilesetName = tileset;
 		return (level, cells);

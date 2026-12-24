@@ -8,6 +8,7 @@ using Alpaxis.Forge.Assets;
 using Alpaxis.Forge.Editing;
 using Alpaxis.Forge.Geometry;
 using Alpaxis.Forge.Imaging;
+using Alpaxis.Forge.Remote;
 using Alpaxis.Forge.Text;
 using Alpaxis.Forge.Theme;
 using Alpaxis.Forge.UI.Toolkit;
@@ -82,9 +83,7 @@ public sealed partial class ForgeEditor
 			_status = name + " could not be read as an image";
 			return;
 		}
-		if (Array.IndexOf(BundledTilesets, name.ToLowerInvariant()) >= 0)
-			Assets.SetCustomImage(name, content);
-		else if (!SetTileset(name, content))
+		if (!SetTileset(name, content))
 			_status = name + " is loaded until the app closes: it could not be stored";
 		if (!level.SetTileset(name))
 			_status = name + " could not be used: the picture was not found";
@@ -107,14 +106,14 @@ public sealed partial class ForgeEditor
 		var changed = Assets.PollChanges();
 		foreach (var doc in Docs)
 		{
-			if (doc.Level is not { } level || level.TilesetName == "")
+			if (doc.Level is not { } level || level.TilesetFile == "")
 				continue;
-			var path = TilesetPath(level.TilesetName);
+			var path = TilesetPath(level.TilesetFile);
 			if (path == "")
 				continue;
 			var stamp = System.IO.File.GetLastWriteTimeUtc(path);
 			var known = _tilesetStamps.TryGetValue(path, out var before);
-			if (((known && before != stamp) || changed.Contains(level.TilesetName, StringComparer.OrdinalIgnoreCase)) && !RefreshTileset(level))
+			if (((known && before != stamp) || changed.Contains(level.TilesetFile, StringComparer.OrdinalIgnoreCase)) && !RefreshTileset(level))
 				stamp = default;
 			_tilesetStamps[path] = stamp;
 		}
@@ -125,7 +124,7 @@ public sealed partial class ForgeEditor
 	/// <summary>Reloads the picture of the level's tileset; false when its file could not be read.</summary>
 	private bool RefreshTileset(LevelDocument level)
 	{
-		var name = level.TilesetName;
+		var name = level.TilesetFile;
 		var path = TilesetPath(name);
 		if (path != "")
 		{
@@ -134,7 +133,13 @@ public sealed partial class ForgeEditor
 				_status = name + " is in use by another program";
 				return false;
 			}
-			AddTilesetFile(level, name, content);
+			if (ImageCodec.Decode(content) is null)
+			{
+				_status = name + " could not be read as an image";
+				return false;
+			}
+			if (CustomTilesetNames().Contains(name))
+				SetTileset(name, content);
 		}
 		Assets.ForgetImages(name);
 		level.ReloadTileset();
@@ -146,13 +151,13 @@ public sealed partial class ForgeEditor
 	private void DeleteTileset(LevelDocument level)
 	{
 		var name = level.TilesetName;
-		if (Array.IndexOf(BundledTilesets, name) >= 0)
+		if (!CustomTilesetNames().Contains(name))
 		{
-			_status = name + " comes from the working directory";
+			_status = level.TilesetFile + (ServerPath.IsServer(level.Path) ? " comes from the server" : " comes from the working directory");
 			return;
 		}
 		SetTileset(name, null);
-		level.SetTileset(TilesetNames()[0]);
+		level.SetTileset("");
 		_status = "Removed " + name;
 	}
 
@@ -251,7 +256,7 @@ public sealed partial class ForgeEditor
 		c.Fill(list, c.Th.InputBg);
 		var names = TilesetNames();
 		var rowH = c.Dp(24);
-		d.Scroll = Math.Max(0, Math.Min(d.Scroll + d.Wheel.Update(c.Frame, list).Y, names.Count * rowH - list.Dy));
+		d.Scroll = Math.Max(0, Math.Min(d.Scroll, names.Count * rowH - list.Dy));
 		for (var index = 0; index < names.Count; index++)
 		{
 			var row = RectI.From(list.Min.X, list.Min.Y + index * rowH - d.Scroll, list.Max.X, list.Min.Y + (index + 1) * rowH - d.Scroll);
@@ -260,12 +265,13 @@ public sealed partial class ForgeEditor
 			var id = "tsOrder:" + index.ToString(CultureInfo.InvariantCulture);
 			c.MarkRect(id, row);
 			var info = Area(id).Update(c.Frame, row, PointerCursor.Pointer);
-			if (names[index] == d.Level.TilesetName)
+			if (names[index] == d.Level.TilesetFile)
 				c.Fill(row, new Rgba(0x2a, 0x4a, 0x6a));
 			c.TextMid(RectI.From(row.Min.X + c.Dp(10), row.Min.Y, row.Max.X, row.Max.Y), names[index], 12, c.Th.Text, TextAlign.Start);
 			if (info.Clicked)
 				d.Level.SetTileset(names[index]);
 		}
+		d.Scroll += Turned(c, "tsOrder.wheel", list);
 		var x = list.Max.X + c.Dp(6);
 		(string Id, string Icon, string Tip, int Step)[] specs = [("tsOrderUp", "chevron-up", "Move Up", -1), ("tsOrderDown", "chevron-down", "Move Down", 1)];
 		for (var index = 0; index < specs.Length; index++)
@@ -274,7 +280,7 @@ public sealed partial class ForgeEditor
 			var br = RectI.From(x, list.Min.Y + c.Dp(8 + index * 34), x + c.Dp(28), list.Min.Y + c.Dp(36 + index * 34));
 			c.MarkRect(spec.Id, br);
 			if (c.Button(Bs(spec.Id), br, "", new ButtonOptions { Kind = ButtonKind.Toolbar, Icon = Icon(spec.Icon, IconWhite), IconSize = 16, Tooltip = spec.Tip }))
-				MoveTileset(d.Level.TilesetName, spec.Step);
+				MoveTileset(d.Level.TilesetFile, spec.Step);
 		}
 		if (DialogButton(c, "tsOrderClose", RectI.From(body.Max.X - c.Dp(80), body.Max.Y - c.Dp(32), body.Max.X - c.Dp(8), body.Max.Y - c.Dp(8)), "Close"))
 			_tsDlg = null;
@@ -310,7 +316,7 @@ public sealed partial class ForgeEditor
 		c.Fill(list, c.Th.InputBg);
 		var scripts = d.Level.ScriptTiledefs().Where(script => script.Applies).ToList();
 		var count = d.Level.Tiledefs.Count + scripts.Count;
-		d.Scroll = Math.Max(0, Math.Min(d.Scroll + d.Wheel.Update(c.Frame, list).Y, count * rowH - list.Dy));
+		d.Scroll = Math.Max(0, Math.Min(d.Scroll, count * rowH - list.Dy));
 		for (var index = 0; index < count; index++)
 		{
 			var row = RectI.From(list.Min.X, list.Min.Y + index * rowH - d.Scroll, list.Max.X, list.Min.Y + (index + 1) * rowH - d.Scroll);
@@ -379,6 +385,7 @@ public sealed partial class ForgeEditor
 			if (info.Double)
 				OpenTiledefForm(n < 0 ? index : -1, definition);
 		}
+		d.Scroll += Turned(c, "tiledef.wheel", list);
 		var bx = body.Min.X + c.Dp(8);
 		bool Button(string id, string label)
 		{
@@ -486,10 +493,10 @@ public sealed partial class ForgeEditor
 		var rows = f.Images.Where(image => image.Contains(filter, StringComparison.OrdinalIgnoreCase)).ToList();
 		var list = RectI.From(body.Min.X, body.Min.Y + c.Dp(38), body.Max.X, body.Max.Y - c.Dp(40));
 		var rowH = c.Dp(24);
-		f.Scroll = Math.Max(0, Math.Min(f.Scroll + f.Wheel.Update(c.Frame, list).Y, rows.Count * rowH - list.Dy));
+		f.Scroll = Math.Max(0, Math.Min(f.Scroll, rows.Count * rowH - list.Dy));
 		for (var index = f.Scroll / rowH; index < rows.Count; index++)
 		{
-			var row = RectI.From(list.Min.X, list.Min.Y + index * rowH - f.Scroll, list.Max.X - c.Dp(10), list.Min.Y + (index + 1) * rowH - f.Scroll);
+			var row = RectI.From(list.Min.X, list.Min.Y + index * rowH - f.Scroll, list.Max.X - c.BarWidth, list.Min.Y + (index + 1) * rowH - f.Scroll);
 			if (row.Min.Y >= list.Max.Y)
 				break;
 			if (row.Min.Y < list.Min.Y || row.Max.Y > list.Max.Y)
@@ -506,7 +513,7 @@ public sealed partial class ForgeEditor
 				f.Picking = false;
 			}
 		}
-		f.Scroll = c.Scrollbar(Bs("tiledefPickScroll"), RectI.From(list.Max.X - c.Dp(10), list.Min.Y, list.Max.X, list.Max.Y), f.Scroll, rows.Count * rowH, list.Dy);
+		f.Scroll = Turned(c, "tiledefPick.wheel", list) + c.Scrollbar(Bs("tiledefPickScroll"), RectI.From(list.Max.X - c.BarWidth, list.Min.Y, list.Max.X, list.Max.Y), f.Scroll, rows.Count * rowH, list.Dy);
 		if (DialogButton(c, "tiledefPickCancel", RectI.From(body.Max.X - c.Dp(80), body.Max.Y - c.Dp(32), body.Max.X - c.Dp(8), body.Max.Y - c.Dp(8)), "Cancel"))
 			f.Picking = false;
 	}
@@ -518,7 +525,6 @@ public sealed partial class ForgeEditor
 		public int Sel;
 		public int Script;
 		public int Scroll;
-		public WheelArea Wheel = new();
 		public TiledefForm? Form;
 	}
 
@@ -536,6 +542,5 @@ public sealed partial class ForgeEditor
 		public Tiledef Start = new();
 		public List<string> Images = [];
 		public int Scroll;
-		public WheelArea Wheel = new();
 	}
 }

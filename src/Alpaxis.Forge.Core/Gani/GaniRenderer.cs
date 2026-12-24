@@ -18,7 +18,7 @@ public sealed class GaniRenderer(AssetCatalog assets)
 		foreach (var path in animation.ImagePaths(sprite))
 			if (assets.Image(path) is { } picture)
 				return picture;
-		return null;
+		return sprite is { Type: "PICS" } && assets.DefaultTileset != "" ? assets.Image("images/" + assets.DefaultTileset) : null;
 	}
 
 	/// <summary>Composites one frame direction into a picture and returns the animation-space box the picture covers; pieces of the sprite types in skip are left out.</summary>

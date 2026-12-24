@@ -201,7 +201,7 @@ public sealed partial class ForgeEditor
 				c.Invalidate();
 			}
 		});
-		ScrollBar(c, "ganiSettingsBar", r, view.SettingsScroll, view.SettingsH);
+		ScrollBar(c, "ganiSettingsBar", r, view.SettingsScroll, view.SettingsH, false);
 		var wheel = view.SettingsWheel.Update(c.Frame, r);
 		if (wheel.Y != 0)
 		{

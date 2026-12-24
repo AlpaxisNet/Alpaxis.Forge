@@ -11,7 +11,7 @@ namespace Alpaxis.Forge.Gani;
 /// <summary>A parsed Gani animation: sprites, frames with four directions, defaults, script and optional movie.</summary>
 public sealed class Animation
 {
-	private static readonly Dictionary<string, string> TypeImages = new() { ["SPRITES"] = "sprites.png", ["HEAD"] = "head19.png", ["BODY"] = "body.png", ["SHIELD"] = "shield1.png", ["SWORD"] = "sword1.png", ["HORSE"] = "ride.png", ["PICS"] = "pics1.png" };
+	private static readonly Dictionary<string, string> TypeImages = new() { ["SPRITES"] = "sprites.png", ["HEAD"] = "head19.png", ["BODY"] = "body.png", ["SHIELD"] = "shield1.png", ["SWORD"] = "sword1.png", ["HORSE"] = "ride.png" };
 
 	private static readonly HashSet<string> KnownTypes = ["HEAD", "BODY", "SWORD", "SHIELD", "SPRITES", "HORSE", "PICS"];
 

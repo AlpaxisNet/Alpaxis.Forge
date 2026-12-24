@@ -56,11 +56,7 @@ public sealed partial class LevelDocument
 	/// <summary>Rebuilds the tileset from the managed and scripted definitions; returns whether a definition took effect and the images that could not be loaded.</summary>
 	public (bool Applied, List<string> Missing) ApplyTiledefs()
 	{
-		var own = _ownTileset;
-		if (own == "")
-			own = TilesetName;
-		if (own == "")
-			own = "pics1.png";
+		var own = _ownTileset ?? TilesetName;
 		var baseImage = "";
 		var overlays = new List<Tiledef>();
 		void Add(Tiledef definition)
@@ -78,19 +74,19 @@ public sealed partial class LevelDocument
 				Add(definition);
 		if (baseImage == "" && overlays.Count == 0)
 		{
-			if (_ownTileset != "")
+			if (_ownTileset is not null)
 			{
 				TilesetName = own;
-				Level.TilesetName = own;
-				_ownTileset = "";
-				if (Assets.Image(GoPath.Join("images", own)) is { } picture)
+				_ownTileset = null;
+				if (TilesetPicture(TilesetFile) is { } picture)
 					Tileset = picture;
 				Touch();
 			}
 			return (false, []);
 		}
-		var name = baseImage == "" ? own : baseImage;
-		var image = Assets.Image(GoPath.Join("images", name));
+		TilesetName = own;
+		var name = baseImage == "" ? TilesetFile : baseImage;
+		var image = TilesetPicture(name);
 		if (image is null)
 			return (false, [name]);
 		var missing = new List<string>();
@@ -127,10 +123,7 @@ public sealed partial class LevelDocument
 		}
 		_ownTileset = own;
 		if (baseImage != "")
-		{
 			TilesetName = baseImage;
-			Level.TilesetName = baseImage;
-		}
 		Tileset = image;
 		Touch();
 		return (true, missing);

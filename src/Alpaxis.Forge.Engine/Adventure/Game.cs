@@ -177,6 +177,7 @@ public interface IClientResources
     bool LoadPicture(string file);
     void PrepareTiles();
     bool TilesLoaded { get; }
+    string TilesFile { get; }
     void Fail(string title, string message);
     void MakeStateTransparent();
     void MakeBlankPicture();
@@ -202,7 +203,7 @@ public static class ClientResources
         Try(host.PrepareTiles);
         if (!host.TilesLoaded)
         {
-            host.Fail(notFoundTitle, before + " pics1.png " + after);
+            host.Fail(notFoundTitle, before + " " + host.TilesFile + " " + after);
             return false;
         }
         Try(() => { if (host.LoadPicture("state.png")) host.MakeStateTransparent(); });

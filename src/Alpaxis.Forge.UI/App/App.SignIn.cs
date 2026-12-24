@@ -1,0 +1,632 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
+using Alpaxis.Forge.Geometry;
+using Alpaxis.Forge.Protocol.ListServer;
+using Alpaxis.Forge.Remote;
+using Alpaxis.Forge.Theme;
+using Alpaxis.Forge.UI.Toolkit;
+
+namespace Alpaxis.Forge.UI.App;
+
+public sealed partial class ForgeEditor
+{
+	private enum SignPage { Servers, Account, Places }
+
+	private readonly InputState _signAccount = new();
+	private readonly InputState _signPassword = new() { Secret = true };
+	private readonly InputState _signFilter = new();
+	private readonly InputState _placeName = new();
+	private readonly InputState _placeHost = new();
+	private readonly InputState _placePort = new();
+	private readonly ScrollState _signScroll = new();
+	private readonly ScrollState _accountScroll = new();
+	private readonly ScrollState _placeScroll = new();
+	private IReadOnlyList<ServerInfo> _signServers = [];
+	private ServerInfo? _signPicked;
+	private ListServerPlace _signPlace = ListServerPlace.Main;
+	private SignPage _signPage;
+	private SignPage _signBack;
+	private ulong _signId;
+	private bool _signDirect;
+	private bool _signRemember = true;
+	private bool _signFocus;
+	private string _signKind = "";
+	private bool _staffServersOnly = true;
+	private int _signAttempt;
+	private string _placeEdited = "";
+	private string _signError = "";
+	private string _signBusy = "";
+	private string _account = "";
+	private string _password = "";
+
+	/// <summary>The saved accounts and list servers; null where none can be kept.</summary>
+	public SavedLogins? Logins { get; set; }
+
+	/// <summary>Whether the sign-in dialog is open.</summary>
+	public bool ShowSignIn { get; set; }
+
+	/// <summary>The server that was used last; it comes first in the list.</summary>
+	public string LastServer { get; set; } = "";
+
+	/// <summary>Whether only the servers the account is staff on are listed.</summary>
+	public bool StaffServersOnly
+	{
+		get => Logins?.StaffOnly ?? _staffServersOnly;
+		set
+		{
+			_staffServersOnly = value;
+			SaveSettings();
+			Keep(() => Logins?.SetStaffOnly(value));
+		}
+	}
+
+	private IReadOnlyList<ListServerPlace> Places => Logins?.Places ?? [ListServerPlace.Main];
+
+	private SavedLogin? SignedAccount => Logins?.Accounts.FirstOrDefault(account => account.Id == _signId);
+
+	private void OpenSignIn()
+	{
+		Logins?.Load();
+		ShowSignIn = true;
+		if (Logins?.Selected is { } account)
+			UseAccount(account);
+		else
+			EditAccount(null);
+		if (Logins is { Problem: not "" } logins)
+			_signError = logins.Problem;
+	}
+
+	/// <summary>Signs in with a saved account, or asks for its password when that is not saved.</summary>
+	private void UseAccount(SavedLogin account)
+	{
+		if (!account.HasPassword)
+		{
+			EditAccount(account);
+			return;
+		}
+		(_signPage, _signId, _signPlace, _signDirect) = (SignPage.Servers, account.Id, Logins!.PlaceOf(account), account.Direct);
+		(_account, _password) = (account.Name, Logins.Password(account.Id));
+		FetchServers(() => _signId == Logins.Selected?.Id ? _signId : Selected(account.Id));
+	}
+
+	private ulong Selected(ulong id)
+	{
+		Logins!.Select(id);
+		return id;
+	}
+
+	/// <summary>Shows the fields of a saved account, or empty ones for a new account.</summary>
+	private void EditAccount(SavedLogin? account)
+	{
+		_signAttempt++;
+		(_signPage, _signBusy, _signError, _signFocus) = (SignPage.Account, "", "", true);
+		(_signId, _signDirect, _signRemember) = (account?.Id ?? 0, account is { Direct: true }, account is null || account.HasPassword);
+		_signPlace = account is null ? _signPlace : Logins!.PlaceOf(account);
+		_signAccount.SetText(account?.Name ?? "");
+		_signPassword.SetText("");
+	}
+
+	private void EditPlace(ListServerPlace? place)
+	{
+		if (_signPage != SignPage.Places)
+			_signBack = _signPage;
+		(_signPage, _signError, _signFocus) = (SignPage.Places, "", true);
+		_placeEdited = place?.Name ?? "";
+		_placeName.SetText(place?.Name ?? "");
+		_placeHost.SetText(place?.Host ?? "");
+		_placePort.SetText((place ?? ListServerPlace.Main).Port.ToString(CultureInfo.InvariantCulture));
+	}
+
+	private void DrawSignIn(UiContext c, RectI window)
+	{
+		var r = Centered(window, c.Dp(900), c.Dp(580));
+		c.MarkRect("signin.box", r);
+		c.Fill(window, new Rgba(0, 0, 0, 110));
+		c.Shadow(r);
+		c.Fill(r, c.Th.DialogBg);
+		c.Stroke(r, 1, c.Th.BorderLight);
+		var title = RectI.From(r.Min.X, r.Min.Y, r.Max.X, r.Min.Y + c.Dp(30));
+		c.Fill(title, c.Th.DialogTitle);
+		c.TextMid(RectI.From(title.Min.X + 12, title.Min.Y, title.Max.X - 40, title.Max.Y), "Connect to a server", c.Metrics.BodySize, c.Th.Text, TextAlign.Start);
+		if (c.Button(Bs("signinClose"), RectI.From(title.Max.X - c.Dp(28), title.Min.Y + 3, title.Max.X - 4, title.Max.Y - 3), "", new ButtonOptions { Kind = ButtonKind.Toolbar, Icon = Icon("times", c.Th.Text), IconSize = 12 }))
+			ShowSignIn = false;
+		var side = RectI.From(r.Min.X + 1, title.Max.Y, r.Min.X + c.Dp(236), r.Max.Y - 1);
+		DrawAccounts(c, side);
+		var inner = RectI.From(side.Max.X + c.Dp(16), title.Max.Y + c.Dp(14), r.Max.X - c.Dp(16), r.Max.Y - c.Dp(14));
+		var footer = RectI.From(inner.Min.X, inner.Max.Y - c.Dp(30), inner.Max.X, inner.Max.Y);
+		var page = RectI.From(inner.Min.X, inner.Min.Y, inner.Max.X, footer.Min.Y - c.Dp(12));
+		var submit = _signPage switch
+		{
+			SignPage.Account => DrawAccount(c, page),
+			SignPage.Places => DrawPlaces(c, page),
+			_ => DrawServers(c, page),
+		};
+		var button = RectI.From(footer.Max.X - c.Dp(120), footer.Min.Y, footer.Max.X, footer.Max.Y);
+		var ready = _signBusy == "" && (_signPage != SignPage.Servers || _signPicked is not null);
+		var label = _signPage switch { SignPage.Account => "Sign In", SignPage.Places => _placeEdited == "" ? "Add" : "Save", _ => "Connect" };
+		submit |= RoundButton(c, "signin.go", button, label, null, true, ready);
+		if (_signPage == SignPage.Places && RoundButton(c, "signin.back", RectI.From(button.Min.X - c.Dp(98), footer.Min.Y, button.Min.X - c.Dp(8), footer.Max.Y), "Back", null, false, true))
+			(_signPage, _signError, _signFocus) = (_signBack, "", true);
+		var note = RectI.From(footer.Min.X, footer.Min.Y, button.Min.X - c.Dp(_signPage == SignPage.Places ? 106 : 12), footer.Max.Y);
+		if (_signBusy != "" || _signError != "")
+		{
+			var lines = c.WrapFast(_signBusy != "" ? _signBusy : _signError, c.Metrics.SmallSize, c.Metrics.FontName, note.Dx);
+			var top = note.Min.Y + (note.Dy - Math.Min(2, lines.Count) * c.Dp(14)) / 2;
+			for (var line = 0; line < Math.Min(2, lines.Count); line++)
+				c.Text(RectI.From(note.Min.X, top + line * c.Dp(14), note.Max.X, top + (line + 1) * c.Dp(14)), lines[line], c.Metrics.SmallSize, _signBusy != "" ? c.Th.TextDim : c.Th.Error, TextAlign.Start);
+		}
+		if (submit && ready)
+			SubmitSignIn();
+	}
+
+	private void DrawAccounts(UiContext c, RectI r)
+	{
+		c.Fill(r, c.Th.PanelDark);
+		c.Fill(RectI.From(r.Max.X - 1, r.Min.Y, r.Max.X, r.Max.Y), c.Th.Border);
+		var header = RectI.From(r.Min.X + c.Dp(12), r.Min.Y + c.Dp(8), r.Max.X - c.Dp(8), r.Min.Y + c.Dp(34));
+		c.TextMid(header, "Accounts", c.Metrics.SmallSize, c.Th.TextDim, TextAlign.Start);
+		if (c.Button(Bs("signin.add"), RectI.From(header.Max.X - c.Dp(26), header.Min.Y, header.Max.X, header.Max.Y), "", new ButtonOptions { Kind = ButtonKind.Flat, Icon = Icon("plus", c.Th.Text), IconSize = 12, Tooltip = "Add an account" }))
+			EditAccount(null);
+		var bottom = RectI.From(r.Min.X + c.Dp(8), r.Max.Y - c.Dp(44), r.Max.X - c.Dp(8), r.Max.Y - c.Dp(14));
+		if (Logins is not null && RoundButton(c, "signin.places", bottom, "List Servers", "gear", _signPage == SignPage.Places, true))
+			EditPlace(null);
+		var list = RectI.From(r.Min.X + 1, header.Max.Y + c.Dp(6), r.Max.X - 1, bottom.Min.Y - c.Dp(10));
+		var row = c.Dp(50);
+		_accountScroll.Offset += Area("signin.accounts").UpdateScroll(c.Frame, list);
+		var accounts = Logins?.Accounts ?? [];
+		c.WithClip(list, () =>
+		{
+			for (var index = 0; index < accounts.Count; index++)
+			{
+				var top = list.Min.Y + index * row - _accountScroll.Offset;
+				if (top + row > list.Min.Y && top < list.Max.Y)
+					DrawAccountRow(c, RectI.From(list.Min.X, top, list.Max.X - (accounts.Count * row > list.Dy ? c.BarWidth - c.Dp(4) : 0), top + row), list, accounts[index]);
+			}
+		});
+		ScrollBar(c, "signin.accountBar", list, _accountScroll, accounts.Count * row);
+	}
+
+	private void DrawAccountRow(UiContext c, RectI rect, RectI view, SavedLogin account)
+	{
+		var id = account.Id.ToString(CultureInfo.InvariantCulture);
+		var active = account.Id == _signId && _signPage != SignPage.Places;
+		var info = Area("signin.account:" + id).Update(c.Frame, rect.Intersect(view), PointerCursor.Pointer);
+		c.MarkRect("signin.account:" + account.Name, rect);
+		var plate = RectI.From(rect.Min.X + c.Dp(6), rect.Min.Y + c.Dp(2), rect.Max.X - c.Dp(6), rect.Max.Y - c.Dp(2));
+		if (active)
+			c.StrokeRounded(plate, c.Dp(8), 1, c.Th.Accent, c.Th.PanelDark.Mix(c.Th.Accent, 0.28f));
+		else if (info.Hover)
+			c.FillRounded(plate, c.Dp(8), c.Th.PanelRaised);
+		var place = Logins!.PlaceOf(account);
+		DrawBadge(c, RectI.From(rect.Min.X + c.Dp(13), rect.Min.Y + c.Dp(9), rect.Min.X + c.Dp(45), rect.Min.Y + c.Dp(41)), account.Name, c.Dp(16), PlaceColor(place));
+		var right = rect.Max.X - c.Dp(active ? 64 : 12);
+		OneLine(c, RectI.From(rect.Min.X + c.Dp(54), rect.Min.Y + c.Dp(8), right, rect.Min.Y + c.Dp(26)), account.Name, c.Metrics.BodySize, c.Th.Text);
+		OneLine(c, RectI.From(rect.Min.X + c.Dp(54), rect.Min.Y + c.Dp(25), right, rect.Max.Y - c.Dp(8)), account.Direct ? place.Address : place.Name, c.Metrics.SmallSize, active ? c.Th.TextOn : c.Th.TextDim);
+		if (active)
+		{
+			var y = rect.Min.Y + (rect.Dy - c.Dp(24)) / 2;
+			if (c.Button(Bs("signin.edit"), RectI.From(rect.Max.X - c.Dp(62), y, rect.Max.X - c.Dp(38), y + c.Dp(24)), "", new ButtonOptions { Kind = ButtonKind.Flat, Icon = Icon("pencil", c.Th.Text), IconSize = 12, Tooltip = "Edit" }))
+			{
+				EditAccount(account);
+				return;
+			}
+			if (c.Button(Bs("signin.remove"), RectI.From(rect.Max.X - c.Dp(37), y, rect.Max.X - c.Dp(13), y + c.Dp(24)), "", new ButtonOptions { Kind = ButtonKind.Flat, Icon = Icon("trash", c.Th.Text), IconSize = 12, Tooltip = "Remove" }))
+			{
+				AskConfirm($"Remove the saved account {account.Name}? Remote Control uses the same list.", false, () =>
+				{
+					Keep(() => Logins.Remove(account.Id));
+					EditAccount(null);
+				});
+				return;
+			}
+		}
+		if (info.Clicked && !(active && _signPage == SignPage.Servers))
+			UseAccount(account);
+	}
+
+	/// <summary>Draws the fields of an account and tells whether Enter was pressed in one.</summary>
+	private bool DrawAccount(UiContext c, RectI r)
+	{
+		_signAccount.Next = _signPassword;
+		_signPassword.Next = _signAccount;
+		if (_signFocus)
+			c.Frame.Focus(_signAccount.Text == "" ? _signAccount : _signPassword);
+		_signFocus = false;
+		var form = RectI.From(r.Min.X + (r.Dx - c.Dp(340)) / 2, r.Min.Y + c.Dp(70), r.Min.X + (r.Dx + c.Dp(340)) / 2, r.Max.Y);
+		var saved = SignedAccount is { HasPassword: true } account && account.Name == _signAccount.Text.Trim();
+		var y = Field(c, form, form.Min.Y, "Account", "signin.account", _signAccount, "");
+		y = Field(c, form, y, "Password", "signin.password", _signPassword, saved ? "Saved" : "");
+		c.Text(RectI.From(form.Min.X, y, form.Max.X, y + c.Dp(18)), _signDirect ? "Game Server" : "List Server", c.Metrics.SmallSize, c.Th.TextDim, TextAlign.Start);
+		var choice = RectI.From(form.Min.X, y + c.Dp(18), form.Max.X, y + c.Dp(46));
+		if (_signDirect)
+			c.TextMid(choice, _signPlace.Address, c.Metrics.BodySize, c.Th.Text, TextAlign.Start);
+		else
+			DropdownButton(c, "signin.place", choice, _signPlace.Name, [.. Places.Select(place => place.Name)], Places.ToList().IndexOf(_signPlace), index => _signPlace = Places[index]);
+		if (Logins is { Problem: "" })
+			_signRemember = c.Checkbox(Bs("signin.remember"), RectI.From(form.Min.X, choice.Max.Y + c.Dp(12), form.Max.X, choice.Max.Y + c.Dp(34)), "Remember password", _signRemember);
+		var submit = _signAccount.Submitted || _signPassword.Submitted;
+		_signAccount.Submitted = _signPassword.Submitted = false;
+		return submit;
+	}
+
+	private static int Field(UiContext c, RectI r, int y, string label, string id, InputState state, string hint)
+	{
+		c.Text(RectI.From(r.Min.X, y, r.Max.X, y + c.Dp(18)), label, c.Metrics.SmallSize, c.Th.TextDim, TextAlign.Start);
+		var rect = RectI.From(r.Min.X, y + c.Dp(18), r.Max.X, y + c.Dp(46));
+		c.MarkRect(id, rect);
+		c.Input(state, rect, "", hint);
+		return rect.Max.Y + c.Dp(12);
+	}
+
+	private bool DrawPlaces(UiContext c, RectI r)
+	{
+		(_placeName.Next, _placeHost.Next, _placePort.Next) = (_placeHost, _placePort, _placeName);
+		if (_signFocus)
+			c.Frame.Focus(_placeName);
+		_signFocus = false;
+		var fields = r.Max.Y - c.Dp(46);
+		var list = RectI.From(r.Min.X, r.Min.Y, r.Max.X, fields - c.Dp(14));
+		c.Fill(list, c.Th.PanelDark);
+		c.Stroke(list, 1, c.Th.Border);
+		var view = RectI.From(list.Min.X + 1, list.Min.Y + 1, list.Max.X - 1, list.Max.Y - 1);
+		_placeScroll.Offset += Area("signin.placeScroll").UpdateScroll(c.Frame, view);
+		var row = c.Dp(34);
+		var places = Places;
+		c.WithClip(view, () =>
+		{
+			for (var index = 0; index < places.Count; index++)
+			{
+				var place = places[index];
+				var own = place != ListServerPlace.Main;
+				var rect = RectI.From(view.Min.X, view.Min.Y + index * row - _placeScroll.Offset, view.Max.X, view.Min.Y + (index + 1) * row - _placeScroll.Offset);
+				if (rect.Max.Y <= view.Min.Y || rect.Min.Y >= view.Max.Y)
+					continue;
+				var info = Area("signin.placeRow:" + place.Name).Update(c.Frame, rect.Intersect(view), own ? PointerCursor.Pointer : PointerCursor.Default);
+				c.MarkRect("signin.place:" + place.Name, rect);
+				if (own && place.Name == _placeEdited)
+					c.Fill(rect, c.Th.SelectionBg);
+				else if (own && info.Hover)
+					c.Fill(rect, c.Th.PanelRaised);
+				OneLine(c, RectI.From(rect.Min.X + c.Dp(12), rect.Min.Y, rect.Min.X + c.Dp(190), rect.Max.Y), place.Name, c.Metrics.BodySize, c.Th.Text);
+				OneLine(c, RectI.From(rect.Min.X + c.Dp(200), rect.Min.Y, rect.Max.X - c.Dp(44), rect.Max.Y), place.Address, c.Metrics.BodySize, c.Th.TextDim);
+				if (own && c.Button(Bs("signin.placeRemove:" + place.Name), RectI.From(rect.Max.X - c.Dp(38), rect.Min.Y + c.Dp(5), rect.Max.X - c.Dp(14), rect.Max.Y - c.Dp(5)), "", new ButtonOptions { Kind = ButtonKind.Flat, Icon = Icon("trash", c.Th.Text), IconSize = 12, Tooltip = "Remove" }))
+					AskConfirm($"Remove the list server {place.Name}? Remote Control uses the same list.", false, () =>
+					{
+						Keep(() => Logins!.RemovePlace(place.Name));
+						EditPlace(null);
+					});
+				else if (own && info.Clicked)
+					EditPlace(place.Name == _placeEdited ? null : place);
+			}
+		});
+		ScrollBar(c, "signin.placeBar", view, _placeScroll, places.Count * row);
+		var x = r.Min.X;
+		foreach (var (label, id, state, width) in new[] { ("Name", "signin.placeName", _placeName, 190), ("Host", "signin.placeHost", _placeHost, 300), ("Port", "signin.placePort", _placePort, 100) })
+		{
+			var column = RectI.From(x, fields, Math.Min(r.Max.X, x + c.Dp(width)), r.Max.Y);
+			Field(c, column, fields, label, id, state, "");
+			x = column.Max.X + c.Dp(12);
+		}
+		var submit = _placeName.Submitted || _placeHost.Submitted || _placePort.Submitted;
+		_placeName.Submitted = _placeHost.Submitted = _placePort.Submitted = false;
+		return submit;
+	}
+
+	/// <summary>Draws the servers as cards and tells whether one was chosen.</summary>
+	private bool DrawServers(UiContext c, RectI r)
+	{
+		if (_signFocus)
+			c.Frame.Focus(_signFilter);
+		_signFocus = false;
+		var bar = RectI.From(r.Min.X, r.Min.Y, r.Max.X, r.Min.Y + c.Dp(28));
+		var again = RectI.From(bar.Max.X - c.Dp(30), bar.Min.Y, bar.Max.X, bar.Max.Y);
+		var staff = RectI.From(again.Min.X - c.Dp(196), bar.Min.Y, again.Min.X - c.Dp(10), bar.Max.Y);
+		var search = RectI.From(bar.Min.X, bar.Min.Y, staff.Min.X - c.Dp(14), bar.Max.Y);
+		c.MarkRect("signin.search", search);
+		var (filter, _) = c.InputSized(_signFilter, search, "", "Search", c.Metrics.BodySize, c.Dp(28));
+		c.DrawIconSmooth(Icon("search", c.Th.TextDim), RectI.From(search.Min.X + c.Dp(9), search.Min.Y + c.Dp(8), search.Min.X + c.Dp(21), search.Min.Y + c.Dp(20)));
+		if (!_signDirect)
+		{
+			var only = c.Checkbox(Bs("signin.staff"), staff, "Only where I am staff", StaffServersOnly);
+			if (only != StaffServersOnly)
+			{
+				StaffServersOnly = only;
+				FetchServers(null);
+			}
+			if (c.Button(Bs("signin.again"), again, "", new ButtonOptions { Kind = ButtonKind.Toolbar, Icon = Icon("sync", c.Th.Text), IconSize = 14, Tooltip = "Refresh the list" }))
+				FetchServers(null);
+		}
+		var kinds = _signServers.GroupBy(server => KindOf(server).Label).OrderByDescending(kind => kind.Count()).ToList();
+		if (!kinds.Exists(kind => kind.Key == _signKind))
+			_signKind = "";
+		var top = bar.Max.Y + c.Dp(12);
+		if (kinds.Count > 1)
+		{
+			var x = r.Min.X;
+			foreach (var (kind, count) in kinds.Select(kind => (kind.Key, kind.Count())).Prepend(("", _signServers.Count)))
+				x += Chip(c, "signin.kind:" + (kind == "" ? "All" : kind), new PointI(x, top), kind == "" ? "All" : kind, count, kind == _signKind, () => _signKind = kind) + c.Dp(6);
+			top += c.Dp(34);
+		}
+		var shown = _signServers.Where(server => _signKind == "" || KindOf(server).Label == _signKind).Where(server => filter == "" || server.DisplayName.Contains(filter, StringComparison.OrdinalIgnoreCase) || server.Description.Contains(filter, StringComparison.OrdinalIgnoreCase))
+			.OrderByDescending(server => server.Name == LastServer).ThenByDescending(server => server.Players).ThenBy(server => server.DisplayName, StringComparer.OrdinalIgnoreCase).ToList();
+		if (_signPicked is null || !shown.Contains(_signPicked))
+			_signPicked = shown.Count > 0 ? shown[0] : null;
+		var view = RectI.From(r.Min.X, top, r.Max.X, r.Max.Y);
+		c.MarkRect("signin.list", view);
+		_signScroll.Offset += Area("signin.scroll").UpdateScroll(c.Frame, view);
+		var connect = _signFilter.Submitted && _signPicked is not null;
+		_signFilter.Submitted = false;
+		var gap = c.Dp(10);
+		var width = (view.Dx - gap - c.BarWidth - c.Dp(6)) / 2;
+		var height = c.Dp(104);
+		c.WithClip(view, () =>
+		{
+			for (var index = 0; index < shown.Count; index++)
+			{
+				var at = new PointI(view.Min.X + index % 2 * (width + gap), view.Min.Y + index / 2 * (height + gap) - _signScroll.Offset);
+				var card = RectI.From(at.X, at.Y, at.X + width, at.Y + height);
+				if (card.Max.Y > view.Min.Y && card.Min.Y < view.Max.Y)
+					connect |= DrawServerCard(c, card, view, shown[index]);
+			}
+		});
+		if (shown.Count == 0 && _signBusy == "")
+			c.TextMid(view, _signServers.Count > 0 ? "No server matches the search." : StaffServersOnly ? "This account is not staff on a server of this list." : "This list server has no servers.", c.Metrics.BodySize, c.Th.TextDim, TextAlign.Center);
+		ScrollBar(c, "signin.bar", view, _signScroll, (shown.Count + 1) / 2 * (height + gap) - gap);
+		return connect;
+	}
+
+	/// <summary>Draws a server and tells whether it was double-clicked.</summary>
+	private bool DrawServerCard(UiContext c, RectI card, RectI view, ServerInfo server)
+	{
+		var info = Area("signin.card:" + server.Name).Update(c.Frame, card.Intersect(view), PointerCursor.Pointer);
+		c.MarkRect("signin.server:" + server.DisplayName, card);
+		if (info.Started)
+			_signPicked = server;
+		var picked = server == _signPicked;
+		var (kind, color) = KindOf(server);
+		var body = picked ? c.Th.Panel.Mix(c.Th.Accent, 0.16f) : info.Hover ? c.Th.PanelRaised : c.Th.Panel.Mix(c.Th.PanelRaised, 0.35f);
+		var edge = c.Dp(picked ? 2 : 1);
+		c.FillRounded(card, c.Dp(10), picked ? c.Th.Accent : info.Hover ? c.Th.BorderHover : c.Th.Panel.Mix(c.Th.BorderLight, 0.55f));
+		c.FillRounded(card.Inset(edge), c.Dp(10) - edge, body.Mix(new Rgba(0xff, 0xff, 0xff), 0.04f), body.Mix(new Rgba(0, 0, 0), 0.12f));
+		var badge = RectI.From(card.Min.X + c.Dp(14), card.Min.Y + c.Dp(14), card.Min.X + c.Dp(60), card.Min.Y + c.Dp(60));
+		DrawBadge(c, badge, server.DisplayName, c.Dp(12), color);
+		var left = badge.Max.X + c.Dp(14);
+		var top = card.Min.Y + c.Dp(11);
+		var right = card.Max.X - c.Dp(12);
+		var end = right;
+		if (!_signDirect)
+		{
+			var players = server.Players.ToString(CultureInfo.InvariantCulture);
+			var ink = server.Players > 0 ? c.Th.Success : c.Th.TextFaint;
+			end = right - c.Measure(players, c.Metrics.SmallSize, c.Metrics.FontName, 1 << 20, TextAlign.Start).X - c.Dp(30);
+			var pill = RectI.From(end, top, right, top + c.Dp(20));
+			c.FillRounded(pill, c.Dp(10), body.Mix(ink, 0.16f));
+			c.DrawIconSmooth(Icon("user", ink), RectI.From(pill.Min.X + c.Dp(8), pill.Min.Y + c.Dp(5), pill.Min.X + c.Dp(18), pill.Min.Y + c.Dp(15)));
+			c.TextMid(RectI.From(pill.Min.X + c.Dp(22), pill.Min.Y, pill.Max.X, pill.Max.Y), players, c.Metrics.SmallSize, ink, TextAlign.Start);
+		}
+		OneLine(c, RectI.From(left, top, end - c.Dp(8), top + c.Dp(20)), server.DisplayName, c.Metrics.BodySize + 2, c.Th.Text);
+		var about = string.Join(' ', server.Description.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+		var lines = c.WrapFast(about == "" ? "No description" : about, c.Metrics.SmallSize, c.Metrics.FontName, right - left);
+		for (var line = 0; line < Math.Min(2, lines.Count); line++)
+			OneLine(c, RectI.From(left, top + c.Dp(24 + line * 15), right, top + c.Dp(39 + line * 15)), line == 1 && lines.Count > 2 ? lines[line].TrimEnd() + "..." : lines[line], c.Metrics.SmallSize, about == "" ? c.Th.TextFaint : c.Th.TextDim);
+		var foot = card.Max.Y - c.Dp(29);
+		var next = left;
+		foreach (var (label, tint) in _signDirect ? [(_signPlace.Address, c.Th.TextDim)] : new[] { (kind, color.Mix(new Rgba(0xff, 0xff, 0xff), 0.35f)), (server.Language, c.Th.TextDim) })
+		{
+			if (label == "" || next >= right - c.Dp(30))
+				continue;
+			var pill = RectI.From(next, foot, Math.Min(right, next + c.Measure(label, c.Metrics.SmallSize, c.Metrics.FontName, 1 << 20, TextAlign.Start).X + c.Dp(18)), foot + c.Dp(18));
+			c.FillRounded(pill, c.Dp(9), body.Mix(tint, 0.2f));
+			OneLine(c, RectI.From(pill.Min.X + c.Dp(9), pill.Min.Y, pill.Max.X - c.Dp(7), pill.Max.Y), label, c.Metrics.SmallSize, tint);
+			next = pill.Max.X + c.Dp(6);
+		}
+		return info.Double;
+	}
+
+	private static (string Label, Rgba Color) KindOf(ServerInfo server) => server.Kind switch
+	{
+		ServerKind.Gold => ("Gold", new Rgba(0xc9, 0x9a, 0x2e)),
+		ServerKind.Silver => ("3D", new Rgba(0x7f, 0x93, 0xa8)),
+		ServerKind.Hidden => ("Hidden", new Rgba(0x7a, 0x68, 0xb8)),
+		ServerKind.Hosted => ("Hosted", new Rgba(0x3b, 0x8e, 0x9e)),
+		_ => ("Classic", new Rgba(0xb0, 0x6c, 0x3a)),
+	};
+
+	/// <summary>The colour of the accounts of a list server.</summary>
+	private Rgba PlaceColor(ListServerPlace place)
+	{
+		Rgba[] colors = [new(0x2f, 0x7f, 0xd1), new(0x8a, 0x5c, 0xc4), new(0x2f, 0x95, 0x7f), new(0xc0, 0x6a, 0x3a), new(0xb8, 0x4f, 0x7c), new(0x6f, 0x93, 0x3a), new(0x5a, 0x74, 0x92)];
+		var index = Places.ToList().IndexOf(place);
+		return index < 0 ? colors[^1] : colors[index % (colors.Length - 1)];
+	}
+
+	/// <summary>Draws a rounded filter with a count and returns its width.</summary>
+	private int Chip(UiContext c, string id, PointI at, string label, int count, bool active, Action pick)
+	{
+		var number = count.ToString(CultureInfo.InvariantCulture);
+		var wide = c.Measure(label, c.Metrics.SmallSize, c.Metrics.FontName, 1 << 20, TextAlign.Start).X;
+		var rect = RectI.From(at.X, at.Y, at.X + wide + c.Measure(number, c.Metrics.SmallSize, c.Metrics.FontName, 1 << 20, TextAlign.Start).X + c.Dp(28), at.Y + c.Dp(22));
+		var info = Area(id).Update(c.Frame, rect, PointerCursor.Pointer);
+		c.MarkRect(id, rect);
+		c.FillRounded(rect, c.Dp(11), active ? c.Th.AccentDark : info.Hover ? c.Th.PanelRaised : c.Th.Panel.Mix(c.Th.PanelRaised, 0.5f));
+		c.TextMid(RectI.From(rect.Min.X + c.Dp(11), rect.Min.Y, rect.Max.X, rect.Max.Y), label, c.Metrics.SmallSize, active ? c.Th.TextOn : c.Th.Text, TextAlign.Start);
+		c.TextMid(RectI.From(rect.Min.X + c.Dp(17) + wide, rect.Min.Y, rect.Max.X, rect.Max.Y), number, c.Metrics.SmallSize, active ? c.Th.TextOn : c.Th.TextFaint, TextAlign.Start);
+		if (info.Clicked)
+			pick();
+		return rect.Dx;
+	}
+
+	/// <summary>Draws a rounded button and tells whether it was clicked.</summary>
+	private bool RoundButton(UiContext c, string id, RectI r, string label, string? icon, bool strong, bool enabled)
+	{
+		var info = Area(id).Update(c.Frame, r, enabled ? PointerCursor.Pointer : PointerCursor.Default);
+		c.MarkRect(id, r);
+		var fill = !enabled || !strong ? c.Th.PanelRaised : c.Th.AccentDark;
+		if (enabled && info.Hover)
+			fill = fill.Mix(new Rgba(0xff, 0xff, 0xff), 0.1f);
+		c.FillRounded(r, c.Dp(8), fill.Mix(new Rgba(0xff, 0xff, 0xff), 0.06f), fill.Mix(new Rgba(0, 0, 0), 0.1f));
+		var ink = !enabled ? c.Th.TextFaint : strong ? c.Th.TextOn : c.Th.Text;
+		var wide = c.Measure(label, c.Metrics.BodySize, c.Metrics.FontName, 1 << 20, TextAlign.Start).X;
+		var left = r.Min.X + (r.Dx - wide - (icon is null ? 0 : c.Dp(20))) / 2;
+		if (icon is not null)
+		{
+			var top = r.Min.Y + (r.Dy - c.Dp(14)) / 2;
+			c.DrawIconSmooth(Icon(icon, ink), RectI.From(left, top, left + c.Dp(14), top + c.Dp(14)));
+			left += c.Dp(20);
+		}
+		c.TextMid(RectI.From(left, r.Min.Y, r.Max.X, r.Max.Y), label, c.Metrics.BodySize, ink, TextAlign.Start);
+		return enabled && info.Clicked;
+	}
+
+	private static void DrawBadge(UiContext c, RectI r, string name, int radius, Rgba color)
+	{
+		c.FillRounded(r, radius, color.Mix(new Rgba(0xff, 0xff, 0xff), 0.2f), color.Mix(new Rgba(0, 0, 0), 0.22f));
+		c.TextMid(r, name == "" ? "" : StringInfo.GetNextTextElement(name).ToUpperInvariant(), r.Dy * 0.45, c.Th.TextOn, TextAlign.Center);
+	}
+
+	/// <summary>Draws a text on one line and shortens it when it is too long.</summary>
+	private static void OneLine(UiContext c, RectI r, string text, double size, Rgba color)
+	{
+		int Width(string shown) => c.Measure(shown, size, c.Metrics.FontName, 1 << 20, TextAlign.Start).X;
+		if (Width(text) > r.Dx)
+		{
+			while (text.Length > 1 && Width(text + "...") > r.Dx)
+				text = text[..^1];
+			text += "...";
+		}
+		c.TextMid(r, text, size, color, TextAlign.Start);
+	}
+
+	/// <summary>Goes on with what the dialog shows: connects, signs in, or keeps a list server.</summary>
+	private void SubmitSignIn()
+	{
+		switch (_signPage)
+		{
+			case SignPage.Places:
+				if (ListServerPlace.Parse(_placeHost.Text.Trim() + ":" + _placePort.Text.Trim()) is not { } place)
+				{
+					_signError = "Enter a host and a port from 1 to 65535.";
+					return;
+				}
+				var named = place with { Name = _placeName.Text.Trim() == "" ? place.Host : _placeName.Text.Trim() };
+				if (!Keep(() => Logins!.SavePlace(_placeEdited, named)))
+					return;
+				_signPlace = _signBack == SignPage.Account && !_signDirect ? named : _signPlace;
+				EditPlace(null);
+				break;
+			case SignPage.Account:
+				var saved = SignedAccount;
+				_account = _signAccount.Text.Trim();
+				_password = _signPassword.Text != "" ? _signPassword.Text : saved?.Name == _account ? Logins!.Password(saved.Id) : "";
+				if (_account == "" || _password == "")
+				{
+					_signError = "Enter your account and password.";
+					return;
+				}
+				var (name, password, server, direct) = (_account, _signRemember ? _password : "", _signPlace, _signDirect);
+				FetchServers(() => Logins is { Problem: "" } logins ? logins.Save(_signId, name, password, server, direct) : _signId);
+				break;
+			default:
+				if (_signPicked is { } picked)
+					ConnectTo(picked);
+				break;
+		}
+	}
+
+	/// <summary>Signs in and shows the servers; the account is kept only after that worked.</summary>
+	private void FetchServers(Func<ulong>? keep)
+	{
+		if (keep is not null)
+			(_signServers, _signPicked) = ([], null);
+		var (place, direct) = (_signPlace, _signDirect);
+		_signPage = _signPage == SignPage.Account ? SignPage.Account : SignPage.Servers;
+		RunSignIn("Signing in...", async attempt =>
+		{
+			IReadOnlyList<ServerInfo> servers;
+			try
+			{
+				servers = direct ? [ServerInfo.Direct(place.Host, place.Port)] : await ServerConnection.SignInAsync(place.Host, place.Port, _account, _password, StaffServersOnly).ConfigureAwait(true);
+			}
+			catch (IOException) when (attempt == _signAttempt && _signPage == SignPage.Servers && SignedAccount is { } account)
+			{
+				EditAccount(account);
+				_signAttempt = attempt;
+				throw;
+			}
+			if (attempt != _signAttempt)
+				return;
+			(_signServers, _signPicked) = (servers, servers.FirstOrDefault(server => server.Name == (_signPicked?.Name ?? LastServer)));
+			(_signPage, _signFocus) = (SignPage.Servers, true);
+			_signPassword.SetText("");
+			if (keep is not null)
+				Keep(() => _signId = keep());
+		});
+	}
+
+	private void ConnectTo(ServerInfo info) => RunSignIn("Connecting to " + info.DisplayName + "...", async attempt =>
+	{
+		var server = await ServerConnection.ConnectAsync(info, _account, _password, SynchronizationContext.Current).ConfigureAwait(true);
+		if (attempt != _signAttempt || (!ShowSignIn && _server is null))
+		{
+			server.Dispose();
+			return;
+		}
+		Attach(server, info);
+		ShowSignIn = false;
+		LastServer = info.Name;
+		SaveSettings();
+	});
+
+	/// <summary>Connects again to the server whose connection was lost.</summary>
+	private void Reconnect()
+	{
+		if (_serverInfo is { } info && _signBusy == "")
+			ConnectTo(info);
+	}
+
+	/// <summary>Changes the saved accounts or list servers and shows why when that fails.</summary>
+	private bool Keep(Action change)
+	{
+		try
+		{
+			change();
+			return true;
+		}
+		catch (IOException failure)
+		{
+			_signError = failure.Message;
+			return false;
+		}
+	}
+
+	/// <summary>Runs a step of the sign-in; a later step takes the place of one that has not ended.</summary>
+	private void RunSignIn(string busy, Func<int, Task> work)
+	{
+		var attempt = ++_signAttempt;
+		(_signBusy, _signError) = (busy, "");
+		Fire(async () =>
+		{
+			try
+			{
+				await work(attempt).ConfigureAwait(true);
+			}
+			catch (IOException failure)
+			{
+				if (attempt != _signAttempt)
+					return;
+				_signError = failure.Message;
+				_server?.Report(failure.Message);
+			}
+			finally
+			{
+				if (attempt == _signAttempt)
+					_signBusy = "";
+			}
+		});
+	}
+}

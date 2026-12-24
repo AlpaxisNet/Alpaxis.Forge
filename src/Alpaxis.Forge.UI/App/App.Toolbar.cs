@@ -4,6 +4,7 @@ using System.Threading.Tasks;
 using Alpaxis.Forge.Editing;
 using Alpaxis.Forge.Geometry;
 using Alpaxis.Forge.Levels;
+using Alpaxis.Forge.Scripts;
 using Alpaxis.Forge.Imaging;
 using Alpaxis.Forge.Theme;
 using Alpaxis.Forge.UI.Toolkit;
@@ -66,6 +67,10 @@ public sealed partial class ForgeEditor
 		AddSeparator();
 		if (AddButton("workingDir", "folder", "Set Working Directory", false))
 			ChooseWorkingDirectory();
+		if (AddButton("explorer", "list", "Explorer - your files and the server's", ShowExplorer))
+			ToggleExplorer();
+		if (AddButton("server", "link", _server is { } server ? "Disconnect from " + server.Name : "Connect to a server", _server is not null || ShowSignIn))
+			ToggleConnection();
 		AddSeparator();
 		var schemeRect = RectI.From(x, y, x + size, y + size);
 		_menuTrig.Add(schemeRect);
@@ -102,10 +107,11 @@ public sealed partial class ForgeEditor
 		}
 		AddSeparator();
 		if (AddButton("closeAll", "times", "Close All", false))
-		{
-			Docs.Clear();
-			Active = -1;
-		}
+			AskBeforeLosing([.. Docs], "Close all", () =>
+			{
+				Docs.Clear();
+				Active = -1;
+			});
 		if (AddButton("reset", "recycle", "Reset Editor", false))
 			ResetEditor(level);
 		AddSeparator();
@@ -123,6 +129,24 @@ public sealed partial class ForgeEditor
 		{
 			if (AddButton("exportAnim", "npc-export", "Export Animation (GIF / MP4 / WebM)", ShowGaniExport))
 				OpenGaniExport();
+		}
+		if (ActiveScript(out var scriptTab) is { } script)
+		{
+			if (!script.Plain && AddButton("scriptBeautify", "code", "Beautify", false))
+			{
+				var code = ScriptFormatter.Beautify(script.Editor.Text, "2");
+				script.Editor.SetText(code);
+				script.Editor.Tokens = ScriptHighlighter.Highlight(code);
+				script.Dirty = true;
+				scriptTab!.Title = "*" + NameOf(scriptTab);
+			}
+			if (!script.Plain && AddButton("scriptReference", "book-outline", "GameScript Reference", false))
+				OpenReference();
+			if (AddButton("scriptCopy", "copy", "Copy All", false))
+			{
+				c.Frame.Keys.ClipboardOut = script.Editor.Text;
+				_status = "Copied " + NameOf(scriptTab!);
+			}
 		}
 		if (Host is IMotionHost && AddButton("importMotion", "user", "Import Motion - make a gani from a video of a person", Active >= 0 && Docs[Active].Kind == DocKind.Motion))
 			OpenMotion();
@@ -198,6 +222,7 @@ public sealed partial class ForgeEditor
 		catch (Exception failure) when (failure is System.IO.IOException or UnauthorizedAccessException or LevelFormatException or ArgumentException or InvalidOperationException)
 		{
 			_status = failure.Message;
+			_server?.Report(failure.Message);
 		}
 		Host.RequestFrame();
 	}

@@ -4,6 +4,7 @@ using System.Globalization;
 using Alpaxis.Forge.Geometry;
 using Alpaxis.Forge.Levels;
 using Alpaxis.Forge.Scripts;
+using Alpaxis.Forge.Remote;
 using Alpaxis.Forge.Text;
 using Alpaxis.Forge.Theme;
 using Alpaxis.Forge.UI.Toolkit;
@@ -15,6 +16,24 @@ public sealed class ScriptDoc
 {
 	/// <summary>The level document the NPC is in.</summary>
 	public Doc Owner { get; init; } = null!;
+
+	/// <summary>The script on the connected server this is; null for one of a level or a file.</summary>
+	public ServerScript? Remote { get; init; }
+
+	/// <summary>The server that script is on.</summary>
+	public string Server { get; init; } = "";
+
+	/// <summary>What the server held when the script was read.</summary>
+	public ServerScriptText? Opened { get; set; }
+
+	/// <summary>The path of a text file; empty for a script.</summary>
+	public string Path { get; init; } = "";
+
+	/// <summary>Whether the text is not a script, so that it has no colours and no suggestions.</summary>
+	public bool Plain { get; init; }
+
+	/// <summary>Whether the lines of the text file end with a carriage return too.</summary>
+	public bool Returns { get; init; }
 
 	/// <summary>The index of the NPC among the objects of the level.</summary>
 	public int Npc { get; init; }
@@ -73,42 +92,11 @@ public sealed partial class ForgeEditor
 			return;
 		}
 		var y = r.Min.Y;
-		var toolbarH = c.Dp(42);
+		var toolbarH = c.Dp(52);
 		var tabsH = c.Dp(32);
 		var statusH = c.Dp(24);
-		c.Fill(RectI.From(r.Min.X, y, r.Max.X, y + toolbarH), c.Th.Panel);
-		c.Fill(RectI.From(r.Min.X, y + toolbarH - 1, r.Max.X, y + toolbarH), c.Th.Border);
-		var x = r.Min.X + 8;
-		var bs = c.Dp(30);
-		var y2 = y + (toolbarH - bs) / 2;
 		var editor = sd.Editor;
-		if (c.Button(Bs("scriptSave"), RectI.From(x, y2, x + bs, y2 + bs), "", new ButtonOptions { Kind = ButtonKind.Toolbar, Icon = Icon("save", c.Th.Text), IconSize = 15, Tooltip = "Save (Ctrl+S)" }))
-			SaveScriptDoc(doc, sd);
-		x += bs + 4;
-		if (c.Button(Bs("scriptBeautify"), RectI.From(x, y2, x + bs, y2 + bs), "", new ButtonOptions { Kind = ButtonKind.Toolbar, Icon = Icon("code", c.Th.Text), IconSize = 15, Tooltip = "Beautify" }))
-		{
-			var code = ScriptFormatter.Beautify(editor.Text, "2");
-			editor.SetText(code);
-			sd.Dirty = true;
-			editor.Tokens = ScriptHighlighter.Highlight(code);
-		}
-		x += bs + 4;
-		if (c.Button(Bs("scriptReference"), RectI.From(x, y2, x + bs, y2 + bs), "", new ButtonOptions { Kind = ButtonKind.Toolbar, Icon = Icon("book-outline", c.Th.Text), IconSize = 15, SmoothIcon = true, Tooltip = "GameScript Reference" }))
-			OpenReference();
-		x += bs + 4;
-		if (c.Button(Bs("scriptCopy"), RectI.From(x, y2, x + bs, y2 + bs), "", new ButtonOptions { Kind = ButtonKind.Toolbar, Icon = Icon("copy", c.Th.Text), IconSize = 15, Tooltip = "Copy All" }))
-		{
-			c.Frame.Keys.ClipboardOut = editor.Text;
-			_status = "Script copied";
-		}
-		x += bs + 4;
-		if (c.Button(Bs("scriptClose"), RectI.From(x, y2, x + bs, y2 + bs), "", new ButtonOptions { Kind = ButtonKind.Toolbar, Icon = Icon("times", c.Th.Text), IconSize = 15, Tooltip = "Close" }))
-		{
-			CloseDoc(Active);
-			return;
-		}
-		x += bs + 20;
-		c.Text(RectI.From(x, y, r.Max.X - 10, y + toolbarH), doc.Title, c.Metrics.BodySize, c.Th.Text, TextAlign.Start);
+		DrawMainToolbar(c, RectI.From(r.Min.X, y, r.Max.X, y + toolbarH));
 		y += toolbarH;
 		DrawDocTabs(c, RectI.From(r.Min.X, y, r.Max.X, y + tabsH));
 		y += tabsH;
@@ -120,22 +108,26 @@ public sealed partial class ForgeEditor
 		if (LayoutScriptEditor(c, area, sd))
 		{
 			sd.Dirty = true;
-			if (!doc.Title.StartsWith('*'))
-				doc.Title = "*" + doc.Title;
+			doc.Title = "*" + NameOf(doc);
 		}
 		var status = RectI.From(r.Min.X, r.Max.Y - statusH, r.Max.X, r.Max.Y);
 		c.Fill(status, c.Th.PanelHeader);
 		var caretLine = editor.Editor.LineOf(editor.Editor.Caret);
 		var caretColumn = editor.Editor.Caret - editor.Editor.LineStarts[caretLine];
-		c.Text(RectI.From(status.Min.X + 8, status.Min.Y, status.Max.X - 8, status.Max.Y), string.Create(CultureInfo.InvariantCulture, $"Line {caretLine + 1}, Col {caretColumn + 1}   GS2   {GoPath.Base(doc.Title)}"), c.Metrics.SmallSize, c.Th.Text, TextAlign.Start);
+		c.Text(RectI.From(status.Min.X + 8, status.Min.Y, status.Max.X - 8, status.Max.Y), string.Create(CultureInfo.InvariantCulture, $"Line {caretLine + 1}, Col {caretColumn + 1}   {(sd.Plain ? "Text" : "GS2")}   {ScriptPlace(sd, doc)}"), c.Metrics.SmallSize, c.Th.Text, TextAlign.Start);
 		if (sd.Dirty)
-			c.Text(status, "modified", c.Metrics.SmallSize, c.Th.Warning, TextAlign.End);
+			c.Text(RectI.From(status.Min.X, status.Min.Y, status.Max.X - 8, status.Max.Y), "modified", c.Metrics.SmallSize, c.Th.Warning, TextAlign.End);
 		DrawScriptPopups(c, area, sd);
 	}
 
 	/// <summary>Stores the text of a script document in its NPC.</summary>
 	public void SaveScriptDoc(Doc doc, ScriptDoc sd)
 	{
+		if (sd.Owner is null)
+		{
+			SaveText(doc, sd, false);
+			return;
+		}
 		if (sd.Owner.Level is not { } level)
 			return;
 		if (sd.Npc < 0 || sd.Npc >= level.Level.Objects.Count)

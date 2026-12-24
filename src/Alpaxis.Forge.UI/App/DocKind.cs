@@ -29,4 +29,7 @@ public enum DocKind
 
 	/// <summary>The motion importer.</summary>
 	Motion,
+
+	/// <summary>A picture that is only looked at.</summary>
+	Picture,
 }

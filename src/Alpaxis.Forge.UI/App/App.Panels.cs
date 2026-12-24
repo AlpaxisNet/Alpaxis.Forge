@@ -21,21 +21,34 @@ public sealed partial class ForgeEditor
 	/// <summary>The scroll of the NPC list.</summary>
 	public int NpcScroll { get; set; }
 
-	/// <summary>Draws a scrollbar at the right edge of an area and keeps an offset within the content.</summary>
-	public void ScrollBar(UiContext c, string id, RectI area, ScrollState scroll, int content)
+	/// <summary>
+	/// Draws a scrollbar at the right edge of an area and keeps an offset within the content. Called after the content, it takes the
+	/// wheel for the whole area, also over rows and buttons; not when the area reads the wheel itself.
+	/// </summary>
+	public void ScrollBar(UiContext c, string id, RectI area, ScrollState scroll, int content, bool wheel = true)
 	{
 		var limit = Math.Max(0, content - area.Dy);
 		scroll.Offset = Clamp(scroll.Offset, 0, limit);
 		if (limit == 0)
 			return;
-		var track = RectI.From(area.Max.X - c.Dp(7), area.Min.Y, area.Max.X, area.Max.Y);
+		var track = RectI.From(area.Max.X - c.BarWidth, area.Min.Y, area.Max.X, area.Max.Y);
 		c.MarkRect(id, track);
-		var next = Clamp(c.Scrollbar(Bs(id), track, scroll.Offset, content, area.Dy), 0, limit);
+		var turned = wheel ? Turned(c, id + ".wheel", area) : 0;
+		var next = Clamp(c.Scrollbar(Bs(id), track, scroll.Offset, content, area.Dy) + turned, 0, limit);
 		if (next != scroll.Offset)
 		{
 			scroll.Offset = next;
 			c.Invalidate();
 		}
+	}
+
+	/// <summary>How far the wheel turned over an area; called after its rows, so that they do not take the wheel.</summary>
+	private int Turned(UiContext c, string id, RectI area)
+	{
+		var turned = Area(id).UpdateScroll(c.Frame, area);
+		if (turned != 0)
+			c.Invalidate();
+		return turned;
 	}
 
 	private void DrawBuiltInPanel(UiContext c, RectI r, LevelDocument level)
@@ -119,8 +132,7 @@ public sealed partial class ForgeEditor
 			return;
 		}
 		var maxScroll = Math.Max(0, npcs.Count * rowHeight - listHeight);
-		var delta = Area("npcList.scroll").UpdateScroll(c.Frame, list);
-		NpcScroll = Clamp(NpcScroll + delta, 0, maxScroll);
+		NpcScroll = Clamp(NpcScroll, 0, maxScroll);
 		c.WithClip(list, () =>
 		{
 			for (var n = 0; n < npcs.Count; n++)
@@ -135,7 +147,7 @@ public sealed partial class ForgeEditor
 					c.Fill(row, new Rgba(0x2a, 0x4a, 0x6a));
 				c.TextMid(RectI.From(xs[0], row.Min.Y, xs[1] - 3, row.Max.Y), GoNumber.FormatG(item.X), c.Metrics.SmallSize, c.Th.Text, TextAlign.Start);
 				c.TextMid(RectI.From(xs[1], row.Min.Y, xs[2] - 3, row.Max.Y), GoNumber.FormatG(item.Y), c.Metrics.SmallSize, c.Th.Text, TextAlign.Start);
-				c.WithClip(RectI.From(xs[2], row.Min.Y, list.Max.X - 3, row.Max.Y), () => c.TextMid(RectI.From(xs[2], row.Min.Y, xs[2] + 2000, row.Max.Y), item.Image, c.Metrics.SmallSize, c.Th.Text, TextAlign.Start));
+				c.WithClip(RectI.From(xs[2], row.Min.Y, list.Max.X - (maxScroll > 0 ? c.BarWidth : 3), row.Max.Y), () => c.TextMid(RectI.From(xs[2], row.Min.Y, xs[2] + 2000, row.Max.Y), item.Image, c.Metrics.SmallSize, c.Th.Text, TextAlign.Start));
 				if (info.Clicked)
 				{
 					var zoom = level.Scale;
@@ -151,7 +163,7 @@ public sealed partial class ForgeEditor
 			}
 		});
 		if (maxScroll > 0)
-			NpcScroll = Clamp(c.Scrollbar(Bs("npcListBar"), RectI.From(list.Max.X - 7, list.Min.Y, list.Max.X, list.Max.Y), NpcScroll, npcs.Count * rowHeight, listHeight), 0, maxScroll);
+			NpcScroll = Clamp(c.Scrollbar(Bs("npcListBar"), RectI.From(list.Max.X - c.BarWidth, list.Min.Y, list.Max.X, list.Max.Y), NpcScroll, npcs.Count * rowHeight, listHeight) + Turned(c, "npcList.scroll", list), 0, maxScroll);
 	}
 
 	private void DrawLayersPanel(UiContext c, RectI r, LevelDocument level)
@@ -204,7 +216,7 @@ public sealed partial class ForgeEditor
 		}
 		for (var index = 0; index < level.Level.Layers.Count; index++)
 		{
-			var row = RectI.From(content.Min.X, y, content.Max.X, y + RowHeight);
+			var row = RectI.From(content.Min.X, y, content.Max.X - (maxScroll > 0 ? c.BarWidth - 2 : 0), y + RowHeight);
 			c.MarkRect("layers.row:" + index.ToString(CultureInfo.InvariantCulture), row);
 			if (row.Overlaps(content))
 				DrawLayerRow(c, level, index, row, content, maxScroll);

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Serialization;
@@ -141,6 +142,50 @@ public sealed class SettingsData
 	/// <summary>Whether the minimap is shown.</summary>
 	[JsonPropertyName("showMinimap")]
 	public bool? ShowMinimap { get; set; }
+
+	/// <summary>The tileset of levels that name none.</summary>
+	[JsonPropertyName("defaultTileset")]
+	public string? DefaultTileset { get; set; }
+
+	/// <summary>The tileset of terrain maps that name none.</summary>
+	[JsonPropertyName("terrainTileset")]
+	public string? TerrainTileset { get; set; }
+
+	/// <summary>Whether the explorer is shown.</summary>
+	[JsonPropertyName("showExplorer")]
+	public bool? ShowExplorer { get; set; }
+
+	/// <summary>The width of the explorer.</summary>
+	[JsonPropertyName("explorerWidth")]
+	public int? ExplorerWidth { get; set; }
+
+	/// <summary>The height of the output.</summary>
+	[JsonPropertyName("outputHeight")]
+	public int? OutputHeight { get; set; }
+
+	/// <summary>The channels of the network chat that are joined at each connection.</summary>
+	[JsonPropertyName("chatChannels")]
+	public List<string>? ChatChannels { get; set; }
+
+	/// <summary>The server that was used last.</summary>
+	[JsonPropertyName("lastServer")]
+	public string? LastServer { get; set; }
+
+	/// <summary>Whether only the servers the account is staff on are listed.</summary>
+	[JsonPropertyName("staffServersOnly")]
+	public bool? StaffServersOnly { get; set; }
+
+	/// <summary>Whether the output is folded to its header.</summary>
+	[JsonPropertyName("outputFolded")]
+	public bool? OutputFolded { get; set; }
+
+	/// <summary>Whether times are shown with 24 hours.</summary>
+	[JsonPropertyName("clock24")]
+	public bool? Clock24 { get; set; }
+
+	/// <summary>The parts of the output that are hidden.</summary>
+	[JsonPropertyName("outputHidden")]
+	public List<string>? OutputHidden { get; set; }
 
 	/// <summary>Whether play mode draws the heads-up display.</summary>
 	[JsonPropertyName("showHud")]
@@ -441,6 +486,16 @@ public sealed partial class ForgeEditor
 		Autosave = s.Autosave ?? Autosave;
 		FadeLayers = s.FadeLayers ?? FadeLayers;
 		ShowMinimap = s.ShowMinimap ?? ShowMinimap;
+		SetDefaultTilesets(s.DefaultTileset ?? Assets.DefaultTileset, s.TerrainTileset ?? Assets.TerrainTileset);
+		ShowExplorer = s.ShowExplorer ?? ShowExplorer;
+		ExplorerWidth = s.ExplorerWidth ?? ExplorerWidth;
+		OutputHeight = s.OutputHeight ?? OutputHeight;
+		LastServer = s.LastServer ?? LastServer;
+		ChatChannels.AddRange((s.ChatChannels ?? []).Except(ChatChannels).ToList());
+		_staffServersOnly = s.StaffServersOnly ?? _staffServersOnly;
+		OutputFolded = s.OutputFolded ?? OutputFolded;
+		Clock24 = s.Clock24 ?? Clock24;
+		OutputHidden.UnionWith(s.OutputHidden ?? []);
 		ShowHud = s.ShowHud ?? ShowHud;
 		Human2Terrain = s.Human2Terrain ?? Human2Terrain;
 		if (s.VoidColor is not null && ParseHexColor(s.VoidColor, out var voidColor))
@@ -509,6 +564,17 @@ public sealed partial class ForgeEditor
 			Autosave = Autosave,
 			FadeLayers = FadeLayers,
 			ShowMinimap = ShowMinimap,
+			DefaultTileset = Assets.DefaultTileset,
+			TerrainTileset = Assets.TerrainTileset,
+			ShowExplorer = ShowExplorer,
+			ExplorerWidth = ExplorerWidth,
+			OutputHeight = OutputHeight,
+			LastServer = LastServer,
+			ChatChannels = [.. ChatChannels],
+			StaffServersOnly = _staffServersOnly,
+			OutputFolded = OutputFolded,
+			Clock24 = Clock24,
+			OutputHidden = [.. OutputHidden],
 			ShowHud = ShowHud,
 			Human2Terrain = Human2Terrain,
 			VoidColor = HexColor(VoidColor),

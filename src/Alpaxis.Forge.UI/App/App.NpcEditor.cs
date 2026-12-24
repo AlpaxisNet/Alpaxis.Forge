@@ -216,7 +216,6 @@ public sealed partial class ForgeEditor
 		c.Fill(box, new Rgba(0x1a, 0x1a, 0x1a));
 		var wheel = Area("npcImagesWheel").Update(c.Frame, box, PointerCursor.Default);
 		m.ImagesScroll.Offset = Math.Max(0, Math.Min(m.ImagesScroll.Offset + wheel.Scroll.Y, content - box.Dy));
-		ScrollBar(c, "npcImagesBar", box, m.ImagesScroll, content);
 		c.WithClip(box, () =>
 		{
 			for (var index = m.ImagesScroll.Offset / row; index < m.Images.Count && box.Min.Y + index * row - m.ImagesScroll.Offset < box.Max.Y; index++)
@@ -235,6 +234,7 @@ public sealed partial class ForgeEditor
 				}
 			}
 		});
+		ScrollBar(c, "npcImagesBar", box, m.ImagesScroll, content);
 		c.Stroke(box, 1, new Rgba(0x55, 0x55, 0x55));
 	}
 

@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+    <RootNamespace>Alpaxis.Forge.UI.Tests</RootNamespace>
+    <LangVersion>15.0</LangVersion>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Avalonia.Headless.XUnit" Version="11.3.23" />
+    <PackageReference Include="Avalonia.Skia" Version="11.3.23" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.12.0" />
+    <PackageReference Include="xunit" Version="2.9.3" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="3.1.5" />
+    <ProjectReference Include="..\..\src\Alpaxis.Forge.UI\Alpaxis.Forge.UI.csproj" />
+    <ProjectReference Include="..\..\src\Alpaxis.Forge.Assets\Alpaxis.Forge.Assets.csproj" />
+    <ProjectReference Include="..\Alpaxis.Forge.Protocol.Testing\Alpaxis.Forge.Protocol.Testing.csproj" />
+    <Using Include="Xunit" />
+  </ItemGroup>
+</Project>

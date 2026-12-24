@@ -52,9 +52,6 @@ public sealed partial class ForgeEditor
 		if (view.MovieDefaultsOpen)
 			groupHeight += 35 + MovieAppearanceKeys.Length * MovieRowHeight;
 		var maxScroll = Math.Max(0, groupHeight + 16 - r.Dy);
-		var wheel = view.MovieWheel.Update(c.Frame, r);
-		if (wheel.Y != 0)
-			view.MovieScroll.Offset += wheel.Y;
 		var info = Area("gmPanelScroll").Update(c.Frame, r, PointerCursor.Default);
 		if (info.Scroll.Y != 0)
 			view.MovieScroll.Offset += info.Scroll.Y;

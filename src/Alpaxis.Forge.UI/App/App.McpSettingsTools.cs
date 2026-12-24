@@ -167,6 +167,7 @@ public sealed partial class ForgeEditor
 		["show_placeholders"] = McpAppFlag(() => ShowPlaceholders, value => ShowPlaceholders = value),
 		["timeline_previews"] = McpAppFlag(() => TimelinePreviews, value => TimelinePreviews = value),
 		["show_grid"] = McpAppFlag(() => ShowGrid, value => ShowGrid = value),
+		["clock_24_hours"] = McpAppFlag(() => Clock24, value => Clock24 = value),
 		["selection_border_color"] = McpAppTextSetting(() => HexColor(SelBorderColor), value =>
 		{
 			if (ParseHexColor(value, out var color))

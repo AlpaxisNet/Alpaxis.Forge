@@ -11,7 +11,6 @@ namespace Alpaxis.Forge.UI.App;
 
 public sealed partial class ForgeEditor
 {
-	private static readonly string[] BundledTilesets = ["pics1.png", "picso.png", "picso2-sky.png", "zlttp_tiles_lightworld_day.png"];
 	private const string TilesetStore = "tilesets.json";
 	private Dictionary<string, byte[]>? _tilesets;
 
@@ -44,17 +43,24 @@ public sealed partial class ForgeEditor
 		return [.. _tilesets!.Keys.OrderBy(name => name.ToLowerInvariant(), StringComparer.Ordinal)];
 	}
 
-	/// <summary>The names of all tilesets: bundled and custom, in the chosen order.</summary>
+	/// <summary>The names of all tilesets: the defaults, those of the open levels and the ones the user added, in the chosen order.</summary>
 	public List<string> TilesetNames()
 	{
-		var names = new List<string>(BundledTilesets);
-		names.AddRange(CustomTilesetNames());
+		var names = new[] { Assets.DefaultTileset, Assets.TerrainTileset }.Concat(Docs.Select(doc => doc.Level?.TilesetName ?? "")).Concat(CustomTilesetNames()).Where(name => name != "").Distinct(StringComparer.OrdinalIgnoreCase);
 		int Rank(string name)
 		{
 			var index = TilesetOrder.IndexOf(name);
 			return index >= 0 ? index : TilesetOrder.Count;
 		}
 		return [.. names.OrderBy(Rank)];
+	}
+
+	/// <summary>Changes the tilesets of levels and terrain maps that name none, and draws the open ones with them.</summary>
+	public void SetDefaultTilesets(string level, string terrain)
+	{
+		(Assets.DefaultTileset, Assets.TerrainTileset) = (level.Trim(), terrain.Trim());
+		foreach (var open in Docs.Select(doc => doc.Level).OfType<LevelDocument>().Where(open => open.TilesetName == ""))
+			open.ReloadTileset();
 	}
 
 	/// <summary>Remembers a custom tileset picture, or forgets it when the content is null; returns whether the list was stored.</summary>

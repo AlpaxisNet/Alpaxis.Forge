@@ -22,6 +22,18 @@ public sealed class InputState
 	/// <summary>Set when Return was pressed in the field; the owner clears it.</summary>
 	public bool Submitted { get; set; }
 
+	/// <summary>The field the Tab key goes to.</summary>
+	public InputState? Next { get; set; }
+
+	/// <summary>-1 after the up key, 1 after the down key; the owner clears it.</summary>
+	public int Arrow { get; set; }
+
+	/// <summary>Whether the text is a password: shown as dots and never copied.</summary>
+	public bool Secret { get; init; }
+
+	/// <summary>What the field shows.</summary>
+	internal string Shown => Secret ? new string('*', Editor.Text.Length) : Editor.Text;
+
 	/// <summary>Whether the field was given its text.</summary>
 	internal bool Started => _started;
 
@@ -64,7 +76,7 @@ public sealed partial class UiContext
 			lineHeight = Sp(size);
 		if (lineHeight + 2 > rect.Dy)
 			lineHeight = Math.Max(1, rect.Dy - 2);
-		var top = rect.Min.Y + (rect.Dy - (lineHeight + 2)) / 2;
+		var top = MidTop(rect, lineHeight, size);
 		if (top < rect.Min.Y + 3)
 			top = rect.Min.Y + 3;
 		var inner = RectI.From(rect.Min.X + inset, top, rect.Max.X - inset, top + lineHeight + 2);
@@ -78,7 +90,7 @@ public sealed partial class UiContext
 		var shape = FieldFont(size);
 		if (info.Started || info.Dragging)
 		{
-			var at = IndexAt(editor.Text, shape, info.Position.X - (inner.Min.X - rect.Min.X) + state.ScrollX);
+			var at = IndexAt(state.Shown, shape, info.Position.X - (inner.Min.X - rect.Min.X) + state.ScrollX);
 			if (info.Started && info.Double)
 				editor.SelectWordAt(at);
 			else if (info.Started)
@@ -89,12 +101,12 @@ public sealed partial class UiContext
 		Sunken(rect, Th.InputBg, Th.BorderLight, Th.Border);
 		if (info.Hover || focused)
 			Stroke(rect, 1, Th.InputFocus);
-		var caretX = CaretX(editor.Text, editor.Caret, shape);
+		var caretX = CaretX(state.Shown, editor.Caret, shape);
 		if (caretX - state.ScrollX > inner.Dx - 1)
 			state.ScrollX = caretX - inner.Dx + 1;
 		if (caretX - state.ScrollX < 0)
 			state.ScrollX = caretX;
-		var textWidth = editor.Text == "" ? 0 : Painter.MeasureText(editor.Text, shape, 1 << 20, TextAlign.Start).X;
+		var textWidth = editor.Text == "" ? 0 : Painter.MeasureText(state.Shown, shape, 1 << 20, TextAlign.Start).X;
 		if (textWidth - state.ScrollX < inner.Dx && state.ScrollX > 0)
 			state.ScrollX = Math.Max(0, textWidth - inner.Dx + 1);
 		Frame.WithClip(inner, () =>
@@ -103,12 +115,12 @@ public sealed partial class UiContext
 				Text(inner, hint, size, Th.Placeholder, TextAlign.Start);
 			if (focused && editor.HasSelection)
 			{
-				var left = inner.Min.X - state.ScrollX + CaretX(editor.Text, editor.SelectionStart, shape);
-				var right = inner.Min.X - state.ScrollX + CaretX(editor.Text, editor.SelectionEnd, shape);
+				var left = inner.Min.X - state.ScrollX + CaretX(state.Shown, editor.SelectionStart, shape);
+				var right = inner.Min.X - state.ScrollX + CaretX(state.Shown, editor.SelectionEnd, shape);
 				Painter.Fill(RectI.From(left, inner.Min.Y, right, inner.Max.Y), Map(Th.SelectionBg));
 			}
 			if (editor.Text != "")
-				DrawRawAt(editor.Text, size, Th.InputText, inner.Min.X - state.ScrollX, inner.Min.Y);
+				DrawRawAt(state.Shown, size, Th.InputText, inner.Min.X - state.ScrollX, inner.Min.Y);
 			if (focused)
 				Painter.Fill(RectI.From(inner.Min.X - state.ScrollX + caretX, inner.Min.Y, inner.Min.X - state.ScrollX + caretX + 1, inner.Max.Y), Map(Th.InputText));
 		});
@@ -177,15 +189,24 @@ public sealed partial class UiContext
 				case KeyNames.Escape:
 					Frame.Focus(null);
 					break;
+				case KeyNames.Tab when state.Next is not null:
+					Frame.Focus(state.Next);
+					break;
+				case KeyNames.UpArrow:
+					state.Arrow = -1;
+					break;
+				case KeyNames.DownArrow:
+					state.Arrow = 1;
+					break;
 				case "A" when ctrl:
 					editor.SelectAll();
 					break;
 				case "C" when ctrl:
-					if (editor.HasSelection)
+					if (editor.HasSelection && !state.Secret)
 						Frame.Keys.ClipboardOut = editor.SelectedText;
 					break;
 				case "X" when ctrl:
-					if (editor.HasSelection)
+					if (editor.HasSelection && !state.Secret)
 						Frame.Keys.ClipboardOut = editor.Cut();
 					break;
 				case "Z" when ctrl:

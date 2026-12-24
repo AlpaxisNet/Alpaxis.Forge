@@ -22,6 +22,8 @@ One program with its own title bar and toolkit, built in layers so that the edit
 
 | Tool | What it does |
 | --- | --- |
+| Explorer | Browse the working folder and, once signed in, a server's files, weapons, classes, NPCs and players; double-click to open one |
+| Server connection | Edit levels, animations, scripts and text files on a server in the same tabs as local ones, with staff and NPC server chat in the Output and a tab for each chat channel; saving asks first when someone else changed the file or script |
 | Gani editor | Edit `.gani` animations, sprites, effects, sounds and Movie Mode scenes, and export GIF or video previews |
 | Level editor | Build `.nw` and binary levels with layers, NPC scripts, tiles and objects, and try them in play mode |
 | Level generator | Paint a terrain map, then generate linked `.nw` levels and a `.gmap` |
@@ -32,6 +34,10 @@ One program with its own title bar and toolkit, built in layers so that the edit
 | Theme editor | Restyle the editor with custom CSS |
 | GameScript reference | Look up GameScript functions and search your own script folders |
 | MCP server | Let AI agents drive the desktop app to build content and view the results; it serves HTTP and stdio (`--mcp-stdio`) |
+
+A server is optional: without one the editor works on the working folder alone. Accounts, their encrypted passwords and list servers are shared with Remote Control; a password is saved only when "Remember password" is on.
+
+Levels that name no tileset are drawn with the default one, `tiles1.png`, which the settings can change along with the one for terrain maps.
 
 ## Build from source
 

@@ -372,7 +372,7 @@ public sealed partial class ForgeEditor
 			if (preview.Min.Y < edit.Max.Y && animation.Sprites.ContainsKey(view.Selected))
 				DrawSpritePreview(c, preview, animation, view, sprite);
 		});
-		ScrollBar(c, "ganiSpriteEditBar", edit, view.SpriteEditScroll, view.SpriteEditH);
+		ScrollBar(c, "ganiSpriteEditBar", edit, view.SpriteEditScroll, view.SpriteEditH, false);
 	}
 
 	private void DrawSpritePreview(UiContext c, RectI preview, Animation animation, GaniView view, Sprite sprite)

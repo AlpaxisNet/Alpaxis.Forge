@@ -3,6 +3,7 @@ using System.Linq;
 using Alpaxis.Forge.Assets;
 using Alpaxis.Forge.Data;
 using Alpaxis.Forge.Mcp;
+using Alpaxis.Forge.Remote;
 using Alpaxis.Forge.Storage;
 using Alpaxis.Forge.UI;
 using Alpaxis.Forge.UI.App;
@@ -52,7 +53,7 @@ internal sealed class DesktopApp : ForgeApplication
 			var catalog = new AssetCatalog(new EmbeddedAssets());
 			var window = new Window { Title = "Alpaxis Forge", Width = 1280, Height = 800, MinWidth = 900, MinHeight = 600, Content = surface, SystemDecorations = SystemDecorations.None, Icon = catalog.Read("favicon.png") is { } icon ? new WindowIcon(new System.IO.MemoryStream(icon)) : null };
 			var host = new DesktopHost(window, surface);
-			var editor = new ForgeEditor(host, new FileSystemStorage(), catalog);
+			var editor = new ForgeEditor(host, new FileSystemStorage(), catalog) { Logins = new SavedLogins(SavedLogins.UserFolder) };
 			surface.Screen = editor;
 			editor.StartMcp();
 			window.Opened += (_, _) => WindowFrame.Round(window);

@@ -197,7 +197,7 @@ public sealed class PointerArea
 						_dragging = true;
 					if (_panPressed)
 						_panDragging = true;
-					_moved = position - _lastPos;
+					_moved += position - _lastPos;
 					_lastPos = position;
 					break;
 				case PointerKinds.Scroll:

@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Text.Json;
 using System.Threading;
 using Alpaxis.Forge.Imaging;
 using Alpaxis.Forge.Text;
@@ -40,6 +41,18 @@ public sealed class AssetCatalog(IAssetSource data)
 
 	/// <summary>Where the list of the workspace files is kept between runs; null keeps none.</summary>
 	public FileNameCache? Cache { get; set; }
+
+	/// <summary>The tileset of levels that name none; empty for none.</summary>
+	public string DefaultTileset { get; set; } = Shipped(data, "tileset");
+
+	/// <summary>The tileset of terrain maps that name none; empty for the one of levels.</summary>
+	public string TerrainTileset { get; set; } = Shipped(data, "terrainTileset");
+
+	/// <summary>Puts the tilesets of levels that name none back to those the program comes with.</summary>
+	public void ResetTilesets() => (DefaultTileset, TerrainTileset) = (Shipped(data, "tileset"), Shipped(data, "terrainTileset"));
+
+	/// <summary>Told the file name of everything that was looked for and is nowhere on this computer; called from any thread.</summary>
+	public Action<string>? Wanted { get; set; }
 
 	/// <summary>The time source, replaceable for tests.</summary>
 	public Func<DateTime> Clock { get; set; } = () => DateTime.UtcNow;
@@ -98,6 +111,8 @@ public sealed class AssetCatalog(IAssetSource data)
 				_customImages.Remove(name.ToLowerInvariant());
 			else
 				_customImages[name.ToLowerInvariant()] = content;
+			foreach (var key in _gifs.Keys.Where(key => string.Equals(Path.GetFileName(key), name, StringComparison.OrdinalIgnoreCase)).ToList())
+				_gifs.Remove(key);
 		}
 		ForgetImages(name);
 	}
@@ -125,7 +140,10 @@ public sealed class AssetCatalog(IAssetSource data)
 				return custom;
 		}
 		if (!TryFindWorkspaceFile(normal, out var found))
+		{
+			Wanted?.Invoke(Path.GetFileName(normal));
 			return null;
+		}
 		var stamp = File.GetLastWriteTimeUtc(found);
 		var content = TryReadFile(found);
 		lock (_lock)
@@ -331,6 +349,14 @@ public sealed class AssetCatalog(IAssetSource data)
 		return result;
 	}
 
+	private static string Shipped(IAssetSource data, string key)
+	{
+		if (data.Read("defaults.json") is not { } content)
+			return "";
+		using var defaults = JsonDocument.Parse(content);
+		return defaults.RootElement.TryGetProperty(key, out var value) ? value.GetString() ?? "" : "";
+	}
+
 	private static string Normalize(string name)
 	{
 		name = name.Replace('\\', '/').TrimStart('/');
@@ -345,7 +371,7 @@ public sealed class AssetCatalog(IAssetSource data)
 		_cacheRead = true;
 		UseWorkspaceFiles(kept is { Count: > 0 } ? [.. kept.Select(entry => entry.File)] : ScanFolder(_workspace));
 		if (Cache is { } cache && Directory.Exists(_workspace))
-			new Thread(() => RefreshCache(cache, _workspace, _workspaceFiles, kept is { Count: > 0 })) { IsBackground = true, Priority = ThreadPriority.BelowNormal }.Start();
+			new Thread(() => RefreshCache(cache, _workspace, _workspaceFiles, kept is { Count: > 0 })) { IsBackground = true }.Start();
 	}
 
 	private void UseWorkspaceFiles(List<string> files)

@@ -170,6 +170,13 @@ public sealed partial class ForgeEditor
 			if (typed != number && int.TryParse(typed.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var parsed))
 				UiScale = Clamp(parsed, 50, 200);
 			y += 90;
+			Label(y, "Default Tileset:");
+			var (tiles, _) = c.Input(Input("settingsDefaultTileset"), RectI.From(x, y + 26, right, y + 52), Assets.DefaultTileset, "None");
+			Label(y + 64, "Default Terrain Tileset:");
+			var (terrain, _) = c.Input(Input("settingsTerrainTileset"), RectI.From(x, y + 90, right, y + 116), Assets.TerrainTileset, "Same as the default tileset");
+			if (tiles.Trim() != Assets.DefaultTileset || terrain.Trim() != Assets.TerrainTileset)
+				SetDefaultTilesets(tiles, terrain);
+			y += 132;
 			c.Fill(RectI.From(x, y, right, y + 1), new Rgba(0x0a, 0x0a, 0x0a));
 			Label(y + 16, "Options:");
 			y += 48;
@@ -212,6 +219,8 @@ public sealed partial class ForgeEditor
 			CheckRow("settingsShowPlaceholders", y, "Show Placeholders", ShowPlaceholders, v => ShowPlaceholders = v);
 			y += 26;
 			CheckRow("settingsTimelinePreviews", y, "Timeline Frame Previews", TimelinePreviews, v => TimelinePreviews = v);
+			y += 26;
+			CheckRow("settingsClock24", y, "24 Hour Time in the Output", Clock24, v => Clock24 = v);
 			y += 26;
 			c.Fill(RectI.From(content.Min.X, y + 8, content.Max.X, y + 9), new Rgba(0x0a, 0x0a, 0x0a));
 			c.Text(RectI.From(content.Min.X, y + 25, content.Max.X, y + 43), "System:", 12, ink, TextAlign.Start);

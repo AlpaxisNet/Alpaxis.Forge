@@ -32,7 +32,7 @@ public sealed partial class ForgeEditor
 	public bool AnyDialogOpen() => McpOpen || ShowGmap || ShowPlayer || NpcModal is not null || SmallDialogOpen();
 
 	/// <summary>Whether a dialog without a tutorial is open.</summary>
-	private bool SmallDialogOpen() => ShowAbout || ShowSettings || ShowNewFile || ShowDefaults || ShowConfirm || ShowGaniExport || ShowGaniImport || ShowGaniImages || ShowParticleExport || ShowObject || _cssEditor is not null || _tsDlg is not null || _tileDlg != TileDlgNone;
+	private bool SmallDialogOpen() => ShowAbout || ShowSettings || ShowNewFile || ShowDefaults || ShowSignIn || ShowConfirm || ShowGaniExport || ShowGaniImport || ShowGaniImages || ShowParticleExport || ShowObject || _cssEditor is not null || _tsDlg is not null || _tileDlg != TileDlgNone;
 
 	/// <summary>Closes the dialogs and menus that closing every modal also takes away.</summary>
 	private void CloseDialogs()
@@ -42,6 +42,7 @@ public sealed partial class ForgeEditor
 		ShowPlayer = false;
 		ShowConfirm = false;
 		McpOpen = false;
+		ShowSignIn = false;
 		DropdownId = "";
 	}
 
@@ -70,6 +71,8 @@ public sealed partial class ForgeEditor
 			DrawSettings(c, body);
 		if (ShowNewFile)
 			DrawNewFile(c, body);
+		if (ShowSignIn)
+			DrawSignIn(c, body);
 		if (ShowDefaults)
 			DrawOpenDefault(c, body);
 		if (ShowObject)
@@ -368,6 +371,11 @@ public sealed partial class ForgeEditor
 		if (_menuFrame != _frameNo && OutsideClick(c, window, MenuRect, "menuCatcher", _menuTrig))
 		{
 			Menu = "";
+			return;
+		}
+		if (Menu == "explorer")
+		{
+			DrawExplorerMenu(c);
 			return;
 		}
 		var items = new List<MenuItem>();

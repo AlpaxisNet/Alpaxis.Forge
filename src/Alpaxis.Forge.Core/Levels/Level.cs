@@ -29,7 +29,7 @@ public sealed class Level
 	public List<LevelObject> Objects { get; set; } = [];
 
 	/// <summary>The tileset image's file name.</summary>
-	public string TilesetName { get; set; } = "pics1.png";
+	public string TilesetName { get; set; } = "";
 
 	/// <summary>The tileset type.</summary>
 	public int TilesetType { get; set; }

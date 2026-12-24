@@ -25,7 +25,7 @@ public sealed partial class LevelDocument
 	private readonly List<HistoryState> _redo = [];
 	private int _revision;
 	private string _source = "";
-	private string _ownTileset = "";
+	private string? _ownTileset;
 
 	/// <summary>Makes a document with a blank level and the default tileset.</summary>
 	public LevelDocument(AssetCatalog assets, LevelArt art)
@@ -34,7 +34,6 @@ public sealed partial class LevelDocument
 		Art = art;
 		Level = Level.Create();
 		Name = "untitled.nw";
-		TilesetName = "pics1.png";
 		LoadTileset();
 	}
 
@@ -67,8 +66,11 @@ public sealed partial class LevelDocument
 	/// <summary>The file name shown as the title.</summary>
 	public string Name { get; set; } = "";
 
-	/// <summary>The tileset image file name.</summary>
+	/// <summary>The tileset image file name; empty when the level names none.</summary>
 	public string TilesetName { get; set; } = "";
+
+	/// <summary>The tileset the level is drawn with: its own, or the default when it names none.</summary>
+	public string TilesetFile => TilesetName != "" ? TilesetName : TilesetType == 5 && Assets.TerrainTileset != "" ? Assets.TerrainTileset : Assets.DefaultTileset;
 
 	/// <summary>The tileset picture.</summary>
 	public PixelImage? Tileset { get; set; }
@@ -231,14 +233,22 @@ public sealed partial class LevelDocument
 	/// <summary>Serialises the level without writing it.</summary>
 	public byte[] Data() => GMap is not null ? GMap.SaveText() : LevelFormat.Encode(Level);
 
-	/// <summary>Changes the tileset by file name; false when the picture does not exist.</summary>
+	/// <summary>Changes the tileset by file name, or to the default when it is empty; false when the picture does not exist.</summary>
 	public bool SetTileset(string name)
 	{
+		if (name == "")
+		{
+			TilesetName = Level.TilesetName = "";
+			Dirty = true;
+			LoadTileset();
+			Touch();
+			return true;
+		}
 		var picture = Assets.Image(GoPath.Join("images", name));
 		if (picture is null)
 			return false;
 		TilesetName = name;
-		_ownTileset = "";
+		_ownTileset = null;
 		Tileset = picture;
 		Level.TilesetName = name;
 		Dirty = true;
@@ -249,11 +259,8 @@ public sealed partial class LevelDocument
 	/// <summary>Loads the tileset picture again without marking the level changed.</summary>
 	public void ReloadTileset()
 	{
-		if (_ownTileset != "")
-		{
+		if (_ownTileset is not null)
 			TilesetName = _ownTileset;
-			Level.TilesetName = _ownTileset;
-		}
 		LoadTileset();
 		Touch();
 	}
@@ -530,11 +537,12 @@ public sealed partial class LevelDocument
 		return document;
 	}
 
+	private PixelImage? TilesetPicture(string name) => name == "" ? null : Assets.Image(GoPath.Join("images", name));
+
 	private void LoadTileset()
 	{
-		var name = TilesetName == "" ? "pics1.png" : TilesetName;
-		Tileset = Assets.Image(GoPath.Join("images", name)) ?? Assets.Image("images/pics1.png");
-		_ownTileset = "";
+		Tileset = TilesetPicture(TilesetFile) ?? TilesetPicture(Assets.DefaultTileset);
+		_ownTileset = null;
 		ApplyTiledefs();
 	}
 

@@ -30,7 +30,7 @@ public sealed partial class ForgeEditor
 		}
 	}
 
-	private static string SpriteDefaultImage(string source, Animation animation)
+	private string SpriteDefaultImage(string source, Animation animation)
 	{
 		switch (source)
 		{
@@ -47,7 +47,7 @@ public sealed partial class ForgeEditor
 			case "HORSE":
 				return FirstNonEmpty(animation.Defaults.GetValueOrDefault("HORSE"), "horse.png");
 			case "PICS":
-				return "pics1.png";
+				return FirstNonEmpty(animation.Defaults.GetValueOrDefault("PICS"), Assets.DefaultTileset);
 		}
 		return source.StartsWith("ATTR", StringComparison.Ordinal) ? animation.Defaults.GetValueOrDefault(source) ?? "" : "";
 	}

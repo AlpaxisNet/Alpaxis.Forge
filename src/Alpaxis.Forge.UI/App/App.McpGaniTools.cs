@@ -29,7 +29,7 @@ public sealed partial class ForgeEditor
 
 	private static readonly Regex McpAniIndexLikeRe = new(@"^[-+]?[0-9]|^(?i)0x|^(true|false)\z|[\t\n\f\r ,]", RegexOptions.CultureInvariant);
 
-	private static readonly Dictionary<string, string> McpAniFallbackImages = new() { ["SHIELD"] = "shield1.png", ["SWORD"] = "sword1.png", ["HEAD"] = "head19.png", ["BODY"] = "body.png", ["HORSE"] = "ride.png", ["PICS"] = "pics1.png", ["SPRITES"] = "sprites.png" };
+	private static readonly Dictionary<string, string> McpAniFallbackImages = new() { ["SHIELD"] = "shield1.png", ["SWORD"] = "sword1.png", ["HEAD"] = "head19.png", ["BODY"] = "body.png", ["HORSE"] = "ride.png", ["SPRITES"] = "sprites.png" };
 
 	/// <summary>The name of an animation tab without its unsaved marker.</summary>
 	private static string McpAniName(Doc doc) => doc.Title.StartsWith('*') ? doc.Title[1..] : doc.Title;
@@ -429,7 +429,7 @@ public sealed partial class ForgeEditor
 			}
 			else
 			{
-				foreach (var (slot, image) in new[] { ("SPRITES", "sprites.png"), ("PICS", "pics1.png"), ("HEAD", "head19.png"), ("BODY", "body.png"), ("SWORD", "sword1.png"), ("SHIELD", "shield1.png") })
+				foreach (var (slot, image) in new[] { ("SPRITES", "sprites.png"), ("PICS", Assets.DefaultTileset), ("HEAD", "head19.png"), ("BODY", "body.png"), ("SWORD", "sword1.png"), ("SHIELD", "shield1.png") })
 				{
 					animation.Defaults[slot] = image;
 					animation.DefaultOrder.Add(slot);

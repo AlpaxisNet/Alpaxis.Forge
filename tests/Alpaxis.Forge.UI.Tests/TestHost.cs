@@ -1,0 +1,40 @@
+using Alpaxis.Forge.UI.App;
+using Alpaxis.Forge.UI.Toolkit;
+
+namespace Alpaxis.Forge.UI.Tests;
+
+internal sealed class TestHost(ForgeSurface surface) : IForgeHost
+{
+	public Dictionary<string, byte[]> Stored { get; } = [];
+	public bool Closed { get; private set; }
+	public bool DrawsTitleBar => true;
+	public string SettingsFolder => "";
+	public bool CanCheckForUpdates => false;
+	public string CurrentFolder => "";
+	public bool CanChooseFolder => true;
+	public bool CanResize => false;
+	public byte[]? ReadStore(string name) => Stored.GetValueOrDefault(name);
+	public bool WriteStore(string name, byte[]? content)
+	{
+		if (content is null)
+			return Stored.Remove(name);
+		Stored[name] = content;
+		return true;
+	}
+	public Task<PickedFile?> PickFileAsync(params string[] extensions) => Task.FromResult<PickedFile?>(null);
+	public Task<PickedFile?> SaveFileAsync(string suggestedName, byte[] content) => Task.FromResult<PickedFile?>(null);
+	public Task<string?> PickFolderAsync(Action<string>? report = null) => Task.FromResult<string?>(null);
+	public Task<UpdateOffer?> CheckForUpdateAsync() => Task.FromResult<UpdateOffer?>(null);
+	public Task InstallUpdateAsync() => Task.CompletedTask;
+	public Task<string> RegisterFileAssociationsAsync() => Task.FromResult("");
+	public void SetTitle(string title) => surface.RequestFrame();
+	public void Minimize() => surface.RequestFrame();
+	public void ToggleMaximize() => surface.RequestFrame();
+	public void Close() => Closed = true;
+	public void RequestFrame() => surface.RequestFrame();
+	public void ResizeWindow(int width, int height) => surface.RequestFrame();
+	public void BeginMove() => surface.RequestFrame();
+	public void PlaySound(byte[] wav, double rate) => surface.RequestFrame();
+	public Task<byte[]> FetchAsync(string url) => throw new InvalidOperationException("The tests use no web address.");
+	public Task<byte[]> EncodeVideoAsync(string format, IReadOnlyList<byte[]> frames, int frameRate, IReadOnlyList<VideoSound> sounds) => throw new InvalidOperationException("The tests make no videos.");
+}

@@ -142,11 +142,11 @@ public sealed partial class ForgeEditor
 			{
 				ChooseSetshapeImage();
 			}
-			else if (Assets.Image("images/pics1.png") is { } bundled)
+			else if (Assets.DefaultTileset != "" && Assets.Image("images/" + Assets.DefaultTileset) is { } bundled)
 			{
 				bundled.Retained = true;
 				s.Background = bundled;
-				s.BgName = "pics1.png";
+				s.BgName = Assets.DefaultTileset;
 				EnsureGridFitsImage(s);
 			}
 		}

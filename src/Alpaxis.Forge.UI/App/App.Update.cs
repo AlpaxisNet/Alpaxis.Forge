@@ -97,7 +97,7 @@ public sealed partial class ForgeEditor
 	private void StartInstall(UpdateDialogState dialog)
 	{
 		SyncDocTitles();
-		if (Docs.Exists(doc => doc.Title.StartsWith('*')))
+		if (Docs.Exists(doc => doc.Script?.Dirty ?? doc.Title.StartsWith('*')))
 		{
 			dialog.Problem = "Save your open files before updating.";
 			return;
@@ -201,7 +201,7 @@ public sealed partial class ForgeEditor
 			d.Scroll.Clamp(content - notesH);
 			if (content > notesH)
 			{
-				d.Scroll.Offset = c.Scrollbar(Bs("updateNotesBar"), RectI.From(box.Max.X - c.Dp(10), box.Min.Y, box.Max.X, box.Max.Y), d.Scroll.Offset, content, notesH);
+				d.Scroll.Offset = c.Scrollbar(Bs("updateNotesBar"), RectI.From(box.Max.X - c.BarWidth, box.Min.Y, box.Max.X, box.Max.Y), d.Scroll.Offset, content, notesH);
 				d.Scroll.Clamp(content - notesH);
 			}
 			c.WithClip(box, () =>

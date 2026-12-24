@@ -4,6 +4,7 @@ using Alpaxis.Forge.Assets;
 using Alpaxis.Forge.Editing;
 using Alpaxis.Forge.Geometry;
 using Alpaxis.Forge.Imaging;
+using Alpaxis.Forge.Remote;
 using Alpaxis.Forge.Storage;
 using Alpaxis.Forge.Theme;
 using Alpaxis.Forge.UI.Toolkit;
@@ -35,7 +36,7 @@ public sealed partial class ForgeEditor : IThemedScreen
 	public ForgeEditor(IForgeHost host, IForgeStorage storage, AssetCatalog assets)
 	{
 		Host = host;
-		Storage = storage;
+		Storage = new RoutedStorage(storage, name => _server is { } server && server.Name == name ? server.Files : null);
 		Assets = assets;
 		if (host.SettingsFolder != "")
 			assets.Cache = new FileNameCache(System.IO.Path.Combine(host.SettingsFolder, FileNameStore));
@@ -196,7 +197,7 @@ public sealed partial class ForgeEditor : IThemedScreen
 		if (c.Frame.Keys.Focus is null)
 			c.Frame.Focus(this);
 		HandlePlayKeys(c);
-		DrawDocument(c, body);
+		DrawStudio(c, body);
 		DrawOverlays(c, window);
 		HandleResize(c, window);
 		DrawPaletteGhost(c, window);
@@ -260,6 +261,10 @@ public sealed partial class ForgeEditor : IThemedScreen
 		else if (doc.Kind == DocKind.Script)
 		{
 			DrawScript(c, body);
+		}
+		else if (doc.Kind == DocKind.Picture)
+		{
+			DrawPicture(c, body, doc);
 		}
 		else
 		{

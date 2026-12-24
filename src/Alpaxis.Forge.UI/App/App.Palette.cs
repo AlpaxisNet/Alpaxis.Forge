@@ -12,14 +12,19 @@ public sealed partial class ForgeEditor
 	private void DrawTilesetPalette(UiContext c, RectI r, LevelDocument level)
 	{
 		if (level.Tileset is null)
+		{
+			c.Text(r.Inset(c.Dp(10)), level.TilesetFile == "" ? "No tileset is chosen" : level.TilesetFile + " was not found", c.Metrics.BodySize, c.Th.TextDim, TextAlign.Center);
 			return;
+		}
 		PaletteRect = r;
 		c.Fill(r, c.Th.InputBg);
 		var cellPixels = Math.Max(1, (int)(16 * TilesetZoom));
 		var tilesetWidth = level.Tileset.Width * cellPixels / 16;
 		var tilesetHeight = level.Tileset.Height * cellPixels / 16;
-		var maxX = Math.Max(0, tilesetWidth - r.Dx);
-		var maxY = Math.Max(0, tilesetHeight - r.Dy);
+		var wide = tilesetWidth + (tilesetHeight > r.Dy ? c.BarWidth : 0);
+		var high = tilesetHeight + (wide > r.Dx ? c.BarWidth : 0);
+		var maxX = Math.Max(0, wide - r.Dx);
+		var maxY = Math.Max(0, high - r.Dy);
 		var info = Area("tilesetPalette").Update(c.Frame, r, PointerCursor.Pointer);
 		var delta = info.Scroll.X + info.Scroll.Y;
 		if (delta != 0)
@@ -191,8 +196,8 @@ public sealed partial class ForgeEditor
 			Mark(PaletteSel, new Rgba(0, 0, 0, 200), 1);
 		});
 		if (maxY > 0)
-			TilesetScroll = Clamp(c.Scrollbar(Bs("tilesetVSB"), RectI.From(r.Max.X - 7, r.Min.Y, r.Max.X, r.Max.Y), TilesetScroll, tilesetHeight, r.Dy), 0, maxY);
+			TilesetScroll = Clamp(c.Scrollbar(Bs("tilesetVSB"), RectI.From(r.Max.X - c.BarWidth, r.Min.Y, r.Max.X, r.Max.Y - (maxX > 0 ? c.BarWidth : 0)), TilesetScroll, high, r.Dy), 0, maxY);
 		if (maxX > 0)
-			TilesetHScroll = Clamp(c.ScrollbarH(Bs("tilesetHSB"), RectI.From(r.Min.X, r.Max.Y - 7, r.Max.X, r.Max.Y), TilesetHScroll, tilesetWidth, r.Dx), 0, maxX);
+			TilesetHScroll = Clamp(c.ScrollbarH(Bs("tilesetHSB"), RectI.From(r.Min.X, r.Max.Y - c.BarWidth, r.Max.X - (maxY > 0 ? c.BarWidth : 0), r.Max.Y), TilesetHScroll, wide, r.Dx), 0, maxX);
 	}
 }

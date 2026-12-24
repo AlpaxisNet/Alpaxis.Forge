@@ -141,14 +141,14 @@ public sealed partial class ForgeEditor
 		r.Tool("level_view_tileset", args =>
 		{
 			PixelImage? source = null;
-			var name = "pics1.png";
+			var name = Assets.DefaultTileset;
 			if (McpLevels().Count > 0)
 			{
 				var t = McpResolve(args.Str("level"));
 				source = t.Ed.Tileset;
-				name = Default(t.Ed.TilesetName, name);
+				name = t.Ed.TilesetFile;
 			}
-			source ??= Assets.Image("images/pics1.png") ?? throw new McpToolError("images/pics1.png: file does not exist");
+			source ??= Assets.Image("images/" + name) ?? throw new McpToolError(name + ": file does not exist");
 			int column = args.Int("column"), row = args.Int("row"), scale = args.IntOr("scale", 2);
 			int total = source.Width / 16, totalRows = source.Height / 16;
 			var columns = Math.Min(args.IntOr("columns", 32), total - column);

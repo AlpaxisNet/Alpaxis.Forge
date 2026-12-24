@@ -116,8 +116,8 @@ public sealed partial class ForgeEditor
 			OpenTilesetOrderDialog(level);
 		var combo = RectI.From(bx + size + 4, top.Min.Y + 8, top.Max.X - 8, top.Min.Y + 8 + size);
 		var names = TilesetNames();
-		var selected = Math.Max(0, names.IndexOf(level.TilesetName));
-		DropdownButton(c, "tilesetCombo", combo, level.TilesetName, names, selected, index => level.SetTileset(names[index]));
+		var selected = Math.Max(0, names.IndexOf(level.TilesetFile));
+		DropdownButton(c, "tilesetCombo", combo, level.TilesetFile, names, selected, index => level.SetTileset(names[index]));
 		var row2 = RectI.From(r.Min.X, top.Max.Y, r.Max.X, top.Max.Y + rowHeight);
 		c.MarkRect("tileset.row2", row2);
 		c.Fill(row2, c.Th.PanelHeader);
@@ -134,7 +134,9 @@ public sealed partial class ForgeEditor
 		var ax = row2.Min.X + 153;
 		foreach (var (id, icon, tip) in new[] { ("refreshTileset", "sync", "Refresh Tileset"), ("loadTileset", "folder-open", "Load Tileset"), ("deleteTileset", "trash", "Delete Tileset") })
 		{
-			if (c.Button(Bs(id), RectI.From(ax, row2.Min.Y + 8, ax + size, row2.Min.Y + 8 + size), "", new ButtonOptions { Kind = ButtonKind.Toolbar, Icon = Assets.IconTinted(icon, 32, c.Th.Text), IconSize = 16, Tooltip = tip }))
+			var place = RectI.From(ax, row2.Min.Y + 8, ax + size, row2.Min.Y + 8 + size);
+			c.MarkRect(id, place);
+			if (c.Button(Bs(id), place, "", new ButtonOptions { Kind = ButtonKind.Toolbar, Icon = Assets.IconTinted(icon, 32, c.Th.Text), IconSize = 16, Tooltip = tip }))
 			{
 				if (id == "refreshTileset")
 					RefreshTileset(level);
@@ -168,7 +170,7 @@ public sealed partial class ForgeEditor
 		var zoom = c.Slider(_tilesetZoomSlider, zoomRect, shown, 1, 4);
 		if (zoom != shown)
 			TilesetZoom = Math.Round(zoom * 2, MidpointRounding.AwayFromZero) / 2;
-		c.Text(RectI.From(selectionBar.Min.X + 180, selectionBar.Min.Y + 9, selectionBar.Min.X + 214, selectionBar.Min.Y + 27), FormatZoom(TilesetZoom) + "x", c.Metrics.BodySize, c.Th.Text, TextAlign.Start);
+		c.TextMid(RectI.From(selectionBar.Min.X + 180, selectionBar.Min.Y + 9, selectionBar.Min.X + 214, selectionBar.Min.Y + 27), FormatZoom(TilesetZoom) + "x", c.Metrics.BodySize, c.Th.Text, TextAlign.Start);
 		var box = RectI.From(selectionBar.Max.X - 44, selectionBar.Min.Y + 2, selectionBar.Max.X - 2, selectionBar.Min.Y + 34);
 		c.Fill(box, c.Th.InputBg);
 		c.Stroke(box, 1, c.Th.Border);

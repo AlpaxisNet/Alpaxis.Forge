@@ -98,6 +98,11 @@ public sealed partial class ForgeEditor
 		var assist = sd.Assist;
 		var editor = sd.Editor.Editor;
 		var ctrl = (key.Modifiers & KeyModifiers.Ctrl) != 0;
+		if (LevelKeyIs(key, "save"))
+		{
+			SaveActive();
+			return true;
+		}
 		if (assist.Open)
 		{
 			switch (key.Name)
@@ -229,10 +234,12 @@ public sealed partial class ForgeEditor
 		if (state.ContentHeight > area.Dy)
 		{
 			sd.Scroll.Offset = state.ScrollY;
-			ScrollBar(c, "codeScroll", area, sd.Scroll, state.ContentHeight);
+			ScrollBar(c, "codeScroll", area, sd.Scroll, state.ContentHeight, false);
 			if (sd.Scroll.Offset != state.ScrollY)
 				state.ScrollY = sd.Scroll.Offset;
 		}
+		if (sd.Plain)
+			return changed;
 		UpdateCompletion(sd, state.Typed);
 		UpdateHover(c, sd, area);
 		if (editor.Caret != caretBefore && !changed)

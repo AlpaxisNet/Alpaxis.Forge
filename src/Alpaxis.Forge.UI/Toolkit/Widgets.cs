@@ -44,6 +44,9 @@ public sealed class ButtonState
 	public string Name { get; set; } = "";
 
 	internal bool Muted { get; set; }
+
+	/// <summary>The scroll offset at which a scrollbar was grabbed.</summary>
+	internal int Grabbed { get; set; }
 }
 
 /// <summary>How a button is drawn.</summary>
@@ -217,7 +220,7 @@ public sealed partial class UiContext
 		if (label != "")
 		{
 			var height = Measure(label, Metrics.BodySize, Metrics.FontName, 1 << 20, TextAlign.Start).Y;
-			var top = rect.Min.Y + (rect.Dy - height) / 2;
+			var top = MidTop(rect, height, Metrics.BodySize);
 			Text(RectI.From(content.Min.X, top, content.Max.X, top + height + 2), label, Metrics.BodySize, textColor, option.AlignLeft ? TextAlign.Start : TextAlign.Center);
 		}
 		return info.Clicked && enabled;

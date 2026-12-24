@@ -34,7 +34,7 @@ public sealed partial class ForgeEditor
 	}
 
 	/// <summary>Makes the level files and the map file the generator's fields ask for; throws when the fields do not hold valid values.</summary>
-	private static (List<GmapFile> Files, string Prefix) GmapFiles(GmapGenState g)
+	private (List<GmapFile> Files, string Prefix) GmapFiles(GmapGenState g)
 	{
 		var prefix = g.Name.Trim();
 		static int Number(string s) => GoNumber.Atoi(s);
@@ -43,8 +43,8 @@ public sealed partial class ForgeEditor
 		if (prefix == "" || w < 1 || h < 1 || cx < 1 || cy < 1)
 			throw new InvalidOperationException("Please fill in all fields with valid values.");
 		var tileset = g.Tileset.Trim();
-		if (tileset == "")
-			tileset = g.Terrain ? "picso.png" : "pics1.png";
+		if (tileset == "" && g.Terrain)
+			tileset = Assets.TerrainTileset != "" ? Assets.TerrainTileset : Assets.DefaultTileset;
 		string Name(int x, int y) => prefix + "_" + GmapCoords(x, y, cx, cy, !g.Numbered) + ".nw";
 		var body = g.Template;
 		if (body == "")
@@ -54,11 +54,11 @@ public sealed partial class ForgeEditor
 				board.Append(CultureInfo.InvariantCulture, $"BOARD 0 {i} 64 0 ").Append(string.Join("/", System.Linq.Enumerable.Repeat("f", 64))).Append('\n');
 			body = board.ToString();
 		}
-		if (!GmapTilesetLine.IsMatch("GLEVNW01\n" + body))
+		if (tileset != "" && !GmapTilesetLine.IsMatch("GLEVNW01\n" + body))
 			body += "TILESET " + tileset + (g.Terrain ? " 5" : "") + "\n";
 		var files = new List<GmapFile>();
 		var index = new StringBuilder();
-		index.Append(CultureInfo.InvariantCulture, $"GRMAP001\nWIDTH {w}\nHEIGHT {h}\nTILESET {tileset}\nLEVELNAMES\n");
+		index.Append(CultureInfo.InvariantCulture, $"GRMAP001\nWIDTH {w}\nHEIGHT {h}\n{(tileset == "" ? "" : "TILESET " + tileset + "\n")}LEVELNAMES\n");
 		for (var y = 1; y <= h; y++)
 		{
 			for (var x = 1; x <= w; x++)
@@ -244,7 +244,7 @@ public sealed partial class ForgeEditor
 
 		if (!g.Ready)
 		{
-			_tool.GmapGen = g = new GmapGenState { W = "2", H = "2", CX = "1", CY = "1", Tileset = "picso.png", Seed = "1", Height = "4", Chaos = "0.6", LevH = "0", LevChaos = "0.6", Numbered = true, Terrain = g.Terrain, Offset = g.Offset, Grab = g.Grab, Ready = true };
+			_tool.GmapGen = g = new GmapGenState { W = "2", H = "2", CX = "1", CY = "1", Tileset = Assets.TerrainTileset, Seed = "1", Height = "4", Chaos = "0.6", LevH = "0", LevChaos = "0.6", Numbered = true, Terrain = g.Terrain, Offset = g.Offset, Grab = g.Grab, Ready = true };
 		}
 		var bx = r.Min.X + 15;
 		var by = r.Min.Y + 49;
@@ -317,7 +317,7 @@ public sealed partial class ForgeEditor
 		Label(bx, by, "Prefix");
 		Label(bx + 264, by, "Tileset");
 		g.Name = InputBox("gmPrefix", RectI.From(bx, by + 21, bx + 252, by + 43), g.Name, "mymap");
-		g.Tileset = InputBox("gmTileset", RectI.From(bx + 264, by + 21, bx + 264 + 120, by + 43), g.Tileset, "picso.png");
+		g.Tileset = InputBox("gmTileset", RectI.From(bx + 264, by + 21, bx + 264 + 120, by + 43), g.Tileset, Assets.DefaultTileset);
 		var row2 = by + 53;
 		const int CellW = 88;
 		const int Gap = 12;

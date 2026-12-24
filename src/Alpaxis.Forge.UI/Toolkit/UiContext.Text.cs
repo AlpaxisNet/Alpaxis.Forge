@@ -15,9 +15,12 @@ public sealed partial class UiContext
 		if (text == "")
 			return default;
 		var height = Measure(text, size, Metrics.FontName, Unbounded, TextAlign.Start).Y;
-		var y = rect.Min.Y + (rect.Dy - height) / 2;
+		var y = MidTop(rect, height, size);
 		return Text(RectI.From(rect.Min.X, y, rect.Max.X, y + height + 2), text, size, color, align);
 	}
+
+	/// <summary>Where a line of a height starts so that its capital letters are in the middle of a rectangle.</summary>
+	internal int MidTop(RectI rect, int height, double size) => rect.Min.Y + (int)Math.Round((rect.Dy - height) / 2.0 - Painter.CapOffset(new FontSpec(Metrics.FontName, Math.Max(1, Sp(size)))), MidpointRounding.AwayFromZero);
 
 	/// <summary>Draws text in a rectangle, honouring the alignment, and returns the size it takes.</summary>
 	public PointI Text(RectI rect, string text, double size, Rgba color, TextAlign align)

@@ -63,7 +63,7 @@ public sealed partial class ForgeEditor
 		x += countWidth + 8;
 		var durationText = (totalMs / 1000).ToString(CultureInfo.InvariantCulture) + "." + (totalMs % 1000 / 10).ToString("00", CultureInfo.InvariantCulture) + "s";
 		var durationWidth = Measure(durationText);
-		var sliderWidth = GoMath.RoundToInt(header.Dx * 0.91);
+		var sliderWidth = Math.Min(GoMath.RoundToInt(header.Dx * 0.91), header.Max.X - x - durationWidth - 9);
 		var slider = Rc(x, header.Min.Y + 4, x + sliderWidth, header.Min.Y + 12);
 		c.MarkRect("gani.timeline.slider", slider);
 		if (count > 1)

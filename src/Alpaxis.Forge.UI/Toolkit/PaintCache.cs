@@ -33,6 +33,8 @@ public sealed class PaintCache
 	private readonly Dictionary<long, WriteableBitmap> _bitmaps = [];
 	private readonly Dictionary<LayoutKey, TextLayout> _layouts = [];
 	private readonly Dictionary<(string Alias, int Pixels, int CodePoint), double> _advances = [];
+	private readonly Dictionary<(Rgba Top, Rgba Bottom), IBrush> _gradients = [];
+	private readonly Dictionary<FontSpec, double> _capOffsets = [];
 	private readonly List<WriteableBitmap> _transient = [];
 
 	/// <summary>A solid brush of a colour.</summary>
@@ -47,6 +49,31 @@ public sealed class PaintCache
 			_brushes[key] = brush;
 		}
 		return brush;
+	}
+
+	/// <summary>A brush that runs from one colour at the top to another at the bottom.</summary>
+	public IBrush Gradient(Rgba top, Rgba bottom)
+	{
+		if (!_gradients.TryGetValue((top, bottom), out var brush))
+		{
+			if (_gradients.Count > 1024)
+				_gradients.Clear();
+			brush = new ImmutableLinearGradientBrush([new ImmutableGradientStop(0, Color.FromArgb(top.A, top.R, top.G, top.B)), new ImmutableGradientStop(1, Color.FromArgb(bottom.A, bottom.R, bottom.G, bottom.B))], startPoint: new RelativePoint(0, 0, RelativeUnit.Relative), endPoint: new RelativePoint(0, 1, RelativeUnit.Relative));
+			_gradients[(top, bottom)] = brush;
+		}
+		return brush;
+	}
+
+	/// <summary>How far the middle of the capital letters of a font lies below the middle of its line.</summary>
+	public double CapOffset(FontSpec font)
+	{
+		if (_capOffsets.TryGetValue(font, out var cached))
+			return cached;
+		var layout = Layout("H", font, new Rgba(0, 0, 0), 1 << 20, TextAlign.Start);
+		var line = layout.TextLines[0];
+		var offset = line.TextRuns is [ShapedTextRun run, ..] && run.GlyphRun.InkBounds is { Height: > 0 } ink ? line.Baseline + (ink.Top + ink.Bottom) / 2 - run.GlyphRun.BaselineOrigin.Y - layout.Height / 2 : 0;
+		_capOffsets[font] = offset;
+		return offset;
 	}
 
 	/// <summary>An uploaded copy of a picture; pictures that never change keep theirs, others get a new one each time.</summary>

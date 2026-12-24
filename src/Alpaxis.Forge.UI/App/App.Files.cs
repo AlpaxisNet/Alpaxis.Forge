@@ -28,6 +28,7 @@ public sealed partial class ForgeEditor
 			Active = open;
 			return;
 		}
+		ReadAnew(path);
 		if (GoPath.Ext(path).Equals(".gani", StringComparison.OrdinalIgnoreCase))
 		{
 			var data = await Storage.ReadAsync(path).ConfigureAwait(true) ?? throw new System.IO.FileNotFoundException(path);
@@ -187,6 +188,8 @@ public sealed partial class ForgeEditor
 			SaveScriptDoc(scriptOwner!, scriptDoc);
 			return;
 		}
+		if (Active >= 0 && Active < Docs.Count && Docs[Active].Kind == DocKind.Picture)
+			return;
 		if (ActiveGaniDoc() is { } gani)
 		{
 			if (gani.GaniPath == "")
@@ -194,7 +197,7 @@ public sealed partial class ForgeEditor
 				SaveAsActive();
 				return;
 			}
-			Fire(async () =>
+			SaveTo(async () =>
 			{
 				await SaveGaniDocAsync(gani).ConfigureAwait(true);
 				_status = "Saved " + GoPath.Base(gani.GaniPath);
@@ -209,7 +212,7 @@ public sealed partial class ForgeEditor
 			SaveAsActive();
 			return;
 		}
-		Fire(async () =>
+		SaveTo(async () =>
 		{
 			await level.SaveAsync(Storage).ConfigureAwait(true);
 			_status = "Saved " + level.Name;
@@ -224,7 +227,11 @@ public sealed partial class ForgeEditor
 		{
 			try
 			{
-				if (doc.Level is { Path: not "" } level)
+				if (OnServer(doc) && !Unsaved(doc))
+					continue;
+				if (doc.Script is { Owner: null } text)
+					await SaveTextAsync(doc, text, false).ConfigureAwait(true);
+				else if (doc.Level is { Path: not "" } level)
 					await level.SaveAsync(Storage).ConfigureAwait(true);
 				else if (doc.Gani is not null && doc.GaniPath != "")
 					await SaveGaniDocAsync(doc).ConfigureAwait(true);
