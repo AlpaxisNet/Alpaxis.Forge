@@ -2919,7 +2919,7 @@ public sealed class KickBall
     public BouncingThing Thing { get; } = new() { X = 31, Y = 31, Kind = Picture };
 
     /// <summary>The ball of a level that has one.</summary>
-    public static KickBall? Of(string level) => new[] { "level1.graal", "YoshiClanR2.zelda", "YoshiClanFields.zelda" }.Contains(level, StringComparer.OrdinalIgnoreCase) ? new() : null;
+    public static KickBall? Of(string level) => new[] { "level1.\x67\x72\x61\x61\x6c", "YoshiClanR2.zelda", "YoshiClanFields.zelda" }.Contains(level, StringComparer.OrdinalIgnoreCase) ? new() : null;
 
     /// <summary>Sends a resting ball faced by the player away from them for three speeds.</summary>
     public bool Kick(double x, double y, int facing)

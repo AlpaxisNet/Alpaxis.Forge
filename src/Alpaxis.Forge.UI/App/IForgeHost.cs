@@ -38,6 +38,10 @@ public interface IForgeHost
 	/// <param name="report">Told how far a host is that has to copy the folder first.</param>
 	Task<string?> PickFolderAsync(Action<string>? report = null);
 
+	/// <summary>Shows a folder in the file manager of the system.</summary>
+	/// <param name="path">The folder.</param>
+	void OpenFolder(string path);
+
 	/// <summary>Looks for a newer version of the program; null when there is none. A failure is thrown.</summary>
 	Task<UpdateOffer?> CheckForUpdateAsync();
 

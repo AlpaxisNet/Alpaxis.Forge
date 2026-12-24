@@ -122,7 +122,7 @@ public sealed partial class ForgeEditor
 	{
 		if (_server is { } server)
 		{
-			AskBeforeLosing([.. Docs.Where(OnServer)], "Disconnect from " + server.Name, Disconnect);
+			AskBeforeLosing([.. Docs.Where(OnServer)], "Disconnect from " + server.Name, () => AskToStopBackup("Disconnect", Disconnect));
 			return;
 		}
 		var was = ShowSignIn;
@@ -214,6 +214,7 @@ public sealed partial class ForgeEditor
 		_serverArt?.Dispose();
 		_serverArt = null;
 		_server = null;
+		_backupStop?.Cancel();
 		server.Dispose();
 		ResetExplorer();
 		_status = "Disconnected from " + server.Name;

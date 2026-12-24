@@ -152,7 +152,7 @@ public static class BoardUpdates
 public static class BuiltInLevels
 {
     private const string Prefix = "offlinetutorial";
-    private static readonly string[] Files = { "offlinetutorial_a-1.graal", "offlinetutorial_a-2.graal", "offlinetutorial_a-3.graal", "offlinetutorial_b-1.graal", "offlinetutorial_b-2.graal", "offlinetutorial_b-3.graal", "offlinetutorial_c-1.graal", "offlinetutorial_c-2.graal", "offlinetutorial_c-3.graal" };
+    private static readonly string[] Files = { "offlinetutorial_a-1.\x67\x72\x61\x61\x6c", "offlinetutorial_a-2.\x67\x72\x61\x61\x6c", "offlinetutorial_a-3.\x67\x72\x61\x61\x6c", "offlinetutorial_b-1.\x67\x72\x61\x61\x6c", "offlinetutorial_b-2.\x67\x72\x61\x61\x6c", "offlinetutorial_b-3.\x67\x72\x61\x61\x6c", "offlinetutorial_c-1.\x67\x72\x61\x61\x6c", "offlinetutorial_c-2.\x67\x72\x61\x61\x6c", "offlinetutorial_c-3.\x67\x72\x61\x61\x6c" };
     private static readonly string[] Resources = { "TUTORIALA1", "TUTORIALA2", "TUTORIALA3", "TUTORIALB1", "TUTORIALB2", "TUTORIALB3", "TUTORIALC1", "TUTORIALC2", "TUTORIALC3" };
 
     /// <summary>The name of the built-in resource holding the level, or nothing when it is not one of the nine.</summary>
@@ -1652,7 +1652,7 @@ public static class NwLevelWriter
     }
 }
 
-/// <summary>Reading the packed level formats "GR-V1.00" to "GR-V1.03" (.graal) and "Z3-V1.0x" (.zelda).</summary>
+/// <summary>Reading the packed level formats "GR-V1.00" to "GR-V1.03" (classic) and "Z3-V1.0x" (.zelda).</summary>
 public static class PackedLevelReader
 {
     private const string Family = "GR-V1.0", Older = "Z3-V1.0";

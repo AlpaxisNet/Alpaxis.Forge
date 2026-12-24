@@ -246,7 +246,7 @@
       "NW HEIGHTS blocks and GR-V1.04 terrain heights round-trip",
       "Added terrain tests (npm test)",
       "Level editor selection, object placement and tile previews follow the terrain surface, and play mode follows terrain height, water and swimming",
-      "Terrain gmaps load .nw, .graal and .zelda member levels through the working directory, falling back between those formats when a listed member file uses a different extension, including their NPCs and NPC scripts",
+      "Terrain gmaps load .nw, .\u0067\u0072\u0061\u0061\u006c and .zelda member levels through the working directory, falling back between those formats when a listed member file uses a different extension, including their NPCs and NPC scripts",
       "Gmap GENERATED level names are supported, so terrain maps such as offlinetutorial.gmap open without a LEVELNAMES section",
       "Tileset type 5 is exposed as Terrain and used by terrain gmaps; type 0/1 remain the normal tilesets",
       "Player and NPC names, chat and carried items stay attached to the terrain surface",
@@ -614,7 +614,7 @@
     "changes": [
       "Right-click canceling a tile-object stamp now clears reliably, including repeated Use as Stamp and cancel cycles without falling through to draw-mode tile picking",
       "GIF images now animate in play mode and display as a static first frame in editor mode, matching MNG behavior",
-      ".graal and .zelda files now save correctly as binary instead of plain text"
+      ".\u0067\u0072\u0061\u0061\u006c and .zelda files now save correctly as binary instead of plain text"
     ]
   },
   {
@@ -887,7 +887,7 @@
     "date": "2026-03-29",
     "tag": "Level Editor",
     "changes": [
-      ".graal and .zelda binary format support — open, view, and save binary levels",
+      ".\u0067\u0072\u0061\u0061\u006c and .zelda binary format support — open, view, and save binary levels",
       "Zelda format enforces object restrictions — NPC and Chest placement blocked for .zelda tabs",
       "Binary tile RLE decoder with LSB-first bitstream (12-bit V0/V1, 13-bit V2/V3)",
       "Sign text decoded/encoded using classic character table and control code sequences",

@@ -525,7 +525,7 @@ public sealed partial class ForgeEditor
 		if (raw == "")
 			return;
 		var baseName = raw;
-		foreach (var extension in new[] { ".nw", ".graal", ".zelda" })
+		foreach (var extension in new[] { ".nw", LegacyFormat.ClassicExtension, ".zelda" })
 		{
 			if (baseName.EndsWith(extension, StringComparison.OrdinalIgnoreCase))
 			{
@@ -533,7 +533,7 @@ public sealed partial class ForgeEditor
 				break;
 			}
 		}
-		string[] candidates = [raw, baseName + ".nw", baseName + ".graal", baseName + ".zelda"];
+		string[] candidates = [raw, baseName + ".nw", baseName + LegacyFormat.ClassicExtension, baseName + ".zelda"];
 		LevelDocument? target = null;
 		var targetIndex = -1;
 		for (var index = 0; index < Docs.Count && target is null; index++)

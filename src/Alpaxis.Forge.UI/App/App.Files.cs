@@ -11,7 +11,7 @@ namespace Alpaxis.Forge.UI.App;
 
 public sealed partial class ForgeEditor
 {
-	private static readonly string[] OpenExtensions = [".nw", ".graal", ".zelda", ".gmap", ".gani"];
+	private static readonly string[] OpenExtensions = [".nw", LegacyFormat.ClassicExtension, ".zelda", ".gmap", ".gani"];
 
 	/// <summary>The folder files are looked for in: the working folder the user chose, or the program's own.</summary>
 	public string CurrentPath() => Assets.Workspace != "" ? Assets.Workspace : Host.CurrentFolder;
@@ -97,7 +97,7 @@ public sealed partial class ForgeEditor
 
 	private void OpenNativeFile() => Fire(async () =>
 	{
-		var picked = await Host.PickFileAsync(".nw", ".graal", ".zelda", ".gmap", ".gani", ".npc", ".txt").ConfigureAwait(true);
+		var picked = await Host.PickFileAsync(".nw", LegacyFormat.ClassicExtension, ".zelda", ".gmap", ".gani", ".npc", ".txt").ConfigureAwait(true);
 		if (picked is not null)
 			await OpenFileDataAsync(picked.Name, picked.Path, picked.Content).ConfigureAwait(true);
 	});

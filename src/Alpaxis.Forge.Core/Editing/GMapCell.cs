@@ -29,7 +29,7 @@ public sealed class GMapCell
 	public string File()
 	{
 		var extension = GoPath.Ext(Name).ToLowerInvariant();
-		return extension is ".nw" or ".graal" or ".zelda" ? Name : Name + ".nw";
+		return extension is ".nw" or LegacyFormat.ClassicExtension or ".zelda" ? Name : Name + ".nw";
 	}
 
 	/// <summary>Makes a copy of the cell that holds the same level.</summary>

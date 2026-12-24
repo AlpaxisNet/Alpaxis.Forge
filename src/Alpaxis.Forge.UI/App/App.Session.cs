@@ -225,7 +225,7 @@ public sealed partial class ForgeEditor
 	private void CloseProgram()
 	{
 		var kept = SaveSession();
-		AskAbout([.. Docs.Where(doc => doc.Level is { Dirty: true, GMap: not null, Path: not "" } || (!kept && McpAppDocUnsaved(doc)))], "Close the program", Host.Close);
+		AskAbout([.. Docs.Where(doc => doc.Level is { Dirty: true, GMap: not null, Path: not "" } || (!kept && McpAppDocUnsaved(doc)))], "Close the program", () => AskToStopBackup("Close the program", Host.Close));
 	}
 
 	private void FinishSessionFrame(DateTime now)

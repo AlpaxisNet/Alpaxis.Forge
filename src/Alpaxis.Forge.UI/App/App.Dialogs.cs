@@ -34,7 +34,7 @@ public sealed partial class ForgeEditor
 	public bool AnyDialogOpen() => McpOpen || ShowGmap || ShowPlayer || NpcModal is not null || SmallDialogOpen();
 
 	/// <summary>Whether a dialog without a tutorial is open.</summary>
-	private bool SmallDialogOpen() => ShowAbout || ShowSettings || ShowNewFile || ShowDefaults || ShowSignIn || ShowConfirm || _questions.Count > 0 || ShowGaniExport || ShowGaniImport || ShowGaniImages || ShowParticleExport || ShowObject || _cssEditor is not null || _tsDlg is not null || _tileDlg != TileDlgNone;
+	private bool SmallDialogOpen() => ShowAbout || ShowSettings || ShowNewFile || ShowDefaults || ShowSignIn || ShowBackup || ShowConfirm || _questions.Count > 0 || ShowGaniExport || ShowGaniImport || ShowGaniImages || ShowParticleExport || ShowObject || _cssEditor is not null || _tsDlg is not null || _tileDlg != TileDlgNone;
 
 	/// <summary>Closes the dialogs and menus that closing every modal also takes away.</summary>
 	private void CloseDialogs()
@@ -45,6 +45,7 @@ public sealed partial class ForgeEditor
 		ShowConfirm = false;
 		McpOpen = false;
 		ShowSignIn = false;
+		ShowBackup = false;
 		DropdownId = "";
 	}
 
@@ -101,6 +102,8 @@ public sealed partial class ForgeEditor
 			DrawCssDialog(c, body);
 		if (ShowPlayer)
 			DrawPlayerSettings(c, body);
+		if (ShowBackup)
+			DrawBackup(c, body);
 		if (ShowConfirm)
 			DrawConfirm(c, body);
 		DrawToolQuestion(c, body);
@@ -118,21 +121,20 @@ public sealed partial class ForgeEditor
 
 	private void DrawNewFile(UiContext c, RectI window)
 	{
-		var r = Centered(window, 223, 242);
+		var r = Centered(window, 223, 174);
 		c.Fill(r, c.Th.DialogBg);
 		c.Stroke(r, 2, new Rgba(0x40, 0x40, 0x40));
 		c.Text(RectI.From(r.Min.X + 30, r.Min.Y + 26, r.Max.X - 30, r.Min.Y + 46), "New File", 13, c.Th.Text, TextAlign.Start);
 		(string Id, string Label, string Format)[] items =
 		[
-			("newNW", ".nw — Level (text)", "nw"),
-			("newGraal", ".graal — Classic Binary", "graal"),
-			("newZelda", ".zelda — Zelda Binary", "zelda"),
-			("newGani", ".gani — Animation", "gani"),
+			("newNW", "Level", "nw"),
+			("newGani", "Animation", "gani"),
 		];
 		var y = r.Min.Y + 49;
 		foreach (var item in items)
 		{
 			var br = RectI.From(r.Min.X + 30, y, r.Min.X + 193, y + 26);
+			c.MarkRect(item.Id, br);
 			if (c.Button(Bs(item.Id), br, item.Label, new ButtonOptions { Kind = ButtonKind.Small, AlignLeft = true, PadX = 5 }))
 			{
 				ShowNewFile = false;
@@ -154,7 +156,7 @@ public sealed partial class ForgeEditor
 			}
 			y += 34;
 		}
-		if (c.Button(Bs("newCancel"), RectI.From(r.Min.X + 130, r.Min.Y + 192, r.Min.X + 193, r.Min.Y + 218), "Cancel", new ButtonOptions { Kind = ButtonKind.Small }))
+		if (c.Button(Bs("newCancel"), RectI.From(r.Min.X + 130, r.Min.Y + 124, r.Min.X + 193, r.Min.Y + 150), "Cancel", new ButtonOptions { Kind = ButtonKind.Small }))
 			ShowNewFile = false;
 	}
 
@@ -166,7 +168,7 @@ public sealed partial class ForgeEditor
 	{
 		var files = Assets.ListFiles("ganis").Concat(Assets.ListFiles("levels")).Concat(Assets.WorkspaceFiles()).DistinctBy(GoPath.Base, StringComparer.OrdinalIgnoreCase).OrderBy(GoPath.Base, StringComparer.OrdinalIgnoreCase).ToList();
 		_defaultGanis = [.. files.Where(file => GoPath.Ext(file).Equals(".gani", StringComparison.OrdinalIgnoreCase))];
-		_defaultLevels = [.. files.Where(file => GoPath.Ext(file).ToLowerInvariant() is ".nw" or ".graal" or ".zelda" or ".gmap")];
+		_defaultLevels = [.. files.Where(file => GoPath.Ext(file).ToLowerInvariant() is ".nw" or LegacyFormat.ClassicExtension or ".zelda" or ".gmap")];
 		_defaultScroll.Offset = 0;
 		Input("defaultFilter").SetText("");
 		ShowDefaults = true;

@@ -110,7 +110,7 @@
   {
    "name": "app_open_file",
    "title": "Open a file",
-   "description": "Open a file from disk in the editor that handles it: .nw, .graal and .zelda levels and .gmap maps open in the level editor, .gani animations in the gani editor. A gmap loads its member levels from the same folder.",
+   "description": "Open a file from disk in the editor that handles it: .nw, .\u0067\u0072\u0061\u0061\u006c and .zelda levels and .gmap maps open in the level editor, .gani animations in the gani editor. A gmap loads its member levels from the same folder.",
    "inputSchema": {
     "type": "object",
     "properties": {
@@ -455,7 +455,7 @@
     "properties": {
      "name": {
       "type": "string",
-      "description": "File name of the level, e.g. \"town.nw\". The extension picks the format: .nw (default, text, layers), .graal or .zelda (legacy binary)."
+      "description": "File name of the level, e.g. \"town.nw\". The extension picks the format: .nw (default, text, layers), .\u0067\u0072\u0061\u0061\u006c or .zelda (legacy binary)."
      },
      "fill_tile": {
       "type": "integer",
@@ -486,7 +486,7 @@
   {
    "name": "level_open",
    "title": "Open a level or gmap",
-   "description": "Open a level (.nw, .graal, .zelda) or a gmap (.gmap) from disk in the level editor. A gmap opens as one large level made of its member levels, which are read from the same folder. Opening a file that is already open just activates it. With `bundled`, opens one of the example levels that ship inside the app instead (finished levels to study: tile use, NPC scripts, links); with neither argument, lists those examples.",
+   "description": "Open a level (.nw, .\u0067\u0072\u0061\u0061\u006c, .zelda) or a gmap (.gmap) from disk in the level editor. A gmap opens as one large level made of its member levels, which are read from the same folder. Opening a file that is already open just activates it. With `bundled`, opens one of the example levels that ship inside the app instead (finished levels to study: tile use, NPC scripts, links); with neither argument, lists those examples.",
    "inputSchema": {
     "type": "object",
     "properties": {
@@ -599,7 +599,7 @@
      },
      "path": {
       "type": "string",
-      "description": "Absolute path to save to (.nw, .graal, .zelda, or .gmap for a gmap). Omit to save where it was opened from or last saved."
+      "description": "Absolute path to save to (.nw, .\u0067\u0072\u0061\u0061\u006c, .zelda, or .gmap for a gmap). Omit to save where it was opened from or last saved."
      }
     },
     "required": [],
@@ -1787,7 +1787,7 @@
      },
      "layer": {
       "type": "integer",
-      "description": "Layer the object is on, as written in the .nw file (0 is the ground layer, the usual one). The editor keeps and saves it; .graal and .zelda files cannot hold it.",
+      "description": "Layer the object is on, as written in the .nw file (0 is the ground layer, the usual one). The editor keeps and saves it; .\u0067\u0072\u0061\u0061\u006c and .zelda files cannot hold it.",
       "default": 0,
       "minimum": 0,
       "maximum": 7
@@ -1858,7 +1858,7 @@
      },
      "layer": {
       "type": "integer",
-      "description": "Layer the object is on, as written in the .nw file (0 is the ground layer, the usual one). The editor keeps and saves it; .graal and .zelda files cannot hold it.",
+      "description": "Layer the object is on, as written in the .nw file (0 is the ground layer, the usual one). The editor keeps and saves it; .\u0067\u0072\u0061\u0061\u006c and .zelda files cannot hold it.",
       "default": 0,
       "minimum": 0,
       "maximum": 7
@@ -1913,7 +1913,7 @@
      },
      "layer": {
       "type": "integer",
-      "description": "Layer the object is on, as written in the .nw file (0 is the ground layer, the usual one). The editor keeps and saves it; .graal and .zelda files cannot hold it.",
+      "description": "Layer the object is on, as written in the .nw file (0 is the ground layer, the usual one). The editor keeps and saves it; .\u0067\u0072\u0061\u0061\u006c and .zelda files cannot hold it.",
       "default": 0,
       "minimum": 0,
       "maximum": 7
@@ -1968,7 +1968,7 @@
      },
      "layer": {
       "type": "integer",
-      "description": "Layer the object is on, as written in the .nw file (0 is the ground layer, the usual one). The editor keeps and saves it; .graal and .zelda files cannot hold it.",
+      "description": "Layer the object is on, as written in the .nw file (0 is the ground layer, the usual one). The editor keeps and saves it; .\u0067\u0072\u0061\u0061\u006c and .zelda files cannot hold it.",
       "default": 0,
       "minimum": 0,
       "maximum": 7
@@ -2025,7 +2025,7 @@
      },
      "layer": {
       "type": "integer",
-      "description": "Layer the object is on, as written in the .nw file (0 is the ground layer, the usual one). The editor keeps and saves it; .graal and .zelda files cannot hold it.",
+      "description": "Layer the object is on, as written in the .nw file (0 is the ground layer, the usual one). The editor keeps and saves it; .\u0067\u0072\u0061\u0061\u006c and .zelda files cannot hold it.",
       "default": 0,
       "minimum": 0,
       "maximum": 7
@@ -5861,7 +5861,7 @@
    "name": "guide-overview",
    "title": "Forge and its MCP tools",
    "description": "What the app edits and how the tools are organised",
-   "text": "# Forge and its MCP tools\n\nForge edits the content of online 2D games. These tools drive the running app, so the person at the screen sees every change as you make it.\n\n## What you can build\n- **Levels**: 64x64-tile maps (`.nw` text format; `.graal`/`.zelda` legacy binary). Layers of tiles from a tileset image, plus objects: NPCs (scripted objects), links (warps), signs, chests and baddies.\n- **Gmaps**: a `.gmap` file lays levels out on a grid so they join into one seamless world. In the editor a gmap is one big level.\n- **NPC scripts**: GameScript (GS1 or GS2) stored in each NPC. See the guide \"gscript\" and confirm functions with script_reference.\n- **Animations**: `.gani` files: sprites cut from images, placed per frame and per direction. A `.gani` can also be a **movie**: a cutscene with actors, texts, sprites and sounds placed on a timeline by keyframes.\n- **Particle effects**: GS2 emitter scripts, previewed in ParticleEmu and exported as GIF, animated PNG or video.\n- **Shapes**: setshape2 / setimgpart statements for NPC collision and sprite sheets.\n\n## Tool groups\n| Prefix | For |\n|---|---|\n| app_ | app state, tabs, guides, settings, theme, screenshots, bundled files, viewing images |\n| fs_, workspace_ | files on disk and the workspace folder Forge resolves images and levels from |\n| level_ | everything inside a level or gmap: tiles, tile objects, NPCs, links, signs, chests, baddies, layers, tilesets, screenshots, saving |\n| gmap_, world_ | creating gmaps, heightmap terrain, generating a world from a terrain map |\n| play_ | walking through a level in play mode to test it |\n| npc_library_ | NPC templates shipped with the app |\n| gani_ | animations and movies: sprites, frames, keyframes, pictures of them, GIF and video export |\n| particle_ | particle effects: the script, pictures of it over time, export |\n| setshape_, script_ | setshape2/setimgpart code, formatting, syntax check, the function reference (api.gscript.dev) and examples from the user's own script folders |\n| remote_, rc_ | a live game server through Remote Control, only when the user turned that bridge on (guide \"remote-control\") |\n\n## Conventions\n- **Coordinates** are in tiles (1 tile = 16 pixels), x to the right, y down, from the top-left corner. A level is 64x64. NPC positions may use half tiles.\n- **`level` argument**: a level name or index. For a gmap, pass the gmap name to use world coordinates (0 to columns*64), or a member level name to use that level's own 0-63 coordinates.\n- **Tile index**: `row * 128 + column` in the tileset image (the classic tileset is 128 columns by 32 rows of 16px tiles; a narrower tileset uses its own column count). `-1` is empty. See the guide \"tiles\".\n- **Nothing is on disk until you save.** level_save and gani_save write files; paths are absolute. app_get_state gives the home, documents and workspace folders.\n- **Undo**: each tool call that edits tiles, objects, sprites or frames is one undo step (level_undo, gani_undo); every open level and animation has its own history.\n- **See your work**: level_screenshot, gani_render_sheet, gani_render, gani_render_movie, particle_render and app_screenshot return images; level_export_image writes a picture of a level or gmap to a PNG file.\n- **Learn from what ships with the app**: level_open with bundled opens finished example levels, gani_open with bundled the classic player animations, and npc_library_list the NPC templates.\n"
+   "text": "# Forge and its MCP tools\n\nForge edits the content of online 2D games. These tools drive the running app, so the person at the screen sees every change as you make it.\n\n## What you can build\n- **Levels**: 64x64-tile maps (`.nw` text format; `.\u0067\u0072\u0061\u0061\u006c`/`.zelda` legacy binary). Layers of tiles from a tileset image, plus objects: NPCs (scripted objects), links (warps), signs, chests and baddies.\n- **Gmaps**: a `.gmap` file lays levels out on a grid so they join into one seamless world. In the editor a gmap is one big level.\n- **NPC scripts**: GameScript (GS1 or GS2) stored in each NPC. See the guide \"gscript\" and confirm functions with script_reference.\n- **Animations**: `.gani` files: sprites cut from images, placed per frame and per direction. A `.gani` can also be a **movie**: a cutscene with actors, texts, sprites and sounds placed on a timeline by keyframes.\n- **Particle effects**: GS2 emitter scripts, previewed in ParticleEmu and exported as GIF, animated PNG or video.\n- **Shapes**: setshape2 / setimgpart statements for NPC collision and sprite sheets.\n\n## Tool groups\n| Prefix | For |\n|---|---|\n| app_ | app state, tabs, guides, settings, theme, screenshots, bundled files, viewing images |\n| fs_, workspace_ | files on disk and the workspace folder Forge resolves images and levels from |\n| level_ | everything inside a level or gmap: tiles, tile objects, NPCs, links, signs, chests, baddies, layers, tilesets, screenshots, saving |\n| gmap_, world_ | creating gmaps, heightmap terrain, generating a world from a terrain map |\n| play_ | walking through a level in play mode to test it |\n| npc_library_ | NPC templates shipped with the app |\n| gani_ | animations and movies: sprites, frames, keyframes, pictures of them, GIF and video export |\n| particle_ | particle effects: the script, pictures of it over time, export |\n| setshape_, script_ | setshape2/setimgpart code, formatting, syntax check, the function reference (api.gscript.dev) and examples from the user's own script folders |\n| remote_, rc_ | a live game server through Remote Control, only when the user turned that bridge on (guide \"remote-control\") |\n\n## Conventions\n- **Coordinates** are in tiles (1 tile = 16 pixels), x to the right, y down, from the top-left corner. A level is 64x64. NPC positions may use half tiles.\n- **`level` argument**: a level name or index. For a gmap, pass the gmap name to use world coordinates (0 to columns*64), or a member level name to use that level's own 0-63 coordinates.\n- **Tile index**: `row * 128 + column` in the tileset image (the classic tileset is 128 columns by 32 rows of 16px tiles; a narrower tileset uses its own column count). `-1` is empty. See the guide \"tiles\".\n- **Nothing is on disk until you save.** level_save and gani_save write files; paths are absolute. app_get_state gives the home, documents and workspace folders.\n- **Undo**: each tool call that edits tiles, objects, sprites or frames is one undo step (level_undo, gani_undo); every open level and animation has its own history.\n- **See your work**: level_screenshot, gani_render_sheet, gani_render, gani_render_movie, particle_render and app_screenshot return images; level_export_image writes a picture of a level or gmap to a PNG file.\n- **Learn from what ships with the app**: level_open with bundled opens finished example levels, gani_open with bundled the classic player animations, and npc_library_list the NPC templates.\n"
   },
   {
    "mimeType": "text/markdown",

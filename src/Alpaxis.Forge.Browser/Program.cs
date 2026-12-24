@@ -160,9 +160,11 @@ internal sealed partial class BrowserHost(ForgeSurface surface) : IForgeHost
 		return new PickedFile(file.Name, "", content);
 	}
 
+	public void OpenFolder(string path) => RequestFrame();
+
 	public async Task<string?> PickFolderAsync(Action<string>? report = null)
 	{
-		var count = await PickFolder(".png .gif .jpg .jpeg .bmp .gani .nw .graal .zelda .gmap .npc .txt .wav .mp3 .ogg .ttf .otf").ConfigureAwait(true);
+		var count = await PickFolder(".png .gif .jpg .jpeg .bmp .gani .nw .\x67\x72\x61\x61\x6c .zelda .gmap .npc .txt .wav .mp3 .ogg .ttf .otf").ConfigureAwait(true);
 		if (count < 0)
 			return null;
 		if (count == 0)

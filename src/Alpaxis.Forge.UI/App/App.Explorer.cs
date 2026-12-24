@@ -5,6 +5,7 @@ using System.Linq;
 using System.Threading.Tasks;
 using Alpaxis.Forge.Geometry;
 using Alpaxis.Forge.Imaging;
+using Alpaxis.Forge.Levels;
 using Alpaxis.Forge.Protocol.Session;
 using Alpaxis.Forge.Remote;
 using Alpaxis.Forge.Text;
@@ -106,10 +107,16 @@ public sealed partial class ForgeEditor
 			if (c.Button(Bs("explorerDisconnect"), leave, "", new ButtonOptions { Kind = ButtonKind.Toolbar, Icon = Icon("times", c.Th.Text), IconSize = 11, Tooltip = "Disconnect" }))
 				ToggleConnection();
 			var again = RectI.From(leave.Min.X - c.Dp(82), bar.Min.Y + 2, leave.Min.X - 3, bar.Max.Y - 2);
+			var keep = RectI.From(leave.Min.X - (BackupRuns ? c.Dp(98) : c.Dp(27)), bar.Min.Y + 2, leave.Min.X - 3, bar.Max.Y - 2);
+			var offers = server.IsOpen && Host.CanChooseFolder;
+			if (offers)
+				c.MarkRect("explorer.backup", keep);
+			if (offers && c.Button(Bs("explorerBackup"), keep, BackupRuns ? "Backup " + (_backupProgress.FoldersTotal == 0 ? 0 : 100 * _backupProgress.FoldersDone / _backupProgress.FoldersTotal).ToString(CultureInfo.InvariantCulture) + "%" : "", new ButtonOptions { Kind = ButtonKind.Toolbar, Icon = BackupRuns ? null : Icon("save", c.Th.Text), IconSize = 12, Tooltip = "Back up the server's files" }))
+				OpenBackup();
 			if (!server.IsOpen)
 				c.MarkRect("explorer.reconnect", again);
 			if (server.IsOpen)
-				c.TextMid(RectI.From(bar.Max.X - c.Dp(150), bar.Min.Y, leave.Min.X - 6, bar.Max.Y), state, c.Metrics.SmallSize, c.Th.TextDim, TextAlign.End);
+				c.TextMid(RectI.From(bar.Max.X - c.Dp(180), bar.Min.Y, (offers ? keep : leave).Min.X - 6, bar.Max.Y), BackupRuns ? "" : state, c.Metrics.SmallSize, c.Th.TextDim, TextAlign.End);
 			else if (c.Button(Bs("reconnect"), again, _signBusy != "" ? "..." : "Reconnect", new ButtonOptions { Kind = ButtonKind.Toolbar, Disabled = _signBusy != "" }))
 				Reconnect();
 			y = bar.Max.Y;
@@ -218,7 +225,7 @@ public sealed partial class ForgeEditor
 			NodeKind.Action => Icon("folder-plus", theme.Accent),
 			_ => GoPath.Ext(node.Label).ToLowerInvariant() switch
 			{
-				".nw" or ".graal" or ".zelda" or ".gmap" => Assets.Image("icons/rcfiles_nw.png"),
+				".nw" or LegacyFormat.ClassicExtension or ".zelda" or ".gmap" => Assets.Image("icons/rcfiles_nw.png"),
 				".gani" => Assets.Image("icons/actor_glyph.png"),
 				".png" or ".gif" or ".jpg" or ".bmp" or ".mng" => Icon("palette", new Rgba(0xce, 0x93, 0xd8)),
 				".wav" or ".mp3" or ".ogg" or ".mid" => Icon("volume-high", theme.TextDim),
@@ -280,7 +287,7 @@ public sealed partial class ForgeEditor
 			JoinChannel(node.Label);
 	}
 
-	private static bool IsServerLevel(ExplorerNode node) => node.Kind == NodeKind.File && ServerPath.IsServer(node.Path) && GoPath.Ext(node.Label).ToLowerInvariant() is ".nw" or ".graal" or ".zelda";
+	private static bool IsServerLevel(ExplorerNode node) => node.Kind == NodeKind.File && ServerPath.IsServer(node.Path) && GoPath.Ext(node.Label).ToLowerInvariant() is ".nw" or LegacyFormat.ClassicExtension or ".zelda";
 
 	private static List<(string Label, string Id)> ExplorerItems(ExplorerNode node)
 	{
@@ -293,6 +300,8 @@ public sealed partial class ForgeEditor
 			items.Add(("Update Level for Players", "update"));
 		if (node.Kind == NodeKind.Folder)
 			items.Add(("Refresh", "refresh"));
+		if (node.Id == "files")
+			items.Add(("Back Up All Files...", "backup"));
 		items.Add((node.Kind == NodeKind.Player ? "Copy Account" : "Copy Name", "copy"));
 		return items;
 	}
@@ -328,6 +337,9 @@ public sealed partial class ForgeEditor
 			case "refresh":
 				node.Open = true;
 				LoadNode(node);
+				break;
+			case "backup":
+				OpenBackup();
 				break;
 			case "copy":
 				c.Frame.Keys.ClipboardOut = node.Label;

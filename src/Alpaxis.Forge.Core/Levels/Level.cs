@@ -37,7 +37,7 @@ public sealed class Level
 	/// <summary>The optional 9 by 9 terrain height map, row by row; null when the level has none.</summary>
 	public double[]? Heights { get; set; }
 
-	/// <summary>The format the level was read from: "nw", "graal" or "zelda".</summary>
+	/// <summary>The format the level was read from: "nw", <see cref="LegacyFormat.Classic"/> or "zelda".</summary>
 	public string SourceFormat { get; set; } = "nw";
 
 	/// <summary>Makes an independent copy.</summary>

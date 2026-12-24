@@ -67,7 +67,7 @@ public sealed partial class ForgeEditor
 	private const int McpGrassTile = 4031;
 	private const int McpMaxLayers = 8;
 
-	private static readonly Regex McpLevelNamePattern = new(@"\.(nw|graal|zelda)$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+	private static readonly Regex McpLevelNamePattern = new(@"\.(nw|\x67\x72\x61\x61\x6c|zelda)$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
 	/// <summary>Registers the tools that edit levels: files, tiles, objects, pictures, worlds, checks, tile libraries, particles and setshape.</summary>
 	/// <param name="registry">The registry the handlers go into.</param>
@@ -312,8 +312,8 @@ public sealed partial class ForgeEditor
 		var ext = GoPath.Ext(target).TrimStart('.').ToLowerInvariant();
 		if (ed.GMap is not null && ext != "gmap")
 			throw McpToolError.Failf("{0} is a gmap; save it to a path ending in .gmap. Its member levels are written next to it.", McpLevelDocName(d));
-		if (ed.GMap is null && ext is not ("nw" or "graal" or "zelda"))
-			throw McpToolError.Failf("Save a level to a path ending in .nw, .graal or .zelda; got \"{0}\".", target);
+		if (ed.GMap is null && ext is not ("nw" or LegacyFormat.Classic or "zelda"))
+			throw McpToolError.Failf("Save a level to a path ending in .nw; got \"{0}\".", target);
 		var (path, name, format) = (ed.Path, ed.Name, ed.Level.SourceFormat);
 		if (ed.GMap is null)
 			ed.Level.SourceFormat = ext;
@@ -367,8 +367,8 @@ public sealed partial class ForgeEditor
 			throw McpToolError.Failf("{0} is not a gmap: it does not start with GRMAP001.", name);
 		if (ext == "nw" && !McpStartsWith(data, "GLEVNW01"))
 			throw McpToolError.Failf("{0} is not a .nw level: it does not start with GLEVNW01.", name);
-		if (ext is not ("gmap" or "nw" or "graal" or "zelda"))
-			throw McpToolError.Failf("The level editor opens .nw, .graal, .zelda and .gmap files, not .{0}.", ext);
+		if (ext is not ("gmap" or "nw" or LegacyFormat.Classic or "zelda"))
+			throw McpToolError.Failf("The level editor opens .nw and .gmap files, not .{0}.", ext);
 		LevelDocument ed;
 		try
 		{

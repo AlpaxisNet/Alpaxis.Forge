@@ -7,6 +7,7 @@ using System.Text.Json.Nodes;
 using System.Threading.Tasks;
 using Alpaxis.Forge.Geometry;
 using Alpaxis.Forge.Imaging;
+using Alpaxis.Forge.Levels;
 using Alpaxis.Forge.Mcp;
 using Alpaxis.Forge.Storage;
 using Alpaxis.Forge.Text;
@@ -241,7 +242,7 @@ public static class McpLevelSupport
 	public static string FileKind(string file) => GoPath.Ext(file).ToLowerInvariant() switch
 	{
 		".gani" => "gani",
-		".nw" or ".gmap" or ".graal" or ".zelda" => "level",
+		".nw" or ".gmap" or LegacyFormat.ClassicExtension or ".zelda" => "level",
 		".png" or ".gif" or ".jpg" or ".jpeg" or ".webp" or ".bmp" or ".mng" => "image",
 		".wav" or ".mp3" or ".ogg" or ".mid" => "sound",
 		_ => "",

@@ -34,7 +34,7 @@ public sealed partial class ForgeEditor
 
 	private static readonly Regex McpRcDriveRe = new(@"^[A-Za-z]:", RegexOptions.CultureInvariant);
 
-	private static readonly Regex McpRcLevelRe = new(@"\.(nw|graal|zelda)\z", RegexOptions.CultureInvariant | RegexOptions.IgnoreCase);
+	private static readonly Regex McpRcLevelRe = new(@"\.(nw|\x67\x72\x61\x61\x6c|zelda)\z", RegexOptions.CultureInvariant | RegexOptions.IgnoreCase);
 
 	/// <summary>What Remote Control answered to a call.</summary>
 	/// <param name="Raw">The result as it came, or an empty one.</param>

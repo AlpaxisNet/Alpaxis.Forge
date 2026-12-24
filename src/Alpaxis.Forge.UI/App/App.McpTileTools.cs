@@ -88,7 +88,7 @@ public sealed partial class ForgeEditor
 			return;
 		if (t.Ed.GMap is not null)
 			throw McpToolError.Failf("A gmap has layers 0-{0}; got {1}.", lv.Layers.Count - 1, layer);
-		if (lv.SourceFormat is "graal" or "zelda")
+		if (lv.SourceFormat is LegacyFormat.Classic or "zelda")
 			throw McpToolError.Failf("{0} is a .{1} level, which only has layer 0.", t.Name, lv.SourceFormat);
 		if (layer >= McpMaxLayers)
 			throw McpToolError.Failf("Levels have at most {0} layers (0-{1}); got {2}.", McpMaxLayers, McpMaxLayers - 1, layer);
@@ -378,7 +378,7 @@ public sealed partial class ForgeEditor
 				switch (action)
 				{
 					case "move":
-						if (lv.SourceFormat is "graal" or "zelda")
+						if (lv.SourceFormat is LegacyFormat.Classic or "zelda")
 							throw McpToolError.Failf("{0} is a .{1} level, which has a single layer.", t.Label, lv.SourceFormat);
 						if (to < 0 || to >= lv.Layers.Count || to == layer)
 							throw McpToolError.Failf("Give to: a position from 0 to {0} other than {1}.", lv.Layers.Count - 1, layer);

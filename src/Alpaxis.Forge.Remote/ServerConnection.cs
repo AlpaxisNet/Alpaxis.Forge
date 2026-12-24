@@ -43,7 +43,7 @@ public sealed class ServerConnection : IDisposable
 		session.ChannelsChanged += (_, _) => Changed?.Invoke();
 		session.FileBrowserMessageReceived += (_, e) =>
 		{
-			if (!e.Text.StartsWith("Folder changed to ", StringComparison.Ordinal))
+			if (!e.Text.StartsWith("Folder changed to ", StringComparison.Ordinal) && !(BackingUp && e.Text.StartsWith("Downloaded file ", StringComparison.Ordinal)))
 				Add(OutputSource.Files, e.Text);
 		};
 		session.NcConnected += (_, _) =>
@@ -69,6 +69,9 @@ public sealed class ServerConnection : IDisposable
 
 	/// <summary>The server's name.</summary>
 	public string Name { get; }
+
+	/// <summary>Whether the files are being backed up; the many downloads are then not reported one by one.</summary>
+	public bool BackingUp { get; set; }
 
 	/// <summary>Its files.</summary>
 	public ServerStorage Files { get; }

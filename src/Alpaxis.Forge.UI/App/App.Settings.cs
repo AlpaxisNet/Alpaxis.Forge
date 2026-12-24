@@ -167,6 +167,10 @@ public sealed class SettingsData
 	[JsonPropertyName("chatChannels")]
 	public List<string>? ChatChannels { get; set; }
 
+	/// <summary>The folders servers were backed up to, by server.</summary>
+	[JsonPropertyName("backupFolders")]
+	public Dictionary<string, string>? BackupFolders { get; set; }
+
 	/// <summary>The server that was used last.</summary>
 	[JsonPropertyName("lastServer")]
 	public string? LastServer { get; set; }
@@ -491,6 +495,8 @@ public sealed partial class ForgeEditor
 		ExplorerWidth = s.ExplorerWidth ?? ExplorerWidth;
 		OutputHeight = s.OutputHeight ?? OutputHeight;
 		LastServer = s.LastServer ?? LastServer;
+		foreach (var (server, folder) in s.BackupFolders ?? [])
+			BackupFolders[server] = folder;
 		ChatChannels.AddRange((s.ChatChannels ?? []).Except(ChatChannels).ToList());
 		_staffServersOnly = s.StaffServersOnly ?? _staffServersOnly;
 		OutputFolded = s.OutputFolded ?? OutputFolded;
@@ -570,6 +576,7 @@ public sealed partial class ForgeEditor
 			ExplorerWidth = ExplorerWidth,
 			OutputHeight = OutputHeight,
 			LastServer = LastServer,
+			BackupFolders = new Dictionary<string, string>(BackupFolders),
 			ChatChannels = [.. ChatChannels],
 			StaffServersOnly = _staffServersOnly,
 			OutputFolded = OutputFolded,

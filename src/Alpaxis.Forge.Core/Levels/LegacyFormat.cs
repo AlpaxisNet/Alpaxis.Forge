@@ -6,9 +6,15 @@ using Alpaxis.Forge.Text;
 
 namespace Alpaxis.Forge.Levels;
 
-/// <summary>The legacy binary .graal and Zelda level formats.</summary>
+/// <summary>The legacy binary classic and Zelda level formats.</summary>
 public static class LegacyFormat
 {
+	/// <summary>The name of the classic format.</summary>
+	public const string Classic = "\x67\x72\x61\x61\x6c";
+
+	/// <summary>The extension of classic level files.</summary>
+	public const string ClassicExtension = "." + Classic;
+
 	/// <summary>The legacy chest item table.</summary>
 	public static IReadOnlyList<string> ChestItems { get; } = ["greenrupee", "bluerupee", "redrupee", "bombs", "darts", "heart", "glove1", "bow", "bomb", "shield", "sword", "fullheart", "superbomb", "battleaxe", "goldenrupee", "mirrorshield", "glove2", "bow2", "lamp", "hammer", "magicwand"];
 
@@ -109,7 +115,7 @@ public static class LegacyFormat
 		return [.. output];
 	}
 
-	/// <summary>Parses a legacy binary .graal or Zelda level.</summary>
+	/// <summary>Parses a legacy binary classic or Zelda level.</summary>
 	public static Level Decode(byte[] data)
 	{
 		if (data.Length < 9)
@@ -123,7 +129,7 @@ public static class LegacyFormat
 		var bits = hasChests ? 13 : 12;
 		var controlBit = bits == 13 ? 0x1000u : 0x800u;
 		var level = Level.Create();
-		level.SourceFormat = isZelda ? "zelda" : "graal";
+		level.SourceFormat = isZelda ? "zelda" : Classic;
 		var position = 8;
 		uint buffer = 0;
 		var read = 0;

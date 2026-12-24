@@ -9,6 +9,7 @@ using System.Threading.Tasks;
 using Alpaxis.Forge.Geometry;
 using Alpaxis.Forge.Gani;
 using Alpaxis.Forge.Imaging;
+using Alpaxis.Forge.Levels;
 using Alpaxis.Forge.Mcp;
 using Alpaxis.Forge.Scripts;
 using Alpaxis.Forge.UI.Toolkit;
@@ -130,6 +131,7 @@ public sealed partial class ForgeEditor
 		ShowGaniExport = false;
 		_shotOpen = false;
 		McpOpen = false;
+		ShowBackup = false;
 		DropdownId = "";
 		Menu = "";
 	}
@@ -250,13 +252,13 @@ public sealed partial class ForgeEditor
 					tool = "gani_open";
 					break;
 				case ".nw":
-				case ".graal":
+				case LegacyFormat.ClassicExtension:
 				case ".zelda":
 				case ".gmap":
 					tool = "level_open";
 					break;
 				default:
-					throw McpToolError.Failf("Forge cannot open {0} files. Supported: .nw, .graal, .zelda, .gmap, .gani. Use fs_read_file to read other files.", extension);
+					throw McpToolError.Failf("Forge cannot open {0} files. Supported: .nw, .gmap, .gani. Use fs_read_file to read other files.", extension);
 			}
 			if (_mcpAppRegistry is null)
 				throw McpToolError.Failf("Internal error in Forge: the tool registry is not set.");
@@ -297,7 +299,7 @@ public sealed partial class ForgeEditor
 			{
 				(ShowAbout, "about"), (ShowSettings, "settings"), (ShowNewFile, "newFile"), (ShowDefaults, "openDefault"), (ShowGmap, "gmapGenerator"), (ShowPlayer, "player"), (ShowConfirm, "confirm"),
 				(ShowParticleExport, "particleExport"), (ShowGaniImport, "ganiImport"), (ShowGaniImages, "ganiImages"), (ShowGaniExport, "ganiExport"), (ShowObject, "levelObject"), (_shotOpen, "screenshotOptions"),
-				(McpOpen, "mcpServer"), (NpcModal is not null, "npcEditor"), (_cssEditor is not null, "customCSS"), (_tsDlg is not null, "tilesets"), (_tileDlg != TileDlgNone, "tileObject"), (_ref.Open, "gscriptReference"),
+				(McpOpen, "mcpServer"), (ShowBackup, "serverBackup"), (NpcModal is not null, "npcEditor"), (_cssEditor is not null, "customCSS"), (_tsDlg is not null, "tilesets"), (_tileDlg != TileDlgNone, "tileObject"), (_ref.Open, "gscriptReference"),
 			})
 			{
 				if (!open)

@@ -19,5 +19,5 @@ public static class LevelFormat
 	}
 
 	/// <summary>Writes a level back to the format it was read from; text levels lose nothing.</summary>
-	public static byte[] Encode(Level level) => level.SourceFormat is "graal" or "zelda" ? LegacyFormat.Encode(level, level.SourceFormat == "zelda") : NwFormat.Encode(level);
+	public static byte[] Encode(Level level) => level.SourceFormat is LegacyFormat.Classic or "zelda" ? LegacyFormat.Encode(level, level.SourceFormat == "zelda") : NwFormat.Encode(level);
 }

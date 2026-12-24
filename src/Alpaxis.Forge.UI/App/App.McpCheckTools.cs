@@ -108,7 +108,7 @@ public sealed partial class ForgeEditor
 	private static string McpLevelStem(string name)
 	{
 		name = name.Trim().ToLowerInvariant();
-		foreach (var ext in new[] { ".nw", ".graal", ".zelda" })
+		foreach (var ext in new[] { ".nw", LegacyFormat.ClassicExtension, ".zelda" })
 		{
 			if (name.EndsWith(ext, StringComparison.Ordinal))
 				return name[..^ext.Length];

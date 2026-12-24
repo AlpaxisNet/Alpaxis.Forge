@@ -105,7 +105,7 @@ public sealed class DesktopHost(Window window, ForgeSurface surface) : IForgeHos
 			await process.WaitForExitAsync().ConfigureAwait(true);
 			return process.ExitCode == 0;
 		}
-		foreach (var (extension, name) in new[] { ("nw", "Level"), ("gmap", "Map"), ("gani", "Animation"), ("zelda", "Level (Zelda)"), ("graal", "Level") })
+		foreach (var (extension, name) in new[] { ("nw", "Level"), ("gmap", "Map"), ("gani", "Animation"), ("zelda", "Level (Zelda)"), (Alpaxis.Forge.Levels.LegacyFormat.Classic, "Level") })
 		{
 			var progId = "AlpaxisForge." + extension;
 			if (!await Add(@"HKCU\Software\Classes\." + extension, progId).ConfigureAwait(true)
@@ -115,7 +115,7 @@ public sealed class DesktopHost(Window window, ForgeSurface surface) : IForgeHos
 		}
 		if (failed.Count != 0)
 			throw new InvalidOperationException("failed: " + string.Join(", ", failed));
-		return "Registered .nw .gmap .gani .zelda .graal";
+		return "Registered .nw .gmap .gani and the older level files";
 	}
 
 	public string CurrentFolder => Environment.CurrentDirectory;
@@ -126,6 +126,13 @@ public sealed class DesktopHost(Window window, ForgeSurface surface) : IForgeHos
 	{
 		var folders = await window.StorageProvider.OpenFolderPickerAsync(new Avalonia.Platform.Storage.FolderPickerOpenOptions { AllowMultiple = false }).ConfigureAwait(true);
 		return folders.Count == 0 ? null : folders[0].TryGetLocalPath();
+	}
+
+	public void OpenFolder(string path)
+	{
+		if (!System.IO.Directory.Exists(path))
+			return;
+		using var shown = System.Diagnostics.Process.Start(OperatingSystem.IsWindows() ? new System.Diagnostics.ProcessStartInfo(path) { UseShellExecute = true } : new System.Diagnostics.ProcessStartInfo(OperatingSystem.IsMacOS() ? "open" : "xdg-open") { ArgumentList = { path } });
 	}
 
 	public async System.Threading.Tasks.Task<PickedFile?> SaveFileAsync(string suggestedName, byte[] content)

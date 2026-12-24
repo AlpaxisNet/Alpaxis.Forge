@@ -129,7 +129,7 @@ public sealed partial class ForgeEditor
 			throw McpToolError.Failf("Position {0},{1} is outside {2}, which is {3}x{4} tiles.", GoNumber.FormatPlain(x), GoNumber.FormatPlain(y), t.Label, t.W, t.H);
 	}
 
-	private static bool McpLegacy(McpLevelTarget t) => t.Ed.Level.SourceFormat is "graal" or "zelda";
+	private static bool McpLegacy(McpLevelTarget t) => t.Ed.Level.SourceFormat is LegacyFormat.Classic or "zelda";
 
 	private SortedDictionary<string, object?> McpAddObject(McpLevelTarget t, LevelObject o)
 	{
