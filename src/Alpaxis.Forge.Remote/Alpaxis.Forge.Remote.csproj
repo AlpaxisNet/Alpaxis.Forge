@@ -2,10 +2,13 @@
   <!-- What the editor does on a game server: its files as a storage. No user interface. -->
   <PropertyGroup>
     <RootNamespace>Alpaxis.Forge.Remote</RootNamespace>
+    <ImplicitUsings>enable</ImplicitUsings>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\Alpaxis.Forge.Core\Alpaxis.Forge.Core.csproj" />
     <ProjectReference Include="..\Alpaxis.Forge.Protocol\Alpaxis.Forge.Protocol.csproj" />
+    <ProjectReference Include="..\Alpaxis.Forge.Scripting\Alpaxis.Forge.Scripting.csproj" />
     <InternalsVisibleTo Include="Alpaxis.Forge.Remote.Tests" />
+    <InternalsVisibleTo Include="Alpaxis.Forge.UI" />
   </ItemGroup>
 </Project>
