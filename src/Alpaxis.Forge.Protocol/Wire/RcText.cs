@@ -11,6 +11,7 @@ public static class RcText
 {
     private static readonly char[] ByteToChar = new char[256];
     private static readonly Dictionary<char, byte> CharToByte = new();
+    private static readonly UTF8Encoding StrictUtf8 = new(false, true);
 
     static RcText()
     {
@@ -47,6 +48,22 @@ public static class RcText
         {
             for (int i = 0; i < source.Length; i++) span[i] = ByteToChar[source[i]];
         });
+    }
+
+    /// <summary>The text for people to read: bytes that are UTF-8 are shown as such, all others stay as they are.</summary>
+    /// <param name="text">A decoded text.</param>
+    /// <returns>The readable text.</returns>
+    public static string Readable(string text)
+    {
+        if (text.All(char.IsAscii)) return text;
+        try
+        {
+            return StrictUtf8.GetString(GetBytes(text));
+        }
+        catch (DecoderFallbackException)
+        {
+            return text;
+        }
     }
 
     /// <summary>Encodes a string into the bytes the server expects.</summary>

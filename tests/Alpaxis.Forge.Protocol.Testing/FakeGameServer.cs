@@ -45,6 +45,9 @@ public sealed class FakeGameServer : LoopbackServer
     /// <summary>The files of the file browser, by <c>folder/name</c>.</summary>
     public ConcurrentDictionary<string, byte[]> Files { get; } = new(StringComparer.Ordinal);
 
+    /// <summary>The network chat texts received, each on one line.</summary>
+    public List<string> ChatTexts { get; } = new();
+
     /// <summary>The modification time sent for every file.</summary>
     public long FileModified { get; set; } = 1_700_000_000;
 
@@ -73,6 +76,9 @@ public sealed class FakeGameServer : LoopbackServer
         {
             case ClientPacketId.NpcServerQuery when NcAddress is not null:
                 _ = connection.SendAsync(ServerPacketId.NpcServerAddress, new PacketWriter().WriteGShort(2).WriteText(NcAddress));
+                break;
+            case ClientPacketId.SendText:
+                _ = AnswerChatAsync(connection, CommaText.Untokenize(packet.Text).Split('\n'));
                 break;
             case ClientPacketId.FileBrowserStart when EmulateFileBrowser:
                 _ = SendFolderListAsync(connection);
@@ -216,6 +222,16 @@ public sealed class FakeGameServer : LoopbackServer
 
         if (large) await connection.SendTextAsync(ServerPacketId.LargeFileEnd, name).ConfigureAwait(false);
         await connection.SendAsync(ServerPacketId.FileBrowserMessage, RcText.GetBytes(CommaText.Tokenize("Downloaded file " + name))).ConfigureAwait(false);
+    }
+
+    /// <summary>Lets the account into every channel and repeats its lines there, as the network chat does.</summary>
+    private async Task AnswerChatAsync(FakeConnection connection, string[] parts)
+    {
+        lock (ChatTexts) ChatTexts.Add(string.Join(' ', parts.Skip(1)));
+        if (parts is [_, "irc", "join" or "part", var channel])
+            await SendServerTextAsync(connection, "GameEngine", "irc", parts[2], channel).ConfigureAwait(false);
+        else if (parts is [_, "irc", "privmsg", ['#', ..] place, var text])
+            await SendServerTextAsync(connection, "GameEngine", "irc", "privmsg", Logins[^1].Account, place, text).ConfigureAwait(false);
     }
 
     private void HandleUpload(FakeConnection connection, ReceivedPacket packet)

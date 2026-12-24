@@ -93,6 +93,19 @@ public sealed class ServerStorageTests : IAsyncLifetime
 	}
 
 	[Fact]
+	public async Task Reading_again_does_not_hide_a_change()
+	{
+		await _storage.ReadAsync("levels/start.nw");
+		_server.Files["levels/start.nw"] = "GLEVNW01\nBOARD"u8.ToArray();
+		await _storage.ReadAsync("levels/start.nw");
+		await Assert.ThrowsAsync<ServerFileChangedException>(() => _storage.WriteAsync("levels/start.nw", [1, 2, 3]));
+		_storage.Forget("levels/start.nw");
+		await _storage.ReadAsync("levels/start.nw");
+		await _storage.WriteAsync("levels/start.nw", [1, 2, 3]);
+		Assert.Equal([1, 2, 3], _server.Files["levels/start.nw"]);
+	}
+
+	[Fact]
 	public async Task Does_not_bring_back_what_someone_else_deleted()
 	{
 		await _storage.ReadAsync("levels/start.nw");

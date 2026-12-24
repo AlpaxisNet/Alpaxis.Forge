@@ -32,6 +32,15 @@ public sealed class ListServerTests
     }
 
     [Fact]
+    public async Task Names_in_UTF8_are_readable_and_all_others_stay_as_they_are()
+    {
+        await using var server = new FakeListServer();
+        server.Servers.Add(new ServerInfo("H Jojo\u00e2\u20ac\u2122s", "English", "caf\u00e9", "", "", 1, "127.0.0.1", 1));
+        ListServerResult result = await ListServerClient.LoginAsync(server.Host, server.Port, "Staff", "secret", TimeSpan.FromSeconds(3)).Within();
+        Assert.Equal(("Jojo\u2019s", "caf\u00e9"), (result.Servers[0].DisplayName, result.Servers[0].Description));
+    }
+
+    [Fact]
     public async Task An_error_packet_is_reported()
     {
         await using var server = new FakeListServer { Error = "Account name or password is invalid" };

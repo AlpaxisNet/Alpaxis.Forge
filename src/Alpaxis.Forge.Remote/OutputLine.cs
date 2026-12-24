@@ -1,0 +1,54 @@
+using System;
+using System.Text.RegularExpressions;
+
+namespace Alpaxis.Forge.Remote;
+
+/// <summary>Where a line of the output comes from.</summary>
+public enum OutputSource
+{
+	/// <summary>This program: connected, disconnected.</summary>
+	Studio,
+
+	/// <summary>The chat and answers of the game server.</summary>
+	Rc,
+
+	/// <summary>The chat and script messages of the NPC server.</summary>
+	Nc,
+
+	/// <summary>Messages about files.</summary>
+	Files,
+
+	/// <summary>Private messages.</summary>
+	Message,
+
+	/// <summary>A channel of the network chat.</summary>
+	Channel,
+}
+
+/// <summary>A line of the output.</summary>
+/// <param name="At">When it came.</param>
+/// <param name="Source">Where it comes from.</param>
+/// <param name="Text">The line.</param>
+/// <param name="Alert">Whether the server marked the line as an alert.</param>
+public sealed partial record OutputLine(DateTime At, OutputSource Source, string Text, bool Alert = false)
+{
+	/// <summary>The length of the part up to and including the first colon, which names who or what the line is about; 0 when there is none.</summary>
+	public int NameLength
+	{
+		get
+		{
+			var colon = Text.IndexOf(':', StringComparison.Ordinal);
+			return Alert || colon <= 0 || Text.AsSpan(colon).StartsWith("://", StringComparison.Ordinal) ? 0 : colon + 1;
+		}
+	}
+
+	/// <summary>Reads a line as a server sent it: a leading alert mark is taken off.</summary>
+	public static OutputLine Read(DateTime at, OutputSource source, string text)
+	{
+		var mark = AlertMark().Match(text);
+		return new OutputLine(at, source, mark.Success ? text[mark.Length..].TrimStart() : text, mark.Success);
+	}
+
+	[GeneratedRegex("^#ALERT(SF|FS|SP|PS|F|P)?", RegexOptions.CultureInvariant)]
+	private static partial Regex AlertMark();
+}

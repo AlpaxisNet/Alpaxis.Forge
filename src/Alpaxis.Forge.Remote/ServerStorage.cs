@@ -13,6 +13,7 @@ namespace Alpaxis.Forge.Remote;
 /// <summary>The files of a connected game server, as the account's folder rights show them; paths are written <c>levels/start.nw</c>.</summary>
 public sealed class ServerStorage : IForgeStorage, IDisposable
 {
+	private static readonly FileBrowserEntry Unknown = new("", "", -1, -1);
 	private readonly IRcSession _session;
 	private readonly IRcFileBrowser _files;
 	private readonly SemaphoreSlim _turn = new(1, 1);
@@ -45,7 +46,7 @@ public sealed class ServerStorage : IForgeStorage, IDisposable
 			cancel.ThrowIfCancellationRequested();
 			if (content is null)
 				throw new IOException($"The server did not send {file}{Reason()}.");
-			_opened[file] = entry;
+			_opened.TryAdd(file, entry);
 			return content;
 		}
 		finally
@@ -82,7 +83,7 @@ public sealed class ServerStorage : IForgeStorage, IDisposable
 				throw new IOException($"{file} has {content.LongLength} bytes; the server takes at most {_session.MaxUploadFileSize}.");
 			var before = await FindAsync(file, cancel).ConfigureAwait(false);
 			if (!overwrite && _opened.TryGetValue(file, out var opened) && (before is null || before.Modified != opened.Modified || before.Size != opened.Size))
-				throw new ServerFileChangedException(file, before is null);
+				throw new ServerFileChangedException(file, before is null, opened != Unknown);
 			await UploadAsync(folder, before?.Name ?? file[folder.Length..], content, cancel).ConfigureAwait(false);
 			var after = await FindAsync(file, cancel).ConfigureAwait(false);
 			if (after is null || after.Size != content.LongLength)
@@ -110,6 +111,58 @@ public sealed class ServerStorage : IForgeStorage, IDisposable
 			_turn.Release();
 		}
 	}
+
+	/// <summary>Lists a folder with what the server tells about each entry, folders first.</summary>
+	/// <param name="folder">The folder; empty for the top.</param>
+	/// <param name="cancel">Ends the wait.</param>
+	public async Task<IReadOnlyList<ServerEntry>> BrowseAsync(string folder, CancellationToken cancel = default)
+	{
+		var place = CleanFolder(folder);
+		await _turn.WaitAsync(cancel).ConfigureAwait(false);
+		try
+		{
+			var rights = await RightsAsync(cancel).ConfigureAwait(false);
+			var entries = await EntriesAsync(place, cancel).ConfigureAwait(false);
+			var folders = SubfoldersOf(place, rights).Concat(entries.Where(entry => entry.IsDirectory).Select(entry => entry.Name.TrimEnd('/'))).Distinct(StringComparer.OrdinalIgnoreCase).Order(StringComparer.OrdinalIgnoreCase);
+			var files = entries.Where(entry => !entry.IsDirectory).OrderBy(entry => entry.Name, StringComparer.OrdinalIgnoreCase);
+			return [.. folders.Select(name => new ServerEntry(name, true, 0)), .. files.Select(entry => new ServerEntry(entry.Name, false, entry.Size))];
+		}
+		finally
+		{
+			_turn.Release();
+		}
+	}
+
+	/// <summary>The folders the account may look into.</summary>
+	/// <param name="cancel">Ends the wait.</param>
+	public async Task<IReadOnlyList<string>> FoldersAsync(CancellationToken cancel = default)
+	{
+		await _turn.WaitAsync(cancel).ConfigureAwait(false);
+		try
+		{
+			return [.. (await RightsAsync(cancel).ConfigureAwait(false)).Select(right => right.Folder.Replace('\\', '/')).Distinct(StringComparer.OrdinalIgnoreCase)];
+		}
+		finally
+		{
+			_turn.Release();
+		}
+	}
+
+	/// <summary>Takes over what an earlier connection to the same server read, so that changes made in between are noticed.</summary>
+	/// <param name="earlier">The files of that connection.</param>
+	public void Continue(ServerStorage earlier)
+	{
+		foreach (var (file, opened) in earlier._opened)
+			_opened.TryAdd(file, opened);
+	}
+
+	/// <summary>Counts a file as changed by someone else unless it was read here, for one that was opened in an earlier run.</summary>
+	/// <param name="path">The file.</param>
+	public void Distrust(string path) => _opened.TryAdd(Clean(path), Unknown);
+
+	/// <summary>Forgets when a file was first read: the next read counts as the first, and a write before it replaces any change.</summary>
+	/// <param name="path">The file.</param>
+	public void Forget(string path) => _opened.TryRemove(Clean(path), out _);
 
 	/// <inheritdoc/>
 	public async Task<bool> IsFolderAsync(string path, CancellationToken cancel = default)

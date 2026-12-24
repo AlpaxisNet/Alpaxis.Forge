@@ -8,7 +8,8 @@ namespace Alpaxis.Forge.Protocol.Testing;
 /// <param name="Edition">The edition text (<c>"G3D30123rc2"</c>).</param>
 /// <param name="Account">The account.</param>
 /// <param name="Password">The password.</param>
-public sealed record ListServerLogin(int EditionKey, string Edition, string Account, string Password);
+/// <param name="StaffOnly">Whether only the servers the account is staff on were asked for.</param>
+public sealed record ListServerLogin(int EditionKey, string Edition, string Account, string Password, bool StaffOnly = false);
 
 /// <summary>
 /// A list server on 127.0.0.1 that answers a login as the Alpaxis hub does: the server list in one frame, then the status, site,
@@ -65,9 +66,10 @@ public sealed class FakeListServer : LoopbackServer
         var login = packet.Reader();
         login.TryReadGString(out string account);
         login.TryReadGString(out string password);
+        login.TryReadGByte(out int staffOnly);
         lock (_logins)
             _logins.Add(new ListServerLogin(connection.State.TryGetValue("key", out object? key) ? (int)key : -1,
-                connection.State.TryGetValue("edition", out object? edition) ? (string)edition : string.Empty, account, password));
+                connection.State.TryGetValue("edition", out object? edition) ? (string)edition : string.Empty, account, password, staffOnly != 0));
         if (Silent) return;
         if (Error is not null)
         {

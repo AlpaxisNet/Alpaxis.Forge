@@ -230,7 +230,7 @@ public static class ListServerClient
             for (int attribute = 0; attribute < attributeCount && !reader.AtEnd; attribute++)
             {
                 if (!reader.TryReadGString(out string value)) break;
-                attributes.Add(value);
+                attributes.Add(RcText.Readable(value));
             }
 
             if (attributes.Count < 8) continue;
