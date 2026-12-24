@@ -53,7 +53,6 @@ public sealed class SavedLogins(string folder)
 	private const string Format = "GScriptRCAccounts3";
 	private const string PlacesFile = "listservers.conf";
 	private const string OptionsFile = "control2config.txt";
-	private const string StaffOption = "staffserversonly=";
 	private const int KeySize = 32;
 	private const int NonceSize = 12;
 	private const int TagSize = 16;
@@ -88,7 +87,32 @@ public sealed class SavedLogins(string folder)
 	public bool? StaffOnly { get; private set; }
 
 	/// <summary>An option as set in Remote Control; empty when it is not set.</summary>
-	public string Option(string name) => _options.LastOrDefault(line => line.StartsWith(name + "=", StringComparison.OrdinalIgnoreCase)) is { } line ? line[(name.Length + 1)..].Trim() : "";
+	public string Option(string name) => FindOption(name) ?? "";
+
+	/// <summary>An option as set in Remote Control; null when it is not set.</summary>
+	/// <param name="name">Its name.</param>
+	public string? FindOption(string name) => _options.LastOrDefault(line => line.StartsWith(name + "=", StringComparison.OrdinalIgnoreCase)) is { } line ? line[(name.Length + 1)..].Trim() : null;
+
+	/// <summary>The folder everything is kept in.</summary>
+	public string Folder => folder;
+
+	/// <summary>Reads the options again.</summary>
+	public void LoadOptions() => _options = Lines(OptionsFile) ?? _options;
+
+	/// <summary>Changes an option; the others stay as they are. Throws <see cref="IOException"/> when that fails.</summary>
+	/// <param name="name">Its name.</param>
+	/// <param name="value">Its value.</param>
+	public void SetOption(string name, string value) => Guarded(() =>
+	{
+		var text = File.Exists(PathOf(OptionsFile)) ? Encoding.Latin1.GetString(File.ReadAllBytes(PathOf(OptionsFile))) : "";
+		var line = name + "=" + value;
+		var changed = Regex.Replace(text, "^" + Regex.Escape(name) + "=[^\r\n]*", _ => line, RegexOptions.Multiline | RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+		if (!Regex.IsMatch(changed, "^" + Regex.Escape(name) + "=", RegexOptions.Multiline | RegexOptions.IgnoreCase | RegexOptions.CultureInvariant))
+			changed += (changed == "" || changed.EndsWith('\n') ? "" : "\n") + line + "\n";
+		if (changed != text)
+			Store(OptionsFile, Encoding.Latin1.GetBytes(changed));
+		LoadOptions();
+	});
 
 	/// <summary>Reads everything again.</summary>
 	public void Load()
@@ -190,13 +214,7 @@ public sealed class SavedLogins(string folder)
 	{
 		if (!File.Exists(PathOf(OptionsFile)))
 			return;
-		var text = Encoding.Latin1.GetString(File.ReadAllBytes(PathOf(OptionsFile)));
-		var line = StaffOption + (only ? "true" : "false");
-		var changed = Regex.Replace(text, "^" + StaffOption + "[^\r\n]*", line, RegexOptions.Multiline | RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
-		if (!changed.Contains(line, StringComparison.Ordinal))
-			changed += (changed == "" || changed.EndsWith('\n') ? "" : "\n") + line + "\n";
-		if (changed != text)
-			Store(OptionsFile, Encoding.Latin1.GetBytes(changed));
+		SetOption("staffserversonly", only ? "true" : "false");
 		StaffOnly = only;
 	});
 

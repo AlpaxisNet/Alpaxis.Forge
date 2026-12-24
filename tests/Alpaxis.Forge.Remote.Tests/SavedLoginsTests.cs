@@ -115,4 +115,18 @@ public sealed class SavedLoginsTests : IDisposable
 		Assert.True(Again().StaffOnly);
 		Assert.Equal("a=\xe9\r\nstaffserversonly=true\r\nb=2\r\n", Encoding.Latin1.GetString(File.ReadAllBytes(options)));
 	}
+
+	[Fact]
+	public void Changes_one_option_and_keeps_the_others()
+	{
+		_logins.SetOption("mcpwrite", "true");
+		Assert.Equal("true", Again().Option("mcpwrite"));
+		var path = Path.Combine(_folder, "control2config.txt");
+		File.WriteAllText(path, "nick=Ann\r\nMcpWrite=true\r\nmcpwriter=1", Encoding.Latin1);
+		_logins.SetOption("mcpwrite", "$1");
+		_logins.SetOption("mcpfileroots", "");
+		Assert.Equal("nick=Ann\r\nmcpwrite=$1\r\nmcpwriter=1\nmcpfileroots=\n", File.ReadAllText(path, Encoding.Latin1));
+		Assert.Null(_logins.FindOption("mcpread"));
+		Assert.Equal("", _logins.FindOption("mcpfileroots"));
+	}
 }
