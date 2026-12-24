@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- What the editor does on a game server: its files as a storage. No user interface. -->
+  <PropertyGroup>
+    <RootNamespace>Alpaxis.Forge.Remote</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Alpaxis.Forge.Core\Alpaxis.Forge.Core.csproj" />
+    <ProjectReference Include="..\Alpaxis.Forge.Protocol\Alpaxis.Forge.Protocol.csproj" />
+    <InternalsVisibleTo Include="Alpaxis.Forge.Remote.Tests" />
+  </ItemGroup>
+</Project>
