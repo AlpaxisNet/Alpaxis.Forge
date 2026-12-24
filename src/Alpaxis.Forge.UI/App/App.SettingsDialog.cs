@@ -194,7 +194,7 @@ public sealed partial class ForgeEditor
 					c.Fill(box, c.Th.InputBg);
 					c.Stroke(box, 1, c.Th.BorderHover);
 				}
-				c.Text(RectI.From(x + 24, yy - 1, right, yy + 17), text, 12, ink, TextAlign.Start);
+				c.TextMid(RectI.From(x + 24, yy, right, yy + 16), text, 12, ink, TextAlign.Start);
 				if (Area(id).Update(c.Frame, RectI.From(x, yy, right, yy + 18), PointerCursor.Pointer).Clicked)
 					set(!value);
 			}

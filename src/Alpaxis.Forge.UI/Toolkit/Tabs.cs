@@ -47,7 +47,7 @@ public sealed class TabBarState
 public sealed partial class UiContext
 {
 	/// <summary>Draws the document tab strip. Returns the index of the tab clicked, -2 minus the index for a close click, -1000 minus 100 times the old position minus the new one for a move, or -1 for nothing.</summary>
-	public int TabBar(TabBarState state, RectI rect, IReadOnlyList<TabItem> tabs, int active)
+	public int TabBar(TabBarState state, RectI rect, IReadOnlyList<TabItem> tabs, int active, PixelImage? cross)
 	{
 		Fill(rect, Th.Panel);
 		Fill(RectI.From(rect.Min.X, rect.Max.Y - 1, rect.Max.X, rect.Max.Y), Th.BorderHover);
@@ -106,9 +106,10 @@ public sealed partial class UiContext
 			if (index != active && !dragged)
 				tabRect = RectI.From(tabRect.Min.X, tabRect.Min.Y + 3, tabRect.Max.X, tabRect.Max.Y);
 			var textX = tabRect.Min.X + 17;
+			var middle = tabRect.Min.Y + tabRect.Dy / 2;
 			if (tab.Icon is not null)
 			{
-				DrawIcon(tab.Icon, RectI.From(textX, tabRect.Min.Y + 3, textX + 18, tabRect.Min.Y + 21));
+				DrawIcon(tab.Icon, RectI.From(textX, middle - 9, textX + 18, middle + 9));
 				textX += 24;
 			}
 			var height = Measure(tab.Title, Metrics.BodySize, Metrics.FontName, 1 << 20, TextAlign.Start).Y;
@@ -117,11 +118,12 @@ public sealed partial class UiContext
 			{
 				while (index >= state.Close.Count)
 					state.Close.Add(new ButtonState());
-				var closeRect = RectI.From(tabRect.Max.X - 30, tabRect.Min.Y + 5, tabRect.Max.X - 17, tabRect.Min.Y + 23);
+				var closeRect = RectI.From(tabRect.Max.X - 31, middle - 9, tabRect.Max.X - 13, middle + 9);
 				var closeInfo = state.Close[index].Area.Update(Frame, closeRect, PointerCursor.Pointer);
 				if (closeInfo.Hover)
 					Fill(closeRect, Rgba.Rgb(0xff3c3c).WithAlpha(0x2e));
-				TextMid(closeRect, "x", 20, new Rgba(0x66, 0x66, 0x66), TextAlign.Center);
+				DrawIcon(cross, RectI.From(closeRect.Min.X + 4, closeRect.Min.Y + 4, closeRect.Max.X - 4, closeRect.Max.Y - 4));
+				MarkRect("tab.close:" + index.ToString(CultureInfo.InvariantCulture), closeRect);
 				if (closeInfo.Clicked && !state.DragActive)
 					action = -2 - index;
 			}

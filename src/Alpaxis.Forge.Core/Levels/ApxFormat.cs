@@ -8,7 +8,7 @@ using Alpaxis.Forge.Text;
 
 namespace Alpaxis.Forge.Levels;
 
-/// <summary>The Alpaxis level format (.apx); docs/formats.md describes it.</summary>
+/// <summary>The Alpaxis level format (.apx); FORMATS.md describes it.</summary>
 public static class ApxFormat
 {
 	/// <summary>The name of the format.</summary>

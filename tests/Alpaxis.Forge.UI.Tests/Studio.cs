@@ -30,7 +30,8 @@ internal sealed class Studio : IDisposable
 		_surface.Screen = Editor;
 		_window = new Window { Width = 1500, Height = 900, Content = _surface };
 		_window.Show();
-		Draw();
+		for (var attempt = 0; attempt < 100 && _surface.LastContext is null; attempt++)
+			Draw();
 	}
 
 	public TestHost Host { get; }
@@ -122,7 +123,11 @@ internal sealed class Studio : IDisposable
 	public void Open(string rect)
 	{
 		Click(rect);
-		Click(rect);
+		var place = Rects[rect];
+		var at = new Point(place.Min.X + Math.Min(40, place.Dx / 2), place.Min.Y + place.Dy / 2);
+		_window.MouseDown(at, MouseButton.Left);
+		_window.MouseUp(at, MouseButton.Left);
+		Draw();
 	}
 
 	public void Type(string text)
@@ -143,7 +148,8 @@ internal sealed class Studio : IDisposable
 		if (string.IsNullOrEmpty(Pictures))
 			return;
 		Draw();
-		_window.CaptureRenderedFrame()?.Save(Path.Combine(Pictures, name + ".png"));
+		using var frame = _window.CaptureRenderedFrame();
+		frame?.Save(Path.Combine(Pictures, name + ".png"));
 	}
 
 	public void Dispose()

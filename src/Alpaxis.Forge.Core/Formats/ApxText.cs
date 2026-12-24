@@ -7,7 +7,7 @@ using Alpaxis.Forge.Text;
 
 namespace Alpaxis.Forge.Formats;
 
-/// <summary>The grammar the Alpaxis level, animation and map files share; docs/formats.md describes it.</summary>
+/// <summary>The grammar the Alpaxis level, animation and map files share; FORMATS.md describes it.</summary>
 public static class ApxText
 {
 	/// <summary>The version that is written; files of a higher one are refused.</summary>

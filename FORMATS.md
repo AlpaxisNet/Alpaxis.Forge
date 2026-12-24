@@ -1,0 +1,159 @@
+Alpaxis has three text formats of its own: `.apx` for levels, `.apa` for animations and `.apm` for maps made of levels. `.nw`, `.gani` and `.gmap` files stay readable and are saved in the format they have; Save As with another extension converts.
+
+## Text rules for all three
+
+- UTF-8. Lines end with LF when written; CRLF and a byte order mark are accepted when read.
+- The first line is the format's word and its version: `APXLEVEL 1`, `APXANI 1` or `APXMAP 1`. A reader refuses a version higher than its own. A new element or a new named value does not raise the version: readers skip what they do not know, together with its block.
+- Every other line that is not empty is an element: a name, then values divided by blanks or tabs, then named values as `key=value`. The order of named values does not matter. The first of two equal keys counts.
+- A value needs double quotes when it is empty or holds anything besides ASCII letters, digits and `_ - . , / + * # $ @`. Inside quotes `\"` is a quote, `\\` a backslash and `\n` a line break.
+- An element whose line ends with `:` has a block: all lines up to a line that is exactly `end`. Each line of the block begins with one tab that does not belong to its content; a line without the tab is taken as it is. Empty lines belong to the block. An indented `end` is content. A block without its `end` is an error.
+- There are no comments. Names and keys are case sensitive.
+- Whole numbers and decimals use a dot and no thousands marks. A value left out has the default given below.
+
+## Level (.apx)
+
+```
+APXLEVEL 1
+tileset "my tiles.png" type=1
+layer 0:
+	0 0 f/f/f/f/
+	0 1 f/f/f/f/
+end
+layer 1:
+	12 7 HaHb//Hd
+end
+link x=30 y=63 width=4 height=1 to="old house.apx" newx=playerx newy=2
+sign x=10 y=12:
+	Welcome to the town!
+	Mind the well.
+end
+chest x=5 y=6 item=greenrupee sign=1
+baddy x=20 y=11.5 type=2:
+	Ha!
+
+	Ouch
+end
+npc x=10.5 y=20 image=door.png:
+	function onCreated() {
+		this.x = 5;
+	}
+end
+heights:
+	0 0 0 0 0 0 0 0 0
+end
+```
+
+| Element | Meaning |
+| --- | --- |
+| `tileset <image>` | The tileset. `type` is its tile type table, default 0 |
+| `layer <number>:` | Rows `x y tiles`: the first tile's position and then two characters for each tile, the same base64 tile numbers as in `.nw` (`A`-`Z`, `a`-`z`, `0`-`9`, `+`, `/`; first character times 64 plus the second). Layer 0 is the ground. Above layer 0 the pair `//` is no tile, and rows and row ends without tiles are left out |
+| `link` | `x`, `y`, `width` (1), `height` (1), `to` (file name with extension), `newx`, `newy` (a number, `playerx` or `playery`; 0), `newlayer` (0), `layer` (0) |
+| `sign` | `x`, `y`, `layer` (0); the block is the text |
+| `chest` | `x`, `y`, `item` (`greenrupee`), `sign` (number of the sign that is shown, -1 for none), `layer` (0) |
+| `baddy` | `x`, `y`, `type` (0), `layer` (0); the block has up to three verses: on sight, when hurt, on attack. An empty line is a verse without text |
+| `npc` | `x`, `y`, `image` (none), `layer` (0); the block is the script |
+| `heights:` | Nine rows of nine heights, divided by blanks |
+
+Positions are in tiles and may have a fraction. The order of signs in the file is the number a chest uses.
+
+## Animation (.apa)
+
+```
+APXANI 1
+loop
+next idle
+default HEAD head19.png
+sprite 0 SPRITES at=0,0 size=24,12 name=shadow
+sprite 5 "my sword.png" at=0,32 size=32,16 zoom=1.5 rotate=0.5 color=1,0.5,0,0.8 mode=1
+sprite 6 HEAD at=0,64 size=32,32
+attach 5 6 at=3,-4 behind
+frame wait=3:
+	up 0 12,36 5 8,-9
+	left 0 12,36 PARAM1 1,2
+	down 0 12,36
+	right 0 12,36
+	sound step.wav at=1.5,2 after=2
+end
+script:
+	function onPlayerEnters() {
+	}
+end
+```
+
+| Element | Meaning |
+| --- | --- |
+| `loop` | Begins again after the last frame |
+| `continuous` | Setting the same animation again does not restart it |
+| `onedirection` | Frames have one row, `all`, for every direction |
+| `antialias` | Smooth pictures |
+| `rotateprojectile` | A shot is turned to its angle |
+| `layer <number>` | Drawing layer of an animation that is an attribute of another |
+| `next <name>` | Animation that follows at the end when it does not loop, without an extension |
+| `default <TYPE> <image>` | Picture for a type such as `HEAD`, `ATTR1` or `PARAM1` while it has none |
+| `sprite <number> <image>` | `at=left,top` and `size=width,height` in the picture. The image is a file name or one of `BODY`, `HEAD`, `SHIELD`, `SWORD`, `HORSE`, `SPRITES`, `PICS`, `ATTRn`, `PARAMn`. `name` is a description. `zoom`, `stretchx`, `stretchy` (1), `rotate` in radians (0), `color=red,green,blue,alpha` (1,1,1,1), `mode` (blend mode) |
+| `attach <sprite> <other>` | Draws the other sprite at `at=x,y` with the first one, in front of it or, with the value `behind`, behind it |
+| `frame:` | One frame. `wait` is the number of extra ticks of 0.05 seconds (0): a frame lasts `1 + wait` ticks |
+| `movie` | The file is a movie with `length` ticks (100) and `actor` elements instead of frames |
+| `actor <KIND> <name>:` | An actor of a movie: `CHAR`, `SPRITE`, `SOUND` or `TEXT`. Rows `time settings`, with the settings as in the `FRAME` lines of a `.gani` movie |
+| `script:` | The script of the animation |
+
+Rows of a frame are `up`, `left`, `down`, `right` or `all`, then pairs `sprite x,y` in drawing order, the first at the back. The sprite is a number, `ATTRn` or `PARAMn`. A direction without a row shows nothing. `sound <file>` plays at `at=x,y` in tiles (1.5,2) on tick `after` of the frame (0 is its first tick).
+
+## Map (.apm)
+
+```
+APXMAP 1
+size 3 2
+minimap world_mini.png
+levels:
+	world_a-1.apx world_b-1.apx world_c-1.apx
+	world_a-2.apx - world_c-2.apx
+end
+```
+
+This map is three levels wide and two high, and it has a hole in the second row:
+
+| | Column 1 | Column 2 | Column 3 |
+| --- | --- | --- | --- |
+| **Row 1** | `world_a-1.apx` | `world_b-1.apx` | `world_c-1.apx` |
+| **Row 2** | `world_a-2.apx` | no level | `world_c-2.apx` |
+
+### Rows and gaps in `levels:`
+
+- Each line is one row of the map, the first line the northernmost. The names in a line go from west to east.
+- **`-` is a gap: there is no level at that place.** It keeps the place, so the names after it stay in their columns. Without the `-` above, `world_c-2.apx` would move into column 2.
+- A gap is what an empty name is in a `.gmap`. These two rows mean the same:
+
+```
+.apm    world_a-2.apx - world_c-2.apx
+.gmap   "world_a-2.nw","","world_c-2.nw"
+```
+
+- A gap is not an empty level and names no file. Readers store no name for it, load nothing, ask for no file and report nothing as missing.
+- `-` counts only as a whole word. The hyphen in `world_a-2.apx` is part of the name.
+- Several gaps are several hyphens: `- - world_c-3.apx` has a level only in column 3.
+- A line with fewer names than the map is wide ends in gaps. An empty line is a row of gaps, and so is every row that is missing at the end. Names beyond the width and lines beyond the height are left out.
+- Writers put a `-` for every gap, also at the end of a row, so that each line has as many words as the map is wide.
+- A name with a blank in it stands in quotes, as everywhere: `world_a-1.apx "old house.apx" -` is a level, a level and a gap.
+
+| Element | Meaning |
+| --- | --- |
+| `size <width> <height>` | Size in levels, each at least 1. Writers put it first; readers take it from any place and refuse a map without it |
+| `image <file>`, `minimap <file>` | Pictures of the map |
+| `tileset <image>` | Tileset of the whole map |
+| `generated <name>` | Name pattern of the levels, as `GENERATED` in a `.gmap` |
+| `tilemap <file> [<file>]` | Tile map, as `TILEMAP` in a `.gmap` |
+| `loadall` | The server loads all levels at once |
+| `noautomap` | The client draws no map pictures of its own |
+| `terrain` | `seed`, `base`, `evenborders`, `height`, `chaos`, `levelheight`, `levelchaos` of generated ground |
+| `levels:` | One line for each row of the map, names divided by blanks, `-` for a gap (a place without a level); see below |
+| `loadfirst:` | Names of the levels that are loaded at the start |
+| `heightmap:` | `height + 1` rows of `width + 1` numbers |
+| `seeds:` | `height` rows of `width` whole numbers |
+| `heights <level>:` | Nine rows of nine heights for one level |
+
+## Names
+
+- Levels and maps are always named with their extension: `town.apx` and `town.nw` are two levels.
+- Scripts name animations without an extension. `walk` means `walk.apa` and, when there is none, `walk.gani`.
+- A map may hold `.apx` and `.nw` levels side by side.

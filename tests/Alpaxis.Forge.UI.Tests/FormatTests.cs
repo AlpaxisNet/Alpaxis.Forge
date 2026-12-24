@@ -155,6 +155,15 @@ public sealed class FormatTests
 		Assert.Contains("levels:\n\ta.apx - -\n\t- - -\n\t- b-1.apx -\n\t- - -\nend\n", Text(map.SaveText()), StringComparison.Ordinal);
 	}
 
+	[Fact]
+	public void The_size_of_a_map_may_stand_after_its_levels() => Assert.Equal([["a.apx", "b.apx"]], GMap.Parse(Bytes("APXMAP 1\nlevels:\n\ta.apx b.apx\nend\nsize 2 1\n")).Grid());
+
+	[Theory]
+	[InlineData("APXMAP 1\nlevels:\n\ta.apx\nend\n")]
+	[InlineData("APXMAP 1\nsize 0 1\n")]
+	[InlineData("APXMAP 1\nsize 2 -1\nlevels:\n\ta.apx\nend\n")]
+	public void A_map_without_a_size_is_refused(string text) => Assert.Contains("no size", Assert.Throws<LevelFormatException>(() => GMap.Parse(Bytes(text))).Message, StringComparison.Ordinal);
+
 	[Theory]
 	[InlineData("APXLEVEL 2\n", "newer version")]
 	[InlineData("APXLEVEL one\n", "no version")]

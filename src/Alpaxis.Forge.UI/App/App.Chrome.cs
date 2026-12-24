@@ -216,7 +216,7 @@ public sealed partial class ForgeEditor
 		var items = new List<TabItem>(Docs.Count);
 		foreach (var doc in Docs)
 			items.Add(new TabItem(doc.Title, DocIcon(doc), true));
-		var action = c.TabBar(_tabBar, r, items, Active);
+		var action = c.TabBar(_tabBar, r, items, Active, Icon("times", c.Th.TextDim));
 		if (action == -1)
 			return;
 		if (action >= 0)

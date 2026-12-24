@@ -8,7 +8,7 @@ using Alpaxis.Forge.Text;
 
 namespace Alpaxis.Forge.Levels;
 
-/// <summary>The Alpaxis map format (.apm), read into and written from the lines of the older one; docs/formats.md describes it.</summary>
+/// <summary>The Alpaxis map format (.apm), read into and written from the lines of the older one; FORMATS.md describes it.</summary>
 public static class ApmFormat
 {
 	private static readonly (string Old, string New)[] Texts = [("MAPIMG", "image"), ("MINIMAPIMG", "minimap"), ("TILESET", "tileset"), ("GENERATED", "generated")];
@@ -22,16 +22,15 @@ public static class ApmFormat
 	public static byte[] ToOld(ReadOnlySpan<byte> data)
 	{
 		var text = new StringBuilder("GRMAP001\n");
-		var (width, height) = (0, 0);
-		foreach (var element in ApxText.Read(data, ApxText.MapHeader))
+		var elements = ApxText.Read(data, ApxText.MapHeader);
+		var size = elements.Find(element => element.Name == "size");
+		var (width, height) = Size(size?.Value(0) ?? "", size?.Value(1) ?? "");
+		text.Append(CultureInfo.InvariantCulture, $"WIDTH {width}\nHEIGHT {height}\n");
+		foreach (var element in elements)
 		{
 			var rows = element.Block ?? [];
 			switch (element.Name)
 			{
-				case "size":
-					(width, height) = (GoNumber.Atoi(element.Value(0)), GoNumber.Atoi(element.Value(1)));
-					text.Append(CultureInfo.InvariantCulture, $"WIDTH {width}\nHEIGHT {height}\n");
-					break;
 				case "tilemap":
 					text.Append("TILEMAP ").Append(string.Join(' ', element.Values)).Append('\n');
 					break;
@@ -41,7 +40,7 @@ public static class ApmFormat
 							text.Append(old).Append(' ').Append(value).Append('\n');
 					break;
 				case "levels":
-					Section(text, "LEVELNAMES", Enumerable.Range(0, height).Select(row => string.Join(',', Enumerable.Range(0, width).Select(column => Places(rows, row) is var names && column < names.Count && names[column] != "-" ? "\"" + names[column] + "\"" : "\"\""))));
+					Section(text, "LEVELNAMES", Enumerable.Range(0, height).Select(row => row < rows.Count ? ApxText.Words(rows[row]) : []).Select(names => string.Join(',', Enumerable.Range(0, width).Select(column => column < names.Count && names[column] != "-" ? "\"" + names[column] + "\"" : "\"\""))));
 					break;
 				case "loadfirst":
 					Section(text, "LOADATSTART", rows.Select(row => string.Join(',', ApxText.Words(row).Select(name => "\"" + name + "\""))));
@@ -70,7 +69,7 @@ public static class ApmFormat
 		var text = ApxText.Begin(ApxText.MapHeader);
 		var lines = ByteText.Decode(data).Split('\n').Select(line => line.Trim()).ToArray();
 		string One(string key) => Array.Find(lines, line => Key(line) == key) is { } line ? line[key.Length..].Trim() : "";
-		var (width, height) = (GoNumber.Atoi(One("WIDTH")), GoNumber.Atoi(One("HEIGHT")));
+		var (width, height) = Size(One("WIDTH"), One("HEIGHT"));
 		text.Append(CultureInfo.InvariantCulture, $"size {width} {height}\n");
 		var terrain = false;
 		for (var index = 1; index < lines.Length; index++)
@@ -100,7 +99,7 @@ public static class ApmFormat
 				text.Append('\n');
 			}
 			else if (key == "LEVELNAMES")
-				{
+			{
 				var rows = Body(lines, ref index, key);
 				text.Append("levels").Block(Enumerable.Range(0, height).Select(row => Names(row < rows.Count ? rows[row] : "", width)));
 			}
@@ -112,7 +111,7 @@ public static class ApmFormat
 		return ByteText.Encode(text.ToString());
 	}
 
-	private static List<string> Places(List<string> rows, int row) => row < rows.Count ? ApxText.Words(rows[row]) : [];
+	private static (int Width, int Height) Size(string width, string height) => (GoNumber.Atoi(width), GoNumber.Atoi(height)) is (> 0, > 0) and var size ? size : throw new LevelFormatException("the map has no size");
 
 	private static string? Find((string Old, string New)[] pairs, string name) => Array.Find(pairs, pair => pair.New == name).Old;
 

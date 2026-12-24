@@ -9,7 +9,7 @@ using Alpaxis.Forge.Text;
 
 namespace Alpaxis.Forge.Gani;
 
-/// <summary>The Alpaxis animation format (.apa); docs/formats.md describes it.</summary>
+/// <summary>The Alpaxis animation format (.apa); FORMATS.md describes it.</summary>
 public static class ApaFormat
 {
 	private const int Tick = 50;
