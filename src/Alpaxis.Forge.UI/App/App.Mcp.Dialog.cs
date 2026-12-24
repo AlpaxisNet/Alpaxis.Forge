@@ -7,6 +7,7 @@ using System.Text.Json;
 using System.Threading.Tasks;
 using Alpaxis.Forge.Geometry;
 using Alpaxis.Forge.Mcp;
+using Alpaxis.Forge.Remote.Tools;
 using Alpaxis.Forge.Theme;
 using Alpaxis.Forge.UI.Toolkit;
 
@@ -45,7 +46,7 @@ public sealed partial class ForgeEditor
 		var status = McpStatusNow();
 		_mcpEnabled = status.Enabled;
 		_mcpRemote = status.RemoteControl.Enabled;
-		foreach (var id in new[] { "mcp.port", "mcp.token", "mcp.program" })
+		foreach (var id in new[] { "mcp.port", "mcp.token", "mcp.program", "mcp.scope" })
 			_inputs.Remove(id);
 	}
 
@@ -129,6 +130,7 @@ public sealed partial class ForgeEditor
 		int Check(string id, string label, int x, ref bool value)
 		{
 			var box = RectI.From(x, y, x + c.Dp(26) + c.Measure(label, c.Metrics.BodySize, font, 1 << 20, TextAlign.Start).X, y + c.Dp(24));
+			c.MarkRect(id, box);
 			value = c.Checkbox(Bs(id), box, label, value);
 			return box.Max.X + c.Dp(14);
 		}
@@ -212,11 +214,46 @@ public sealed partial class ForgeEditor
 		y += c.Dp(14);
 		c.Fill(RectI.From(left, y, right, y + 1), Rgba.Rgb(0x2a2a2a));
 		y += c.Dp(10);
+		if (_serverTools is not null)
+		{
+			Line(("Servers", Rgba.Rgb(0xc0c0c0)));
+			y += c.Dp(4);
+			Note("What agents may do on the server the studio is connected to (rc_... tools). Remote Control uses the same settings.", faint);
+			y += c.Dp(6);
+			var shown = _toolOptions with { McpBypass = false };
+			for (var index = 0; index < ToolGroups.Length; index++)
+			{
+				var (option, group) = ToolGroups[index];
+				var was = McpTools.Allowed(group, shown);
+				var on = was;
+				Check("mcp." + option, McpTools.Label(group), left + index % 2 * (right - left) / 2, ref on);
+				if (on != was)
+					AllowToolGroup(group, option, on);
+				if (index % 2 == 1)
+					y += c.Dp(28);
+			}
+			y += c.Dp(4);
+			var (asks, free) = (_toolOptions.McpApprove, _toolOptions.McpBypass);
+			Check("mcp.mcpapprove", "Ask me before each change", left, ref asks);
+			Check("mcp.mcpbypass", "Allow everything without asking", left + (right - left) / 2, ref free);
+			if (asks != _toolOptions.McpApprove)
+				KeepToolOption("mcpapprove", asks);
+			if (free != _toolOptions.McpBypass)
+				KeepToolOption("mcpbypass", free);
+			y += c.Dp(34);
+			c.TextMid(RectI.From(left, y, right, y + c.Dp(24)), "Only on this server", 12, ink, TextAlign.Start);
+			var scope = Field("mcp.scope", _toolOptions.McpServerScope, "all servers", RectI.From(left + Measure("Only on this server", font) + c.Dp(8), y, right - c.Dp(76), y + c.Dp(24)));
+			if (Button("mcp.scope.apply", "Apply", RectI.From(right - c.Dp(62), y, right, y + c.Dp(24))))
+				KeepToolOption("mcpserverscope", scope);
+			y += c.Dp(38);
+			c.Fill(RectI.From(left, y, right, y + 1), Rgba.Rgb(0x2a2a2a));
+			y += c.Dp(10);
+		}
 		Line(("Remote Control", Rgba.Rgb(0xc0c0c0)));
 		y += c.Dp(4);
-		Note("Also gives agents the tools of Remote Control (rc_...), so what they build here can be sent to the game server Remote Control is connected to. Those tools act on the live server. Remote Control decides what is allowed and asks you before a change: see its Options > MCP, which must be turned on there too.", faint);
+		Note("While the studio is not connected to a server, the server tools (rc_...) go to the Remote Control program and act on the servers it is connected to. It decides what is allowed and asks you before a change: see its Options > MCP, which must be turned on there too.", faint);
 		y += c.Dp(8);
-		x = Check("mcp.rc.enabled", "Offer Remote Control's tools", left, ref _mcpRemote);
+		x = Check("mcp.rc.enabled", "Use Remote Control's connections", left, ref _mcpRemote);
 		var remote = status.RemoteControl;
 		c.TextMid(RectI.From(x, y, right, y + c.Dp(24)), "Program", 12, ink, TextAlign.Start);
 		x += Measure("Program", font) + c.Dp(6);

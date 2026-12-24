@@ -7,6 +7,7 @@ using System.Threading.Tasks;
 using Alpaxis.Forge.Protocol.ListServer;
 using Alpaxis.Forge.Protocol.Session;
 using Alpaxis.Forge.Remote.Intelligence;
+using Alpaxis.Forge.Remote.Tools;
 
 namespace Alpaxis.Forge.Remote;
 
@@ -22,6 +23,7 @@ public sealed class ServerConnection : IDisposable
 	private readonly string _account;
 	private readonly SemaphoreSlim _scripts = new(1, 1);
 	private readonly CancellationTokenSource _closing = new();
+	private volatile bool _scriptsOff;
 
 	private ServerConnection(string name, string account, RcSession session)
 	{
@@ -30,6 +32,8 @@ public sealed class ServerConnection : IDisposable
 		_session = session;
 		Files = new ServerStorage(session, session.FileBrowser);
 		Names = new SessionGameNames(() => session);
+		Tools = new McpSessionTarget(name, session, new McpSessionJournal());
+		Tools.Journal.Attach(session);
 		Classes = new ServerClassIndex(() => session, OpenScripts, () => DateTime.UtcNow, ServerClassIndexOptions.Default);
 		session.RcChatReceived += (_, e) => Add(OutputSource.Rc, e.Text);
 		session.NcChatReceived += (_, e) => Add(OutputSource.Nc, e.Text);
@@ -214,7 +218,7 @@ public sealed class ServerConnection : IDisposable
 	public Task<bool> SendNcAsync(string text) => _session.SendNcChatAsync(text);
 
 	/// <summary>Asks to be let into a channel; it is in <see cref="Channels"/> once the server agreed.</summary>
-	/// <param name="channel">The channel, which starts with <c>#</c>.</param>
+	/// <param name="channel">The channel.</param>
 	public Task<bool> JoinAsync(string channel) => _session.IrcJoinAsync(channel);
 
 	/// <summary>Leaves a channel or closes a private chat.</summary>
@@ -247,6 +251,26 @@ public sealed class ServerConnection : IDisposable
 	/// <summary>Empties the output, or a channel.</summary>
 	/// <param name="channel">The channel; null for the output.</param>
 	public void ClearOutput(ChatChannel? channel = null) => (channel?.Kept ?? _output).Clear();
+
+	/// <summary>The connection as the tools of agents use it.</summary>
+	internal McpSessionTarget Tools { get; }
+
+	/// <summary>Sends a line to the staff chat, or does what it says when it is a command of the program: "/nc connect" and "/nc disconnect". Returns whether that worked.</summary>
+	/// <param name="line">The line.</param>
+	public async Task<bool> EnterAsync(string line)
+	{
+		switch (line.Trim().ToLowerInvariant())
+		{
+			case "/nc connect":
+				_scriptsOff = false;
+				return _session.IsNcConnected || await _session.ConnectNcAsync(_closing.Token).ConfigureAwait(true);
+			case "/nc disconnect":
+				_scriptsOff = true;
+				return _session.DisconnectNc();
+			default:
+				return await SendRcAsync(line).ConfigureAwait(true);
+		}
+	}
 
 	/// <summary>Ends the connection.</summary>
 	public void Dispose()
@@ -282,17 +306,19 @@ public sealed class ServerConnection : IDisposable
 			return;
 		}
 		var end = line.StartsWith('<') ? line.IndexOf("> ", StringComparison.Ordinal) : -1;
-		var place = channel.StartsWith('#') ? channel : end > 1 ? line[1..end] : "";
+		var isPublic = channel != "" && !channel.Equals(_account, StringComparison.OrdinalIgnoreCase);
+		var place = isPublic ? channel : end > 1 ? line[1..end] : "";
 		if (place == "")
 		{
 			Add(OutputSource.Message, line);
 			return;
 		}
-		var chat = _channels.Find(known => known.Name.Equals(place, StringComparison.OrdinalIgnoreCase));
+		var chat = _channels.Find(known => known.IsPublic == isPublic && known.Name.Equals(place, StringComparison.OrdinalIgnoreCase));
 		if (chat is null)
-			_channels.Add(chat = new ChatChannel(place));
+			_channels.Add(chat = new ChatChannel(place, isPublic));
 		Append(chat.Kept, OutputSource.Channel, end > 1 ? line.Insert(end + 1, ":") : line);
-		chat.Unread++;
+		if (line != "* Joined " + channel)
+			chat.Unread++;
 		Changed?.Invoke();
 	}
 
@@ -304,7 +330,7 @@ public sealed class ServerConnection : IDisposable
 			while (!closing.IsCancellationRequested)
 			{
 				var wait = TimeSpan.FromMilliseconds(250);
-				if (_session.IsNcConnected)
+				if (_session.IsNcConnected || _scriptsOff)
 					wait = TimeSpan.FromSeconds(2);
 				else if (_session.HasNcServer && !await _session.ConnectNcAsync(closing).ConfigureAwait(false))
 					wait = TimeSpan.FromSeconds(15);

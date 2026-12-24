@@ -57,7 +57,11 @@ internal sealed class DesktopApp : ForgeApplication
 			surface.Screen = editor;
 			editor.StartMcp();
 			window.Opened += (_, _) => WindowFrame.Round(window);
-			window.Closed += (_, _) => editor.StopMcp();
+			window.Closed += (_, _) =>
+			{
+				editor.SaveSession();
+				editor.StopMcp();
+			};
 			surface.FilesDropped += paths =>
 			{
 				foreach (var path in paths)

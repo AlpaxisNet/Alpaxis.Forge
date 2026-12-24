@@ -40,6 +40,7 @@ public sealed partial class ServerTests : IDisposable
 
 	public void Dispose()
 	{
+		_studio.Editor.StopMcp();
 		_studio.Dispose();
 		_list.Dispose();
 		_game.Dispose();
@@ -373,6 +374,19 @@ public sealed partial class ServerTests : IDisposable
 		await _studio.ShownAsync("output.tab:Ann");
 		_studio.Picture("11-channels");
 		Assert.Equal(("#staff", 1), (_studio.Editor.Channels[0].Name, _studio.Editor.Channels[0].Unread));
+		foreach (var opened in new[] { "Managers", "Police", "Graphics", "Levels", "Scripts", "Events" })
+			await FakeGameServer.SendServerTextAsync(server, "GameEngine", "irc", "join", opened);
+		await _studio.ShownAsync("output.tab:Events");
+		Assert.DoesNotContain(_studio.Editor.Output, line => line.Text.Contains("Joined Managers", StringComparison.Ordinal));
+		Assert.Equal(0, _studio.Editor.Channels.Single(known => known.Name == "Managers").Unread);
+		await FakeGameServer.SendServerTextAsync(server, "GameEngine", "irc", "privmsg", "Bob", "Managers", "meeting at nine");
+		await _studio.WaitAsync(() => _studio.Editor.Channels.Single(known => known.Name == "Managers").Unread == 1, "the line in Managers");
+		_studio.Picture("22-staff-channels");
+		_studio.Click("output.tab:Managers");
+		_studio.Click("output.command");
+		_studio.Type("coming");
+		_studio.Press(PhysicalKey.Enter);
+		await _studio.WaitAsync(() => _game.ChatTexts.Contains("irc privmsg Managers coming"), "the answer in Managers");
 		_studio.Click("output.tab:#staff");
 		Assert.Equal(0, _studio.Editor.Channels[0].Unread);
 		_studio.Editor.Clock24 = true;

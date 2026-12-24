@@ -145,9 +145,10 @@ public sealed partial class ForgeEditor
 	private static bool Unsaved(Doc doc) => doc.Script is { Dirty: true, Owner: null } || (OnServer(doc) && (doc.Level is { Dirty: true } || doc.GaniDirty));
 
 	/// <summary>Does something at once when no document would lose work, else after the user agreed.</summary>
-	private void AskBeforeLosing(IReadOnlyList<Doc> docs, string what, Action act)
+	private void AskBeforeLosing(IReadOnlyList<Doc> docs, string what, Action act) => AskAbout([.. docs.Where(Unsaved)], what, act);
+
+	private void AskAbout(List<Doc> unsaved, string what, Action act)
 	{
-		var unsaved = docs.Where(Unsaved).ToList();
 		if (unsaved.Count == 0)
 			act();
 		else
@@ -164,6 +165,9 @@ public sealed partial class ForgeEditor
 		if (_serverFiles.TryGetValue(server.Name, out var earlier))
 			server.Files.Continue(earlier);
 		_serverFiles[server.Name] = server.Files;
+		if (_journals.TryGetValue(server.Name, out var journal))
+			server.Tools.Journal.Continue(journal);
+		_journals[server.Name] = server.Tools.Journal;
 		foreach (var doc in Docs)
 			if (ServerPath.TryParse(PathOf(doc), out var place, out var file) && place == server.Name)
 				server.Files.Distrust(file);

@@ -51,8 +51,8 @@ public sealed class McpRegistry
 	private readonly Channel<McpRequestEvent> _queue = Channel.CreateBounded<McpRequestEvent>(new BoundedChannelOptions(256) { FullMode = BoundedChannelFullMode.DropWrite });
 	private readonly HashSet<string> _cancelled = [];
 	private int _busy;
-	private string _runningId = "";
-	private CancellationTokenSource? _running;
+	private readonly Dictionary<string, CancellationTokenSource> _running = [];
+	private readonly HashSet<string> _beside = [];
 	private bool _serving;
 
 	/// <summary>Loads the tool catalog.</summary>
@@ -87,6 +87,9 @@ public sealed class McpRegistry
 
 	/// <summary>Runs a handler while the application's state may be touched; the editor runs it on its interface thread. Without one, handlers run on the calling thread.</summary>
 	public Func<Func<Task>, Task>? Guard { get; set; }
+
+	/// <summary>Whether a tool is offered to agents; without one, all tools with a handler are.</summary>
+	public Func<string, bool>? Offered { get; set; }
 
 	/// <summary>Called when the activity or the server status changed. It may be called from any thread.</summary>
 	public Action? Changed { get; set; }
@@ -123,7 +126,9 @@ public sealed class McpRegistry
 	/// <param name="handler">What it does.</param>
 	/// <param name="unlocked">Whether it runs without the application state held.</param>
 	/// <param name="timeoutMilliseconds">How long a call may take; 0 for the default.</param>
-	public void Define(string name, string title, string description, string inputSchemaJson, McpHandler handler, bool unlocked = false, int timeoutMilliseconds = 0)
+	/// <param name="annotationsJson">Hints about what the tool changes, as JSON text; empty for none.</param>
+	/// <param name="beside">Whether other calls go on while it runs, for a tool that waits for people or a server.</param>
+	public void Define(string name, string title, string description, string inputSchemaJson, McpHandler handler, bool unlocked = false, int timeoutMilliseconds = 0, string annotationsJson = "", bool beside = false)
 	{
 		var definition = new JsonObject
 		{
@@ -131,7 +136,7 @@ public sealed class McpRegistry
 			["title"] = title,
 			["description"] = description,
 			["inputSchema"] = JsonNode.Parse(inputSchemaJson),
-			["annotations"] = null,
+			["annotations"] = annotationsJson == "" ? null : JsonNode.Parse(annotationsJson),
 		};
 		if (_toolByName.TryGetValue(name, out var existing))
 			_tools[_tools.IndexOf(existing)] = definition;
@@ -140,6 +145,8 @@ public sealed class McpRegistry
 		_toolByName[name] = definition;
 		if (timeoutMilliseconds > 0)
 			_timeouts[name] = timeoutMilliseconds;
+		if (beside)
+			_beside.Add(name);
 		if (unlocked)
 			Unlocked(name, handler);
 		else
@@ -178,8 +185,8 @@ public sealed class McpRegistry
 					if (_cancelled.Count > 500)
 						_cancelled.Clear();
 					_cancelled.Add(cancel.Id);
-					if (_runningId == cancel.Id)
-						_running?.Cancel();
+					if (_running.TryGetValue(cancel.Id, out var running))
+						running.Cancel();
 				}
 				break;
 			case McpRemoteActivity entry when name == McpServer.RemoteActivityEvent:
@@ -192,7 +199,7 @@ public sealed class McpRegistry
 		NotifyChanged();
 	}
 
-	/// <summary>Registers the manifest with the server and answers its requests one at a time.</summary>
+	/// <summary>Registers the manifest with the server and answers its requests one at a time, but those of tools that run beside others at once.</summary>
 	/// <param name="server">The server.</param>
 	public void Serve(McpServer server)
 	{
@@ -217,31 +224,48 @@ public sealed class McpRegistry
 				if (dropped || (request.Deadline > 0 && DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() > request.Deadline))
 					continue;
 				source = new CancellationTokenSource();
-				_running = source;
-				_runningId = request.Id;
+				_running[request.Id] = source;
 			}
-			JsonObject answer;
-			try
-			{
-				answer = await HandleAsync(request.Method, request.Params, source.Token).ConfigureAwait(false);
-			}
-			catch (Exception failure) when (failure is not OutOfMemoryException)
-			{
-				answer = new JsonObject { ["error"] = new RpcError(Rpc.InternalError, failure.Message).ToJson() };
-			}
-			lock (_gate)
-			{
-				_running = null;
-				_runningId = "";
-			}
+			var work = AnswerAsync(server, request, source);
+			if (!RunsBeside(request))
+				await work.ConfigureAwait(false);
+		}
+	}
+
+	private async Task AnswerAsync(McpServer server, McpRequestEvent request, CancellationTokenSource source)
+	{
+		JsonObject answer;
+		try
+		{
+			answer = await HandleAsync(request.Method, request.Params, source.Token).ConfigureAwait(false);
+		}
+		catch (Exception failure) when (failure is not OutOfMemoryException)
+		{
+			answer = new JsonObject { ["error"] = new RpcError(Rpc.InternalError, failure.Message).ToJson() };
+		}
+		lock (_gate)
+		{
+			_running.Remove(request.Id);
 			source.Dispose();
-			try
-			{
-				server.Resolve(request.Id, answer);
-			}
-			catch (InvalidOperationException)
-			{
-			}
+		}
+		try
+		{
+			server.Resolve(request.Id, answer);
+		}
+		catch (InvalidOperationException)
+		{
+		}
+	}
+
+	private bool RunsBeside(McpRequestEvent request)
+	{
+		try
+		{
+			return _beside.Count > 0 && request.Method == "tools/call" && JsonNode.Parse(request.Params) is JsonObject call && _beside.Contains(Rpc.Str(call["name"]));
+		}
+		catch (JsonException)
+		{
+			return false;
 		}
 	}
 
@@ -250,7 +274,7 @@ public sealed class McpRegistry
 		var tools = new JsonArray();
 		foreach (var tool in _tools)
 		{
-			if (_handlers.ContainsKey(Rpc.Str(tool["name"])))
+			if (_handlers.ContainsKey(Rpc.Str(tool["name"])) && Offered?.Invoke(Rpc.Str(tool["name"])) != false)
 				tools.Add(tool.DeepClone());
 		}
 		var resources = new JsonArray();

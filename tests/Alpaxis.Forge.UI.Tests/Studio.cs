@@ -19,10 +19,12 @@ internal sealed class Studio : IDisposable
 	private readonly Window _window;
 	private readonly ForgeSurface _surface = new();
 
-	public Studio(IForgeStorage? storage = null, string settings = "{\"tutorials\":[\"forge\",\"level\",\"script\",\"gani\"]}")
+	public Studio(IForgeStorage? storage = null, string settings = "{\"tutorials\":[\"forge\",\"level\",\"script\",\"gani\",\"mcp\"]}", byte[]? session = null)
 	{
 		Host = new TestHost(_surface);
 		Host.Stored["settings.json"] = System.Text.Encoding.UTF8.GetBytes(settings);
+		if (session is not null)
+			Host.Stored["session.json"] = session;
 		Assets = new AssetCatalog(new EmbeddedAssets());
 		Editor = new ForgeEditor(Host, storage ?? new MemoryStorage(), Assets);
 		_surface.Screen = Editor;

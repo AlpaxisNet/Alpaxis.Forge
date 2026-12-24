@@ -128,7 +128,9 @@ public sealed partial class ForgeEditor
 	{
 		if (_server is not { } server)
 			return;
-		name = "#" + name.Trim().TrimStart('#').ToLowerInvariant();
+		name = name.Trim();
+		name = server.Channels.Where(channel => channel.IsPublic).Select(channel => channel.Name).Concat(server.NamedChannels.Select(channel => channel.Name)).FirstOrDefault(known => known.Equals(name, StringComparison.OrdinalIgnoreCase))
+			?? "#" + name.TrimStart('#').ToLowerInvariant();
 		(_channelWanted, OutputFolded) = (name, false);
 		if (server.Channels.Any(channel => channel.Name == name))
 			return;
@@ -147,10 +149,10 @@ public sealed partial class ForgeEditor
 		Fire(() => server.LeaveAsync(channel));
 	}
 
-	/// <summary>Keeps the channels this account is in for the next connection.</summary>
+	/// <summary>Keeps the channels this account is in for the next connection; the server itself opens those of its staff, whose names have no <c>#</c>.</summary>
 	private void KeepChannels(ServerConnection server)
 	{
-		var added = server.Channels.Where(channel => channel.IsPublic && !ChatChannels.Contains(channel.Name)).Select(channel => channel.Name).ToList();
+		var added = server.Channels.Where(channel => channel.IsPublic && channel.Name.StartsWith('#') && !ChatChannels.Contains(channel.Name)).Select(channel => channel.Name).ToList();
 		if (added.Count == 0)
 			return;
 		ChatChannels.AddRange(added);
@@ -268,7 +270,7 @@ public sealed partial class ForgeEditor
 		var nc = _commandToNc && channel is null;
 		Fire(async () =>
 		{
-			if (!await (channel is not null ? server.SendToChannelAsync(channel, text) : nc ? server.SendNcAsync(text) : server.SendRcAsync(text)).ConfigureAwait(true))
+			if (!await (channel is not null ? server.SendToChannelAsync(channel, text) : nc ? server.SendNcAsync(text) : server.EnterAsync(text)).ConfigureAwait(true))
 				throw new System.IO.IOException("The line was not sent: " + (nc ? "the NPC server" : server.Name) + " is not connected.");
 		});
 	}

@@ -34,7 +34,7 @@ One program with its own title bar and toolkit, built in layers so that the edit
 | Code beautifier | Format GameScript code |
 | Theme editor | Restyle the editor with custom CSS |
 | GameScript reference | Look up GameScript functions and search your own script folders |
-| MCP server | Let AI agents drive the desktop app to build content and view the results; it serves HTTP and stdio (`--mcp-stdio`) |
+| MCP server | Let AI agents drive the desktop app to build content and view the results; it serves HTTP and stdio (`--mcp-stdio`). On the connected server agents read and, where allowed, write scripts, files, players and settings; each change is asked about first and the old version is kept |
 
 A server is optional: without one the editor works on the working folder alone. Accounts, their encrypted passwords and list servers are shared with Remote Control; a password is saved only when "Remember password" is on.
 

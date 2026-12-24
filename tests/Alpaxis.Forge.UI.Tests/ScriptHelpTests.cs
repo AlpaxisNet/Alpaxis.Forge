@@ -107,6 +107,7 @@ public sealed partial class ServerTests
 	[AvaloniaFact]
 	public async Task A_kept_function_list_helps_without_a_server()
 	{
+		_studio.Click("confirm.no");
 		_studio.Host.Stored["scriptapi.json"] = Encoding.UTF8.GetBytes("{\"setTimer\":{\"name\":\"setTimer\",\"type\":\"function\",\"params\":[\"seconds\"],\"scope\":\"script\",\"description\":\"Starts the timer.\"}}");
 		var code = "function onCreated() {\n  \n}\n";
 		_studio.Editor.OpenDocument(new Doc { Kind = DocKind.Script, Title = "test.gs2", Script = new ScriptDoc { Path = "test.gs2", Editor = new Toolkit.CodeEditorState { Colors = ForgeEditor.CodeColorsFor("Default") } } });
@@ -132,6 +133,7 @@ public sealed partial class ServerTests
 	[AvaloniaFact]
 	public async Task A_damaged_function_list_leaves_the_built_in_help()
 	{
+		_studio.Click("confirm.no");
 		_studio.Host.Stored["scriptapi.json"] = Encoding.UTF8.GetBytes("{\"setTimer\":");
 		var code = "function onCreated() {\n  \n}\n";
 		_studio.Editor.OpenDocument(new Doc { Kind = DocKind.Script, Title = "test.gs2", Script = new ScriptDoc { Path = "test.gs2", Editor = new Toolkit.CodeEditorState { Colors = ForgeEditor.CodeColorsFor("Default") } } });

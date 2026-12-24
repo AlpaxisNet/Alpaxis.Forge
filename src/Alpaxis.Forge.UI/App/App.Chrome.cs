@@ -61,7 +61,7 @@ public sealed partial class ForgeEditor
 			}
 		}
 		if (Control("winClose", closeRect, new Rgba(0xc4, 0x2b, 0x1c), white, (p, ink) => Strokes(p, ink, 1.44, [(1, 1), (9, 9)], [(9, 1), (1, 9)])))
-			AskBeforeLosing(Docs, "Close the program", Host.Close);
+			CloseProgram();
 		if (Control("winMax", maxRect, titleHover, hoverInk, (p, ink) => Strokes(p, ink, 1.2, [(0.5, 0.5), (9.5, 0.5), (9.5, 9.5), (0.5, 9.5), (0.5, 0.5), (9.5, 0.5)])))
 			ToggleMaximize();
 		if (Control("winMin", minRect, titleHover, hoverInk, (p, ink) => Strokes(p, ink, 1.2, [(0, 5), (10, 5)])))

@@ -5,6 +5,8 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using Alpaxis.Forge.Editing;
 using Alpaxis.Forge.Levels;
+using Alpaxis.Forge.Protocol.Session;
+using Alpaxis.Forge.Remote;
 using Alpaxis.Forge.Text;
 
 namespace Alpaxis.Forge.UI.App;
@@ -49,6 +51,62 @@ public sealed class SessionTab
 	[JsonPropertyName("panY")]
 	[JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
 	public int PanY { get; set; }
+
+	/// <summary>What a script tab holds.</summary>
+	[JsonPropertyName("script")]
+	[JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+	public SessionScript? Script { get; set; }
+}
+
+/// <summary>A script tab as the session stores it.</summary>
+public sealed class SessionScript
+{
+	/// <summary>The text of the editor.</summary>
+	[JsonPropertyName("text")]
+	public string Text { get; set; } = "";
+
+	/// <summary>The server of a server script.</summary>
+	[JsonPropertyName("server")]
+	public string Server { get; set; } = "";
+
+	/// <summary>The kind of a server script; null for any other.</summary>
+	[JsonPropertyName("kind")]
+	[JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+	public ScriptKind? Kind { get; set; }
+
+	/// <summary>The name of a server script.</summary>
+	[JsonPropertyName("name")]
+	public string Name { get; set; } = "";
+
+	/// <summary>The id of an NPC on the server.</summary>
+	[JsonPropertyName("id")]
+	public int Id { get; set; }
+
+	/// <summary>What the server held when the script was read; null when that is the text.</summary>
+	[JsonPropertyName("opened")]
+	[JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+	public string? Opened { get; set; }
+
+	/// <summary>The picture of a weapon.</summary>
+	[JsonPropertyName("image")]
+	public string Image { get; set; } = "";
+
+	/// <summary>Whether the text is not a script.</summary>
+	[JsonPropertyName("plain")]
+	public bool Plain { get; set; }
+
+	/// <summary>Whether the lines of the file end with a carriage return too.</summary>
+	[JsonPropertyName("returns")]
+	public bool Returns { get; set; }
+
+	/// <summary>The tab of the level the script is in; null for any other script.</summary>
+	[JsonPropertyName("owner")]
+	[JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+	public int? Owner { get; set; }
+
+	/// <summary>The index of the NPC among the objects of that level.</summary>
+	[JsonPropertyName("npc")]
+	public int Npc { get; set; }
 }
 
 /// <summary>The open tabs, stored so that the next start can reopen them.</summary>
@@ -131,27 +189,43 @@ public sealed partial class ForgeEditor
 			{
 				tab.Data = MotionSetup();
 			}
-			else if (doc.Kind == DocKind.Script)
+			else if (doc.Script is { } script)
 			{
-				continue;
+				var text = script.Editor.Text;
+				tab.Path = script.Path == "" ? null : script.Path;
+				tab.Dirty = script.Dirty;
+				tab.Script = new SessionScript
+				{
+					Text = text, Server = script.Server, Kind = script.Remote?.Kind, Name = script.Remote?.Name ?? "", Id = script.Remote?.Id ?? 0, Opened = script.Opened?.Text == text ? null : script.Opened?.Text,
+					Image = script.Opened?.Image ?? "", Plain = script.Plain, Returns = script.Returns, Owner = script.Owner is null ? null : Docs.IndexOf(script.Owner), Npc = script.Npc,
+				};
 			}
 			if (index == Active)
-				session.Active = session.Tabs.Count;
+				session.Active = index;
 			session.Tabs.Add(tab);
 		}
 		return session;
 	}
 
-	/// <summary>Records the open tabs so the next start can reopen them.</summary>
-	public void SaveSession()
+	/// <summary>Records the open tabs so the next start can reopen them; false when that failed.</summary>
+	public bool SaveSession()
 	{
 		if (_sessionRestoring)
-			return;
+			return true;
 		var data = JsonSerializer.SerializeToUtf8Bytes(SessionSnapshot(), SessionJson.Default.SessionData);
 		if (_sessionSaved is not null && _sessionSaved.AsSpan().SequenceEqual(data))
-			return;
-		if (Host.WriteStore(SessionStore, data))
-			_sessionSaved = data;
+			return true;
+		if (!Host.WriteStore(SessionStore, data))
+			return false;
+		_sessionSaved = data;
+		return true;
+	}
+
+	/// <summary>Closes the program; the open tabs come back with their changes, so only what the session cannot keep is asked about.</summary>
+	private void CloseProgram()
+	{
+		var kept = SaveSession();
+		AskAbout([.. Docs.Where(doc => doc.Level is { Dirty: true, GMap: not null, Path: not "" } || (!kept && McpAppDocUnsaved(doc)))], "Close the program", Host.Close);
 	}
 
 	private void FinishSessionFrame(DateTime now)
@@ -209,14 +283,20 @@ public sealed partial class ForgeEditor
 			var previousActive = Active;
 			Docs.Clear();
 			Active = -1;
-			var active = -1;
-			for (var index = 0; index < session.Tabs.Count; index++)
+			var restored = new Doc?[session.Tabs.Count];
+			foreach (var inLevel in new[] { false, true })
 			{
-				if (!await RestoreTab(session.Tabs[index]).ConfigureAwait(true))
-					continue;
-				if (index == session.Active)
-					active = Docs.Count - 1;
+				for (var index = 0; index < session.Tabs.Count; index++)
+				{
+					var tab = session.Tabs[index];
+					if (tab.Script?.Owner is not null == inLevel && (tab.Script is { } script ? RestoreScript(tab, script, restored) : await RestoreTab(tab).ConfigureAwait(true)))
+						restored[index] = Docs[^1];
+				}
 			}
+			var others = Docs.Where(doc => Array.IndexOf(restored, doc) < 0).ToList();
+			Docs.Clear();
+			Docs.AddRange(restored.OfType<Doc>().Concat(others));
+			var active = session.Active >= 0 && session.Active < restored.Length && restored[session.Active] is { } shown ? Docs.IndexOf(shown) : -1;
 			if (Docs.Count == 0)
 			{
 				Docs.AddRange(previous);
@@ -230,6 +310,31 @@ public sealed partial class ForgeEditor
 				_resumePlay = session.Playing && Docs[active].Level is not null;
 			NewCounter = Math.Max(NewCounter, session.NewCounter);
 		}
+	}
+
+	private bool RestoreScript(SessionTab tab, SessionScript script, Doc?[] restored)
+	{
+		Doc? owner = null;
+		if (script.Owner is { } index)
+		{
+			owner = index >= 0 && index < restored.Length ? restored[index] : null;
+			if (owner?.Level is not { } level || script.Npc < 0 || script.Npc >= level.Level.Objects.Count)
+				return false;
+		}
+		var editor = NewScriptEditor(script.Text);
+		if (script.Plain)
+			editor.Tokens = [];
+		OpenDocument(new Doc
+		{
+			Kind = DocKind.Script,
+			Title = tab.Title,
+			Script = new ScriptDoc
+			{
+				Owner = owner!, Npc = script.Npc, Server = script.Server, Remote = script.Kind is { } kind ? new ServerScript(kind, script.Name, script.Id) : null, Path = tab.Path ?? "", Plain = script.Plain, Returns = script.Returns,
+				Opened = script.Kind is null ? null : new ServerScriptText(script.Opened ?? script.Text, script.Image), Editor = editor, Dirty = tab.Dirty,
+			},
+		});
+		return true;
 	}
 
 	private async System.Threading.Tasks.Task<bool> RestoreTab(SessionTab tab)

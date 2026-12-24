@@ -25,6 +25,8 @@ public sealed partial class ForgeEditor
 	/// <summary>How many documents were started with a new file command, for naming the next.</summary>
 	public int NewCounter { get; set; } = 2;
 
+	private object? _focusBefore;
+
 	/// <summary>Whether a confirmation is shown.</summary>
 	public bool ShowConfirm { get; set; }
 
@@ -32,7 +34,7 @@ public sealed partial class ForgeEditor
 	public bool AnyDialogOpen() => McpOpen || ShowGmap || ShowPlayer || NpcModal is not null || SmallDialogOpen();
 
 	/// <summary>Whether a dialog without a tutorial is open.</summary>
-	private bool SmallDialogOpen() => ShowAbout || ShowSettings || ShowNewFile || ShowDefaults || ShowSignIn || ShowConfirm || ShowGaniExport || ShowGaniImport || ShowGaniImages || ShowParticleExport || ShowObject || _cssEditor is not null || _tsDlg is not null || _tileDlg != TileDlgNone;
+	private bool SmallDialogOpen() => ShowAbout || ShowSettings || ShowNewFile || ShowDefaults || ShowSignIn || ShowConfirm || _questions.Count > 0 || ShowGaniExport || ShowGaniImport || ShowGaniImages || ShowParticleExport || ShowObject || _cssEditor is not null || _tsDlg is not null || _tileDlg != TileDlgNone;
 
 	/// <summary>Closes the dialogs and menus that closing every modal also takes away.</summary>
 	private void CloseDialogs()
@@ -101,6 +103,7 @@ public sealed partial class ForgeEditor
 			DrawPlayerSettings(c, body);
 		if (ShowConfirm)
 			DrawConfirm(c, body);
+		DrawToolQuestion(c, body);
 		if (_colorDlg is not null)
 			DrawColorDialog(c, body);
 		if (Menu != "")
@@ -297,6 +300,24 @@ public sealed partial class ForgeEditor
 		});
 		map.Dirty = false;
 		return map;
+	}
+
+	private bool KeysHeld => ShowConfirm || _questions.Count > 0;
+
+	/// <summary>Keeps the keys away from everything while a question waits for its answer, and gives them back after it.</summary>
+	private void HoldKeys(UiContext c)
+	{
+		var holds = c.Frame.IsFocused(_questions);
+		if (KeysHeld && !holds)
+		{
+			_focusBefore = c.Frame.Keys.Focus;
+			c.Frame.Focus(_questions);
+		}
+		else if (!KeysHeld && holds)
+		{
+			c.Frame.Focus(_focusBefore);
+			_focusBefore = null;
+		}
 	}
 
 	private void DrawConfirm(UiContext c, RectI window)

@@ -1,10 +1,16 @@
+using Alpaxis.Forge.Mcp;
 using Alpaxis.Forge.UI.App;
 using Alpaxis.Forge.UI.Toolkit;
+using Avalonia.Threading;
 
 namespace Alpaxis.Forge.UI.Tests;
 
-internal sealed class TestHost(ForgeSurface surface) : IForgeHost
+internal sealed class TestHost(ForgeSurface surface) : IForgeHost, IForgeMcpHost
 {
+	private McpServer? _mcpServer;
+	public string McpFolder { get; set; } = "";
+	public McpRegistry McpRegistry { get; } = new() { Guard = run => Dispatcher.UIThread.InvokeAsync(run) };
+	public McpServer McpServer => _mcpServer ??= new McpServer(new McpOptions { Version = "1.0.0", Emit = McpRegistry.Emit, ConfigDir = McpFolder != "" ? McpFolder : throw new InvalidOperationException("The tests name a folder of their own.") });
 	public Dictionary<string, byte[]> Stored { get; } = [];
 	public bool Closed { get; private set; }
 	public bool DrawsTitleBar => true;

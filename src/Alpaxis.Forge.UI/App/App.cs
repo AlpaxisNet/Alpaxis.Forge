@@ -192,7 +192,8 @@ public sealed partial class ForgeEditor : IThemedScreen
 			DrawTitleBar(c, RectI.From(0, 0, window.Max.X, titleHeight));
 		}
 		var body = RectI.From(0, titleHeight, window.Max.X, window.Max.Y);
-		if (c.Frame.Router.PressedThisFrame)
+		HoldKeys(c);
+		if (c.Frame.Router.PressedThisFrame && !KeysHeld)
 			c.Frame.Focus(null);
 		if (c.Frame.Keys.Focus is null)
 			c.Frame.Focus(this);

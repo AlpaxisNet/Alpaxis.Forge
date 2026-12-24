@@ -568,10 +568,10 @@ public sealed partial class ForgeEditor
 		});
 	}
 
-	private void ConnectTo(ServerInfo info) => RunSignIn("Connecting to " + info.DisplayName + "...", async attempt =>
+	private void ConnectTo(ServerInfo info, bool hidden = false) => RunSignIn("Connecting to " + info.DisplayName + "...", async attempt =>
 	{
 		var server = await ServerConnection.ConnectAsync(info, _account, _password, SynchronizationContext.Current).ConfigureAwait(true);
-		if (attempt != _signAttempt || (!ShowSignIn && _server is null))
+		if (attempt != _signAttempt || (!hidden && !ShowSignIn && _server is null))
 		{
 			server.Dispose();
 			return;
