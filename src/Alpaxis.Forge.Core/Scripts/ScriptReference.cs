@@ -32,14 +32,6 @@ public sealed class RefFunction
 	public string Signature() => Name + "(" + string.Join(", ", Params) + ")";
 }
 
-/// <summary>A suggestion of the script editor's completion list.</summary>
-/// <param name="Label">The name shown.</param>
-/// <param name="Kind">"function" or "variable".</param>
-/// <param name="Description">The scope and what it returns.</param>
-/// <param name="NewText">The text inserted; for a snippet, with <c>${1:name}</c> placeholders.</param>
-/// <param name="Snippet">Whether the text is a snippet.</param>
-public sealed record ScriptSuggestion(string Label, string Kind, string Description, string NewText, bool Snippet);
-
 /// <summary>Reading and searching the function reference.</summary>
 public static class ScriptReference
 {
@@ -152,56 +144,5 @@ public static class ScriptReference
 			.ThenBy(entry => entry.Function.Name.ToLowerInvariant(), StringComparer.Ordinal)
 			.Select(entry => entry.Function)
 			.ToList();
-	}
-
-	/// <summary>The completion suggestions whose name starts with a prefix, sorted by name.</summary>
-	public static List<ScriptSuggestion> Suggest(IReadOnlyList<RefFunction> list, string prefix)
-	{
-		prefix = prefix.ToLowerInvariant();
-		var found = new List<ScriptSuggestion>();
-		foreach (var function in list)
-		{
-			if (!function.Name.ToLowerInvariant().StartsWith(prefix, StringComparison.Ordinal))
-				continue;
-			var description = function.Scope;
-			if (function.Returns != "")
-				description = (description + " → " + function.Returns).Trim();
-			if (function.Name.StartsWith('$'))
-			{
-				found.Add(new ScriptSuggestion(function.Name, "variable", description, function.Name, false));
-				continue;
-			}
-			var parameters = new List<string>();
-			for (var index = 0; index < function.Params.Count; index++)
-			{
-				var name = function.Params[index].Replace("$", "", StringComparison.Ordinal).Replace("{", "", StringComparison.Ordinal).Replace("}", "", StringComparison.Ordinal).Replace("\\", "", StringComparison.Ordinal);
-				parameters.Add(string.Create(CultureInfo.InvariantCulture, $"${{{index + 1}:{name}}}"));
-			}
-			if (parameters.Count == 0)
-				parameters.Add("$0");
-			found.Add(new ScriptSuggestion(function.Name, "function", description, function.Name + "(" + string.Join(", ", parameters) + ")", true));
-		}
-		found.Sort((a, b) => string.CompareOrdinal(a.Label.ToLowerInvariant(), b.Label.ToLowerInvariant()));
-		return found;
-	}
-
-	/// <summary>Finds the entry for the name that covers an offset of a script; null when there is none.</summary>
-	public static RefFunction? FindAt(IReadOnlyList<RefFunction> list, string code, int offset)
-	{
-		if (offset < 0 || offset >= code.Length || !IsWordChar(code[offset]))
-			return null;
-		int from = offset, to = offset;
-		while (from > 0 && IsWordChar(code[from - 1]))
-			from--;
-		while (to < code.Length && IsWordChar(code[to]))
-			to++;
-		var word = code[from..to];
-		foreach (var name in new[] { word, "$" + word })
-		{
-			var match = list.FirstOrDefault(function => function.Name == name);
-			if (match is not null)
-				return match;
-		}
-		return null;
 	}
 }

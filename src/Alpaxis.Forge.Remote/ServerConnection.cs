@@ -6,6 +6,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Alpaxis.Forge.Protocol.ListServer;
 using Alpaxis.Forge.Protocol.Session;
+using Alpaxis.Forge.Remote.Intelligence;
 
 namespace Alpaxis.Forge.Remote;
 
@@ -28,6 +29,8 @@ public sealed class ServerConnection : IDisposable
 		_account = account;
 		_session = session;
 		Files = new ServerStorage(session, session.FileBrowser);
+		Names = new SessionGameNames(() => session);
+		Classes = new ServerClassIndex(() => session, OpenScripts, () => DateTime.UtcNow, ServerClassIndexOptions.Default);
 		session.RcChatReceived += (_, e) => Add(OutputSource.Rc, e.Text);
 		session.NcChatReceived += (_, e) => Add(OutputSource.Nc, e.Text);
 		session.AdminMessageReceived += (_, e) => Add(OutputSource.Message, e.Text);
@@ -98,6 +101,15 @@ public sealed class ServerConnection : IDisposable
 
 	/// <summary>The players on this server, by name.</summary>
 	public IReadOnlyList<RcPlayer> Players => [.. _session.Players.Where(player => !player.IsExternal && !player.IsChannel && !player.IsNpcServer).OrderBy(player => player.Account, StringComparer.OrdinalIgnoreCase)];
+
+	/// <summary>The scripts open in the editor, as they are being edited.</summary>
+	internal OpenScriptRegistry OpenScripts { get; } = new();
+
+	/// <summary>What the scripts of the server offer to a script that refers to them.</summary>
+	internal ServerClassIndex Classes { get; }
+
+	/// <summary>The names of the players, scripts and levels of the server.</summary>
+	internal SessionGameNames Names { get; }
 
 	/// <summary>Raised when a list or the output changed.</summary>
 	public event Action? Changed;
@@ -242,6 +254,7 @@ public sealed class ServerConnection : IDisposable
 		if (_closing.IsCancellationRequested)
 			return;
 		_closing.Cancel();
+		Classes.Dispose();
 		_session.Dispose();
 	}
 

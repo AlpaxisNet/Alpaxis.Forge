@@ -84,6 +84,7 @@ internal sealed class ScriptRefState
 public sealed partial class ForgeEditor
 {
 	private const string ReferenceApi = "https://api.gscript.dev";
+	private const string ReferenceStore = "scriptapi.json";
 
 	private readonly ScriptRefState _ref = new();
 
@@ -210,6 +211,18 @@ public sealed partial class ForgeEditor
 		LoadReference();
 	}
 
+	private static List<RefFunction>? ReadKept(byte[] data)
+	{
+		try
+		{
+			return ScriptReference.Parse(data);
+		}
+		catch (Exception error) when (error is InvalidOperationException or JsonException)
+		{
+			return null;
+		}
+	}
+
 	/// <summary>Fetches the function list once for the reference window and the script editors.</summary>
 	private void LoadReference()
 	{
@@ -220,18 +233,25 @@ public sealed partial class ForgeEditor
 		Fire(async () =>
 		{
 			List<RefFunction>? list = null;
+			byte[]? data = null;
 			var failed = false;
 			try
 			{
-				list = ScriptReference.Parse(await Host.FetchAsync(ReferenceApi).ConfigureAwait(true));
+				data = await Host.FetchAsync(ReferenceApi).ConfigureAwait(true);
+				list = ScriptReference.Parse(data);
+				Host.WriteStore(ReferenceStore, data);
 			}
 			catch (Exception error) when (error is InvalidOperationException or JsonException or System.IO.IOException or TaskCanceledException or System.Net.Http.HttpRequestException)
 			{
-				failed = true;
+				data = Host.ReadStore(ReferenceStore);
+				list = data is null ? null : ReadKept(data);
+				failed = list is null;
 			}
 			s.Loading = false;
 			s.Api = list;
 			s.Failed = failed;
+			if (list is not null)
+				UseReference(data!);
 			if (!s.Open || s.FolderSearch)
 				return;
 			if (failed)

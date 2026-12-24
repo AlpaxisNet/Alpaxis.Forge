@@ -1,7 +1,11 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading;
 using Alpaxis.Forge.Geometry;
+using Alpaxis.Forge.Scripting;
+using Alpaxis.Forge.Scripting.Intelligence;
+using Alpaxis.Forge.Scripting.Semantics;
 using Alpaxis.Forge.Scripts;
 using Alpaxis.Forge.Text;
 using Alpaxis.Forge.Theme;
@@ -9,20 +13,20 @@ using Alpaxis.Forge.UI.Toolkit;
 
 namespace Alpaxis.Forge.UI.App;
 
-/// <summary>Completion and hover help of one script editor.</summary>
-public sealed class ScriptAssist
+/// <summary>A place where a name is used.</summary>
+internal sealed record ScriptUse(DefinitionKind Kind, string Script, int Line, string Text, int Offset, int Length);
+
+/// <summary>What the script help shows and knows of one script editor.</summary>
+internal sealed class ScriptAssist
 {
-	/// <summary>The suggestions of the open completion list.</summary>
-	public List<ScriptSuggestion> Items { get; set; } = [];
+	/// <summary>The open completion list; null when it is closed.</summary>
+	public CompletionResult? Found { get; set; }
 
-	/// <summary>Whether the completion list is open.</summary>
-	public bool Open { get; set; }
+	/// <summary>How the open list was asked for.</summary>
+	public CompletionTrigger Trigger { get; set; }
 
-	/// <summary>Whether the list was opened with the key and may start with an empty prefix.</summary>
-	public bool ByKey { get; set; }
-
-	/// <summary>The index in the text where the word being completed starts.</summary>
-	public int PrefixStart { get; set; }
+	/// <summary>A list to open once the script has been read, when the caret is still there.</summary>
+	public (CompletionTrigger Trigger, bool Members, int Caret)? Later { get; set; }
 
 	/// <summary>The suggestion that is selected.</summary>
 	public int Selected { get; set; }
@@ -30,8 +34,14 @@ public sealed class ScriptAssist
 	/// <summary>The first row of the list that is shown.</summary>
 	public int Top { get; set; }
 
-	/// <summary>The entry whose help is shown; null when none.</summary>
-	public RefFunction? Hover { get; set; }
+	/// <summary>The call the caret is in; null when its help is closed.</summary>
+	public SignatureHelpResult? Call { get; set; }
+
+	/// <summary>Whether the call help follows the caret.</summary>
+	public bool Calling { get; set; }
+
+	/// <summary>The help that is shown for the pointer; null when none.</summary>
+	public HoverContent? Hover { get; set; }
 
 	/// <summary>Where the pointer was when the help appeared.</summary>
 	public PointI Anchor { get; set; }
@@ -48,11 +58,47 @@ public sealed class ScriptAssist
 	/// <summary>The scroll position seen last.</summary>
 	public int Scroll { get; set; }
 
-	/// <summary>The text version seen last.</summary>
-	public int Version { get; set; } = -1;
+	/// <summary>What the script declares, as of <see cref="ModelVersion"/>.</summary>
+	public ScriptModel? Model { get; set; }
 
-	/// <summary>The caret seen last.</summary>
-	public int Caret { get; set; } = -1;
+	/// <summary>The text version the model was made of.</summary>
+	public int ModelVersion { get; set; } = -1;
+
+	/// <summary>The mistakes found.</summary>
+	public IReadOnlyList<Diagnostic> Problems { get; set; } = [];
+
+	/// <summary>The text version and the state of the server's scripts the last check was asked for.</summary>
+	public (int Version, int Help) Seen { get; set; } = (-1, -1);
+
+	/// <summary>When the next check starts.</summary>
+	public DateTime Due { get; set; }
+
+	/// <summary>Whether a check is to start.</summary>
+	public bool Waiting { get; set; }
+
+	/// <summary>The check that is running.</summary>
+	public CancellationTokenSource? Checking { get; set; }
+
+	/// <summary>A definition that was not found yet, looked for again when a script arrives from the server.</summary>
+	public (int Offset, int Caret, int Version, DateTime Until)? Wanted { get; set; }
+
+	/// <summary>A message for the status bar.</summary>
+	public string Note { get; set; } = "";
+
+	/// <summary>Whether the list of uses is open.</summary>
+	public bool UsesOpen { get; set; }
+
+	/// <summary>The heading of the list of uses.</summary>
+	public string UsesTitle { get; set; } = "";
+
+	/// <summary>The uses found.</summary>
+	public List<ScriptUse> Uses { get; set; } = [];
+
+	/// <summary>The use that is selected.</summary>
+	public int Use { get; set; }
+
+	/// <summary>The first use shown.</summary>
+	public int UseTop { get; set; }
 
 	/// <summary>The placeholders left of the snippet that was inserted last, as ranges of the text.</summary>
 	public List<(int Start, int End)> Stops { get; set; } = [];
@@ -73,66 +119,77 @@ public sealed partial class ForgeEditor
 	/// <summary>Whether a script editor shows the stock editor colours.</summary>
 	private bool DefaultCodeScheme => CodeScheme is "" or "Default";
 
-	/// <summary>Whether a character is inside a comment or string of the script at an offset.</summary>
-	private static bool InsideCommentOrString(string text, int caret) => ScriptHighlighter.Highlight(text).Any(token => token.Start < caret && ((token.Scope == "comment" && caret <= token.End) || (token.Scope == "string" && caret < token.End)));
-
-	private static int WordStart(string text, int caret)
-	{
-		var from = caret;
-		while (from > 0 && ScriptReference.IsWordChar(text[from - 1]))
-			from--;
-		if (from > 0 && text[from - 1] == '$')
-			from--;
-		return from;
-	}
-
-	private static void CloseCompletion(ScriptAssist assist)
-	{
-		assist.Open = false;
-		assist.ByKey = false;
-		assist.Items = [];
-	}
-
 	private bool ScriptKey(ScriptDoc sd, KeyEventData key)
 	{
 		var assist = sd.Assist;
 		var editor = sd.Editor.Editor;
 		var ctrl = (key.Modifiers & KeyModifiers.Ctrl) != 0;
+		var shift = (key.Modifiers & KeyModifiers.Shift) != 0;
 		if (LevelKeyIs(key, "save"))
 		{
 			SaveActive();
 			return true;
 		}
-		if (assist.Open)
+		if (sd.Plain)
+			return false;
+		assist.Hover = null;
+		if (assist.UsesOpen)
 		{
 			switch (key.Name)
 			{
-				case KeyNames.UpArrow:
-					assist.Selected = Math.Max(0, assist.Selected - 1);
+				case KeyNames.UpArrow or KeyNames.DownArrow:
+					assist.Use = Math.Clamp(assist.Use + (key.Name == KeyNames.UpArrow ? -1 : 1), 0, Math.Max(0, assist.Uses.Count - 1));
 					return true;
-				case KeyNames.DownArrow:
-					assist.Selected = Math.Min(assist.Items.Count - 1, assist.Selected + 1);
+				case KeyNames.Return or KeyNames.Enter:
+					OpenUse(sd, assist.Use);
 					return true;
-				case KeyNames.Return or KeyNames.Enter or KeyNames.Tab:
+				default:
+					assist.UsesOpen = false;
+					if (key.Name == KeyNames.Escape)
+						return true;
+					break;
+			}
+		}
+		if (assist.Found is { } found)
+		{
+			switch (key.Name)
+			{
+				case KeyNames.UpArrow or KeyNames.DownArrow or KeyNames.PageUp or KeyNames.PageDown:
+					var step = key.Name switch { KeyNames.UpArrow => -1, KeyNames.DownArrow => 1, KeyNames.PageUp => -8, _ => 8 };
+					assist.Selected = Math.Clamp(assist.Selected + step, 0, found.Items.Count - 1);
+					return true;
+				case KeyNames.Return or KeyNames.Enter or KeyNames.Tab when !ctrl:
 					ConfirmSuggestion(sd, assist.Selected);
 					return true;
 				case KeyNames.Escape:
-					CloseCompletion(assist);
+					assist.Found = null;
 					return true;
 			}
 		}
-		else if (key.Name == KeyNames.Space && ctrl)
+		switch (key.Name)
 		{
-			assist.Open = true;
-			assist.ByKey = true;
-			assist.PrefixStart = WordStart(editor.Text, editor.Caret);
-			assist.Selected = 0;
-			assist.Top = 0;
-			return true;
-		}
-		else if (key.Name == KeyNames.Tab && assist.Stops.Count > 0 && (key.Modifiers & KeyModifiers.Shift) == 0)
-		{
-			return NextStop(sd, 1);
+			case KeyNames.Space when ctrl && shift:
+				assist.Calling = true;
+				FindCall(sd);
+				return true;
+			case KeyNames.Space when ctrl:
+				Suggest(sd, CompletionTrigger.UserRequested, false);
+				return true;
+			case KeyNames.Escape when assist.Calling:
+				assist.Calling = false;
+				assist.Call = null;
+				return true;
+			case KeyNames.Tab when assist.Stops.Count > 0 && !shift:
+				return NextStop(sd, 1);
+			case "F8":
+				NextProblem(sd);
+				return true;
+			case "F12" when shift:
+				FindUses(sd);
+				return true;
+			case "F12":
+				GoToDefinition(sd, editor.Caret, DateTime.Now);
+				return true;
 		}
 		return false;
 	}
@@ -156,56 +213,44 @@ public sealed partial class ForgeEditor
 	{
 		var assist = sd.Assist;
 		var editor = sd.Editor.Editor;
-		if (index < 0 || index >= assist.Items.Count)
+		if (assist.Found is not { } found || index < 0 || index >= found.Items.Count)
 		{
-			CloseCompletion(assist);
+			assist.Found = null;
 			return;
 		}
-		var item = assist.Items[index];
-		CloseCompletion(assist);
-		var start = assist.PrefixStart;
-		var stops = new List<(int Start, int End)>();
-		var text = item.NewText;
-		var final = -1;
-		if (item.Snippet)
+		assist.Found = null;
+		var item = found.Items[index];
+		if (item.UsageKey != "")
 		{
-			var built = new System.Text.StringBuilder();
-			for (var at = 0; at < text.Length; at++)
-			{
-				if (text[at] == '$' && at + 1 < text.Length && text[at + 1] == '0')
-				{
-					final = built.Length;
-					at++;
-				}
-				else if (text[at] == '$' && at + 2 < text.Length && text[at + 1] == '{' && char.IsAsciiDigit(text[at + 2]))
-				{
-					var close = text.IndexOf('}', at);
-					var colon = text.IndexOf(':', at);
-					if (close < 0 || colon < 0 || colon > close)
-					{
-						built.Append(text[at]);
-						continue;
-					}
-					var name = text[(colon + 1)..close];
-					stops.Add((start + built.Length, start + built.Length + name.Length));
-					built.Append(name);
-					at = close;
-				}
-				else
-				{
-					built.Append(text[at]);
-				}
-			}
-			text = built.ToString();
+			Usage.Record(item.UsageKey);
+			Host.WriteStore(UsageStore, System.Text.Encoding.UTF8.GetBytes(Usage.ToJson()));
 		}
-		editor.Replace(start, editor.Caret, text, false);
+		var end = found.ReplaceStart + found.ReplaceLength;
+		var text = new System.Text.StringBuilder(item.InsertText);
+		var stops = new List<(int Start, int End)>();
+		var called = item.Definition is { } known && known.Type.ToLowerInvariant() is "function" or "event" && !item.InsertText.StartsWith('$') && !item.InsertText.Contains('(', StringComparison.Ordinal) && (end >= editor.Text.Length || editor.Text[end] != '(');
+		if (called)
+		{
+			text.Append('(');
+			foreach (var parameter in item.Definition!.Parameters)
+			{
+				if (stops.Count > 0)
+					text.Append(", ");
+				var name = new string([.. parameter.Where(character => character is not ('$' or '{' or '}'))]);
+				stops.Add((found.ReplaceStart + text.Length, found.ReplaceStart + text.Length + name.Length));
+				text.Append(name);
+			}
+			text.Append(')');
+		}
+		editor.Replace(found.ReplaceStart, end, text.ToString(), false);
 		assist.Stops = stops;
 		assist.Stop = 0;
 		assist.StopLength = editor.Text.Length;
 		if (stops.Count > 0)
 			editor.Select(stops[0].Start, stops[0].End);
-		else if (final >= 0)
-			editor.SetCaret(start + final, false);
+		else if (called)
+			editor.SetCaret(found.ReplaceStart + text.Length - 1, false);
+		assist.Calling |= called;
 	}
 
 	/// <summary>Draws a script editor with its scroll bar, reads its input and tells whether the text changed.</summary>
@@ -217,12 +262,14 @@ public sealed partial class ForgeEditor
 		state.KeyHook = key => ScriptKey(sd, key);
 		var before = editor.Version;
 		var caretBefore = editor.Caret;
+		var lengthBefore = editor.Text.Length;
 		c.WithClip(area, () => c.CodeEditor(state, area));
 		var changed = editor.Version != before;
+		var moved = changed || editor.Caret != caretBefore;
 		if (changed)
 		{
 			assist.Hover = null;
-			LoadReference();
+			ShiftProblems(sd, caretBefore, lengthBefore);
 			if (assist.Stops.Count > 0)
 				AdjustStops(sd);
 		}
@@ -240,10 +287,19 @@ public sealed partial class ForgeEditor
 		}
 		if (sd.Plain)
 			return changed;
-		UpdateCompletion(sd, state.Typed);
-		UpdateHover(c, sd, area);
-		if (editor.Caret != caretBefore && !changed)
+		if (moved)
+		{
+			assist.Note = "";
+			assist.UsesOpen = false;
+		}
+		KeepChecked(c, sd);
+		UpdateCompletion(sd, state.Typed, moved);
+		UpdateCall(sd, state.Typed, moved);
+		UpdateHover(c, sd);
+		if (moved && !changed)
 			assist.Hover = null;
+		if (state.Linked >= 0)
+			GoToDefinition(sd, state.Linked, c.Frame.Now);
 		if (changed)
 			state.Tokens = ScriptHighlighter.Highlight(editor.Text);
 		return changed;
@@ -268,63 +324,72 @@ public sealed partial class ForgeEditor
 			assist.Stops[later] = (assist.Stops[later].Start + delta, assist.Stops[later].End + delta);
 	}
 
-	private void UpdateCompletion(ScriptDoc sd, string typed)
+	private void UpdateCompletion(ScriptDoc sd, string typed, bool moved)
 	{
 		var assist = sd.Assist;
 		var editor = sd.Editor.Editor;
-		var text = editor.Text;
-		if (typed.Length > 0)
+		if (typed != "")
 		{
-			var single = typed.Length == 1;
-			var input = typed[0];
-			if (assist.Open)
-			{
-				if (!single || (input != '$' && !ScriptReference.IsWordChar(input)))
-					CloseCompletion(assist);
-			}
-			else if (single && (input == '$' || ScriptReference.IsWordChar(input)) && (input is '$' or '_' || !InsideCommentOrString(text, editor.Caret)))
-			{
-				assist.Open = true;
-				assist.ByKey = false;
-				assist.PrefixStart = WordStart(text, editor.Caret);
-				assist.Selected = 0;
-				assist.Top = 0;
-			}
-		}
-		if (!assist.Open)
-			return;
-		if (editor.Caret < assist.PrefixStart || assist.PrefixStart > text.Length)
-		{
-			CloseCompletion(assist);
+			var last = typed[^1];
+			if (last == '.' || (last == ':' && editor.Caret >= 2 && editor.Text[editor.Caret - 2] == ':'))
+				Suggest(sd, CompletionTrigger.UserRequested, true);
+			else if (last == '$' || ScriptReference.IsWordChar(last))
+				Suggest(sd, assist.Found is null ? CompletionTrigger.Interactive : assist.Trigger, false);
+			else
+				assist.Found = null;
 			return;
 		}
-		var prefix = text[assist.PrefixStart..editor.Caret];
-		for (var index = 0; index < prefix.Length; index++)
-		{
-			if (!(ScriptReference.IsWordChar(prefix[index]) || (index == 0 && prefix[index] == '$')))
-			{
-				CloseCompletion(assist);
-				return;
-			}
-		}
-		if (prefix == "" && !assist.ByKey)
-		{
-			CloseCompletion(assist);
+		if (!moved || assist.Found is not { } found)
 			return;
-		}
-		LoadReference();
-		assist.Items = ScriptReference.Suggest(_ref.Api ?? [], prefix);
-		if (assist.Items.Count == 0)
-		{
-			if (_ref.Api is null && _ref.Loading)
-				return;
-			CloseCompletion(assist);
-			return;
-		}
-		assist.Selected = Math.Max(0, Math.Min(assist.Items.Count - 1, assist.Selected));
+		if (editor.HasSelection || editor.Caret < found.ReplaceStart || editor.Caret > editor.Text.Length || !editor.Text[found.ReplaceStart..editor.Caret].All(character => character == '$' || ScriptReference.IsWordChar(character)))
+			assist.Found = null;
+		else
+			Suggest(sd, assist.Trigger, false);
 	}
 
-	private void UpdateHover(UiContext c, ScriptDoc sd, RectI area)
+	/// <summary>Opens the completion list at the caret, or closes it when there is nothing to propose.</summary>
+	/// <param name="sd">The script.</param>
+	/// <param name="trigger">How it was asked for.</param>
+	/// <param name="members">Whether only the members of what is before the caret are wanted.</param>
+	/// <param name="selected">The row to select.</param>
+	private void Suggest(ScriptDoc sd, CompletionTrigger trigger, bool members, int selected = 0)
+	{
+		var assist = sd.Assist;
+		var editor = sd.Editor.Editor;
+		LoadReference();
+		var context = HelpContext(sd, trigger == CompletionTrigger.UserRequested && !members);
+		assist.Later = context is null ? (trigger, members, editor.Caret) : null;
+		var found = !members ? new CompletionEngine(_api).Propose(editor.Text, editor.Caret, _server?.Names.Players, trigger, context) : context is null ? null : ScriptIntelligence.Complete(context, editor.Caret, trigger);
+		assist.Found = found is { Items.Count: > 0 } ? found : null;
+		assist.Trigger = trigger;
+		assist.Selected = Math.Clamp(selected, 0, Math.Max(0, (found?.Items.Count ?? 1) - 1));
+		assist.Top = 0;
+	}
+
+	private void UpdateCall(ScriptDoc sd, string typed, bool moved)
+	{
+		var assist = sd.Assist;
+		assist.Calling |= typed is "(" or ",";
+		if (assist.Calling && (moved || assist.Call is null))
+			FindCall(sd);
+	}
+
+	private void FindCall(ScriptDoc sd)
+	{
+		var assist = sd.Assist;
+		assist.Call = SignatureHelp.At(sd.Editor.Text, sd.Editor.Editor.Caret, _api, null, HelpContext(sd, false));
+		assist.Calling = assist.Call is not null;
+	}
+
+	private void OpenUse(ScriptDoc sd, int index)
+	{
+		var assist = sd.Assist;
+		assist.UsesOpen = false;
+		if (index >= 0 && index < assist.Uses.Count)
+			ShowTarget(sd, new DefinitionTarget(assist.Uses[index].Kind, assist.Uses[index].Script, assist.Uses[index].Offset, assist.Uses[index].Length, ""));
+	}
+
+	private void UpdateHover(UiContext c, ScriptDoc sd)
 	{
 		var assist = sd.Assist;
 		var state = sd.Editor;
@@ -338,7 +403,7 @@ public sealed partial class ForgeEditor
 			assist.RestingSince = c.Frame.Now;
 			assist.Looked = false;
 		}
-		if (index < 0 || assist.Looked || assist.Open)
+		if (index < 0 || assist.Looked || assist.Found is not null)
 			return;
 		if (c.Frame.Now - assist.RestingSince < HoverDelay)
 		{
@@ -346,8 +411,7 @@ public sealed partial class ForgeEditor
 			return;
 		}
 		assist.Looked = true;
-		LoadReference();
-		assist.Hover = ScriptReference.FindAt(_ref.Api ?? [], state.Text, index);
+		assist.Hover = HoverInfo.At(state.Text, index, assist.Problems, _api, null, HelpContext(sd, false)) is { Blocks.Count: > 0 } content ? content : null;
 		assist.Anchor = pointer;
 	}
 
@@ -358,30 +422,67 @@ public sealed partial class ForgeEditor
 		return (c.Th.MenuBg, c.Th.MenuText, c.Th.BorderHover, c.Th.MenuHover);
 	}
 
-	/// <summary>Draws the completion list and the hover help over a script editor.</summary>
+	/// <summary>Draws the completion list, the call help, the uses and the hover help over a script editor.</summary>
 	private void DrawScriptPopups(UiContext c, RectI area, ScriptDoc sd)
 	{
 		var assist = sd.Assist;
 		var (background, foreground, border, selected) = PopupColors(c);
-		if (assist.Open && assist.Items.Count > 0)
-			DrawCompletionList(c, area, sd, background, foreground, border, selected);
+		var caret = sd.Editor.CaretRect;
+		if (assist.UsesOpen)
+			DrawUses(c, area, sd, background, foreground, border, selected);
+		else
+			Area("scriptUses").Reset();
+		if (assist.Found is not null)
+			caret = DrawCompletionList(c, area, sd, background, foreground, border, selected) is var list && list.Min.Y < caret.Min.Y ? list : caret;
 		else
 			Area("scriptComplete").Reset();
-		if (assist.Hover is not null && !assist.Open)
+		if (assist.Call is { } call)
+			DrawCall(c, area, sd, call, caret, background, foreground, border);
+		if (assist.Hover is not null && assist.Found is null && !assist.UsesOpen)
 			DrawScriptHover(c, area, assist, background, foreground, border);
 	}
 
-	private void DrawCompletionList(UiContext c, RectI area, ScriptDoc sd, Rgba background, Rgba foreground, Rgba border, Rgba selected)
+	private Rgba KindColor(CompletionItemKind kind, Rgba foreground) => CodeColorsFor(CodeScheme).Scopes[kind switch
+	{
+		CompletionItemKind.Class or CompletionItemKind.Enum => "keyword.builtin",
+		CompletionItemKind.Property or CompletionItemKind.Member => "variable.property",
+		CompletionItemKind.Keyword => "keyword",
+		CompletionItemKind.Constant => "number",
+		CompletionItemKind.Player => "string",
+		CompletionItemKind.Variable or CompletionItemKind.Identifier => "keyword.extras",
+		_ => "function.call",
+	}] is var color && color.A > 0 ? color : foreground;
+
+	private static string KindLetter(CompletionItemKind kind) => kind switch
+	{
+		CompletionItemKind.Class => "C",
+		CompletionItemKind.Property => "P",
+		CompletionItemKind.Player => "@",
+		CompletionItemKind.Identifier => "a",
+		CompletionItemKind.Variable => "v",
+		CompletionItemKind.Enum => "E",
+		CompletionItemKind.Member => "m",
+		CompletionItemKind.Keyword => "k",
+		CompletionItemKind.Constant => "#",
+		_ => "f",
+	};
+
+	private RectI DrawCompletionList(UiContext c, RectI area, ScriptDoc sd, Rgba background, Rgba foreground, Rgba border, Rgba selected)
 	{
 		var assist = sd.Assist;
+		var found = assist.Found!;
+		var items = found.Items;
 		var face = c.Metrics.FontName;
-		var rowH = c.Measure("Ag", 12, face, 1 << 20, TextAlign.Start).Y + c.Dp(6);
-		var size = new PointI(Math.Min(c.Dp(430), area.Dx), Math.Min(c.Dp(200), area.Dy));
-		var shown = Math.Max(1, Math.Min(assist.Items.Count, (size.Y - 2) / rowH));
-		size = new PointI(size.X, shown * rowH + 2);
+		var rowH = c.Measure("Ag", 12, face, 1 << 20, TextAlign.Start).Y + c.Dp(8);
+		var width = Math.Min(c.Dp(480), area.Dx);
+		var item = items[assist.Selected];
+		var details = c.Wrap(string.Join('\n', item.Summary.Split('\n').Where(line => line.Trim() != "").Take(4)), 12, face, width - c.Dp(16)).Take(4).ToList();
+		var lineH = rowH - c.Dp(5);
+		var detailH = details.Count == 0 ? 0 : details.Count * lineH + c.Dp(8);
+		var shown = Math.Max(1, Math.Min(items.Count, Math.Min(12, (area.Dy / 2 - detailH) / rowH)));
+		var size = new PointI(width, shown * rowH + 2 + detailH);
 		var caret = sd.Editor.CaretRect;
-		var prefix = sd.Editor.Text[assist.PrefixStart..Math.Max(assist.PrefixStart, sd.Editor.Editor.Caret)];
-		var prefixWidth = prefix == "" ? 0 : c.Measure(prefix, 12, "monospace", 1 << 20, TextAlign.Start).X;
+		var prefixWidth = found.Prefix == "" ? 0 : c.Measure(found.Prefix, 12, "monospace", 1 << 20, TextAlign.Start).X;
 		var x = Math.Max(area.Min.X, Math.Min(caret.Min.X - prefixWidth, area.Max.X - size.X));
 		var y = caret.Max.Y + 2;
 		if (y + size.Y > area.Max.Y)
@@ -392,32 +493,150 @@ public sealed partial class ForgeEditor
 			assist.Top = assist.Selected;
 		if (assist.Selected >= assist.Top + shown)
 			assist.Top = assist.Selected - shown + 1;
-		assist.Top = Math.Max(0, Math.Min(assist.Top, assist.Items.Count - shown));
 		var info = Area("scriptComplete").Update(c.Frame, box, PointerCursor.Default);
-		assist.Top = Math.Max(0, Math.Min(assist.Items.Count - shown, assist.Top + info.ScrollSteps));
+		assist.Top = Math.Max(0, Math.Min(items.Count - shown, assist.Top + info.ScrollSteps));
+		if (info.ScrollSteps != 0)
+			assist.Selected = Math.Clamp(assist.Selected, assist.Top, assist.Top + shown - 1);
 		c.Fill(box, background);
 		c.WithClip(box, () =>
 		{
 			for (var row = 0; row < shown; row++)
 			{
 				var index = assist.Top + row;
-				var item = assist.Items[index];
 				var line = RectI.From(box.Min.X + 1, box.Min.Y + 1 + row * rowH, box.Max.X - 1, box.Min.Y + 1 + (row + 1) * rowH);
-				if (info.Hover && info.Position.Y + box.Min.Y >= line.Min.Y && info.Position.Y + box.Min.Y < line.Max.Y && info.Position.X + box.Min.X >= line.Min.X)
+				c.MarkRect("scriptComplete:" + items[index].Label, line);
+				var over = info.Hover && info.Position.Y + box.Min.Y >= line.Min.Y && info.Position.Y + box.Min.Y < line.Max.Y;
+				if (over && info.Clicked)
 				{
-					if (info.Clicked)
-					{
-						ConfirmSuggestion(sd, index);
-						c.Invalidate();
-						return;
-					}
+					ConfirmSuggestion(sd, index);
+					c.Invalidate();
+					return;
 				}
-				if (index == assist.Selected)
-					c.Fill(line, selected);
-				var description = c.Measure(item.Description, 11, face, 1 << 20, TextAlign.Start).X;
-				c.TextMid(RectI.From(line.Min.X + c.Dp(6), line.Min.Y, line.Max.X - c.Dp(6), line.Max.Y), item.Label, 12, foreground, TextAlign.Start);
-				if (item.Description != "")
-					c.TextMid(RectI.From(Math.Max(line.Min.X + c.Dp(6) + c.Measure(item.Label, 12, face, 1 << 20, TextAlign.Start).X + c.Dp(12), line.Max.X - c.Dp(6) - description), line.Min.Y, line.Max.X - c.Dp(6), line.Max.Y), item.Description, 11, foreground.WithAlpha(0xa0), TextAlign.End);
+				if (index == assist.Selected || over)
+					c.Fill(line, index == assist.Selected ? selected : selected.WithAlpha(0x70));
+				DrawSuggestion(c, line, items[index], found.Prefix, foreground);
+			}
+			if (details.Count == 0)
+				return;
+			var strip = RectI.From(box.Min.X + 1, box.Min.Y + 1 + shown * rowH, box.Max.X - 1, box.Max.Y - 1);
+			c.Fill(strip, background.Mix(foreground, 0.06f));
+			for (var row = 0; row < details.Count; row++)
+				c.TextMid(RectI.From(strip.Min.X + c.Dp(8), strip.Min.Y + c.Dp(4) + row * lineH, strip.Max.X, strip.Min.Y + c.Dp(4) + (row + 1) * lineH), details[row], 12, row == 0 ? foreground : foreground.Mix(background, 0.3f), TextAlign.Start);
+		});
+		c.Stroke(box, 1, border);
+		return box;
+	}
+
+	private void DrawSuggestion(UiContext c, RectI line, CompletionItem item, string prefix, Rgba foreground)
+	{
+		var face = c.Metrics.FontName;
+		var color = KindColor(item.Kind, foreground);
+		var side = line.Dy - c.Dp(6);
+		var badge = RectI.From(line.Min.X + c.Dp(5), line.Min.Y + c.Dp(3), line.Min.X + c.Dp(5) + side, line.Min.Y + c.Dp(3) + side);
+		c.FillRounded(badge, c.Dp(4), color.WithAlpha(0x38));
+		c.TextMid(badge, KindLetter(item.Kind), 11, color, TextAlign.Center);
+		var type = item.Definition?.Returns is { Length: > 0 } returns ? returns : item.Info.Split('\n').FirstOrDefault(text => text.StartsWith("Type: ", StringComparison.Ordinal)) is { } named ? named[6..] : item.KindLabel;
+		var about = (type + "  " + item.Scope).Trim().ToLowerInvariant();
+		var aboutX = line.Max.X - c.Dp(8) - c.Measure(about, 11, face, 1 << 20, TextAlign.Start).X;
+		var x = badge.Max.X + c.Dp(8);
+		var match = prefix == "" ? -1 : item.Label.IndexOf(prefix, StringComparison.OrdinalIgnoreCase);
+		var pieces = match < 0 ? [(item.Label, false)] : new[] { (item.Label[..match], false), (item.Label.Substring(match, prefix.Length), true), (item.Label[(match + prefix.Length)..], false) };
+		var room = Math.Max(x, aboutX - c.Dp(12));
+		c.WithClip(RectI.From(line.Min.X, line.Min.Y, item.Kind == CompletionItemKind.Function || x + c.Measure(item.Label, 12, face, 1 << 20, TextAlign.Start).X > room ? room : line.Max.X, line.Max.Y), () =>
+		{
+			foreach (var (text, typed) in pieces)
+			{
+				if (text == "")
+					continue;
+				c.TextMid(RectI.From(x, line.Min.Y, x + 4096, line.Max.Y), text, 12, typed ? c.Th.Accent.Mix(foreground, 0.25f) : foreground, TextAlign.Start);
+				x += c.Measure(text, 12, face, 1 << 20, TextAlign.Start).X;
+			}
+		});
+		c.TextMid(RectI.From(aboutX, line.Min.Y, line.Max.X - c.Dp(8), line.Max.Y), about, 11, foreground.WithAlpha(0x90), TextAlign.Start);
+	}
+
+	/// <summary>Draws the function the caret is in the call of, with the current parameter marked.</summary>
+	private void DrawCall(UiContext c, RectI area, ScriptDoc sd, SignatureHelpResult call, RectI above, Rgba background, Rgba foreground, Rgba border)
+	{
+		var face = c.Metrics.FontName;
+		var pad = c.Dp(8);
+		var lineH = c.Measure("Ag", 12, face, 1 << 20, TextAlign.Start).Y + c.Dp(3);
+		var limit = Math.Min(c.Dp(620), area.Dx) - 2 * pad;
+		var dim = foreground.Mix(background, 0.3f);
+		var runs = new List<(string Text, Rgba Color)> { (call.CallName, CodePaletteFunction(CodeScheme)), ("(", foreground) };
+		for (var index = 0; index < call.Definition.Parameters.Count; index++)
+			runs.Add((call.Definition.Parameters[index] + (index + 1 < call.Definition.Parameters.Count ? ", " : ""), index == call.ActiveParameter ? c.Th.Accent.Mix(foreground, 0.25f) : dim));
+		runs.Add((")", foreground));
+		if (call.Definition.Returns != "")
+			runs.Add(("  →  " + call.Definition.Returns, dim));
+		var placed = new List<(int X, int Row, string Text, Rgba Color)>();
+		var (x, row, widest) = (0, 0, 0);
+		foreach (var (text, color) in runs)
+		{
+			var wide = c.Measure(text, 12, face, 1 << 20, TextAlign.Start).X;
+			if (x > 0 && x + wide > limit)
+				(x, row) = (c.Dp(16), row + 1);
+			placed.Add((x, row, text, color));
+			x += wide;
+			widest = Math.Max(widest, x);
+		}
+		var about = call.ParameterDocumentation != "" ? call.ParameterDocumentation : call.Definition.Description;
+		foreach (var line in about == "" ? [] : c.Wrap(about.Split("\n\n")[0], 12, face, limit).Take(3))
+		{
+			placed.Add((0, ++row, line, dim));
+			widest = Math.Max(widest, c.Measure(line, 12, face, 1 << 20, TextAlign.Start).X);
+		}
+		var size = new PointI(widest + 2 * pad, (row + 1) * lineH + 2 * c.Dp(5));
+		var at = new PointI(Math.Max(area.Min.X, Math.Min(above.Min.X, area.Max.X - size.X)), above.Min.Y - size.Y - c.Dp(3));
+		if (at.Y < area.Min.Y)
+			at = new PointI(at.X, sd.Assist.Found is null ? sd.Editor.CaretRect.Max.Y + c.Dp(3) : area.Min.Y);
+		var box = RectI.From(at.X, at.Y, at.X + size.X, at.Y + size.Y);
+		c.MarkRect("scriptCall", box);
+		c.Fill(box, background);
+		foreach (var part in placed)
+			c.TextMid(RectI.From(box.Min.X + pad + part.X, box.Min.Y + c.Dp(5) + part.Row * lineH, box.Max.X + 4096, box.Min.Y + c.Dp(5) + (part.Row + 1) * lineH), part.Text, 12, part.Color, TextAlign.Start);
+		c.Stroke(box, 1, border);
+	}
+
+	private void DrawUses(UiContext c, RectI area, ScriptDoc sd, Rgba background, Rgba foreground, Rgba border, Rgba selected)
+	{
+		var assist = sd.Assist;
+		var face = c.Metrics.FontName;
+		var rowH = c.Measure("Ag", 12, face, 1 << 20, TextAlign.Start).Y + c.Dp(8);
+		var shown = Math.Min(assist.Uses.Count, 12);
+		var size = new PointI(Math.Min(c.Dp(640), area.Dx), (shown + 1) * rowH + 2);
+		var caret = sd.Editor.CaretRect;
+		var y = caret.Max.Y + 2 + size.Y > area.Max.Y ? Math.Max(area.Min.Y, caret.Min.Y - size.Y - 2) : caret.Max.Y + 2;
+		var x = Math.Max(area.Min.X, Math.Min(caret.Min.X, area.Max.X - size.X));
+		var box = RectI.From(x, y, x + size.X, y + size.Y);
+		c.MarkRect("scriptUses", box);
+		var info = Area("scriptUses").Update(c.Frame, box, PointerCursor.Default);
+		assist.UseTop = Math.Clamp(assist.UseTop, assist.Use - shown + 1, assist.Use);
+		assist.UseTop = Math.Max(0, Math.Min(assist.Uses.Count - shown, assist.UseTop + info.ScrollSteps));
+		if (info.ScrollSteps != 0)
+			assist.Use = Math.Clamp(assist.Use, assist.UseTop, assist.UseTop + shown - 1);
+		c.Fill(box, background);
+		c.TextMid(RectI.From(box.Min.X + c.Dp(8), box.Min.Y + 1, box.Max.X, box.Min.Y + 1 + rowH), assist.UsesTitle, 12, foreground.Mix(background, 0.3f), TextAlign.Start);
+		c.WithClip(box, () =>
+		{
+			for (var row = 0; row < shown; row++)
+			{
+				var index = assist.UseTop + row;
+				var use = assist.Uses[index];
+				var line = RectI.From(box.Min.X + 1, box.Min.Y + 1 + (row + 1) * rowH, box.Max.X - 1, box.Min.Y + 1 + (row + 2) * rowH);
+				c.MarkRect("scriptUses:" + index, line);
+				var over = info.Hover && info.Position.Y + box.Min.Y >= line.Min.Y && info.Position.Y + box.Min.Y < line.Max.Y;
+				if (over && info.Clicked)
+				{
+					OpenUse(sd, index);
+					c.Invalidate();
+					return;
+				}
+				if (index == assist.Use || over)
+					c.Fill(line, index == assist.Use ? selected : selected.WithAlpha(0x70));
+				var place = (use.Script == "" ? "this script" : use.Script) + ":" + use.Line.ToString(System.Globalization.CultureInfo.InvariantCulture);
+				c.TextMid(RectI.From(line.Min.X + c.Dp(7), line.Min.Y, line.Max.X, line.Max.Y), place, 12, c.Th.Accent.Mix(foreground, 0.25f), TextAlign.Start);
+				c.TextMid(RectI.From(line.Min.X + c.Dp(19) + c.Measure(place, 12, face, 1 << 20, TextAlign.Start).X, line.Min.Y, line.Max.X, line.Max.Y), use.Text, 12, foreground, TextAlign.Start);
 			}
 		});
 		c.Stroke(box, 1, border);
@@ -425,27 +644,28 @@ public sealed partial class ForgeEditor
 
 	private void DrawScriptHover(UiContext c, RectI area, ScriptAssist assist, Rgba background, Rgba foreground, Rgba border)
 	{
-		var function = assist.Hover!;
 		var pad = c.Dp(8);
 		var width = Math.Min(c.Dp(480), area.Dx - 2 * pad);
-		var head = function.Signature();
-		if (function.Returns != "")
-			head += " → " + function.Returns;
 		var rows = new List<(string Text, string Face, Rgba Color)>();
-		void Add(string text, string face, Rgba color)
+		foreach (var block in assist.Hover!.Blocks)
 		{
-			foreach (var line in c.Wrap(text, 12, face, width - 2 * pad))
-				rows.Add((line, face, color));
+			if (rows.Count > 0 && block.Bold)
+				rows.Add(("", c.Metrics.FontName, foreground));
+			var example = false;
+			var text = block.Text.Replace("Script analysis — ", "", StringComparison.Ordinal);
+			var color = !block.Bold ? foreground : text.StartsWith("Error: ", StringComparison.Ordinal) ? c.Th.Error : text.StartsWith("Warning: ", StringComparison.Ordinal) ? c.Th.Warning : text.StartsWith("Info: ", StringComparison.Ordinal) ? c.Th.Accent : CodePaletteFunction(CodeScheme);
+			foreach (var line in text.Replace("\t", "  ", StringComparison.Ordinal).Split('\n'))
+			{
+				if (example)
+					rows.Add((line.TrimEnd('\r'), "monospace", CodePaletteFunction(CodeScheme)));
+				else
+					rows.AddRange(c.Wrap(line, 12, c.Metrics.FontName, width - 2 * pad).Select(part => (part, c.Metrics.FontName, color)));
+				example |= line.Trim() == "Example:";
+			}
 		}
-		Add((head + "   " + function.Scope).Trim(), c.Metrics.FontName, foreground);
-		if (function.Description != "")
-			Add(function.Description, c.Metrics.FontName, foreground);
-		if (function.Example != "")
-			foreach (var line in function.Example.Replace("\t", "  ", StringComparison.Ordinal).Split('\n'))
-				rows.Add((line.TrimEnd('\r'), "monospace", CodePaletteFunction(CodeScheme == "" ? "Default" : CodeScheme)));
 		var lineH = c.Measure("Ag", 12, c.Metrics.FontName, 1 << 20, TextAlign.Start).Y + 2;
 		rows = rows.Take(Math.Max(1, (area.Dy - 2 * pad) / lineH)).ToList();
-		var size = new PointI(width, rows.Count * lineH + 2 * pad);
+		var size = new PointI(Math.Min(width, rows.Max(row => c.Measure(row.Text, 12, row.Face, 1 << 20, TextAlign.Start).X) + 2 * pad), rows.Count * lineH + 2 * pad);
 		var at = new PointI(assist.Anchor.X, assist.Anchor.Y - size.Y - pad);
 		if (at.Y < area.Min.Y)
 			at = new PointI(at.X, Math.Min(assist.Anchor.Y + pad * 2, area.Max.Y - size.Y));

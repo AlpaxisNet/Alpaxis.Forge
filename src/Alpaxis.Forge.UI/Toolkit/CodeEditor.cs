@@ -30,6 +30,9 @@ public sealed class CodeColors
 	public Dictionary<string, Rgba> Scopes { get; set; } = [];
 }
 
+/// <summary>A part of the text with a wavy line under it.</summary>
+public readonly record struct CodeMark(int Start, int End, Rgba Color);
+
 /// <summary>The state of a multi-line code editor: text, syntax colours and scroll position.</summary>
 public sealed class CodeEditorState
 {
@@ -38,6 +41,9 @@ public sealed class CodeEditorState
 
 	/// <summary>The syntax tokens, in order; the owner refreshes them when the text changes.</summary>
 	public List<SyntaxToken> Tokens { get; set; } = [];
+
+	/// <summary>The parts with a wavy line under them.</summary>
+	public IReadOnlyList<CodeMark> Marks { get; set; } = [];
 
 	/// <summary>The colours.</summary>
 	public CodeColors Colors { get; set; } = new();
@@ -87,6 +93,9 @@ public sealed class CodeEditorState
 	/// <summary>The index of the character under the pointer in the latest frame; -1 when it is not over text.</summary>
 	public int PointerIndex { get; private set; } = -1;
 
+	/// <summary>The index of the character that was clicked with Control held in the latest frame; -1 when none was.</summary>
+	public int Linked { get; private set; } = -1;
+
 	/// <summary>The height of all rows plus one, in pixels, as of the latest frame.</summary>
 	public int ContentHeight { get; private set; }
 
@@ -102,8 +111,11 @@ public sealed class CodeEditorState
 
 	internal (int Version, int Width, bool Wrap, int Font) RowsKey { get; set; } = (-1, 0, false, 0);
 
-	internal void Publish(string typed, RectI caret, int pointer, int content)
+	internal (int Caret, int Version) Followed { get; set; } = (-1, -1);
+
+	internal void Publish(string typed, RectI caret, int pointer, int linked, int content)
 	{
+		Linked = linked;
 		Typed = typed;
 		CaretRect = caret;
 		PointerIndex = pointer;
@@ -223,9 +235,12 @@ public sealed partial class UiContext
 			onText = position.Y + state.ScrollY >= 0 && (position.Y + state.ScrollY) / lineHeight < rows.Count && x >= 0 && x < ColumnX(text, text.Length);
 			return editor.LineStarts[row.Line] + row.From + IndexAtX(text, x);
 		}
+		var linked = -1;
 		if (info.Started || info.Dragging)
 		{
-			var at = IndexAt(info.Position, out _);
+			var at = IndexAt(info.Position, out var onWord);
+			if (info.Started && info.Ctrl && onWord)
+				linked = at;
 			if (info.Started && info.Double)
 				editor.SelectWordAt(at);
 			else
@@ -244,8 +259,9 @@ public sealed partial class UiContext
 		var caretX = ColumnX(caretText, caretColumn);
 		var contentHeight = rows.Count * lineHeight + lineHeight;
 		var maxScrollY = Math.Max(0, contentHeight - rect.Dy);
-		if (focused)
+		if (state.Followed != (editor.Caret, editor.Version))
 		{
+			state.Followed = (editor.Caret, editor.Version);
 			if (caretRow * lineHeight < state.ScrollY)
 				state.ScrollY = caretRow * lineHeight;
 			if ((caretRow + 1) * lineHeight > state.ScrollY + rect.Dy)
@@ -262,7 +278,7 @@ public sealed partial class UiContext
 		state.ScrollX = Math.Max(0, state.ScrollX);
 		var caretLeft = content.Min.X - state.ScrollX + caretX;
 		var caretTop = rect.Min.Y + caretRow * lineHeight - state.ScrollY;
-		state.Publish(typed, RectI.From(caretLeft, caretTop, caretLeft + 1, caretTop + lineHeight), pointer, contentHeight);
+		state.Publish(typed, RectI.From(caretLeft, caretTop, caretLeft + 1, caretTop + lineHeight), pointer, linked, contentHeight);
 		Frame.WithClip(rect, () =>
 		{
 			Painter.Fill(rect, Map(colors.Background));
@@ -291,7 +307,20 @@ public sealed partial class UiContext
 						Painter.Fill(RectI.From(content.Min.X - state.ScrollX + left, top, content.Min.X - state.ScrollX + right, top + lineHeight), Map(colors.Selection));
 					}
 				}
-				Frame.WithClip(content, () => DrawLineText(state, text, start, top, content.Min.X - state.ScrollX, lineHeight, ColumnX, ref tokenIndex));
+				Frame.WithClip(content, () =>
+				{
+					DrawLineText(state, text, start, top, content.Min.X - state.ScrollX, lineHeight, ColumnX, ref tokenIndex);
+					foreach (var mark in state.Marks)
+					{
+						if (mark.Start > start + text.Length || mark.End <= start)
+							continue;
+						var left = content.Min.X - state.ScrollX + ColumnX(text, Math.Max(0, mark.Start - start));
+						var right = Math.Max(left + (int)space, content.Min.X - state.ScrollX + ColumnX(text, Math.Min(text.Length, mark.End - start)));
+						var step = Math.Max(2, Dp(2));
+						for (var x = left; x < right; x += step)
+							Painter.Fill(RectI.From(x, top + lineHeight - Dp(3) + ((x - left) / step % 2 == 0 ? Dp(1) : 0), Math.Min(right, x + step), top + lineHeight - Dp(3) + ((x - left) / step % 2 == 0 ? Dp(1) : 0) + Math.Max(1, Dp(1))), Map(mark.Color));
+					}
+				});
 				if (state.LineNumbers && from == 0)
 				{
 					var number = (line + 1).ToString(System.Globalization.CultureInfo.InvariantCulture);

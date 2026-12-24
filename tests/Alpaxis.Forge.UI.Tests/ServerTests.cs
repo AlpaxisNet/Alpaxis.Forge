@@ -8,7 +8,7 @@ using Avalonia.Input;
 
 namespace Alpaxis.Forge.UI.Tests;
 
-public sealed class ServerTests : IDisposable
+public sealed partial class ServerTests : IDisposable
 {
 	private readonly FakeListServer _list = new();
 	private readonly FakeGameServer _game = new();

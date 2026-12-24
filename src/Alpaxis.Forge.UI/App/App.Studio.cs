@@ -191,6 +191,7 @@ public sealed partial class ForgeEditor
 		server.Ended += reason => _status = "Disconnected from " + server.Name + ": " + reason;
 		foreach (var channel in ChatChannels)
 			Fire(() => server.JoinAsync(channel));
+		KeepScriptHelp(server);
 		ResetExplorer();
 		foreach (var level in Docs.Select(doc => doc.Level).OfType<Alpaxis.Forge.Editing.LevelDocument>().Where(level => level.Tileset is null))
 			level.ReloadTileset();
@@ -240,7 +241,9 @@ public sealed partial class ForgeEditor
 	private ServerConnection OpenServer(string name) => _server is { IsOpen: true } server && server.Name == name ? server : throw new System.IO.IOException(name + " is not connected.");
 
 	/// <summary>Opens a script of the connected server in a tab, or shows its tab.</summary>
-	public void OpenServerScript(ServerScript script)
+	/// <param name="script">The script.</param>
+	/// <param name="then">What to do once it is shown.</param>
+	public void OpenServerScript(ServerScript script, Action<ScriptDoc>? then = null)
 	{
 		if (_server is not { } server)
 			return;
@@ -248,13 +251,16 @@ public sealed partial class ForgeEditor
 		if (open >= 0)
 		{
 			Active = open;
+			then?.Invoke(Docs[open].Script!);
 			return;
 		}
 		_status = "Opening " + NameOf(script);
 		Fire(async () =>
 		{
 			var text = await server.ReadScriptAsync(script).ConfigureAwait(true);
-			OpenDocument(new Doc { Kind = DocKind.Script, Title = NameOf(script), Script = new ScriptDoc { Remote = script, Server = server.Name, Opened = text, Editor = NewScriptEditor(text.Text) } });
+			var opened = new ScriptDoc { Remote = script, Server = server.Name, Opened = text, Editor = NewScriptEditor(text.Text) };
+			OpenDocument(new Doc { Kind = DocKind.Script, Title = NameOf(script), Script = opened });
+			then?.Invoke(opened);
 			_status = "Opened " + NameOf(script);
 		});
 	}

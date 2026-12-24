@@ -30,6 +30,7 @@ One program with its own title bar and toolkit, built in layers so that the edit
 | GMAP generator | Assemble and save connected world maps |
 | ParticleEmu | Preview GS2 particle effects with raw code, visual and node graph editors |
 | Setshape2 / setimgpart editor | Build tile shapes and generate GS1 or GS2 output |
+| Script help | Completion, call help, error marks, go to definition (F12) and uses (Shift+F12) across the scripts of the connected server |
 | Code beautifier | Format GameScript code |
 | Theme editor | Restyle the editor with custom CSS |
 | GameScript reference | Look up GameScript functions and search your own script folders |
