@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- What tests use in place of real servers: scripted list, game and script servers on 127.0.0.1, and a session that records what it is asked. -->
+  <PropertyGroup>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>false</IsTestProject>
+    <RootNamespace>Alpaxis.Forge.Protocol.Testing</RootNamespace>
+    <LangVersion>15.0</LangVersion>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Alpaxis.Forge.Protocol.Tests" />
+    <ProjectReference Include="..\..\src\Alpaxis.Forge.Protocol\Alpaxis.Forge.Protocol.csproj" />
+  </ItemGroup>
+</Project>

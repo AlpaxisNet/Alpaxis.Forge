@@ -9,4 +9,9 @@
   <Project Path="src/Alpaxis.Forge.UI/Alpaxis.Forge.UI.csproj" />
   <Project Path="src/Alpaxis.Forge.Desktop/Alpaxis.Forge.Desktop.csproj" />
   <Project Path="src/Alpaxis.Forge.Browser/Alpaxis.Forge.Browser.csproj" />
+  <Project Path="src/Alpaxis.Forge.Protocol/Alpaxis.Forge.Protocol.csproj" />
+  <Folder Name="/tests/">
+    <Project Path="tests/Alpaxis.Forge.Protocol.Testing/Alpaxis.Forge.Protocol.Testing.csproj" />
+    <Project Path="tests/Alpaxis.Forge.Protocol.Tests/Alpaxis.Forge.Protocol.Tests.csproj" />
+  </Folder>
 </Solution>

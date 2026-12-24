@@ -13,6 +13,7 @@ One program with its own title bar and toolkit, built in layers so that the edit
 
 - **`Alpaxis.Forge.Core`:** everything that needs no screen: level and animation formats, particles and scripts.
 - **`Alpaxis.Forge.UI`:** the immediate-mode toolkit and the editor, embeddable through `IForgeHost` and `IForgeStorage`.
+- **`Alpaxis.Forge.Protocol`:** the connections to the list server and to a game server, for its staff: files, scripts, players and chat.
 - **`Alpaxis.Forge.Mcp`:** the Model Context Protocol server, over HTTP and stdio.
 - **`Alpaxis.Forge.Desktop`:** the Windows, Linux and macOS head, published as one self-contained file. `Alpaxis.Forge.Browser` is the browser head and does not start yet.
 
