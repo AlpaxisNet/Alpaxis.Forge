@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The script language without a window: checking, formatting, completion, hover, signatures, navigation, find and replace. -->
+  <PropertyGroup>
+    <RootNamespace>Alpaxis.Forge.Scripting</RootNamespace>
+    <LangVersion>15.0</LangVersion>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Alpaxis.Forge.Scripting.Tests" />
+    <InternalsVisibleTo Include="Alpaxis.Forge.Remote" />
+    <InternalsVisibleTo Include="Alpaxis.Forge.UI" />
+  </ItemGroup>
+</Project>

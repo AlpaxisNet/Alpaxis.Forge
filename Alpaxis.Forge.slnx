@@ -11,10 +11,12 @@
   <Project Path="src/Alpaxis.Forge.Browser/Alpaxis.Forge.Browser.csproj" />
   <Project Path="src/Alpaxis.Forge.Protocol/Alpaxis.Forge.Protocol.csproj" />
   <Project Path="src/Alpaxis.Forge.Remote/Alpaxis.Forge.Remote.csproj" />
+  <Project Path="src/Alpaxis.Forge.Scripting/Alpaxis.Forge.Scripting.csproj" />
   <Folder Name="/tests/">
     <Project Path="tests/Alpaxis.Forge.Protocol.Testing/Alpaxis.Forge.Protocol.Testing.csproj" />
     <Project Path="tests/Alpaxis.Forge.Protocol.Tests/Alpaxis.Forge.Protocol.Tests.csproj" />
     <Project Path="tests/Alpaxis.Forge.Remote.Tests/Alpaxis.Forge.Remote.Tests.csproj" />
+    <Project Path="tests/Alpaxis.Forge.Scripting.Tests/Alpaxis.Forge.Scripting.Tests.csproj" />
     <Project Path="tests/Alpaxis.Forge.UI.Tests/Alpaxis.Forge.UI.Tests.csproj" />
   </Folder>
 </Solution>
