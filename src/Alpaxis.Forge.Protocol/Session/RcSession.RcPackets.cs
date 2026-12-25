@@ -293,7 +293,7 @@ public sealed partial class RcSession
         string Text(PlayerPropertyId property, string fallback) => values.TryGetValue((int)property, out string? value) ? value : fallback;
         int Number(PlayerPropertyId property, int fallback) =>
             values.TryGetValue((int)property, out string? value) && int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out int number) ? number : fallback;
-        return new RcPlayer(id, account, Text(PlayerPropertyId.Nickname, existing?.Nickname ?? string.Empty), Text(PlayerPropertyId.CurrentLevel, existing?.Level ?? string.Empty),
+        return new RcPlayer(id, account, Text(PlayerPropertyId.Nickname, existing?.Nickname ?? string.Empty), Text(PlayerPropertyId.CurrentLevel, existing?.Level ?? string.Empty).Trim(),
             (PlayerListCategory)Number(PlayerPropertyId.PlayerListCategory, (int)(existing?.Category ?? PlayerListCategory.None)),
             Number(PlayerPropertyId.StatusMessage, existing?.StatusIcon ?? -1), Text(PlayerPropertyId.CommunityName, existing?.Community ?? string.Empty),
             new Dictionary<int, string>(values));

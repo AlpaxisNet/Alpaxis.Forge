@@ -278,7 +278,7 @@ public sealed class FakeGameServer : LoopbackServer
         int category = 0)
     {
         var writer = new PacketWriter().WriteGShort(id).WriteGString(account)
-            .WriteGByte((int)PlayerPropertyId.CurrentLevel).WriteGString(level)
+            .WriteGByte((int)PlayerPropertyId.CurrentLevel).WriteGString(level.Length > 0 ? level : " ")
             .WriteGByte((int)PlayerPropertyId.StatusMessage).WriteGByte(statusIcon)
             .WriteGByte((int)PlayerPropertyId.Nickname).WriteGString(nickname)
             .WriteGByte((int)PlayerPropertyId.CommunityName).WriteGString(string.Empty);
