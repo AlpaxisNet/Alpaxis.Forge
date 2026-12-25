@@ -163,6 +163,8 @@ public sealed partial class ForgeEditor
 		foreach (var channel in ChatChannels)
 			Fire(() => server.JoinAsync(channel));
 		KeepScriptHelp(tab);
+		if (server.IsOpen)
+			Fire(server.RefreshPlayersAsync);
 		if (show || _tab == before)
 		{
 			ShowServer(tab);

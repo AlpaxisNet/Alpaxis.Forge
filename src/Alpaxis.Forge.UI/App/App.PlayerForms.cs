@@ -101,7 +101,8 @@ public sealed partial class ForgeEditor
 		{
 			line();
 			Add("Admin Message...", () => OpenMessage(_menuServer!, "Admin Message to " + name, "Send", session => text => session.SendAdminMessageAsync(player.Id, text)));
-			Add("Warp...", () => AskText("Warp " + name, "Warp", [("Level", player.Level), ("X", "30"), ("Y", "30")], texts => Place(texts, (session, x, y) => session.WarpPlayerAsync(player.Id, texts[0], x, y), "Warped " + name)));
+			if (player.Level != "")
+				Add("Warp...", () => AskText("Warp " + name, "Warp", [("Level", player.Level), ("X", "30"), ("Y", "30")], texts => Place(texts, (session, x, y) => session.WarpPlayerAsync(player.Id, texts[0], x, y), "Warped " + name)));
 			if (FileTypes.IsLevel(player.Level))
 				Add("Update Their Level", () => UpdateLevels(_menuServer, [player.Level]));
 		}

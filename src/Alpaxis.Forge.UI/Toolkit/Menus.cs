@@ -48,10 +48,16 @@ public sealed class MenuItem
 
 	/// <summary>The height in pixels; 0 means the stock one.</summary>
 	public int Height { get; set; }
+
+	/// <summary>Whether the entry opens more entries beside it.</summary>
+	public bool Opens { get; set; }
 }
 
 public sealed partial class UiContext
 {
+	/// <summary>The entry under the pointer in the menu drawn last, or -1, and its place.</summary>
+	public (int Index, RectI Row) MenuHover { get; private set; } = (-1, default);
+
 	/// <summary>The height of a popup menu with these entries.</summary>
 	public static int MenuHeight(IReadOnlyList<MenuItem> items, MenuKind kind) => items.Sum(item => item.Separator ? kind == MenuKind.Scheme ? 9 : 8 : item.Height > 0 ? item.Height : kind != MenuKind.Scheme ? 26 : item.Accent ? 34 : 35) + (kind == MenuKind.Scheme ? 2 : 10);
 
@@ -60,8 +66,9 @@ public sealed partial class UiContext
 	{
 		MarkRect(state.Name + ".menu", rect);
 		var info = state.Area.Update(Frame, rect);
-		var pointer = info.Position + rect.Min;
+		var pointer = info.Hover || info.Pressed || info.Clicked ? info.Position + rect.Min : new PointI(int.MinValue, int.MinValue);
 		var clicked = -1;
+		MenuHover = (-1, default);
 		var body = RectI.From(rect.Min.X + 1, rect.Min.Y + 1, rect.Max.X - 1, rect.Max.Y - 1);
 		Shadow(rect);
 		if (kind == MenuKind.Scheme)
@@ -101,6 +108,10 @@ public sealed partial class UiContext
 				var textHeight = Measure(item.Label, Metrics.BodySize, Metrics.FontName, 1 << 20, TextAlign.Start).Y;
 				var top = row.Min.Y + (row.Dy - textHeight) / 2;
 				Text(RectI.From(row.Min.X + 8, top, row.Max.X - 8, top + textHeight + 2), item.Label, Metrics.BodySize, color, TextAlign.Start);
+				if (item.Opens)
+					Painter.StrokePolyline([(row.Max.X - 12, row.Min.Y + height / 2.0 - 4), (row.Max.X - 8, row.Min.Y + height / 2.0), (row.Max.X - 12, row.Min.Y + height / 2.0 + 4)], 1.5, Map(Th.TextDim));
+				if (hover)
+					MenuHover = (index, row);
 				if (hover && item.Enabled && info.Clicked)
 					clicked = index;
 				y += height;

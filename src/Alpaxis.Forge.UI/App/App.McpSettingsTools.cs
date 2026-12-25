@@ -345,7 +345,7 @@ public sealed partial class ForgeEditor
 			}
 		}
 		if (args.Has("color_scheme"))
-			SetCodeScheme(scheme);
+			ChooseTheme(scheme);
 		foreach (var (key, value) in editor)
 		{
 			switch (key)
@@ -541,7 +541,7 @@ public sealed partial class ForgeEditor
 			if (!args.Bool("example"))
 			{
 				output["source"] = "applied theme";
-				output["applied"] = CustomCss != "";
+				output["applied"] = StyleActive;
 				output["characters"] = Encoding.UTF8.GetByteCount(CustomCss);
 				output["css"] = CustomCss;
 				return output;
@@ -564,7 +564,7 @@ public sealed partial class ForgeEditor
 				css = McpAppExampleTheme();
 			SetCustomCss(css);
 			var output = McpAppMap();
-			output["applied"] = CustomCss != "";
+			output["applied"] = StyleActive;
 			output["characters"] = Encoding.UTF8.GetByteCount(CustomCss);
 			if (example)
 				output["source"] = "example-theme.css";
@@ -594,7 +594,7 @@ public sealed partial class ForgeEditor
 			foreach (var (name, setting) in McpAppGaniSettings())
 				gani[name] = setting.Get();
 			var css = McpAppMap();
-			css["applied"] = CustomCss != "";
+			css["applied"] = StyleActive;
 			css["characters"] = Encoding.UTF8.GetByteCount(CustomCss);
 			var output = McpAppMap();
 			output["color_scheme"] = McpAppDefault(CodeScheme, "Default");

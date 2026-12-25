@@ -75,6 +75,18 @@ public static partial class Css
 		return true;
 	}
 
+	/// <summary>The colour of the first of some declarations that is there and names one; null when none does.</summary>
+	/// <param name="values">What <see cref="Values"/> read.</param>
+	/// <param name="keys">The names of the variables, and "selector|property" of the declarations.</param>
+	public static Rgba? Find(IReadOnlyDictionary<string, string> values, params string[] keys)
+	{
+		ArgumentNullException.ThrowIfNull(values);
+		foreach (var key in keys)
+			if ((values.TryGetValue(key, out var value) || (key.EndsWith("|background", StringComparison.Ordinal) && values.TryGetValue(key + "-color", out value))) && TryColor(value, out var color))
+				return color;
+		return null;
+	}
+
 	/// <summary>Lays a stylesheet's colours over a palette. When the stylesheet sets none, the base palette comes back with no remap change.</summary>
 	public static ThemeResult Apply(Palette basePalette, string css)
 	{
@@ -83,19 +95,11 @@ public static partial class Css
 		var applied = false;
 		void Set(string[] keys, params Action<Rgba>[] targets)
 		{
-			foreach (var key in keys)
-			{
-				var found = values.TryGetValue(key, out var value);
-				if (!found && key.EndsWith("|background", StringComparison.Ordinal))
-					found = values.TryGetValue(key + "-color", out value);
-				if (found && TryColor(value!, out var color))
-				{
-					foreach (var target in targets)
-						target(color);
-					applied = true;
-					return;
-				}
-			}
+			if (Find(values, keys) is not { } color)
+				return;
+			foreach (var target in targets)
+				target(color);
+			applied = true;
 		}
 		Set(["body|background"], c => palette.WindowBg = c, c => palette.PanelDark = c);
 		Set(["body|color"], c => palette.Text = c, c => palette.TitleText = c, c => palette.ChromeText = c, c => palette.TabActiveText = c, c => palette.MenuText = c, c => palette.InputText = c, c => palette.CheckboxMark = c);
@@ -118,6 +122,9 @@ public static partial class Css
 		Set([".left-panel label|color", ".sprite-settings label|color"], c => palette.TextDim = c, c => palette.TextFaint = c, c => palette.Placeholder = c);
 		Set([".left-panel textarea|background", "--dialog-input-bg"], c => palette.InputBg = c);
 		Set(["input[type=range]::-webkit-slider-thumb|background"], c => palette.SliderThumb = c);
+		Set(["--selection-bg", ".default-gani-item.selected|background", ".sprite-item.selected|background"], c => palette.SelectionBg = c);
+		Set(["--selection-color", ".default-gani-item.selected|color"], c => palette.SelectionFg = c);
+		Set([".left-panel input:focus|outline", ".left-panel input:focus|border-color"], c => palette.InputFocus = c);
 		Set(["--dialog-bg"], c => palette.DialogBg = c, c => palette.DialogTitle = c);
 		Set(["--dialog-border"], c => palette.InputBorder = c);
 		Set(["--canvas-bg", ".canvas-container|background"], c => palette.CanvasVoid = c);

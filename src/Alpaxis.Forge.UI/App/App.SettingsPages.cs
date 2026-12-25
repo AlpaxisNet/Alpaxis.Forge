@@ -97,8 +97,7 @@ public sealed partial class ForgeEditor
 
 	private void ScriptSettings(SettingsRows rows)
 	{
-		var scheme = Math.Max(0, CodeSchemeNames.ToList().IndexOf(CodeScheme));
-		rows.Choice("scheme", "Colors", CodeSchemeNames[scheme], CodeSchemeNames, scheme, index => SetCodeScheme(CodeSchemeNames[index]));
+		rows.Theme("Colors");
 		rows.Field("scriptfontfamily", "Font", "Monospace");
 		rows.Number("scriptfontsize", "Font size", "pt", 6, 48);
 		rows.Number("scripttabwidth", "Tab width", "spaces", 1, 16);
@@ -237,6 +236,14 @@ public sealed partial class ForgeEditor
 		public void Choice(string id, string label, string value, IReadOnlyList<string> items, int selected, Action<int> pick)
 		{
 			app.DropdownButton(c, "settings.option:" + id, RectI.From(Label(label), Y, area.Max.X, Y + c.Dp(24)), value, items, selected, pick);
+			Y += c.Dp(30);
+		}
+
+		/// <summary>Draws the button that opens the themes, with the name of the one in use.</summary>
+		public void Theme(string label)
+		{
+			var place = RectI.From(Label(label), Y, area.Max.X, Y + c.Dp(24));
+			app.DrawThemeButton(c, place);
 			Y += c.Dp(30);
 		}
 

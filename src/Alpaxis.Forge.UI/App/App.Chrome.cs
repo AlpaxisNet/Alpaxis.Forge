@@ -267,11 +267,11 @@ public sealed partial class ForgeEditor
 			case DocKind.Motion:
 				return Assets.Image("icons/motion.png");
 			case DocKind.Picture:
-				return Assets.IconTinted("eye", 32, new Rgba(224, 224, 224));
+				return Assets.IconTinted("eye", 32, _theme.Text);
 			case DocKind.Tileset:
 				return Assets.IconTinted("th", 32, new Rgba(0x8c, 0xd0, 0x70));
 			case DocKind.Beautify or DocKind.Script:
-				return Assets.IconTinted("code", 32, new Rgba(224, 224, 224));
+				return Assets.IconTinted("code", 32, _theme.Text);
 		}
 		return null;
 	}

@@ -126,6 +126,8 @@ public sealed partial class ForgeEditor
 		DrawEmoji(c);
 		if (Menu != "")
 			DrawMenu(c, body);
+		if (Menu == "")
+			_menuSeen = "";
 		DrawDropdownOverlay(c, body);
 		DrawLinkHelper(c, body);
 		DrawUpdateDialog(c, body);
@@ -440,8 +442,10 @@ public sealed partial class ForgeEditor
 			_menuSeen = Menu;
 			_menuFrame = _frameNo;
 			DropdownId = "";
+			_themesOpen = (-1, default);
+			Bs("popupMenu").Area.Reset();
 		}
-		if (_menuFrame != _frameNo && OutsideClick(c, window, MenuRect, "menuCatcher", _menuTrig))
+		if (_menuFrame != _frameNo && OutsideClick(c, window, MenuRect, "menuCatcher", [.. _menuTrig, _themesOpen.Place]))
 		{
 			Menu = "";
 			return;
@@ -451,15 +455,14 @@ public sealed partial class ForgeEditor
 			DrawExplorerMenu(c);
 			return;
 		}
+		if (Menu == "theme")
+		{
+			DrawThemeMenu(c, window);
+			return;
+		}
 		var items = new List<MenuItem>();
 		switch (Menu)
 		{
-			case "theme":
-				foreach (var name in CodeSchemeNames)
-					items.Add(new MenuItem { Label = name, Enabled = true, Checked = CodeScheme == name });
-				items.Add(new MenuItem { Separator = true });
-				items.Add(new MenuItem { Label = "Custom CSS...", Enabled = true, Accent = true });
-				break;
 			case "convert":
 				var (convertLabel, convertible) = ConvertActiveLabel();
 				items.Add(new MenuItem { Label = convertLabel, Enabled = convertible });
@@ -489,29 +492,14 @@ public sealed partial class ForgeEditor
 				items.Add(new MenuItem { Label = "Layer 2", Enabled = true, Checked = VisLayer2, Checkbox = true });
 				break;
 		}
-		var kind = Menu == "theme" ? MenuKind.Scheme : MenuKind.Tool;
-		var height = UiContext.MenuHeight(items, kind);
+		var height = UiContext.MenuHeight(items, MenuKind.Tool);
 		var top = Math.Max(window.Min.Y, Math.Min(MenuRect.Min.Y, window.Max.Y - height));
 		MenuRect = RectI.From(MenuRect.Min.X, top, MenuRect.Max.X, top + height);
-		var index = c.DrawMenu(Bs("popupMenu"), MenuRect, items, kind);
+		var index = c.DrawMenu(Bs("popupMenu"), MenuRect, items, MenuKind.Tool);
 		if (index < 0)
 			return;
 		switch (Menu)
 		{
-			case "theme":
-				if (index < CodeSchemeNames.Count)
-				{
-					SetCodeScheme(CodeSchemeNames[index]);
-					SaveSettings();
-					_status = "Color scheme: " + CodeScheme;
-				}
-				else
-				{
-					OpenCssDialog();
-					return;
-				}
-				Menu = "";
-				break;
 			case "convert":
 				Menu = "";
 				if (index == 0)

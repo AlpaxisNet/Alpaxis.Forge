@@ -36,6 +36,15 @@ public sealed partial class ServerConnection
 		return [.. here.Concat((_elsewhere.GetValueOrDefault(server) ?? []).Where(player => here.TrueForAll(known => known.Id != player.Id)))];
 	}
 
+	/// <summary>The player of a conversation, here or on their own server; null when they are listed nowhere.</summary>
+	/// <param name="talk">The conversation.</param>
+	public RcPlayer? PlayerOf(Conversation talk)
+	{
+		ArgumentNullException.ThrowIfNull(talk);
+		bool Same(RcPlayer player) => player.Account.Equals(talk.Account, StringComparison.OrdinalIgnoreCase);
+		return _session.Players.FirstOrDefault(Same) ?? (talk.Server == "" ? null : PlayersOn(talk.Server).FirstOrDefault(Same));
+	}
+
 	/// <summary>Starts or stops listing the players of another server.</summary>
 	/// <param name="server">The name of the server.</param>
 	/// <param name="on">Whether to list them.</param>

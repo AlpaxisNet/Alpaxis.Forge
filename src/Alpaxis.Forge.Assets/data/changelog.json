@@ -8,7 +8,13 @@
       "Commit, pull and push also work while the server is not connected",
       "The sync window shows how far the current file is and how long it still takes",
       "The tutorial covers what is new: the explorer, servers, sync and git, the player list, tilesets, the .apx, .apm and .apa formats and the script editor; those who saw the earlier one get only the new parts",
-      "Windows, dialogs, menus and lists all have a shadow"
+      "Windows, dialogs, menus and lists all have a shadow",
+      "The icon beside the clock hides the window completely and brings it back; its menu has the server list, signing out and a dot at the server that is shown",
+      "Ten new themes, Light and System among them, and the theme menu sorts them into Dark, Light and Colorful",
+      "Custom CSS colors scripts too, with variables of its own for each part of a script, and is a theme like the others: choosing another one puts it aside without losing it",
+      "The explorer lists the other servers and, when you open one, the players there",
+      "The input line of a conversation, and its tab when you point at it, name the server of someone on another one, who no longer counts as offline",
+      "Light themes show all parts of a script and their tab icons clearly"
     ]
   },
   {

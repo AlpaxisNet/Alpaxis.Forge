@@ -60,6 +60,10 @@ public sealed partial class ForgeEditor
 				Add("Join", () => OpenNode(node));
 				Add("Copy Name", () => CopyOut(node.Label));
 				break;
+			case NodeKind.Elsewhere:
+				Add(node.Open ? "Hide Players" : "Show Players", () => ToggleNode(node));
+				Add("Copy Name", () => CopyOut(node.Label));
+				break;
 			case NodeKind.Text:
 				Add("Open", () => OpenNode(node));
 				break;
@@ -204,6 +208,11 @@ public sealed partial class ForgeEditor
 			add("Admin Message to Everyone...", () => AdminMessageToAll(_menuServer!), false);
 			add("Toall...", () => OpenMessage(_menuServer!, "Toall", "Send", session => session.SendToAllAsync), false);
 			add("Accounts...", () => OpenAccounts(_menuServer!), false);
+		}
+		else if (group.Id == "Servers")
+		{
+			add("Refresh", () => Fire(_menuServer!.RefreshPlayersAsync), false);
+			add("Player List...", () => OpenPlayers(_menuServer!), false);
 		}
 		else if (group.Id == "Channels")
 			add("Join a Channel...", () => AskText("Join a channel", "Join", [("Channel", "#")], texts =>

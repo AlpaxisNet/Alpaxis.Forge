@@ -5,7 +5,7 @@ namespace Alpaxis.Forge.Theme;
 /// <summary>Builds the palette of a named colour scheme and the table that maps the stock chrome colours to it.</summary>
 public static class ColorScheme
 {
-	private sealed record Colors(uint Bg, uint Panel, uint Border, uint Text, uint Hover, uint Button, uint ButtonHover, uint Input, uint Frame, uint Selected, uint Multi, uint Divider);
+	private sealed record Colors(uint Bg, uint Panel, uint Border, uint Text, uint Hover, uint Button, uint ButtonHover, uint Input, uint Frame, uint Selected, uint Multi, uint Divider, uint Accent = 0x4a9eff);
 
 	private static readonly Dictionary<string, Colors> Schemes = new()
 	{
@@ -19,7 +19,19 @@ public static class ColorScheme
 		["Light Style"] = new(0xffffff, 0xffffff, 0xe0e0e0, 0x000000, 0xf5f5f5, 0xffffff, 0xf0f0f0, 0xffffff, 0xe0b0b0, 0xb0d0b0, 0xb0c0d8, 0xe0e0e0),
 		["Ayu Mirage"] = new(0x1f2430, 0x232834, 0x191e2a, 0xcbccc6, 0x2a2f3a, 0x232834, 0x2a2f3a, 0x1f2430, 0x3a1f1f, 0x1f3a1f, 0x1f2a3a, 0x191e2a),
 		["Dracula"] = new(0x282a36, 0x343746, 0x21222c, 0xf8f8f2, 0x44475a, 0x343746, 0x44475a, 0x282a36, 0x44282a, 0x283844, 0x2a2844, 0x21222c),
+		["Dark"] = new(0x1e1e1e, 0x454545, 0x555555, 0xdddddd, 0x4b4b4b, 0x383838, 0x4b4b4b, 0x1e1e1e, 0x5a2020, 0x1a4a1a, 0x1a2a4a, 0x555555, 0x00ff00),
+		["Material"] = new(0x263238, 0x263238, 0x546e7a, 0xeeffff, 0x4c5d64, 0x37474f, 0x4c5d64, 0x263238, 0x5a2020, 0x1a4a1a, 0x1a2a4a, 0x546e7a, 0x80cbc4),
+		["Nord"] = new(0x2e3440, 0x2e3440, 0x4c566a, 0xeceff4, 0x505665, 0x3b4252, 0x505665, 0x2e3440, 0x5a2020, 0x1a4a1a, 0x1a2a4a, 0x4c566a, 0x88c0d0),
+		["Monokai"] = new(0x1e1f1c, 0x272822, 0x75715e, 0xf8f8f2, 0x484842, 0x30312b, 0x484842, 0x1e1f1c, 0x5a2020, 0x1a4a1a, 0x1a2a4a, 0x75715e, 0xa6e22e),
+		["One Dark"] = new(0x282c34, 0x282c34, 0x3e4451, 0xabb2bf, 0x31353c, 0x21252b, 0x31353c, 0x282c34, 0x5a2020, 0x1a4a1a, 0x1a2a4a, 0x3e4451, 0x61afef),
+		["Tokyo Night"] = new(0x1a1b26, 0x1a1b26, 0x3b4261, 0xc0caf5, 0x363b51, 0x24283b, 0x363b51, 0x1a1b26, 0x5a2020, 0x1a4a1a, 0x1a2a4a, 0x3b4261, 0x7aa2f7),
+		["Gruvbox"] = new(0x282828, 0x282828, 0x665c54, 0xebdbb2, 0x514b44, 0x3c3836, 0x514b44, 0x282828, 0x5a2020, 0x1a4a1a, 0x1a2a4a, 0x665c54, 0xfabd2f),
+		["Solarized Dark"] = new(0x002b36, 0x002b36, 0x586e75, 0x839496, 0x15414c, 0x073642, 0x15414c, 0x002b36, 0x5a2020, 0x1a4a1a, 0x1a2a4a, 0x586e75, 0xb58900),
+		["Catppuccin Mocha"] = new(0x1e1e2e, 0x1e1e2e, 0x585b70, 0xcdd6f4, 0x434559, 0x313244, 0x434559, 0x1e1e2e, 0x5a2020, 0x1a4a1a, 0x1a2a4a, 0x585b70, 0xcba6f7),
+		["Light"] = new(0xffffff, 0xf6f5f4, 0xc0bab4, 0x202020, 0xd0cecb, 0xe8e6e3, 0xd0cecb, 0xffffff, 0xe0b0b0, 0xb0d0b0, 0xb0c0d8, 0xc0bab4, 0x3584e4),
 	};
+
+	private const uint StockAccent = 0x4a9eff;
 
 	private static readonly Dictionary<uint, int> Roles = new()
 	{
@@ -87,15 +99,22 @@ public static class ColorScheme
 			ChromeHover = hover, BorderHover = hover, TabHoverBg = hover, MenuHover = hover,
 			PanelHeader = button, PanelRaised = buttonHover, InputBg = input,
 			TextDim = dim, TextFaint = faint, TabText = dim, Placeholder = faint,
-			AccentDark = Rgba.Rgb(0x4a9eff),
+			AccentDark = Rgba.Rgb(scheme.Accent),
 			FrameBg = Solid(scheme.Frame), FrameSelected = Solid(scheme.Selected), FrameMulti = Solid(scheme.Multi), Divider = Solid(scheme.Divider),
 			CanvasVoid = hover, RulerBg = border, RulerTick = text, RulerText = text, SpriteBg = bg, SpriteSelected = Rgba.Rgb(0x4a9eff),
 		};
-		if (scheme.Bg >> 16 > 0x80)
-			palette = palette with { TextOn = text, ScrollThumb = hover };
+		var accent = Rgba.Rgb(scheme.Accent);
+		if (scheme.Accent != StockAccent)
+			palette = palette with { Accent = accent, AccentHover = AvoidStock(accent.Mix(bg, 0.45f)), AccentDark = AvoidStock(accent.Mix(bg, 0.6f)), InputFocus = accent, SelectionBg = AvoidStock(accent.Mix(bg, 0.7f)), SpriteSelected = accent };
+		if (IsLight(bg))
+			palette = palette with { TextOn = text, ScrollThumb = hover, SelectionBg = AvoidStock(accent.Mix(bg, 0.65f)), SelectionFg = text };
 		palette = Bevel(palette);
 		return new ThemeResult(palette, Retarget(bg, panel, palette.Border, text, hover, dim, palette.BorderLight));
 	}
+
+	/// <summary>Whether a colour is one that dark text is read on.</summary>
+	/// <param name="color">The colour.</param>
+	public static bool IsLight(Rgba color) => 299 * color.R + 587 * color.G + 114 * color.B > 140_000;
 
 	/// <summary>Builds the remap that sends each stock colour to the colour of its role.</summary>
 	internal static ColorRemap Retarget(params Rgba[] targets)
@@ -117,10 +136,12 @@ public static class ColorScheme
 			shade = 0.35f;
 		}
 		var result = palette with { PanelHeader = header, BorderLight = AvoidStock(header.Mix(Rgba.Rgb(0xffffff), 0.2f)), Border = AvoidStock(header.Mix(Rgba.Rgb(0), shade)) };
-		return result.Accent == result.AccentDark ? result with { Accent = AvoidStock(result.AccentDark.Mix(Rgba.Rgb(0xffffff), 0.35f)) } : result;
+		return result.Accent == result.AccentDark ? result with { Accent = AvoidStock(result.AccentDark.Mix(Rgba.Rgb(IsLight(header) ? 0 : 0xffffffu), 0.35f)) } : result;
 	}
 
 	private static Rgba Solid(uint value) => Rgba.Rgb(Roles.ContainsKey(value) ? value ^ 1 : value);
 
-	private static Rgba AvoidStock(Rgba color) => Roles.ContainsKey(color.Value) ? color with { B = (byte)(color.B ^ 1) } : color;
+	/// <summary>The colour, or the one next to it when a theme would take it for one of the stock colours and replace it.</summary>
+	/// <param name="color">The colour.</param>
+	public static Rgba AvoidStock(Rgba color) => Roles.ContainsKey(color.Value) ? color with { B = (byte)(color.B ^ 1) } : color;
 }

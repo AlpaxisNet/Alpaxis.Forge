@@ -158,14 +158,15 @@ public sealed class GaniEditTests : IDisposable
 		await OpenAsync();
 		var green = _studio.Editor.Theme.CanvasVoid;
 		_studio.Click("mainToolbar:colorScheme");
-		var (menu, last) = (_studio.Rects["popupMenu.menu"], _studio.Rects["menu:Custom CSS..."]);
+		var (menu, last) = (_studio.Rects["popupMenu.menu"], _studio.Rects["menu:Edit Custom CSS..."]);
 		Assert.True(last.Max.Y <= menu.Max.Y && last.Min.Y > menu.Min.Y, $"{last} in {menu}");
+		_studio.Click("menu:Colorful");
 		_studio.Picture("195-theme-menu");
 		_studio.Click("menu:Aqua");
 		Assert.NotEqual(green, _studio.Editor.Theme.CanvasVoid);
 		_studio.Picture("196-aqua-canvas");
 		_studio.Click("mainToolbar:colorScheme");
-		_studio.Click("menu:Custom CSS...");
+		_studio.Click("menu:Edit Custom CSS...");
 		Assert.True(_studio.Rects.ContainsKey("cssDialog"));
 	}
 }

@@ -99,7 +99,7 @@ public sealed partial class ForgeEditor
 		if (ServerNamed(view.Server) is not { } server)
 			return;
 		server.MarkRead(view.Talk);
-		var here = server.Session.Players.Any(player => player.Account.Equals(view.Talk.Account, StringComparison.OrdinalIgnoreCase));
+		var here = server.PlayerOf(view.Talk) is not null;
 		var (note, color) = view.Problem != "" ? (view.Problem, c.Th.Error) : !server.IsOpen ? ("Not connected", c.Th.Error) : here ? ("", c.Th.TextDim) : ("Offline", c.Th.TextDim);
 		var (gap, least) = (c.Dp(6), c.Dp(window is null ? 23 : 30));
 		var row = RectI.From(r.Min.X + gap, r.Max.Y - c.Dp(27), r.Max.X - gap, r.Max.Y - c.Dp(4));
@@ -163,7 +163,7 @@ public sealed partial class ForgeEditor
 		var inner = r.Inset(c.Dp(3));
 		c.CodeEditor(state, inner);
 		if (state.Text == "")
-			c.Text(RectI.From(inner.Min.X + c.Dp(6), inner.Min.Y + 1, inner.Max.X, inner.Min.Y + c.Dp(18)), "Message to " + (view.Talk.Nickname == "" ? view.Talk.Account : view.Talk.Nickname), c.Metrics.BodySize, c.Th.Placeholder, TextAlign.Start);
+			c.Text(RectI.From(inner.Min.X + c.Dp(6), inner.Min.Y + 1, inner.Max.X, inner.Min.Y + c.Dp(18)), "Message to " + (view.Talk.Nickname == "" ? view.Talk.Account : view.Talk.Nickname) + (view.Talk.Server == "" ? "" : " on " + view.Talk.Server), c.Metrics.BodySize, c.Th.Placeholder, TextAlign.Start);
 	}
 
 	private void SendReply(ServerConnection server, TalkView view)
@@ -263,6 +263,13 @@ public sealed partial class ForgeEditor
 			return Assets.Image("icons/players/message-" + talk.Kind.ToString().ToLowerInvariant() + ".png");
 		var status = player is null || Server is not { } server ? "" : server.StatusOf(player);
 		return (status == "" ? null : Assets.Image("icons/players/" + status + ".png")) ?? Assets.Image("icons/players/online.png");
+	}
+
+	/// <summary>The rows of the players of another server.</summary>
+	private static IEnumerable<ExplorerNode> PlayerNodesOn(ServerConnection server, string other)
+	{
+		var talks = server.Conversations.ToDictionary(talk => talk.Account, StringComparer.OrdinalIgnoreCase);
+		return server.PlayersOn(other).Select(player => new ExplorerNode { Kind = NodeKind.Player, Label = player.Account == "" ? player.NicknameOnServer : player.Account, Id = "player:" + player.Id.ToString(CultureInfo.InvariantCulture), Note = player.Level, Player = player, Talk = talks.GetValueOrDefault(player.Account) });
 	}
 
 	/// <summary>The rows of the players: who is here, then who left or is elsewhere and has a message waiting.</summary>

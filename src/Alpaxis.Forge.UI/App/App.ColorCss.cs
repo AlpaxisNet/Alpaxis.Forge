@@ -15,97 +15,16 @@ public sealed partial class ForgeEditor
 {
 	private const string ExampleThemeFile = "themes/example-theme.css";
 
-	private static readonly Dictionary<string, (uint Background, uint Foreground)> CodeSchemeSurfaces = new()
-	{
-		["Fusion Dark"] = (0x1e1e1e, 0xe8e8e8),
-		["Dark Style"] = (0x1e1e1e, 0xcccccc),
-		["Dark Orange"] = (0x2a1f1a, 0xffaa55),
-		["Aqua"] = (0x0a1a1f, 0x55ffff),
-		["Elegant Dark"] = (0x1a1a1a, 0xe8e8e8),
-		["Material Dark"] = (0x121212, 0xffffff),
-		["Ayu Mirage"] = (0x1f2430, 0xcbccc6),
-		["Dracula"] = (0x282a36, 0xf8f8f2),
-		["Monokai"] = (0x33322b, 0xf8f8f2),
-	};
-
 	private readonly List<WeakReference<CodeEditorState>> _codeStates = [];
 	private ColorDialogState? _colorDlg;
 	private int _colorSeed;
 	private CodeEditorState? _cssEditor;
 	private string _cssHighlighted = "";
 
-	/// <summary>The names of the colour schemes the theme menu lists.</summary>
-	public static readonly IReadOnlyList<string> CodeSchemeNames =
-	[
-		"Default", "Fusion Light", "Fusion Dark", "Dark Style", "Dark Orange", "Aqua",
-		"Elegant Dark", "Material Dark", "Light Style", "Ayu Mirage", "Dracula", "Monokai",
-	];
-
-	/// <summary>The editor colours of a colour scheme.</summary>
-	public static CodeColors CodeColorsFor(string name)
-	{
-		uint background;
-		uint foreground;
-		uint selection;
-		uint line;
-		uint lineNumber;
-		uint comment;
-		uint quoted;
-		uint number;
-		uint keyword;
-		uint builtin;
-		uint extras;
-		uint function;
-		uint property;
-		uint op;
-		uint delimiter;
-		if (name is "Fusion Light" or "Light Style")
-		{
-			(background, foreground, selection, line, lineNumber) = (0xffffff, 0x1a1a1a, 0xcfe3ff, 0xf5f5f5, 0x888888);
-			(comment, quoted, number, keyword, builtin) = (0x68707a, 0x8a5a00, 0x7a38a8, 0xb00045, 0x6b2f92);
-			(extras, function, property, op, delimiter) = (0xa04d00, 0x23753d, 0x1d6a85, 0x9a1743, 0x303030);
-		}
-		else if (CodeSchemeSurfaces.TryGetValue(name, out var surface))
-		{
-			(background, foreground, selection, line, lineNumber) = (surface.Background, surface.Foreground, 0x264f78, surface.Background, 0x858585);
-			(comment, quoted, number, keyword, builtin) = (0x75715e, 0xe6db74, 0xbe84ff, 0xf92672, 0xbe84ff);
-			(extras, function, property, op, delimiter) = (0xf92672, 0xa6e22b, 0x74b0df, surface.Foreground, 0xdcdcdc);
-		}
-		else
-		{
-			(background, foreground, selection, line, lineNumber) = (0x1c1e22, 0xd8dee9, 0x2b4a6f, 0x2a2e35, 0x6a7380);
-			(comment, quoted, number, keyword, builtin) = (0x748091, 0x98c98f, 0xe8a56b, 0x5fa8f5, 0xb79bf0);
-			(extras, function, property, op, delimiter) = (0xe58fb0, 0xf0cf7a, 0x7fd0d8, 0x9fb3c8, 0xa9b4c2);
-		}
-		return new CodeColors
-		{
-			Background = Rgba.Rgb(background),
-			Foreground = Rgba.Rgb(foreground),
-			Selection = Rgba.Rgb(selection),
-			Line = Rgba.Rgb(line, 0x90),
-			LineNumber = Rgba.Rgb(lineNumber),
-			Scopes = new Dictionary<string, Rgba>
-			{
-				["comment"] = Rgba.Rgb(comment),
-				["string"] = Rgba.Rgb(quoted),
-				["number"] = Rgba.Rgb(number),
-				["number.float"] = Rgba.Rgb(number),
-				["keyword"] = Rgba.Rgb(keyword),
-				["keyword.memory"] = Rgba.Rgb(keyword),
-				["keyword.builtin"] = Rgba.Rgb(builtin),
-				["keyword.extras"] = Rgba.Rgb(extras),
-				["function.call"] = Rgba.Rgb(function),
-				["variable.property"] = Rgba.Rgb(property),
-				["operator"] = Rgba.Rgb(op),
-				["delimiter"] = Rgba.Rgb(delimiter),
-			},
-		};
-	}
-
 	/// <summary>Makes a code editor in the style of the script editors and keeps it coloured with the colour scheme.</summary>
 	private CodeEditorState NewCodeState(string text, double lineHeight, int tabWidth, double gutterGap, string font)
 	{
-		var state = new CodeEditorState { Font = font, Size = 12, LineHeight = lineHeight, GutterGap = gutterGap, LineNumbers = true, Colors = CodeColorsFor(CodeScheme) };
+		var state = new CodeEditorState { Font = font, Size = 12, LineHeight = lineHeight, GutterGap = gutterGap, LineNumbers = true, Colors = _codeColors };
 		state.Editor.TabWidth = tabWidth;
 		state.Editor.SoftTab = true;
 		state.SetText(text);
@@ -271,7 +190,7 @@ public sealed partial class ForgeEditor
 	{
 		if (string.IsNullOrWhiteSpace(css))
 			css = "";
-		CustomCss = css;
+		(CustomCss, UseCustomCss) = (css, css != "");
 		SetCodeScheme(CodeScheme);
 		SaveSettings();
 	}

@@ -1,7 +1,7 @@
 /* ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
    Forge — NEON SYNTHWAVE THEME
    Works in both the Gani Editor and Level Editor.
-   Paste into Theme → Custom CSS... in either editor.
+   Paste into Color Scheme → Edit Custom CSS... in either editor.
    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ */
 
 /* ── Canvas / timeline / preview overrides ──────────────────── */
@@ -10,7 +10,23 @@
     --canvas-grid: #440066;
     --timeline-bg: #080015;
     --preview-bg: #0d001a;
-    --monaco-theme: neon-synthwave;
+    --script-bg: #0a0010;
+    --script-text: #e0d0ff;
+    --script-selection: #4a0080;
+    --script-line: #1f0040;
+    --script-line-number: #7a4fb0;
+    --script-comment: #8a6fb8;
+    --script-string: #72f1b8;
+    --script-number: #ff9e64;
+    --script-keyword: #ff44ff;
+    --script-constant: #ff9e64;
+    --script-object: #36f9f6;
+    --script-function: #ffe066;
+    --script-property: #66c8ff;
+    --script-operator: #ff88ff;
+    --script-bracket: #cc88ff;
+    --selection-bg: #4a0080;
+    --selection-color: #ffffff;
     --slider-box-shadow: inset 0px 2px 0px 0px #550088, inset 0px -2px 0px 0px #550088, inset -2px 0px 0px 0px #550088, inset 2px 0px 0px 0px #550088, 0px 2px 0px 0px #0a0015, 2px 0px 0px 0px #0a0010, -2px 0px 0px 0px #0a0010, 0px -2px 0px 0px #0a0010, 0px 4px 0px 0px rgba(10,0,25,.8);
     --timeline-frame-bg: #2a0044;
     --timeline-frame-selected-bg: #003320;
