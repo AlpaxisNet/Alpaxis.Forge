@@ -472,14 +472,14 @@ public sealed partial class ForgeEditor
 				items.Add(new MenuItem { Label = "NPCs", Enabled = true, Checked = FilterNpcs, Checkbox = true });
 				items.Add(new MenuItem { Label = "Links", Enabled = true, Checked = FilterLinks, Checkbox = true });
 				items.Add(new MenuItem { Label = "Signs", Enabled = true, Checked = FilterSigns, Checkbox = true });
-				items.Add(new MenuItem { Label = "Spots and notes", Enabled = true, Checked = FilterSpots, Checkbox = true });
+				items.Add(new MenuItem { Label = "Spots, notes and areas", Enabled = true, Checked = FilterSpots, Checkbox = true });
 				break;
 			case "visibility":
 				items.Add(new MenuItem { Label = "NPCs", Enabled = true, Checked = VisNpcs, Checkbox = true });
 				items.Add(new MenuItem { Label = "Characters", Enabled = true, Checked = VisChars, Checkbox = true });
 				items.Add(new MenuItem { Label = "Links", Enabled = true, Checked = VisLinks, Checkbox = true });
 				items.Add(new MenuItem { Label = "Signs", Enabled = true, Checked = VisSigns, Checkbox = true });
-				items.Add(new MenuItem { Label = "Spots and notes", Enabled = true, Checked = VisSpots, Checkbox = true });
+				items.Add(new MenuItem { Label = "Spots, notes and areas", Enabled = true, Checked = VisSpots, Checkbox = true });
 				items.Add(new MenuItem { Separator = true });
 				items.Add(new MenuItem { Label = "Layer 0", Enabled = true, Checked = VisLayer0, Checkbox = true });
 				items.Add(new MenuItem { Label = "Layer 1", Enabled = true, Checked = VisLayer1, Checkbox = true });

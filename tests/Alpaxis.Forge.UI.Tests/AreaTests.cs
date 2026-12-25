@@ -4,6 +4,7 @@ using Alpaxis.Forge.Editing;
 using Alpaxis.Forge.Levels;
 using Alpaxis.Forge.Mcp;
 using Alpaxis.Forge.Storage;
+using Avalonia;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
 
@@ -89,6 +90,28 @@ public sealed class AreaTests : IDisposable
 		_studio.Picture("141-area");
 		await Level.SaveAsync(_files);
 		Assert.Contains("\narea well x=4 y=5 width=8 height=3\n", Saved("yard.apx"), StringComparison.Ordinal);
+	}
+
+	[AvaloniaFact]
+	public async Task An_area_is_moved_from_anywhere_inside_it()
+	{
+		_files.Files["w/land.apx"] = "APXLEVEL 1\nsize 300 64\narea zone x=0 y=0 width=300 height=20\narea dot x=285 y=30 width=1 height=1\nsign x=280 y=10:\n\tHello\nend\n"u8.ToArray();
+		await OpenAsync("land.apx");
+		var level = Level;
+		(level.Zoom, level.PanX, level.PanY) = (1, -270 * 16, 0);
+		_studio.Draw();
+		var (zone, dot, sign) = (level.Level.Objects[0], level.Level.Objects[1], level.Level.Objects[2]);
+		Point At(double x, double y) => new(_studio.Rects["canvas"].Min.X + level.PanX + x * 16, _studio.Rects["canvas"].Min.Y + level.PanY + y * 16);
+		_studio.Drag(At(290.5, 10.5), At(290.5, 15.5));
+		Assert.Equal((0, 0.0, 5.0, 300, 20), (_studio.Editor.SelectedObject, zone.X, zone.Y, zone.Width, zone.Height));
+		_studio.Drag(At(280.5, 10.5), At(280.5, 12.5));
+		Assert.Equal((2, 12.0, 5.0), (_studio.Editor.SelectedObject, sign.Y, zone.Y));
+		_studio.Drag(At(285.5, 30.5), At(287.5, 33.5));
+		_studio.Drag(At(287.5, 33.5), At(288.5, 35.5));
+		Assert.Equal((1, 288.0, 35.0, 1, 1), (_studio.Editor.SelectedObject, dot.X, dot.Y, dot.Width, dot.Height));
+		_studio.Editor.Selection = new TileSelection { Active = true, X1 = 286, Y1 = 7, X2 = 296, Y2 = 13 };
+		_studio.Drag(At(289.5, 9.5), At(289.5, 12.5));
+		Assert.Equal((5.0, 10), (zone.Y, _studio.Editor.Selection.Y1));
 	}
 
 	[AvaloniaFact]

@@ -135,7 +135,7 @@ public sealed partial class ForgeEditor
 				PickTile(level, tile);
 			return false;
 		}
-		var index = ObjectIndexAt(level, absolute, canvas, level.Scale);
+		var index = ObjectIndexAt(level, absolute, canvas, level.Scale, true);
 		if (index >= 0)
 		{
 			var item = level.Level.Objects[index];
