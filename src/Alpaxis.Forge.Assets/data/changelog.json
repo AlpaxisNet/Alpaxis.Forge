@@ -18,6 +18,7 @@
       "Script tabs and the script windows of levels and animations complete, explain and check scripts, and know the classes, weapons and NPCs of the server",
       "Agents can work on the connected server, with permissions, approvals and backups",
       "A server's files can be backed up",
+      "Scripts and texts of a server open in an editor of yours too, always or from the menu of a tab; each save there is saved on the server (Settings > Script > External editor)",
       "Sync keeps the scripts, files and settings of a server in a folder of yours, down only or both ways; what was changed on both sides is yours to decide, and git can commit, pull and push the folder",
       "Configuration in the explorer opens the server options, server flags and folder config in tabs; saving flags sends only those you changed, so scripts keep theirs",
       "A server can be asked which files its scripts and NPCs name but it does not have; those found in a folder of yours are uploaded with one click",

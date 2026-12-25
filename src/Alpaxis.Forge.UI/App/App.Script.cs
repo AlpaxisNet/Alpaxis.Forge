@@ -55,6 +55,9 @@ public sealed class ScriptDoc
 
 	/// <summary>The scroll position the scroll bar edits.</summary>
 	internal ScrollState Scroll { get; } = new();
+
+	/// <summary>Its file while it is edited in another program too; null when it is not.</summary>
+	internal ExternalFile? External { get; set; }
 }
 
 public sealed partial class ForgeEditor

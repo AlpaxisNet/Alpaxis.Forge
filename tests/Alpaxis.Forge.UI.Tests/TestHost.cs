@@ -44,6 +44,12 @@ internal sealed class TestHost(ForgeSurface surface) : IForgeHost, IForgeMcpHost
 	public string OpenedFolder { get; private set; } = "";
 	public Task<string?> PickFolderAsync(Action<string>? report = null) => Task.FromResult(Folder);
 	public void OpenFolder(string path) => OpenedFolder = path;
+	public List<(string Path, string Command)> OpenedFiles { get; } = [];
+	public Task OpenFileAsync(string path, IReadOnlyList<string> command)
+	{
+		OpenedFiles.Add((path, string.Join('|', command)));
+		return Task.CompletedTask;
+	}
 	public Task<UpdateOffer?> CheckForUpdateAsync() => Task.FromResult<UpdateOffer?>(null);
 	public Task InstallUpdateAsync() => Task.CompletedTask;
 	public Task<string> RegisterFileAssociationsAsync() => Task.FromResult("");

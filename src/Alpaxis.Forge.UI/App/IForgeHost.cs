@@ -50,6 +50,11 @@ public interface IForgeHost
 	/// <param name="path">The folder.</param>
 	void OpenFolder(string path);
 
+	/// <summary>Opens a file in another program. A failure is thrown.</summary>
+	/// <param name="path">The file.</param>
+	/// <param name="command">The program and its arguments; empty for the program the system has for such files.</param>
+	Task OpenFileAsync(string path, IReadOnlyList<string> command);
+
 	/// <summary>Looks for a newer version of the program; null when there is none. A failure is thrown.</summary>
 	Task<UpdateOffer?> CheckForUpdateAsync();
 

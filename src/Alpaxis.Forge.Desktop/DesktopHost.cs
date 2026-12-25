@@ -112,6 +112,21 @@ public sealed class DesktopHost(Window window, ForgeSurface surface) : IForgeHos
 		using var shown = System.Diagnostics.Process.Start(OperatingSystem.IsWindows() ? new System.Diagnostics.ProcessStartInfo(path) { UseShellExecute = true } : new System.Diagnostics.ProcessStartInfo(OperatingSystem.IsMacOS() ? "open" : "xdg-open") { ArgumentList = { path } });
 	}
 
+	public System.Threading.Tasks.Task OpenFileAsync(string path, System.Collections.Generic.IReadOnlyList<string> command) => System.Threading.Tasks.Task.Run(() =>
+	{
+		var start = command.Count > 0 ? new System.Diagnostics.ProcessStartInfo(command[0], System.Linq.Enumerable.Skip(command, 1)) { CreateNoWindow = true }
+			: OperatingSystem.IsWindows() ? new System.Diagnostics.ProcessStartInfo(path) { UseShellExecute = true }
+			: new System.Diagnostics.ProcessStartInfo(OperatingSystem.IsMacOS() ? "open" : "xdg-open") { ArgumentList = { path } };
+		try
+		{
+			using var started = System.Diagnostics.Process.Start(start);
+		}
+		catch (System.ComponentModel.Win32Exception failure)
+		{
+			throw new System.IO.IOException(command.Count > 0 ? $"{command[0]} could not be started: {failure.Message}" : $"No program opens {System.IO.Path.GetExtension(path)} files here. Name one in Settings > Script > External editor.", failure);
+		}
+	});
+
 	public async System.Threading.Tasks.Task<PickedFile?> SaveFileAsync(string suggestedName, Func<string, System.Threading.Tasks.Task<byte[]?>> content)
 	{
 		var file = await window.StorageProvider.SaveFilePickerAsync(new Avalonia.Platform.Storage.FilePickerSaveOptions

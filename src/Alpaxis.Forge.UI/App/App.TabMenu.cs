@@ -48,6 +48,8 @@ public sealed partial class ForgeEditor
 			});
 		if ((path != "" && doc.Kind != DocKind.Picture) || doc.Script is { Remote: not null })
 			AddItem("Show Changes", () => OpenChanges(doc));
+		if (doc.Script is { } script && CanOpenExternal(script))
+			AddItem("Open in External Editor", () => OpenExternal(doc));
 		AddLine();
 		AddItem("Copy Name", () => CopyOut(NameOf(doc)));
 		if (path != "")

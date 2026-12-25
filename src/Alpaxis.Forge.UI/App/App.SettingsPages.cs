@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.IO;
 using System.Linq;
 using Alpaxis.Forge.Geometry;
 using Alpaxis.Forge.Remote;
@@ -18,7 +19,7 @@ public sealed partial class ForgeEditor
 		[
 			"syntaxhighlighting", "autoindenting", "smarthomeend", "showbrackets", "highlightchanges", "showlinenumbers", "scriptdiagnostics", "lsp", "lspcontext", "lspfinders", "lsphover", "lspsignature", "lspclasses", "lsplivetext",
 			"lspreferences", "lspdefinition", "lspusages", "lspusageranking", "lspdetails", "scriptusetabs", "scripttabwidth", "scriptfontfamily", "scriptfontsize", "autocompletesource",
-			"scriptfolding", "minimap", "lspparamhints",
+			"scriptfolding", "minimap", "lspparamhints", "externaleditorscope", "externaleditorcommand", "externaleditorworkspace",
 		],
 		["Script Keys"] = ["scriptkeybinds", "scriptkeymap"],
 		["Format"] = ["formatindentwidth", "formatusetabs", "formattrimtrailing", "removelinecomments", "removeblockcomments", "preserveclientside"],
@@ -95,6 +96,23 @@ public sealed partial class ForgeEditor
 			("lsphover", "Help under the pointer by context"), ("lspsignature", "Parameter help by context"), ("lspdefinition", "Go to definition (F12)"), ("lspusages", "Find uses (Shift+F12)"), ("lspreferences", "Warn about unknown references"),
 			("lspclasses", "Read the server's scripts for this"), ("lsplivetext", "Use the text of open scripts"), ("lspparamhints", "Names of parameters in calls"));
 		rows.Field("autocompletesource", "Function list", ReferenceApi);
+		if (Host.CanChooseFolder)
+			ExternalSettings(rows, _sharedDraft!);
+	}
+
+	private void ExternalSettings(SettingsRows rows, SharedOptions draft)
+	{
+		rows.Gap("External editor");
+		var scope = Math.Max(0, Array.IndexOf(ExternalScopes, draft["externaleditorscope"]));
+		rows.Choice("externaleditorscope", "Open there", ExternalScopeNames[scope], ExternalScopeNames, scope, index => draft["externaleditorscope"] = ExternalScopes[index]);
+		rows.Field("externaleditorcommand", "Program", "code {file}");
+		if (Logins is { } logins)
+			rows.Place("externaleditorworkspace", "Folder", Path.Combine(logins.Folder, draft["externaleditorworkspace"]), "", ("Choose...", true, () => Fire(async () =>
+			{
+				if (await Host.PickFolderAsync().ConfigureAwait(true) is { Length: > 0 } picked)
+					draft["externaleditorworkspace"] = picked;
+			})));
+		rows.Note("What you save there is saved to the server at once. Without a program the one your system uses for the file opens it. The menu of a tab has it too: Open in External Editor.");
 	}
 
 	private static void FormatSettings(SettingsRows rows)

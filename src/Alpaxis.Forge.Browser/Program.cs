@@ -179,6 +179,8 @@ internal sealed partial class BrowserHost(ForgeSurface surface) : IForgeHost
 
 	public void OpenFolder(string path) => RequestFrame();
 
+	public Task OpenFileAsync(string path, IReadOnlyList<string> command) => throw new InvalidOperationException("A web page cannot start other programs.");
+
 	public async Task<string?> PickFolderAsync(Action<string>? report = null)
 	{
 		var count = await PickFolder(".png .gif .jpg .jpeg .bmp .apa .apx .apm .apt .gani .nw .\x67\x72\x61\x61\x6c .zelda .gmap .npc .txt .wav .mp3 .ogg .ttf .otf").ConfigureAwait(true);

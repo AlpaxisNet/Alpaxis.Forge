@@ -265,10 +265,7 @@ public sealed partial class ForgeEditor
 			var text = change.NewText!.Replace("\r\n", "\n", StringComparison.Ordinal);
 			if (text == state.Text)
 				return Task.FromResult(McpActionResult.Ok);
-			state.Editor.Replace(0, state.Text.Length, text, false);
-			state.Tokens = doc.Script.Plain ? TextColors(doc.Script.Path, text) : ScriptHighlighter.Highlight(text);
-			doc.Script.Dirty = true;
-			doc.Title = "*" + NameOf(doc);
+			PutText(doc, doc.Script, text);
 			app.Host.RequestFrame();
 			return Task.FromResult(McpActionResult.Ok);
 		}

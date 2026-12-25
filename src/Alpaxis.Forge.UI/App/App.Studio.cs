@@ -166,9 +166,11 @@ public sealed partial class ForgeEditor
 			var text = await server.ReadScriptAsync(script).ConfigureAwait(true);
 			KeepCopy(server, copies => copies.PathOf(server.Name, script, false), text.Text);
 			var opened = new ScriptDoc { Remote = script, Server = server.Name, Opened = text, Editor = NewScriptEditor(text.Text) };
-			OpenDocument(new Doc { Kind = DocKind.Script, Title = NameOf(script), Script = opened });
+			var doc = new Doc { Kind = DocKind.Script, Title = NameOf(script), Script = opened };
+			OpenDocument(doc);
 			then?.Invoke(opened);
 			_status = "Opened " + NameOf(script);
+			FollowExternal(doc);
 		});
 	}
 
@@ -214,7 +216,9 @@ public sealed partial class ForgeEditor
 		editor.ReadOnly = ServerPath.TryParse(path, out _, out var file) && ServerTexts.IsFixed(file);
 		if (IsServerText(path) && ServerAt(path) is { } server)
 			KeepCopy(server, copies => copies.PathOf(server.Name, file, false), text);
-		OpenDocument(new Doc { Kind = DocKind.Script, Title = name, Script = new ScriptDoc { Path = path, Plain = Array.IndexOf(ScriptFiles, extension) < 0, Returns = text.Contains("\r\n", StringComparison.Ordinal), Original = text, Editor = editor } });
+		var doc = new Doc { Kind = DocKind.Script, Title = name, Script = new ScriptDoc { Path = path, Plain = Array.IndexOf(ScriptFiles, extension) < 0, Returns = text.Contains("\r\n", StringComparison.Ordinal), Original = text, Editor = editor } };
+		OpenDocument(doc);
+		FollowExternal(doc);
 	}
 
 	/// <summary>The colored parts of a text that is not a script; only the texts a server keeps beside its files have some.</summary>
@@ -243,18 +247,23 @@ public sealed partial class ForgeEditor
 		: ServerPath.TryParse(sd.Path, out var server, out var file) && ServerTexts.Is(file) ? copies.PathOf(server, file, sent) : "";
 
 	/// <summary>Saves a text file or a script of the server.</summary>
-	private void SaveText(Doc doc, ScriptDoc sd, bool overwrite) => Fire(async () =>
+	private void SaveText(Doc doc, ScriptDoc sd, bool overwrite) => Fire(() => TrySaveTextAsync(doc, sd, overwrite));
+
+	/// <summary>Saves a text file or a script of the server; false when the user is asked first because it was changed there.</summary>
+	private async Task<bool> TrySaveTextAsync(Doc doc, ScriptDoc sd, bool overwrite)
 	{
 		try
 		{
 			await SaveTextAsync(doc, sd, overwrite).ConfigureAwait(true);
 			_status = "Saved " + NameOf(doc);
+			return true;
 		}
 		catch (ServerFileChangedException change)
 		{
 			AskReplace(change, TabOf(sd)?.Connection, () => SaveText(doc, sd, true));
+			return false;
 		}
-	});
+	}
 
 	private async Task SaveTextAsync(Doc doc, ScriptDoc sd, bool overwrite)
 	{
@@ -270,6 +279,8 @@ public sealed partial class ForgeEditor
 		if (sd.Remote is null)
 			sd.Original = text;
 		Remember(doc);
+		if (sd.External is { } external)
+			await external.WriteAsync(text).ConfigureAwait(true);
 		if (sd.Editor.Text != text)
 			return;
 		sd.Dirty = false;
