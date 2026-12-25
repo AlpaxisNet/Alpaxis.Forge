@@ -13,14 +13,18 @@ namespace Alpaxis.Forge.UI.App;
 
 public sealed partial class ForgeEditor
 {
+	/// <summary>Draws the buttons over a document; beside the explorer in a small window they are narrower, by the same steps in every view, so none covers another.</summary>
 	private void DrawMainToolbar(UiContext c, RectI r)
 	{
 		c.MarkRect("toolbar", r);
 		c.Fill(r, c.Th.Panel);
 		c.Fill(RectI.From(r.Min.X, r.Max.Y - 1, r.Max.X, r.Max.Y), c.Th.Border);
+		var close = r.Dx < c.Dp(905);
+		var fit = !close ? 1 : r.Dx < c.Dp(640) ? 0.6 : 0.75;
+		int Fit(int width) => (int)(width * fit);
 		var pad = c.Dp(8);
-		var gap = c.Dp(4);
-		var size = c.Dp(34);
+		var gap = Fit(c.Dp(4));
+		var size = Fit(c.Dp(34));
 		var height = r.Dy - c.Dp(17);
 		var x = r.Min.X + pad;
 		var y = r.Min.Y + pad;
@@ -34,10 +38,10 @@ public sealed partial class ForgeEditor
 		var separators = 0;
 		void AddSeparator()
 		{
-			var rect = RectI.From(x + 4, r.Min.Y + 8, x + 5, r.Max.Y - 8);
+			var rect = RectI.From(x + Fit(4), r.Min.Y + 8, x + Fit(4) + 1, r.Max.Y - 8);
 			c.MarkRect("mainToolbar:sep:" + (separators++).ToString(CultureInfo.InvariantCulture), rect);
 			c.Fill(rect, c.Th.PanelDark);
-			x += 9 + gap;
+			x += Fit(9) + gap;
 		}
 		var level = ActiveLevel();
 		if (AddButton("new", "file", "New - create a blank file", false))
@@ -95,9 +99,9 @@ public sealed partial class ForgeEditor
 		}
 		if (level is not null)
 		{
-			var background = RectI.From(x - gap, r.Min.Y + 8, x - gap + 60, r.Min.Y + 40);
+			var background = RectI.From(x - gap, r.Min.Y + 8, x - gap + Fit(60), r.Min.Y + 40);
 			c.MarkRect("mainToolbar:bg", background);
-			x = background.Max.X + 8;
+			x = background.Max.X + Fit(8);
 			c.Raised(background, new Rgba(0, 0, 0), c.Th.BorderLight, c.Th.Border);
 			var swatch = RectI.From(background.Min.X + 1, background.Min.Y + 1, background.Max.X - 1, background.Max.Y - 1);
 			c.Fill(swatch, VoidColor);
@@ -160,15 +164,15 @@ public sealed partial class ForgeEditor
 			OpenMotion();
 		if (level is not null)
 		{
-			var playWidth = c.Dp(65);
-			var playerWidth = c.Dp(79);
+			var playWidth = close ? size : c.Dp(65);
+			var playerWidth = close ? size : c.Dp(79);
 			var right = r.Max.X - pad;
-			var playRect = RectI.From(right - playWidth, y, right, y + size);
+			var playRect = RectI.From(right - playWidth, y, right, y + height);
 			right -= playWidth + gap;
-			var playerRect = RectI.From(right - playerWidth, y, right, y + size);
+			var playerRect = RectI.From(right - playerWidth, y, right, y + height);
 			c.MarkRect("mainToolbar:play", playRect);
 			c.MarkRect("mainToolbar:player", playerRect);
-			var label = PlayMode ? "■ Stop" : "▶ Play";
+			var label = (PlayMode ? "■" : "▶") + (close ? "" : PlayMode ? " Stop" : " Play");
 			var tip = PlayMode ? "Stop Play Mode (F4)" : "Play Mode (F4)";
 			if (c.Button(Bs("play"), playRect, label, new ButtonOptions { Kind = ButtonKind.Toolbar, Tooltip = tip }))
 			{
@@ -177,7 +181,7 @@ public sealed partial class ForgeEditor
 				else
 					TogglePlay();
 			}
-			if (c.Button(Bs("player"), playerRect, "Player", new ButtonOptions { Kind = ButtonKind.Toolbar, Icon = Assets.IconTinted("user", 32, IconWhite), IconSize = 14, Tooltip = "Player Settings" }))
+			if (c.Button(Bs("player"), playerRect, close ? "" : "Player", new ButtonOptions { Kind = ButtonKind.Toolbar, Icon = Assets.IconTinted("user", 32, IconWhite), IconSize = 14, Tooltip = "Player Settings" }))
 			{
 				CloseModals();
 				OpenPlayerSettings();
@@ -185,13 +189,11 @@ public sealed partial class ForgeEditor
 		}
 		else if (Docs.Count > 0 && Docs[Active].Kind == DocKind.Gani && Docs[Active].Gani is { } animation)
 		{
-			var width = c.Dp(118);
-			var left = r.Max.X - pad - width;
-			var minimum = c.Dp(842);
-			if (left < minimum)
-				left = minimum;
+			var width = c.Dp(close ? 75 : 118);
+			var left = Math.Max(x, r.Max.X - pad - width);
 			var rect = RectI.From(left, y, left + width, y + c.Dp(35));
-			var label = animation.Movie ? "→ Sprite Mode" : "→ Movie Mode";
+			var label = (animation.Movie ? "→ Sprite" : "→ Movie") + (close ? "" : " Mode");
+			c.MarkRect("mainToolbar:movieMode", rect);
 			var tip = animation.Movie ? "Switch to Sprite Mode" : "Switch to Movie Mode";
 			if (c.Button(Bs("movieMode"), rect, label, new ButtonOptions { Kind = ButtonKind.Toolbar, Tooltip = tip, Active = animation.Movie }))
 				GaniMoviePrompt(Docs[Active]);

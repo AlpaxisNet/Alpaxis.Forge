@@ -76,7 +76,9 @@
       "A map on a server opens much faster, shows how many of its levels were read, and finds those in other folders of the server; each is saved where it is",
       "The levels on every floor of a map count when files are changed by another program, moved or compared",
       "An area is selected and moved from anywhere inside it, also a very small or very large one; to select tiles in it, leave areas out in the selection filter",
-      "Auto Save works: files on your computer are saved 3 seconds after the last change; new files and those of a server are left to you"
+      "Auto Save works: files on your computer are saved 3 seconds after the last change; new files and those of a server are left to you",
+      "Check for Updates is there whatever the program's file is called, such as AlpaxisForge (1).exe",
+      "The toolbar closes up beside the explorer in a small window, so Player and Play no longer cover Settings and Check for Updates"
     ]
   },
   {

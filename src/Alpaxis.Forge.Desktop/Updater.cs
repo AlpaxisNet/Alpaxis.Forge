@@ -4,6 +4,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Net;
 using System.Net.Http;
+using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using System.Text;
@@ -27,8 +28,8 @@ internal static class Updater
 	/// <summary>The key of this system's build in update.json; empty where no build is published.</summary>
 	public static string Platform => RuntimeInformation.ProcessArchitecture != Architecture.X64 ? "" : OperatingSystem.IsWindows() ? "windows-x64" : OperatingSystem.IsLinux() ? "linux-x64" : "";
 
-	/// <summary>Whether this process is the standalone program with a published build, and not a host such as Remote Control running the plugin.</summary>
-	public static bool Available => Platform != "" && Environment.ProcessPath is { } program && Path.GetFileNameWithoutExtension(program) == "AlpaxisForge";
+	/// <summary>Whether this process is the standalone program with a published build, whatever its file is called, and not a host such as Remote Control running the plugin.</summary>
+	public static bool Available => Platform != "" && Assembly.GetEntryAssembly()?.GetName().Name == "AlpaxisForge" && Path.GetFileNameWithoutExtension(Environment.ProcessPath) is not (null or "dotnet");
 
 	private static string Current => typeof(Updater).Assembly.GetName().Version?.ToString(3) ?? "0.0.0";
 

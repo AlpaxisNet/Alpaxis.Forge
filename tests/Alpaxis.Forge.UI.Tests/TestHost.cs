@@ -16,6 +16,10 @@ internal sealed class TestHost(ForgeSurface surface) : IForgeHost, IForgeMcpHost
 	public bool DrawsTitleBar => true;
 	public string SettingsFolder => "";
 	public bool CanCheckForUpdates { get; set; }
+
+	public UpdateOffer? Offer { get; set; }
+
+	public int Installed { get; private set; }
 	public string CurrentFolder => "";
 	public bool CanChooseFolder => true;
 	public bool CanResize => false;
@@ -68,8 +72,12 @@ internal sealed class TestHost(ForgeSurface surface) : IForgeHost, IForgeMcpHost
 		OpenedLinks.Add(address.AbsoluteUri);
 		return Task.CompletedTask;
 	}
-	public Task<UpdateOffer?> CheckForUpdateAsync() => Task.FromResult<UpdateOffer?>(null);
-	public Task InstallUpdateAsync() => Task.CompletedTask;
+	public Task<UpdateOffer?> CheckForUpdateAsync() => Task.FromResult(Offer);
+	public Task InstallUpdateAsync()
+	{
+		Installed++;
+		return Task.CompletedTask;
+	}
 	public Task<string> RegisterFileAssociationsAsync() => Task.FromResult("");
 	public string Title { get; private set; } = "";
 	public void SetTitle(string title)
