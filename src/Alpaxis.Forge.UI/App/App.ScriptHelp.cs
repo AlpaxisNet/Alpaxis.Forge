@@ -186,7 +186,7 @@ public sealed partial class ForgeEditor
 		}
 	});
 
-	private void Mark(ScriptDoc sd) => sd.Editor.Marks = [.. sd.Assist.Problems.Select(problem => new CodeMark(problem.Start, problem.End, ProblemColor(problem.Severity)))];
+	private void Mark(ScriptDoc sd) => sd.Editor.Marks = [.. sd.Assist.Problems.Select(problem => new CodeMark(problem.Start, problem.End, ProblemColor(problem.Severity), (int)problem.Severity, $"{problem.Severity}: {problem.Message}"))];
 
 	private Rgba ProblemColor(DiagnosticSeverity severity) => severity switch
 	{

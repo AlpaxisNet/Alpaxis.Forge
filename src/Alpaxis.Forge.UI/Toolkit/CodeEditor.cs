@@ -31,7 +31,12 @@ public sealed class CodeColors
 }
 
 /// <summary>A part of the text with a wavy line under it.</summary>
-public readonly record struct CodeMark(int Start, int End, Rgba Color);
+/// <param name="Start">Its first character.</param>
+/// <param name="End">The position behind its last character.</param>
+/// <param name="Color">The colour of the line.</param>
+/// <param name="Weight">How serious it is; the minimap shows the most serious of marks close together.</param>
+/// <param name="Note">What the minimap tells about it.</param>
+public readonly record struct CodeMark(int Start, int End, Rgba Color, int Weight = 0, string Note = "");
 
 /// <summary>The state of a multi-line code editor: text, syntax colours and scroll position.</summary>
 public sealed partial class CodeEditorState

@@ -45,6 +45,7 @@ public sealed class SharedOptions
 		["lspreferences"] = "true",
 		["lspparamhints"] = "true",
 		["scriptfolding"] = "false",
+		["minimap"] = "false",
 		["lspdefinition"] = "true",
 		["lspusages"] = "true",
 		["lspusageranking"] = "true",

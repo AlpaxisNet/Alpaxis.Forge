@@ -290,6 +290,8 @@ public sealed partial class ForgeEditor
 		area = DrawFind(c, area, sd);
 		FitScriptEditor(state);
 		MarkScript(c, sd);
+		var map = Shared.On("minimap") && area.Dx > c.Dp(360) ? RectI.From(area.Max.X - c.Dp(120), area.Min.Y, area.Max.X, area.Max.Y) : default;
+		area = map.IsEmpty ? area : RectI.From(area.Min.X, area.Min.Y, map.Min.X, area.Max.Y);
 		c.WithClip(area, () => c.CodeEditor(state, area));
 		var changed = editor.Version != before;
 		var moved = changed || editor.Caret != caretBefore;
@@ -311,6 +313,11 @@ public sealed partial class ForgeEditor
 			ScrollBar(c, sd.Window + "codeScroll", area, sd.Scroll, state.ContentHeight, false);
 			if (sd.Scroll.Offset != state.ScrollY)
 				state.ScrollY = sd.Scroll.Offset;
+		}
+		if (!map.IsEmpty)
+		{
+			c.MarkRect(sd.Window + "minimap", map);
+			c.CodeMinimap(state, map);
 		}
 		if (sd.Plain && changed)
 			state.Tokens = TextColors(sd.Path, editor.Text);
