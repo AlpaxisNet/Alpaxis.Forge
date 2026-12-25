@@ -48,6 +48,9 @@ public sealed class CodeEditorState
 	/// <summary>The colours.</summary>
 	public CodeColors Colors { get; set; } = new();
 
+	/// <summary>The matches of a search, in order; they are shown with a background.</summary>
+	public List<(int Start, int End)> Found { get; set; } = [];
+
 	/// <summary>The font; the stock ones stand for the font of the interface.</summary>
 	public string Font { get; set; } = "monospace";
 
@@ -316,6 +319,11 @@ public sealed partial class UiContext
 				var lastRow = to == full.Length;
 				if (rowIndex == caretRow && focused)
 					Painter.Fill(RectI.From(rect.Min.X, top, rect.Max.X, top + lineHeight), Map(colors.Line.WithAlpha(0x90)));
+				for (var at = FirstFound(state.Found, start); at < state.Found.Count && state.Found[at].Start < start + text.Length; at++)
+				{
+					var left = content.Min.X - state.ScrollX + ColumnX(text, Math.Max(0, state.Found[at].Start - start));
+					Painter.Fill(RectI.From(Math.Max(content.Min.X, left), top, content.Min.X - state.ScrollX + ColumnX(text, Math.Min(text.Length, state.Found[at].End - start)), top + lineHeight), Map(Th.Warning.WithAlpha(0x50)));
+				}
 				if (editor.HasSelection)
 				{
 					var rowFrom = Math.Max(editor.SelectionStart, start);
@@ -362,6 +370,18 @@ public sealed partial class UiContext
 	}
 
 	private static int GoMathRound(double value) => (int)Math.Round(value, MidpointRounding.AwayFromZero);
+
+	/// <summary>The first match that ends behind a position.</summary>
+	private static int FirstFound(List<(int Start, int End)> found, int position)
+	{
+		var (low, high) = (0, found.Count);
+		while (low < high)
+		{
+			var middle = (low + high) / 2;
+			(low, high) = found[middle].End <= position ? (middle + 1, high) : (low, middle);
+		}
+		return low;
+	}
 
 	private static int FirstToken(List<SyntaxToken> tokens, int position)
 	{

@@ -164,6 +164,7 @@ public sealed partial class ForgeEditor
 		Fire(async () =>
 		{
 			var text = await server.ReadScriptAsync(script).ConfigureAwait(true);
+			KeepCopy(server, copies => copies.PathOf(server.Name, script, false), text.Text);
 			var opened = new ScriptDoc { Remote = script, Server = server.Name, Opened = text, Editor = NewScriptEditor(text.Text) };
 			OpenDocument(new Doc { Kind = DocKind.Script, Title = NameOf(script), Script = opened });
 			then?.Invoke(opened);
@@ -211,11 +212,35 @@ public sealed partial class ForgeEditor
 		if (Array.IndexOf(ScriptFiles, extension) < 0)
 			editor.Tokens = TextColors(path, editor.Text);
 		editor.ReadOnly = ServerPath.TryParse(path, out _, out var file) && ServerTexts.IsFixed(file);
+		if (IsServerText(path) && ServerAt(path) is { } server)
+			KeepCopy(server, copies => copies.PathOf(server.Name, file, false), text);
 		OpenDocument(new Doc { Kind = DocKind.Script, Title = name, Script = new ScriptDoc { Path = path, Plain = Array.IndexOf(ScriptFiles, extension) < 0, Returns = text.Contains("\r\n", StringComparison.Ordinal), Original = text, Editor = editor } });
 	}
 
 	/// <summary>The colored parts of a text that is not a script; only the texts a server keeps beside its files have some.</summary>
 	private static List<SyntaxToken> TextColors(string path, string text) => ServerPath.TryParse(path, out _, out var file) ? ServerTexts.Tokens(file, text) : [];
+
+	/// <summary>Keeps a copy of a text of a server; a text without a place for one is left out.</summary>
+	private void KeepCopy(ServerConnection server, Func<EditorCopies, string> place, string text)
+	{
+		if (Logins is null || place(new EditorCopies(Logins.Folder)) is not { Length: > 0 } path)
+			return;
+		Fire(async () =>
+		{
+			try
+			{
+				await EditorCopies.KeepAsync(path, text).ConfigureAwait(true);
+			}
+			catch (Exception failure) when (failure is System.IO.IOException or UnauthorizedAccessException)
+			{
+				server.Report("No copy was kept: " + failure.Message);
+			}
+		});
+	}
+
+	/// <summary>The copy of a script or text of a server; empty when there is no place for one.</summary>
+	private static string CopyOf(EditorCopies copies, ScriptDoc sd, bool sent) => sd.Remote is { } script ? copies.PathOf(sd.Server, script, sent)
+		: ServerPath.TryParse(sd.Path, out var server, out var file) && ServerTexts.Is(file) ? copies.PathOf(server, file, sent) : "";
 
 	/// <summary>Saves a text file or a script of the server.</summary>
 	private void SaveText(Doc doc, ScriptDoc sd, bool overwrite) => Fire(async () =>
@@ -234,6 +259,8 @@ public sealed partial class ForgeEditor
 	private async Task SaveTextAsync(Doc doc, ScriptDoc sd, bool overwrite)
 	{
 		var text = sd.Editor.Text;
+		if (TabOf(sd)?.Connection is { } on && (sd.Remote is not null || IsServerText(sd.Path)))
+			KeepCopy(on, copies => CopyOf(copies, sd, true), text);
 		if (sd.Remote is { } script)
 			sd.Opened = await OpenServer(sd.Server).WriteScriptAsync(script, sd.Opened!, text, overwrite).ConfigureAwait(true);
 		else if (overwrite && IsServerText(sd.Path) && ServerPath.TryParse(sd.Path, out var server, out var file))

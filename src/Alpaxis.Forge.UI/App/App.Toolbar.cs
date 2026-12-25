@@ -143,6 +143,13 @@ public sealed partial class ForgeEditor
 				FormatScript(scriptTab!, script);
 			if (!script.Plain && AddButton("scriptReference", "book-outline", "GameScript Reference", false))
 				OpenReference();
+			if (AddButton("scriptFind", "search", "Find and Replace (Ctrl+H)", _find.For == script && _find.Mode != FindMode.Line))
+			{
+				if (_find.For == script)
+					_find.For = null;
+				else
+					OpenFind(script, FindMode.Replace, true);
+			}
 			if (AddButton("scriptCopy", "copy", "Copy All", false))
 			{
 				c.Frame.Keys.ClipboardOut = script.Editor.Text;

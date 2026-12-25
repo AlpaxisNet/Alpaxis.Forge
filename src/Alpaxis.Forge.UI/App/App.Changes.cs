@@ -26,7 +26,7 @@ public sealed partial class ForgeEditor
 
 		/// <summary>The files that differ, with their lines then and now and the rows to show; a row without a line stands for equal ones left out.</summary>
 		public List<(string Name, string[] Before, string[] After, List<LineChange> Rows)>? Files { get; set; }
-		public string Against { get; set; } = "Saved file";
+		public required string Against { get; set; }
 		public string Problem { get; set; } = "";
 		public PickedFile? Chosen { get; set; }
 		public int Shift { get; set; }
@@ -40,7 +40,7 @@ public sealed partial class ForgeEditor
 	/// <summary>Opens a window that shows a document beside its saved file.</summary>
 	private void OpenChanges(Doc doc)
 	{
-		var view = new ChangeView { Doc = doc };
+		var view = new ChangeView { Doc = doc, Against = SavedName(doc) };
 		_floats.RemoveAll(window => window.Kind == "changes" && window.Doc == doc);
 		OpenFloat(new FloatWindow { Kind = "changes", Id = "changes:" + NameOf(doc), Server = "", Doc = doc, Title = () => "Changes: " + NameOf(doc), Size = new PointI(860, 460), Least = new PointI(420, 200), Draw = (c, r) => DrawChanges(c, r, view) });
 		CompareDoc(view);
@@ -49,16 +49,28 @@ public sealed partial class ForgeEditor
 	/// <summary>The file of a document in the backup folder of its server; nothing when it was not backed up.</summary>
 	private string BackupOf(string path) => ServerPath.TryParse(path, out var server, out var file) && BackupFolders.TryGetValue(server, out var folder) && Path.Combine(folder, file.Replace('/', Path.DirectorySeparatorChar)) is var kept && File.Exists(kept) ? kept : "";
 
+	private const string AsOpened = "As you opened it";
+
+	/// <summary>What the state is called that a document was saved to.</summary>
+	private static string SavedName(Doc doc) => doc.Script is { Remote: not null } || IsServerText(PathOf(doc)) ? "On the server" : "Saved file";
+
+	/// <summary>The copy kept when a script or text of a server was opened; empty when there is none.</summary>
+	private string OpenedCopy(Doc doc) => Logins is not null && doc.Script is { } script && CopyOf(new EditorCopies(Logins.Folder), script, false) is var path && File.Exists(path) ? path : "";
+
+	/// <summary>Reads what a document was saved to.</summary>
+	private async Task<byte[]?> ReadSaved(Doc doc, string path) => doc.Script is { Remote: { } script } sd
+		? ByteText.Encode((await OpenServer(sd.Server).ReadScriptAsync(script).ConfigureAwait(true)).Text) : await Storage.ReadAsync(path).ConfigureAwait(true);
+
 	private void CompareDoc(ChangeView view) => Fire(async () =>
 	{
 		(view.Files, view.Problem, view.Scroll.Offset, view.Shift, view.Widest) = (null, "", 0, 0, -1);
 		var files = new List<(string, string[], string[], List<LineChange>)>();
 		foreach (var (name, path, now) in PartsOf(view.Doc))
 		{
-			var before = view.Against switch { "Saved file" => await Storage.ReadAsync(path).ConfigureAwait(true), "Backup" => BackupOf(path) is { Length: > 0 } kept ? AssetCatalog.TryReadFile(kept) : null, _ => path == FileOf(view.Doc) ? view.Chosen?.Content : null };
+			var before = view.Against switch { AsOpened => OpenedCopy(view.Doc) is { Length: > 0 } copy ? AssetCatalog.TryReadFile(copy) : null, var saved when saved == SavedName(view.Doc) => await ReadSaved(view.Doc, path).ConfigureAwait(true), "Backup" => BackupOf(path) is { Length: > 0 } kept ? AssetCatalog.TryReadFile(kept) : null, _ => path == FileOf(view.Doc) ? view.Chosen?.Content : null };
 			if (before is null)
 			{
-				view.Problem = view.Against == "Saved file" ? name + " could not be read" : view.Problem;
+				view.Problem = view.Against == SavedName(view.Doc) ? name + " could not be read" : view.Problem;
 				continue;
 			}
 			var (old, fresh) = (ApxText.Lines(ByteText.Decode(AsWritten(name, before))), ApxText.Lines(ByteText.Decode(now)));
@@ -90,7 +102,7 @@ public sealed partial class ForgeEditor
 	{
 		var path = FileOf(doc);
 		if (doc.Script is { } script)
-			return [(GoPath.Base(path), path, ByteText.Encode(script.Editor.Text))];
+			return [(NameOf(doc), path, ByteText.Encode(script.Editor.Text))];
 		if (doc.Gani is { } animation)
 			return [(GoPath.Base(path), path, doc.GaniDirty ? animation.Encode() : animation.Raw)];
 		if (doc.Level is not { } level)
@@ -121,7 +133,7 @@ public sealed partial class ForgeEditor
 	private void DrawChanges(UiContext c, RectI r, ChangeView view)
 	{
 		var head = RectI.From(r.Min.X + c.Dp(8), r.Min.Y + c.Dp(5), r.Max.X - c.Dp(8), r.Min.Y + c.Dp(29));
-		List<string> choices = ["Saved file", .. BackupOf(FileOf(view.Doc)) != "" ? new[] { "Backup" } : [], .. view.Chosen is { } chosen ? new[] { chosen.Name } : [], "Another file..."];
+		List<string> choices = [SavedName(view.Doc), .. OpenedCopy(view.Doc) != "" ? new[] { AsOpened } : [], .. BackupOf(FileOf(view.Doc)) != "" ? new[] { "Backup" } : [], .. view.Chosen is { } chosen ? new[] { chosen.Name } : [], "Another file..."];
 		c.TextMid(head, "Compare with", c.Metrics.BodySize, c.Th.TextDim, TextAlign.Start);
 		var pick = RectI.From(head.Min.X + c.Dp(88), head.Min.Y, head.Min.X + c.Dp(270), head.Max.Y);
 		DropdownButton(c, "changes.against", pick, view.Against, choices, choices.IndexOf(view.Against), at => CompareWith(view, choices[at], at == choices.Count - 1));

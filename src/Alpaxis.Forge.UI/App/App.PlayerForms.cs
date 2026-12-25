@@ -180,8 +180,9 @@ public sealed partial class ForgeEditor
 	private void OpenComments(ServerConnection server, string account, string text)
 	{
 		FormView form = null!;
-		form = new FormView(WindowId(server, "comments:" + account), rows => rows.Box("text")) { Accept = "Save", Done = "Saved.", Send = session => session.SetPlayerCommentsAsync(account, form["text"]) };
-		OpenForm(server, "comments", "Edit Comments of " + account, new PointI(420, 300), new PointI(240, 150), form, form.Box("text", text, true));
+		form = new FormView(WindowId(server, "comments:" + account), rows => rows.Box("text")) { Accept = "Save", Done = "Saved.", Copy = ("comments", account, () => form["text"]), Send = session => session.SetPlayerCommentsAsync(account, form["text"]) };
+		var field = form.Box("text", text, true);
+		OpenForm(server, "comments", "Edit Comments of " + account, new PointI(420, 300), new PointI(240, 150), form, field);
 	}
 
 	private void OpenProfile(ServerConnection server, string account, IReadOnlyList<string> fields)
@@ -189,6 +190,7 @@ public sealed partial class ForgeEditor
 		string Of(int index) => index < fields.Count ? fields[index] : "";
 		static string Line(string text) => text.ReplaceLineEndings(" ").Trim();
 		FormView form = null!;
+		string Compose() => string.Concat(ProfileNames.Select((name, index) => name + ": " + Line(form[index.ToString(CultureInfo.InvariantCulture)]) + "\n")) + "Favourite Quote: " + Line(form["8"]) + "\nOnline Time: " + Of(9) + "\n";
 		form = new FormView(WindowId(server, "profile:" + account), rows =>
 		{
 			var (c, top, left, right) = (rows.Context, rows.Y, rows.Left, rows.Right);
@@ -210,7 +212,8 @@ public sealed partial class ForgeEditor
 			rows.Y = Math.Max(bottom, rows.Y);
 		})
 		{
-			Send = session => session.SetProfileAsync(account, ProfileText.Parse(string.Concat(ProfileNames.Select((name, index) => name + ": " + Line(form[index.ToString(CultureInfo.InvariantCulture)]) + "\n")) + "Favourite Quote: " + Line(form["8"]) + "\nOnline Time: " + Of(9) + "\n")),
+			Copy = ("profile", account, Compose),
+			Send = session => session.SetProfileAsync(account, ProfileText.Parse(Compose())),
 		};
 		for (var index = 0; index < ProfileLabels.Length; index++)
 			form[index.ToString(CultureInfo.InvariantCulture)] = Of(index);
@@ -307,6 +310,7 @@ public sealed partial class ForgeEditor
 		})
 		{
 			Tabs = ["Stats", "Look", "Basic Attributes", "Chests", "Weapons", "Script Flags"],
+			Copy = ("attributes", account, Compose),
 			Send = session =>
 			{
 				var changed = PlayerAttributesText.Parse(Compose());

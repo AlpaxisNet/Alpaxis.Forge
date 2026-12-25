@@ -31,6 +31,9 @@ public sealed partial class ForgeEditor
 		/// <summary>The label of the button that sends the fields.</summary>
 		public string Accept { get; init; } = "Apply";
 
+		/// <summary>What copies are kept of when it opens and when it is sent: the kind of text, whose it is and the text; null for none.</summary>
+		public (string Kind, string Name, Func<string> Text)? Copy { get; init; }
+
 		/// <summary>What it says after sending; it closes when this is empty.</summary>
 		public string Done { get; init; } = "";
 
@@ -92,6 +95,7 @@ public sealed partial class ForgeEditor
 	private void OpenForm(ServerConnection server, string kind, string title, PointI size, PointI least, FormView form, object? field = null)
 	{
 		_floats.RemoveAll(window => window.Id == form.Id && window.Server == server.Name);
+		KeepCopy(server, form, false);
 		OpenFloat(new FloatWindow
 		{
 			Kind = kind,
@@ -183,6 +187,12 @@ public sealed partial class ForgeEditor
 		return x;
 	}
 
+	private void KeepCopy(ServerConnection server, FormView form, bool sent)
+	{
+		if (form.Copy is { } copy)
+			KeepCopy(server, copies => copies.PathOf(server.Name, copy.Kind, copy.Name, sent), copy.Text());
+	}
+
 	private void SendForm(FormView form, string name)
 	{
 		if (form.Sends || form.Send is not { } send)
@@ -193,6 +203,7 @@ public sealed partial class ForgeEditor
 			try
 			{
 				var server = OpenServer(name);
+				KeepCopy(server, form, true);
 				if (!await send(server.Session).ConfigureAwait(true))
 					throw new IOException(server.Session.LastError is { Length: > 0 } error ? error : "The server did not get the request.");
 				form.Note = form.Done;

@@ -28,6 +28,9 @@ public sealed class InputState
 	/// <summary>-1 after the up key, 1 after the down key; the owner clears it.</summary>
 	public int Arrow { get; set; }
 
+	/// <summary>Gets every key press first; true when it handled the key.</summary>
+	public Func<KeyEventData, bool>? KeyHook { get; set; }
+
 	/// <summary>Whether the text is a password: shown as dots and never copied.</summary>
 	public bool Secret { get; init; }
 
@@ -153,7 +156,7 @@ public sealed partial class UiContext
 		var editor = state.Editor;
 		foreach (var key in Frame.Keys.TakeKeys(state))
 		{
-			if (!key.Pressed)
+			if (!key.Pressed || state.KeyHook?.Invoke(key) == true)
 				continue;
 			var ctrl = (key.Modifiers & KeyModifiers.Ctrl) != 0;
 			var shift = (key.Modifiers & KeyModifiers.Shift) != 0;

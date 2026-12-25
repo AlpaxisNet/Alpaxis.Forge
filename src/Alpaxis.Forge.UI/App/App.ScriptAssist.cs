@@ -115,6 +115,9 @@ internal sealed class ScriptAssist
 	/// <summary>The placeholder that is selected.</summary>
 	public int Stop { get; set; }
 
+	/// <summary>The steps the selection was grown in, to go back on.</summary>
+	public List<(TextSelection From, TextSelection To)> Grown { get; } = [];
+
 	/// <summary>The length of the text when the placeholders were last adjusted.</summary>
 	public int StopLength { get; set; }
 }
@@ -143,6 +146,8 @@ public sealed partial class ForgeEditor
 				SaveActive();
 			return true;
 		}
+		if (FindKey(sd, key, false) || LineKey(sd, key))
+			return true;
 		if (sd.Plain)
 			return false;
 		assist.Hover = null;
@@ -279,6 +284,7 @@ public sealed partial class ForgeEditor
 		var before = editor.Version;
 		var caretBefore = editor.Caret;
 		var lengthBefore = editor.Text.Length;
+		area = DrawFind(c, area, sd);
 		FitScriptEditor(state);
 		MarkScript(c, sd);
 		c.WithClip(area, () => c.CodeEditor(state, area));
