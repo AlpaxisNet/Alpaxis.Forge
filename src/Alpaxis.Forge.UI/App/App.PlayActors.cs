@@ -164,12 +164,14 @@ public sealed partial class ForgeEditor
 		}
 	}
 
-	/// <summary>Breaks the bush or sign at a point of the level, to grow back later.</summary>
-	private bool BreakPlayLift(double x, double y)
+	/// <summary>Breaks the bush or sign at a point of the level, to grow back later; with an .apt the things of every layer.</summary>
+	internal bool BreakPlayLift(double x, double y, int from = 0)
 	{
-		var (found, type) = FindPlayLift(x, y, BreakBy.Bomb);
+		var (found, type) = FindPlayLift(x, y, BreakBy.Bomb, from);
 		if (found is null || (type is not ("bush" or "sign") && !IsOwnThing(type)))
 			return false;
+		if (PlayingLevel!.RulesAt(found.Layer, x / 16, y / 16) is not null)
+			BreakPlayLift(x, y, found.Layer + 1);
 		var lift = found with { At = _playNow.AddSeconds(12) };
 		ApplyPlayLift(lift, lift.Replacement);
 		_playLifts.Add(lift);

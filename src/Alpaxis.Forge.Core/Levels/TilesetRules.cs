@@ -61,6 +61,13 @@ public enum BreakBy
 /// <param name="Leaps">The effect when it breaks.</param>
 public sealed record BreakableThing(string Name, RectI Area, PointI Left, BreakBy By, int Glove = 1, int Carry = 261, int Leaps = 0);
 
+/// <summary>A breakable thing as it lies in a level.</summary>
+/// <param name="Thing">What the .apt says of it.</param>
+/// <param name="Area">Where it lies, in tiles.</param>
+/// <param name="Tiles">Its tiles, row by row.</param>
+/// <param name="Remains">The tiles that are left of it, row by row and turned as it is.</param>
+public sealed record PlacedThing(BreakableThing Thing, RectI Area, int[] Tiles, int[] Remains);
+
 /// <summary>What the tiles of a sheet do: the contents of an .apt file.</summary>
 public sealed class TilesetRules
 {
@@ -155,10 +162,13 @@ public sealed class TilesetRules
 	/// <returns>The number.</returns>
 	public int NumberOf(string name) => OwnType(name)?.Like ?? Math.Max(0, BuiltInNumber(name));
 
+	/// <summary>The highest number the walking speed can be multiplied with.</summary>
+	public const double FastestWalk = 10;
+
 	/// <summary>What the walking speed on a tile is multiplied with.</summary>
 	/// <param name="tile">Its column and row.</param>
 	/// <returns>The factor.</returns>
-	public double SpeedAt(PointI tile) => Has(tile) && Painted[tile.Y * Columns + tile.X] is { } name ? OwnType(name)?.Speed ?? 1 : 1;
+	public double SpeedAt(PointI tile) => Has(tile) && Painted[tile.Y * Columns + tile.X] is { } name ? Math.Min(FastestWalk, OwnType(name)?.Speed ?? 1) : 1;
 
 	/// <summary>Gives the tiles of an area a type.</summary>
 	/// <param name="area">The tiles; what is outside the sheet is left out.</param>

@@ -151,6 +151,64 @@ public sealed class AptTests : IDisposable
 	}
 
 	[AvaloniaFact]
+	public async Task Things_are_found_turned_and_not_on_roofs()
+	{
+		_studio.Assets.SetCustomImage("bare.apt", Encoding.UTF8.GetBytes("APXTILES 1\nimage valley.png\ntype fast speed=50\ntiles fast 1,1\nbreak log at=20,10 size=3,2 left=30,12 by=bomb\nbreak log at=20,10 size=3,2 left=40,12 by=sword\n"));
+		Put("own.apx", "APXLEVEL 2\ntileset bare.apt\nlayer 1:\nend\nlayer 2 above=yes:\nend\n");
+		await OpenAsync("own.apx");
+		static int[] Block(int column, int row) => [.. Enumerable.Range(0, 6).Select(cell => (row + cell / 3) * 128 + column + cell % 3)];
+		for (var turn = 0; turn < 8; turn++)
+		{
+			var (tiles, columns) = TileTurn.Whole(Block(20, 10), 3, turn);
+			for (var layer = 0; layer < 3; layer++)
+			{
+				for (var cell = 0; cell < 6; cell++)
+					Level.Level.SetTile(layer, 10 + cell % columns, 20 + cell / columns, tiles[cell]);
+				for (var cell = 0; cell < 6; cell++)
+				{
+					var found = Level.ThingAt(layer, 10 + cell % columns, 20 + cell / columns);
+					Assert.Equal(layer == 2, found is null);
+					if (found is null)
+						continue;
+					Assert.Equal((BreakBy.Sword, RectI.From(10, 20, 10 + columns, 20 + 6 / columns)), (found.Thing.By, found.Area));
+					Assert.Equal(tiles, found.Tiles);
+					Assert.Equal(TileTurn.Whole(Block(40, 12), 3, turn).Tiles, found.Remains);
+				}
+				Level.Level.SetTile(layer, 10, 20, TileTurn.With(tiles[0], turn ^ 1));
+				Assert.Null(Level.ThingAt(layer, 11, 20));
+				for (var cell = 0; cell < 6; cell++)
+					Level.Level.SetTile(layer, 10 + cell % columns, 20 + cell / columns, -1);
+			}
+		}
+		Assert.Equal(10, Level.RulesAt(0, 1, 1)!.SpeedAt(new PointI(1, 1)));
+	}
+
+	[AvaloniaFact]
+	public async Task A_bomb_breaks_the_things_of_every_layer()
+	{
+		_studio.Assets.SetCustomImage("bare.apt", Encoding.UTF8.GetBytes("APXTILES 1\nimage valley.png\nlike type=0\nbreak log at=20,10 size=1,1 left=30,12 by=bomb\nbreak post at=21,10 size=1,1 left=31,12 by=sword\n"));
+		Put("own.apx", "APXLEVEL 2\ntileset bare.apt\nlayer 1:\nend\nlayer 2:\nend\nlayer 3 above=yes:\nend\n");
+		await OpenAsync("own.apx");
+		foreach (var (cell, tile) in new[] { (0, 2), (1, 3), (2, 130), (3, 131) })
+			Level.Level.SetTile(0, 40 + cell % 2, 40 + cell / 2, tile);
+		foreach (var (cell, tile) in new[] { (0, 258), (1, 259), (2, 386), (3, 387) })
+			Level.Level.SetTile(0, 50 + cell % 2, 40 + cell / 2, tile);
+		foreach (var x in new[] { 40, 50 })
+			foreach (var (layer, tile) in new[] { (1, (10 * 128) + 21), (2, (10 * 128) + 20), (3, (10 * 128) + 20) })
+				Level.Level.SetTile(layer, x, 40, tile);
+		_studio.Click("mainToolbar:play");
+		await _studio.WaitAsync(() => _studio.Editor.PlayMode, "play mode");
+		int[] Tiles(int x) => [.. Enumerable.Range(0, 4).Select(layer => Level.Level.GetTile(layer, x, 40))];
+		Assert.True(_studio.Editor.BreakPlayLift((40 * 16) + 8, (40 * 16) + 8));
+		Assert.Equal([1301, (10 * 128) + 21, (12 * 128) + 30, (10 * 128) + 20], Tiles(40));
+		Assert.True(_studio.Editor.BreakPlayLift((50 * 16) + 8, (40 * 16) + 8));
+		Assert.Equal([258, (10 * 128) + 21, (12 * 128) + 30, (10 * 128) + 20], Tiles(50));
+		_studio.Press(PhysicalKey.Escape);
+		await _studio.WaitAsync(() => !_studio.Editor.PlayMode, "the end of play mode");
+		Assert.Equal((2, 258, (10 * 128) + 20), (Tiles(40)[0], Tiles(50)[0], Tiles(40)[2]));
+	}
+
+	[AvaloniaFact]
 	public async Task Types_are_painted_and_undone_and_saved()
 	{
 		await OpenAsync("valley.apt");

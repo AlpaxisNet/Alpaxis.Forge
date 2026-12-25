@@ -89,6 +89,28 @@ public sealed partial class LevelDocument
 	/// <returns>Its column and row.</returns>
 	public static PointI PlaceOf(int tile) => new(TileTurn.Index(tile) % Level.TilesPerRow, TileTurn.Index(tile) / Level.TilesPerRow);
 
+	/// <summary>The thing of an .apt that a tile of a layer belongs to. It counts only when all its tiles are in place, and also when it was mirrored or turned as a whole.</summary>
+	/// <param name="layer">The layer.</param>
+	/// <param name="x">The column, in tiles.</param>
+	/// <param name="y">The row, in tiles.</param>
+	/// <returns>The last thing of the file that fits; null when there is none or the layer is above the player.</returns>
+	public PlacedThing? ThingAt(int layer, int x, int y)
+	{
+		if (x < 0 || y < 0 || x >= Level.Width || y >= Level.Height || LookAt(layer, x, y).Above || RulesAt(layer, x, y) is not { } rules || Level.GetTile(layer, x, y) is not (>= 0 and var tile))
+			return null;
+		foreach (var thing in Enumerable.Reverse(rules.Things).Where(thing => PlaceOf(tile).In(thing.Area)))
+		{
+			var width = thing.Area.Dx;
+			(int[] Tiles, int Width) Turned(PointI from) => TileTurn.Whole([.. Enumerable.Range(0, width * thing.Area.Dy).Select(cell => (from.Y + cell / width) * Level.TilesPerRow + from.X + cell % width)], width, TileTurn.Of(tile));
+			var (whole, columns) = Turned(thing.Area.Min);
+			var (cell, rows) = (Array.IndexOf(whole, tile), whole.Length / columns);
+			var area = RectI.From(x - cell % columns, y - cell / columns, x - cell % columns + columns, y - cell / columns + rows);
+			if (area.Min.X >= 0 && area.Min.Y >= 0 && area.Max.X <= Level.Width && area.Max.Y <= Level.Height && whole.Select((wanted, at) => Level.GetTile(layer, area.Min.X + at % columns, area.Min.Y + at / columns) == wanted).All(fits => fits))
+				return new PlacedThing(thing, area, whole, Turned(thing.Left).Tiles);
+		}
+		return null;
+	}
+
 	/// <summary>The animation a tile of a layer belongs to.</summary>
 	/// <param name="layer">The layer.</param>
 	/// <param name="x">The column, in tiles.</param>
@@ -148,9 +170,13 @@ public sealed partial class LevelDocument
 	private string FirstNameAt(double x, double y)
 	{
 		var rules = GMap is null && _loads.Count == 0 ? "" : RulesNameAt(x, y);
-		if (rules != "" || GMap is not { } map || _ownTileset is not null || Level.TilesetType == 5 || LevelAt(x, y) is not { Own: true } level || AptFormat.Is(level.TilesetName))
+		if (rules != "" || GMap is not { } map || Level.TilesetType == 5 || LevelAt(x, y) is not { Own: true } level || AptFormat.Is(level.TilesetName))
 			return rules;
-		return level.TilesetName != "" ? level.TilesetName : map.Own && TilesetName != "" && map.Tileset() == "" ? Assets.DefaultTileset : "";
+		if (level.TilesetName != "")
+			return level.TilesetName;
+		if (_ownTileset is { } own)
+			return map.Own && TilesetName != own ? map.Tileset() : "";
+		return map.Own && TilesetName != "" && map.Tileset() == "" ? Assets.DefaultTileset : "";
 	}
 
 	private Level? LevelAt(double x, double y) => GMap is null ? Level : MemberAt(x, y) is >= 0 and var index ? Members[index].Level : null;

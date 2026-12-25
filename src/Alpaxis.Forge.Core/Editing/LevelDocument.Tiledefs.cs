@@ -88,7 +88,7 @@ public sealed partial class LevelDocument
 		{
 			if (definition.Overlay)
 				overlays.Add(definition);
-			else if (baseImage == "" && Assets.Tileset(own) is null && (GMap is not null || RulesFile == ""))
+			else if (baseImage == "" && Assets.Tileset(own) is null && (GMap is not null || RulesFile == "" && !(Level.Own && own != "")))
 				baseImage = definition.Image;
 		}
 		foreach (var definition in Tiledefs)

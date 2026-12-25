@@ -413,23 +413,23 @@ public sealed partial class ForgeEditor
 		return [(bx, by), (bx + sx, by + sy), (bx - sx, by - sy)];
 	}
 
-	private (PlayLiftRecord? Lift, string Type) FindPlayLift(double wx, double wy, BreakBy by)
+	private (PlayLiftRecord? Lift, string Type) FindPlayLift(double wx, double wy, BreakBy by, int from = 0)
 	{
 		var level = PlayingLevel;
 		if (level is null)
 			return (null, "");
 		var tx = (int)(wx / 16);
 		var ty = (int)(wy / 16);
-		for (var layer = 0; layer < level.Level.Layers.Count; layer++)
+		for (var layer = from; layer < level.Level.Layers.Count; layer++)
 		{
 			var rules = level.RulesAt(layer, tx, ty);
-			if (rules is not null && FindOwnThing(level, rules, layer, tx, ty) is { } thing)
+			if (level.ThingAt(layer, tx, ty) is { } thing)
 			{
 				if (!thing.Thing.By.HasFlag(by) || (by == BreakBy.Lift && thing.Thing.Glove > Math.Max(1, _scriptWorld?.Self.Glove ?? 1)))
 					continue;
-				return (thing.Lift, string.Create(CultureInfo.InvariantCulture, $"{thing.Thing.Carry}:{thing.Thing.Leaps}"));
+				return (OwnLift(layer, thing), string.Create(CultureInfo.InvariantCulture, $"{thing.Thing.Carry}:{thing.Thing.Leaps}"));
 			}
-			if (rules is { Like: null })
+			if (rules is { Like: null } || (rules is not null && layer > 0))
 				continue;
 			for (var ox = 0; ox < 2; ox++)
 			{
@@ -442,7 +442,7 @@ public sealed partial class ForgeEditor
 					int[] tiles = [level.Level.GetTile(layer, x, y), level.Level.GetTile(layer, x, y + 1), level.Level.GetTile(layer, x + 1, y), level.Level.GetTile(layer, x + 1, y + 1)];
 					foreach (var pattern in PlayPatterns)
 					{
-						if (by == BreakBy.Sword && pattern.Type != "bush")
+						if ((by == BreakBy.Sword && pattern.Type != "bush") || (by == BreakBy.Bomb && rules is not null && pattern.Type is not ("bush" or "sign")))
 							continue;
 						if (tiles.SequenceEqual(pattern.Pattern))
 							return (new PlayLiftRecord(layer, x, y, tiles, pattern.Replacement, default), pattern.Type);
@@ -453,23 +453,12 @@ public sealed partial class ForgeEditor
 		return (null, "");
 	}
 
-	/// <summary>The thing of an .apt at a tile; it counts only when all its tiles are in place.</summary>
-	private static (BreakableThing Thing, PlayLiftRecord Lift)? FindOwnThing(LevelDocument level, TilesetRules rules, int layer, int x, int y)
+	/// <summary>How a thing of an .apt is lifted: its tiles column by column, as the built-in things have them.</summary>
+	private static PlayLiftRecord OwnLift(int layer, PlacedThing found)
 	{
-		if (x < 0 || y < 0 || x >= level.Level.Width || y >= level.Level.Height || level.Level.GetTile(layer, x, y) is not (>= 0 and var tile))
-			return null;
-		var place = LevelDocument.PlaceOf(tile);
-		foreach (var thing in Enumerable.Reverse(rules.Things).Where(thing => place.In(thing.Area)))
-		{
-			var (left, top, rows) = (x - (place.X - thing.Area.Min.X), y - (place.Y - thing.Area.Min.Y), thing.Area.Dy);
-			if (left < 0 || top < 0 || left + thing.Area.Dx > level.Level.Width || top + rows > level.Level.Height)
-				continue;
-			PointI Cell(int cell) => new(cell / rows, cell % rows);
-			var tiles = Enumerable.Range(0, thing.Area.Dx * rows).Select(cell => level.Level.GetTile(layer, left + Cell(cell).X, top + Cell(cell).Y)).ToArray();
-			if (tiles.Select((now, cell) => now >= 0 && LevelDocument.PlaceOf(now) == new PointI(thing.Area.Min.X + Cell(cell).X, thing.Area.Min.Y + Cell(cell).Y)).All(fits => fits))
-				return (thing, new PlayLiftRecord(layer, left, top, tiles, [.. tiles.Select((_, cell) => (thing.Left.Y + Cell(cell).Y) * Level.TilesPerRow + thing.Left.X + Cell(cell).X)], default, rows));
-		}
-		return null;
+		var (columns, rows) = (found.Area.Dx, found.Area.Dy);
+		int[] ByColumn(int[] tiles) => [.. Enumerable.Range(0, tiles.Length).Select(cell => tiles[cell % rows * columns + cell / rows])];
+		return new PlayLiftRecord(layer, found.Area.Min.X, found.Area.Min.Y, ByColumn(found.Tiles), ByColumn(found.Remains), default, rows);
 	}
 
 	private void ApplyPlayLift(PlayLiftRecord lift, int[] tiles)

@@ -207,6 +207,33 @@ public sealed class VersionTwoTests : IDisposable
 	}
 
 	[AvaloniaFact]
+	public async Task Tile_definitions_of_scripts_come_after_the_tilesets_of_levels_and_maps()
+	{
+		const string Walls = "layer 0:\n\t0 0 QA\nend\n";
+		foreach (var (name, text) in new[] { ("plain.apx", "APXLEVEL 1\n" + Walls), ("snow.apx", "APXLEVEL 1\ntileset winter.png\n" + Walls), ("pair.apm", "APXMAP 1\nsize 2 1\nlevels:\n\tplain.apx snow.apx\nend\n"), ("named.apm", "APXMAP 1\nsize 2 1\ntileset cave.png\nlevels:\n\tplain.apx snow.apx\nend\n") })
+			_files.Files["w/" + name] = Encoding.UTF8.GetBytes(text);
+		foreach (var name in new[] { "winter.png", "cave.png", "script.png" })
+			_studio.Assets.SetCustomImage(name, ImageCodec.EncodePng(new PixelImage(2048, 512)));
+		foreach (var (file, plain) in new[] { ("pair.apm", "script.png"), ("named.apm", "cave.png") })
+		{
+			await OpenAsync(file);
+			await _studio.WaitAsync(() => Level.Members.All(member => member.Level is not null), "both levels");
+			Level.Tiledefs = [new Tiledef { Image = "script.png", Visible = true }];
+			Level.ApplyTiledefs();
+			Assert.Same(_studio.Assets.TilesetPicture(plain), Level.PictureAt(0, 5, 5));
+			Assert.Same(_studio.Assets.TilesetPicture("winter.png"), Level.PictureAt(0, 70, 5));
+		}
+		foreach (var (file, picture) in new[] { ("plain.apx", "script.png"), ("snow.apx", "winter.png"), ("old.nw", "script.png") })
+		{
+			_files.Files["w/old.nw"] = Encoding.UTF8.GetBytes("GLEVNW01\nTILESET winter.png\n");
+			await OpenAsync(file);
+			Level.Tiledefs = [new Tiledef { Image = "script.png", Visible = true }];
+			Level.ApplyTiledefs();
+			Assert.Same(_studio.Assets.TilesetPicture(picture), Level.PictureAt(0, 5, 5));
+		}
+	}
+
+	[AvaloniaFact]
 	public async Task A_map_has_floors_that_are_shown_added_and_saved()
 	{
 		await OpenAsync("world.apm");
