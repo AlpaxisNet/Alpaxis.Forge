@@ -63,6 +63,12 @@ internal sealed class Studio : IDisposable
 		}
 	}
 
+	public void Resize(int width, int height)
+	{
+		(_window.Width, _window.Height) = (width, height);
+		Draw();
+	}
+
 	public async Task WaitAsync(Func<bool> until, string what)
 	{
 		var end = DateTime.UtcNow + TimeSpan.FromSeconds(10);
