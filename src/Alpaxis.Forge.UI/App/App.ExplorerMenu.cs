@@ -177,6 +177,7 @@ public sealed partial class ForgeEditor
 		else if (group.Id == "NPCs" && scripts)
 		{
 			add("New NPC...", AskNewNpc, false);
+			add("Loaded Levels", () => OpenServerText(ServerTexts.Levels), false);
 			add("NPCs of a Level...", () => AskText("NPCs of a level", "List", [("Level", "")], texts =>
 			{
 				if (WrongName(texts[0]) is { Length: > 0 } wrong)

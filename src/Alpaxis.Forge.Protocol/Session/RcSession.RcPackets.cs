@@ -134,7 +134,7 @@ public sealed partial class RcSession
                 if (reader.TryReadGShort(out _)) _ncServerAddress = reader.ReadRemainingText();
                 break;
             case ServerPacketId.RcChat:
-                Raise(RcChatReceived, new TextEventArgs(FixOfPlus(reader.ReadRemainingText())));
+                Raise(RcChatReceived, new TextEventArgs(RcText.Readable(FixOfPlus(reader.ReadRemainingText()))));
                 break;
             case ServerPacketId.Profile:
                 HandleProfile(payload);
@@ -389,7 +389,7 @@ public sealed partial class RcSession
         }
 
         if (fields.Count == 0 && message.Length == 0) return;
-        string text = string.Join('\n', fields.Skip(skip));
+        string text = RcText.Readable(string.Join('\n', fields.Skip(skip)));
         RcPlayer? sender = FindPlayer(id);
         Raise(PrivateMessageReceived, new PrivateMessageEventArgs(id, sender?.Account ?? string.Empty, sender?.Nickname ?? string.Empty, text, kind));
     }
@@ -624,7 +624,7 @@ public sealed partial class RcSession
         else if (command == "part" && parts.Count >= 4) Raise(IrcMessageReceived, new IrcMessageEventArgs(parts[3], "* Left " + parts[3]));
         else if (command is "privmsg" or "notice" && parts.Count >= 6)
         {
-            string source = parts[3], channel = parts[4], message = parts[5];
+            string source = parts[3], channel = parts[4], message = RcText.Readable(parts[5]);
             // A bot's answer to the account ("!serverinfo,...") is data for the game's server list, not a line to read.
             if (command == "notice" && !channel.StartsWith('#') && message.StartsWith('!')) return;
             string line = command == "notice" ? $"* {source}: {message}" : source.Length == 0 ? message : $"<{source}> {message}";

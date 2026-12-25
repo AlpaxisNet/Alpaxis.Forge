@@ -9,7 +9,7 @@ namespace Alpaxis.Forge.Remote;
 
 /// <summary>
 ///     Texts a server keeps that are not among its files but are opened and saved like them: its options, flags and folder configuration,
-///     the flags and attributes of an NPC and the NPCs of a level. They are named like files outside of any folder, where a server has none.
+///     the flags and attributes of an NPC, the loaded levels and the NPCs of a level. They are named like files outside of any folder, where a server has none.
 /// </summary>
 public static partial class ServerTexts
 {
@@ -21,6 +21,9 @@ public static partial class ServerTexts
 
 	/// <summary>The folders the server looks for files in.</summary>
 	public const string Folders = "Folder Config";
+
+	/// <summary>The levels that are loaded on the server.</summary>
+	public const string Levels = "Loaded Levels";
 
 	private const string NpcFlags = " - Flags";
 	private const string NpcAttributes = " - Attributes";
@@ -49,7 +52,7 @@ public static partial class ServerTexts
 
 	/// <summary>Whether a text can only be read.</summary>
 	/// <param name="file">Its name.</param>
-	public static bool IsFixed(string file) => LevelOf(file) is not null || AttributesNpcOf(file) is not null;
+	public static bool IsFixed(string file) => file == Levels || LevelOf(file) is not null || AttributesNpcOf(file) is not null;
 
 	/// <summary>Whether each line is a flag, which scripts may change at any time.</summary>
 	/// <param name="file">Its name.</param>

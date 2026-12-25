@@ -78,6 +78,9 @@ public sealed class RcTextTests
         Assert.Equal(new byte[] { 0x80, 0xA7, 0xE9 }, RcText.GetBytes("€§é"));
         Assert.Equal("€", RcText.GetString(new byte[] { 0x80 }));
         Assert.Equal(new byte[] { (byte)'?' }, RcText.GetBytes("一"));
+        Assert.Equal("€§é", RcText.Sendable("€§é"));
+        Assert.Equal(new byte[] { 0xE4, 0xB8, 0x80 }, RcText.GetBytes(RcText.Sendable("一")));
+        Assert.Equal("", RcText.Sendable(null));
     }
 }
 

@@ -29,6 +29,47 @@ public sealed class TextStepTests
 		Assert.Equal(("", false), (editor.Text, editor.CanUndo));
 	}
 
+	[Theory]
+	[InlineData("a\ud83c\udf55b")]
+	[InlineData("a\u2764\ufe0fb")]
+	[InlineData("ae\u0301b")]
+	[InlineData("a\ud83d\udc68\u200d\ud83d\udc67b")]
+	public void An_emoji_is_one_character(string text)
+	{
+		var editor = new TextEditorModel();
+		editor.SetText(text);
+		var (before, after) = (1, text.Length - 1);
+		editor.SetCaret(1, false);
+		editor.MoveRight(false, false);
+		Assert.Equal(after, editor.Caret);
+		editor.MoveLeft(true, false);
+		Assert.Equal((after, before), (editor.Anchor, editor.Caret));
+		editor.SetCaret(before + 1, false);
+		Assert.Equal(after, editor.Caret);
+		editor.SetCaret(before + 1, false);
+		Assert.Equal(before, editor.Caret);
+		editor.DeleteForward();
+		Assert.Equal("ab", editor.Text);
+		editor.Undo();
+		editor.SetCaret(after, false);
+		editor.Backspace();
+		Assert.Equal(("ab", 1), (editor.Text, editor.Caret));
+	}
+
+	[Fact]
+	public void Characters_are_counted_the_same_from_both_sides()
+	{
+		foreach (var (text, count) in new[] { ("", 0), ("abc", 3), ("\udc80\udc81", 2), ("\ud83c\udf55\ud83c\udf55", 2), ("\u4e2d\u6587", 2) })
+		{
+			var (forward, back) = (0, 0);
+			for (var at = 0; at < text.Length; at = Characters.After(text, at))
+				forward++;
+			for (var at = text.Length; at > 0; at = Characters.Before(text, at))
+				back++;
+			Assert.Equal((count, count), (forward, back));
+		}
+	}
+
 	[Fact]
 	public void Steps_stay_apart_when_an_action_undoes_more_than_it_did()
 	{

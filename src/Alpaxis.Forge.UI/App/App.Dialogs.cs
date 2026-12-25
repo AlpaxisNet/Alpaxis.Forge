@@ -123,6 +123,7 @@ public sealed partial class ForgeEditor
 			DrawColorDialog(c, body);
 		AskTilesetStart(c);
 		DrawProposals(c);
+		DrawEmoji(c);
 		if (Menu != "")
 			DrawMenu(c, body);
 		DrawDropdownOverlay(c, body);

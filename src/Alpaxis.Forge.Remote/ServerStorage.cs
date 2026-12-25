@@ -60,6 +60,24 @@ public sealed class ServerStorage : IForgeStorage, IDisposable
 		}
 	}
 
+	/// <summary>Reads a file only to show it, which does not count as opening it; null when it does not exist, is empty or is larger than allowed.</summary>
+	/// <param name="path">The file.</param>
+	/// <param name="limit">The most bytes it may have.</param>
+	/// <param name="cancel">Ends the wait.</param>
+	public async Task<byte[]?> PeekAsync(string path, long limit, CancellationToken cancel = default)
+	{
+		var file = Clean(path);
+		await _turn.WaitAsync(cancel).ConfigureAwait(false);
+		try
+		{
+			return await FindAsync(file, cancel).ConfigureAwait(false) is { } entry && entry.Size > 0 && entry.Size <= limit ? await _files.DownloadAsync(FolderOf(file) + entry.Name, cancel).ConfigureAwait(false) : null;
+		}
+		finally
+		{
+			_turn.Release();
+		}
+	}
+
 	/// <summary>
 	///     Writes a file and waits until the server has taken it. Throws <see cref="ServerFileChangedException"/> when someone else
 	///     changed the file after it was read here, and <see cref="IOException"/> when the server refuses it.
@@ -434,6 +452,7 @@ public sealed class ServerStorage : IForgeStorage, IDisposable
 				ServerTexts.Options => (await AskAsync<TextEventArgs>(handler => _session.ServerOptionsReceived += handler, handler => _session.ServerOptionsReceived -= handler, _ => true, _session.RequestServerOptionsAsync, file, cancel).ConfigureAwait(false)).Text,
 				ServerTexts.Flags => (await AskAsync<TextEventArgs>(handler => _session.ServerFlagsReceived += handler, handler => _session.ServerFlagsReceived -= handler, _ => true, _session.RequestServerFlagsAsync, file, cancel).ConfigureAwait(false)).Text,
 				ServerTexts.Folders => (await AskAsync<TextEventArgs>(handler => _session.FolderConfigReceived += handler, handler => _session.FolderConfigReceived -= handler, _ => true, _session.RequestFolderConfigAsync, file, cancel).ConfigureAwait(false)).Text,
+				ServerTexts.Levels => (await AskAsync<TextEventArgs>(handler => _session.LevelListReceived += handler, handler => _session.LevelListReceived -= handler, _ => true, _session.RequestLevelListAsync, file, cancel).ConfigureAwait(false)).Text,
 				_ when ServerTexts.NpcOf(file) is { } npc => (await AskAsync<NpcTextEventArgs>(handler => _session.NpcFlagsReceived += handler, handler => _session.NpcFlagsReceived -= handler, answer => answer.NpcId == npc, () => _session.RequestNpcFlagsAsync(npc), file, cancel).ConfigureAwait(false)).Text,
 				_ when ServerTexts.AttributesNpcOf(file) is { } npc => (await AskAsync<NpcTextEventArgs>(handler => _session.NpcAttributesReceived += handler, handler => _session.NpcAttributesReceived -= handler, answer => answer.NpcId == npc, () => _session.RequestNpcAttributesAsync(npc), file, cancel).ConfigureAwait(false)).Text,
 				_ => (await AskAsync<LocalNpcsEventArgs>(handler => _session.LocalNpcsReceived += handler, handler => _session.LocalNpcsReceived -= handler, _ => true, () => _session.RequestLocalNpcsAsync(ServerTexts.LevelOf(file)!), file, cancel).ConfigureAwait(false)).Text,

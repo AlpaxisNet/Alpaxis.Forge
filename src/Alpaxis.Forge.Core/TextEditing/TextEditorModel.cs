@@ -100,7 +100,7 @@ public sealed class TextEditorModel
 	/// <summary>Moves the caret and, unless extending, drops the selection.</summary>
 	public void SetCaret(int index, bool extend)
 	{
-		Caret = Math.Max(0, Math.Min(_text.Length, index));
+		Caret = index > Caret ? Characters.EndOf(_text, index) : Characters.StartOf(_text, index);
 		if (!extend)
 			Anchor = Caret;
 	}
@@ -167,7 +167,7 @@ public sealed class TextEditorModel
 		if (HasSelection)
 			Replace(SelectionStart, SelectionEnd, "", false);
 		else if (Caret > 0)
-			Replace(Caret - 1, Caret, "", true);
+			Replace(Characters.Before(_text, Caret), Caret, "", true);
 	}
 
 	/// <summary>Deletes the selection, or the character after the caret.</summary>
@@ -176,7 +176,7 @@ public sealed class TextEditorModel
 		if (HasSelection)
 			Replace(SelectionStart, SelectionEnd, "", false);
 		else if (Caret < _text.Length)
-			Replace(Caret, Caret + 1, "", true);
+			Replace(Caret, Characters.After(_text, Caret), "", true);
 	}
 
 	/// <summary>Deletes the word before the caret.</summary>
@@ -225,7 +225,7 @@ public sealed class TextEditorModel
 			SetCaret(SelectionStart, false);
 			return;
 		}
-		SetCaret(word ? WordStart(Caret) : Caret - 1, extend);
+		SetCaret(word ? WordStart(Caret) : Characters.Before(_text, Caret), extend);
 	}
 
 	/// <summary>Moves the caret one character right.</summary>
@@ -236,7 +236,7 @@ public sealed class TextEditorModel
 			SetCaret(SelectionEnd, false);
 			return;
 		}
-		SetCaret(word ? WordEnd(Caret) : Caret + 1, extend);
+		SetCaret(word ? WordEnd(Caret) : Characters.After(_text, Caret), extend);
 	}
 
 	/// <summary>Moves the caret up or down by lines, keeping the column; a column of -1 uses the caret's own.</summary>

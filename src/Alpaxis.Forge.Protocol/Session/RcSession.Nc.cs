@@ -204,7 +204,7 @@ public sealed partial class RcSession
         switch (id)
         {
             case ServerPacketId.RcChat:
-                Raise(NcChatReceived, new TextEventArgs(FixOfPlus(reader.ReadRemainingText())));
+                Raise(NcChatReceived, new TextEventArgs(RcText.Readable(FixOfPlus(reader.ReadRemainingText()))));
                 break;
             case ServerPacketId.NcLevelList:
                 HandleLevelList(payload);

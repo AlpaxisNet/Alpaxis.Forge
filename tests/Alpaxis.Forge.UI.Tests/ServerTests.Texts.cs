@@ -92,8 +92,12 @@ public sealed partial class ServerTests
 		_studio.ClickMenu(2, 7);
 		await _studio.WaitAsync(() => _studio.Editor.Docs[_studio.Editor.Active].Title == "Guard (10023) - Attributes", "the attributes");
 		Assert.StartsWith("Variables dump from npc Guard", Shown, StringComparison.Ordinal);
+		_studio.MoveTo("explorer:Guard");
+		_studio.Draw();
+		Assert.Contains("tooltip", _studio.Rects.Keys);
+		_studio.Picture("325-npc-tooltip");
 		_studio.Click("explorer:NPCs", MouseButton.Right);
-		_studio.ClickMenu(1, 2);
+		_studio.Click("menu:NPCs of a Level...");
 		_studio.Type("start.nw");
 		_studio.Press(PhysicalKey.Enter);
 		await _studio.WaitAsync(() => _studio.Editor.Docs[_studio.Editor.Active].Title == "start.nw - NPCs", "the list");

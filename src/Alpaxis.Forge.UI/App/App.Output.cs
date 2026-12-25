@@ -258,20 +258,25 @@ public sealed partial class ForgeEditor
 		var times = Shared.On("rctimestamps");
 		var stamp = times ? c.Dp(Clock24 ? 62 : 82) : c.Dp(4);
 		var room = Math.Max(50, view.Dx - stamp - c.Dp(20));
-		if (chat.Width != room || chat.Wrapped.Count > lines.Count + 500)
+		var (typeface, size) = ChatFont(c);
+		if (chat.Width != room || chat.Font != (typeface, size) || chat.Wrapped.Count > lines.Count + 500)
 			chat.Wrapped.Clear();
-		chat.Width = room;
+		(chat.Width, chat.Font) = (room, (typeface, size));
 		var rows = new List<OutputRow>();
 		for (var number = 0; number < lines.Count; number++)
 		{
 			var line = lines[number];
 			if (!chat.Wrapped.TryGetValue(line, out var parts))
-				chat.Wrapped[line] = parts = c.WrapSpans(line.Text, c.Metrics.BodySize, c.Metrics.FontName, room);
-			foreach (var (at, length) in parts)
-				rows.Add(new OutputRow(line, number, line.Text.Substring(at, length).Replace('\t', ' '), at == parts[0].At, at));
+			{
+				var shown = WithRoom(line).Replace('\t', ' ');
+				chat.Wrapped[line] = parts = [.. c.WrapSpans(shown, size, typeface, room).Select(part => (part.At, shown.Substring(part.At, part.Length)))];
+			}
+			foreach (var (at, text) in parts)
+				rows.Add(new OutputRow(line, number, text, at == parts[0].At, at));
 		}
 		var (name, alert) = (ChatColor(c, "colorchatbold", c.Th.Accent), ChatColor(c, "coloralert", c.Th.Error));
-		var height = c.Dp(16);
+		var height = c.Dp(Math.Max(16, (int)Math.Ceiling(size) + 4));
+		var drop = c.MidTop(RectI.From(0, 0, 0, height), c.Measure("A", size, typeface, 1 << 20, TextAlign.Start).Y, size, typeface);
 		var limit = Math.Max(0, rows.Count * height + 6 - view.Dy);
 		var pane = RectI.From(view.Min.X, view.Min.Y, view.Max.X - c.BarWidth, view.Max.Y);
 		c.MarkRect(chat.Id + ".lines", pane);
@@ -290,7 +295,7 @@ public sealed partial class ForgeEditor
 		var picked = PickedLines(chat, lines);
 		var mouse = info.Position + pane.Min;
 		OutputLink? over = null;
-		var font = c.FieldFont(c.Metrics.BodySize);
+		var font = c.FontOf(typeface, size);
 		c.WithClip(pane, () =>
 		{
 			for (var index = chat.Scroll.Offset / height; index < rows.Count; index++)
@@ -323,15 +328,25 @@ public sealed partial class ForgeEditor
 				var named = color == c.Th.Text ? Math.Min(text.Length, line.NameLength - at) : 0;
 				for (var from = 0; from < text.Length;)
 				{
-					var link = line.Links.FirstOrDefault(link => link.At + link.Length > at + from);
+					var link = line.Links.FirstOrDefault(link => link.At + link.Length > at + from && (link.Kind != OutputLinkKind.Emote || !line.Alert));
 					var inside = link is not null && link.At <= at + from;
 					var to = Math.Min(text.Length, link is null ? text.Length : (inside ? link.At + link.Length : link.At) - at);
 					if (!inside && from < named)
 						to = Math.Min(to, named);
-					var width = c.Measure(text[from..to], c.Metrics.BodySize, c.Metrics.FontName, 1 << 20, TextAlign.Start).X;
+					var width = c.Measure(text[from..to], size, typeface, 1 << 20, TextAlign.Start).X;
 					var place = RectI.From(left, y, left + width, y + height);
+					if (inside && link!.Kind == OutputLinkKind.Emote && link.At == at + from && link.Length == to - from && Assets.Image("icons/" + EmoteFiles[link.Target]) is { } emote)
+					{
+						var (wide, high) = (emote.Width * Math.Min(height, emote.Height) / emote.Height, Math.Min(height, emote.Height));
+						var spot = new PointI(left + (width - wide) / 2, y + (height - high) / 2);
+						c.MarkRect("emote:" + link.Target, place);
+						c.DrawImage(emote, RectI.From(spot.X, spot.Y, spot.X + wide, spot.Y + high), high == emote.Height);
+						(left, from) = (left + width, to);
+						continue;
+					}
+					inside = inside && link!.Kind != OutputLinkKind.Emote;
 					var shade = lit ? c.Th.Text : inside ? c.Th.Accent : from >= named ? color : line.Source == OutputSource.Own ? c.Th.Success : name;
-					c.TextMid(RectI.From(left, y, view.Max.X, y + height), text[from..to], c.Metrics.BodySize, shade, TextAlign.Start);
+					c.TextFont(RectI.From(left, y + drop, view.Max.X, y + height + drop), text[from..to], size, typeface, shade, TextAlign.Start);
 					if (inside)
 						c.MarkRect("link:" + link!.Target, place);
 					if (inside && info.Hover)
@@ -394,7 +409,7 @@ public sealed partial class ForgeEditor
 		{
 			var row = rows[Clamp((info.Position.Y - 3 + chat.Scroll.Offset) / height, 0, rows.Count - 1)];
 			var x = info.Position.X - stamp - 4;
-			var place = (row.Line, row.First && times && x < -4 ? -1 : row.At + c.IndexAt(row.Text, c.FieldFont(c.Metrics.BodySize), x));
+			var place = (row.Line, row.First && times && x < -4 ? -1 : row.At + c.IndexAt(row.Text, c.FontOf(chat.Font.Name, chat.Font.Size), x));
 			if (info.Started)
 				c.Frame.Focus(chat.Pick);
 			if (info.Started && info.Double)
@@ -500,8 +515,16 @@ public sealed partial class ForgeEditor
 		public OutputPick Pick { get; } = new();
 		public bool TakesKeys { get; set; }
 		public bool Clears { get; set; }
-		public Dictionary<OutputLine, List<(int At, int Length)>> Wrapped { get; } = [];
+		public Dictionary<OutputLine, List<(int At, string Text)>> Wrapped { get; } = [];
 		public int Width { get; set; }
+		public (string Name, double Size) Font { get; set; } = ("", 0);
+	}
+
+	/// <summary>The font of the chats: the one of the program unless another one or another size than 9 points is set.</summary>
+	private (string Name, double Size) ChatFont(UiContext c)
+	{
+		var (family, points) = (Shared["chatfontfamily"].Trim(), Shared.Number("chatfontsize", 6, 48));
+		return (family == "" || family.Equals("Sans", StringComparison.OrdinalIgnoreCase) ? c.Metrics.FontName : family, points == 9 ? c.Metrics.BodySize : Math.Round(points * 4 / 3.0));
 	}
 
 	/// <summary>What is marked in a chat: from where to where, each a line and a place in it, -1 being before its time.</summary>
@@ -534,7 +557,7 @@ public sealed partial class ForgeEditor
 		c.MarkRect("output.target", target);
 		if (choose && c.Button(Bs("commandTarget"), target, OutView.ToNc ? "NC" : "RC", new ButtonOptions { Kind = ButtonKind.Toolbar, Tooltip = "Where the line goes: the staff chat (RC) or the NPC server (NC)" }))
 			OutView.ToNc = !OutView.ToNc;
-		var field = RectI.From(r.Min.X + (choose ? c.Dp(40) : 0) + 3, r.Min.Y + 2, r.Max.X - 3, r.Max.Y - 2);
+		var field = RectI.From(r.Min.X + (choose ? c.Dp(40) : 0) + 3, r.Min.Y + 2, r.Max.X - c.Dp(28) - 3, r.Max.Y - 2);
 		c.MarkRect("output.command", field);
 		_command.KeyHook ??= ProposalKey;
 		c.Input(_command, field, "", channel is not null ? "Message to " + channel.Name : nc ? "Message to the NPC server" : "Message to the staff chat, or a command such as /help");
@@ -547,6 +570,7 @@ public sealed partial class ForgeEditor
 		}
 		_command.Arrow = 0;
 		FindProposals(c, field, server, channel is null && !nc);
+		EmojiButton(c, RectI.From(field.Max.X + 3, r.Min.Y + 2, r.Max.X - 3, r.Max.Y - 2));
 		if (!_command.Submitted)
 			return;
 		_command.Submitted = false;

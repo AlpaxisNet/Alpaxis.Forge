@@ -161,6 +161,29 @@ public sealed class SessionChatAndPlayerTests
     }
 
     [Fact]
+    public async Task Messages_with_emoji_travel_as_utf8_and_all_others_as_before()
+    {
+        await using var server = new FakeGameServer();
+        (RcSession session, FakeConnection client) = await ConnectAsync(server);
+        using (session)
+        {
+            Assert.True(await session.SendRcChatAsync("caf\u00e9\ncaf\u00e9 \ud83c\udf55").Within());
+            string plain = (await client.WaitForPacketAsync(ClientPacketId.RcChat)).Text, emoji = (await client.WaitForPacketAsync(ClientPacketId.RcChat)).Text;
+            Assert.Equal(("caf\u00e9", "caf\u00e9 \ud83c\udf55"), (RcText.Readable(plain), RcText.Readable(emoji)));
+            Assert.Equal(System.Text.Encoding.UTF8.GetBytes("caf\u00e9 \ud83c\udf55"), RcText.GetBytes(emoji));
+
+            Task<TextEventArgs> line = Next<TextEventArgs>(h => session.RcChatReceived += h, h => session.RcChatReceived -= h);
+            await FakeGameServer.SendRcChatAsync(client, "Bob: " + emoji);
+            Assert.Equal("Bob: caf\u00e9 \ud83c\udf55", (await line).Text);
+
+            await FakeGameServer.SendAddPlayerAsync(client, 7, "Ann", "Annie");
+            Task<PrivateMessageEventArgs> message = Next<PrivateMessageEventArgs>(h => session.PrivateMessageReceived += h, h => session.PrivateMessageReceived -= h);
+            await FakeGameServer.SendPrivateMessageAsync(client, 7, RcText.Sendable("hello, \ud83d\ude00"));
+            Assert.Equal("hello, \ud83d\ude00", (await message).Text);
+        }
+    }
+
+    [Fact]
     public async Task Player_list_follows_add_update_and_delete()
     {
         await using var server = new FakeGameServer();

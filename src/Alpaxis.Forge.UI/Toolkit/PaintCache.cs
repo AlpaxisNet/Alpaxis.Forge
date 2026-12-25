@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Runtime.InteropServices;
+using System.Text;
 using Alpaxis.Forge.Imaging;
 using Alpaxis.Forge.Theme;
 using Avalonia;
@@ -18,6 +19,9 @@ public sealed class PaintCache
 	/// <summary>The address of the bundled fonts.</summary>
 	public const string FontCollection = "fonts:Forge";
 
+	/// <summary>The fonts with coloured emoji of the systems this runs on.</summary>
+	public const string EmojiFonts = "Segoe UI Emoji, Apple Color Emoji, Noto Color Emoji";
+
 	private static readonly Dictionary<string, (string Family, FontWeight Weight)> Aliases = new()
 	{
 		["chevyray"] = ("ChevyRay - Softsquare", FontWeight.Normal),
@@ -33,6 +37,7 @@ public sealed class PaintCache
 	private readonly Dictionary<long, WriteableBitmap> _bitmaps = [];
 	private readonly Dictionary<LayoutKey, TextLayout> _layouts = [];
 	private readonly Dictionary<(string Alias, int Pixels, int CodePoint), double> _advances = [];
+	private readonly Dictionary<FontSpec, (double Baseline, double Height)> _lines = [];
 	private readonly Dictionary<FontSpec, double> _capOffsets = [];
 	private readonly List<WriteableBitmap> _transient = [];
 
@@ -110,7 +115,7 @@ public sealed class PaintCache
 			_ => TextAlignment.Left,
 		};
 		var width = align == TextAlign.Start && maxWidth >= (1 << 20) ? double.PositiveInfinity : maxWidth;
-		var layout = new TextLayout(text, Typeface(font.Alias), null, font.Pixels, Brush(color), alignment, TextWrapping.Wrap, TextTrimming.None, null, FlowDirection.LeftToRight, width, double.PositiveInfinity, double.NaN, 0, 0, null);
+		var layout = new TextLayout(text, Typeface(font.Alias, text.AsSpan().ContainsAnyInRange('\ud83c', '\ud83e') || text.Contains('\ufe0f', StringComparison.Ordinal)), null, font.Pixels, Brush(color), alignment, TextWrapping.Wrap, TextTrimming.None, null, FlowDirection.LeftToRight, width, double.PositiveInfinity, double.NaN, 0, 0, null);
 		_layouts[key] = layout;
 		return layout;
 	}
@@ -121,18 +126,32 @@ public sealed class PaintCache
 		var key = (font.Alias.ToLowerInvariant(), font.Pixels, codePoint);
 		if (_advances.TryGetValue(key, out var cached))
 			return cached;
-		var layout = new TextLayout(char.ConvertFromUtf32(codePoint), Typeface(font.Alias), null, font.Pixels, Brush(new Rgba(0, 0, 0)), TextAlignment.Left, TextWrapping.NoWrap, TextTrimming.None, null, FlowDirection.LeftToRight, double.PositiveInfinity, double.PositiveInfinity, double.NaN, 0, 0, null);
+		var layout = new TextLayout(char.ConvertFromUtf32(Rune.IsValid(codePoint) ? codePoint : Rune.ReplacementChar.Value), Typeface(font.Alias, codePoint is >= 0x1f000 and < 0x1fc00), null, font.Pixels, Brush(new Rgba(0, 0, 0)), TextAlignment.Left, TextWrapping.NoWrap, TextTrimming.None, null, FlowDirection.LeftToRight, double.PositiveInfinity, double.PositiveInfinity, double.NaN, 0, 0, null);
 		var width = layout.WidthIncludingTrailingWhitespace;
 		_advances[key] = width;
 		return width;
 	}
 
 	/// <summary>The typeface of a font alias.</summary>
-	public static Typeface Typeface(string alias)
+	/// <param name="alias">The alias.</param>
+	/// <param name="emoji">Whether the coloured emoji of the system are used for what the font lacks.</param>
+	public static Typeface Typeface(string alias, bool emoji = false)
 	{
+		var more = emoji ? ", " + EmojiFonts : "";
 		if (Aliases.TryGetValue(alias.ToLowerInvariant(), out var entry))
-			return new Typeface(new FontFamily(FontCollection + "#" + entry.Family), FontStyle.Normal, entry.Weight);
-		return new Typeface(alias.Length > 0 ? new FontFamily(alias) : FontFamily.Default);
+			return new Typeface(new FontFamily(FontCollection + "#" + entry.Family + more), FontStyle.Normal, entry.Weight);
+		return new Typeface(alias.Length > 0 ? new FontFamily(alias + more) : FontFamily.Default);
+	}
+
+	/// <summary>How far down the letters of a font stand in a line, and how high the line is.</summary>
+	public (double Baseline, double Height) LineOf(FontSpec font)
+	{
+		if (!_lines.TryGetValue(font, out var line))
+		{
+			var layout = Layout("A", font, new Rgba(0, 0, 0), 1 << 20, TextAlign.Start);
+			_lines[font] = line = (layout.Baseline, layout.Height);
+		}
+		return line;
 	}
 
 	private readonly record struct LayoutKey(string Text, FontSpec Font, Rgba Color, int MaxWidth, TextAlign Align);

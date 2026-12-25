@@ -54,7 +54,7 @@ public sealed partial class RcSession
     /// <inheritdoc />
     public Task<bool> SendRcChatAsync(string text, bool alsoOnNc = false) => Run(async () =>
     {
-        List<string> lines = SplitParts((text ?? string.Empty).Replace("\r", string.Empty, StringComparison.Ordinal));
+        List<string> lines = SplitParts(RcText.Sendable(text).Replace("\r", string.Empty, StringComparison.Ordinal));
         if (lines.Count == 0) lines.Add(string.Empty);
         var packets = lines.Select(line => Frames.Packet((int)ClientPacketId.RcChat, RcText.GetBytes(line))).ToArray();
         Task<bool> rc = SendRcNow(packets);
@@ -72,17 +72,17 @@ public sealed partial class RcSession
     /// <inheritdoc />
     public Task<bool> SendNcChatAsync(string text) => Run(() =>
     {
-        List<string> lines = SplitParts((text ?? string.Empty).Replace("\r", string.Empty, StringComparison.Ordinal));
+        List<string> lines = SplitParts(RcText.Sendable(text).Replace("\r", string.Empty, StringComparison.Ordinal));
         if (lines.Count == 0) lines.Add(string.Empty);
         return SendNcLinesNow(lines);
     }, false);
 
     /// <inheritdoc />
-    public Task<bool> SendToAllAsync(string message) => SendRc(ClientPacketId.ToAll, writer => writer.WriteGString(OneLine(message)));
+    public Task<bool> SendToAllAsync(string message) => SendRc(ClientPacketId.ToAll, writer => writer.WriteGString(OneLine(RcText.Sendable(message))));
 
     /// <inheritdoc />
     public Task<bool> SendPrivateMessageAsync(int playerId, string message) =>
-        SendRc(ClientPacketId.PrivateMessage, writer => writer.WriteGShort(1).WriteGShort(playerId).WriteText(CommaText.Tokenize(message)));
+        SendRc(ClientPacketId.PrivateMessage, writer => writer.WriteGShort(1).WriteGShort(playerId).WriteText(CommaText.Tokenize(RcText.Sendable(message))));
 
     /// <inheritdoc />
     public Task<bool> SendMassPrivateMessageAsync(IReadOnlyList<int> playerIds, string message) => SendRc(ClientPacketId.PrivateMessage, writer =>
@@ -91,7 +91,7 @@ public sealed partial class RcSession
         if (playerIds.Count > GEncoding.MaxGShort) throw new PacketTooLongException($"A mass message can go to at most {GEncoding.MaxGShort} players.");
         writer.WriteGShort(playerIds.Count);
         foreach (int id in playerIds) writer.WriteGShort(id);
-        writer.WriteText(CommaText.Tokenize(message));
+        writer.WriteText(CommaText.Tokenize(RcText.Sendable(message)));
     });
 
     private static string AdminText(string? message) =>
@@ -99,10 +99,10 @@ public sealed partial class RcSession
 
     /// <inheritdoc />
     public Task<bool> SendAdminMessageAsync(int playerId, string message) =>
-        SendRc(ClientPacketId.PrivateAdminMessage, writer => writer.WriteGShort(playerId).WriteText(AdminText(message)));
+        SendRc(ClientPacketId.PrivateAdminMessage, writer => writer.WriteGShort(playerId).WriteText(AdminText(RcText.Sendable(message))));
 
     /// <inheritdoc />
-    public Task<bool> SendAdminMessageToAllAsync(string message) => SendRc(ClientPacketId.AdminMessage, writer => writer.WriteText(AdminText(message)));
+    public Task<bool> SendAdminMessageToAllAsync(string message) => SendRc(ClientPacketId.AdminMessage, writer => writer.WriteText(AdminText(RcText.Sendable(message))));
 
     /// <inheritdoc />
     public Task<bool> SetNicknameAsync(string nickname) =>
@@ -306,7 +306,7 @@ public sealed partial class RcSession
     {
         var lines = new List<string> { "\u0047raalEngine", "irc", OneLine(command) };
         if (parameters is not null) lines.AddRange(parameters.Take(3).Select(OneLine));
-        writer.WriteText(CommaText.Tokenize(string.Join('\n', lines)));
+        writer.WriteText(CommaText.Tokenize(RcText.Sendable(string.Join('\n', lines))));
     });
 
     /// <inheritdoc />

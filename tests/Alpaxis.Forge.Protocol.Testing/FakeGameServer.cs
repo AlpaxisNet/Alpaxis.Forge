@@ -60,6 +60,9 @@ public sealed class FakeGameServer : LoopbackServer
     /// <summary>The files that are missing, as rows of name, kind, folder, uses and users parted by tabs; null refuses the search.</summary>
     public List<string>? MissingFiles { get; set; } = new();
 
+    /// <summary>Whether requests for missing files and server flags get no answer, so that a test can send its own.</summary>
+    public bool Silent { get; set; }
+
     /// <summary>The messages to all players received.</summary>
     public List<string> ToAlls { get; } = new();
 
@@ -97,6 +100,8 @@ public sealed class FakeGameServer : LoopbackServer
                 break;
             case ClientPacketId.SendText:
                 _ = AnswerChatAsync(connection, CommaText.Untokenize(packet.Text).Split('\n'));
+                break;
+            case ClientPacketId.RequestText or ClientPacketId.ServerFlagsGet when Silent:
                 break;
             case ClientPacketId.RequestText when CommaText.Untokenize(packet.Text).Split('\n') is [var engine, "missingfiles", ..]:
                 if (MissingFiles is null)

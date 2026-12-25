@@ -18,13 +18,16 @@ public enum OutputLinkKind
 
 	/// <summary>A script of the server.</summary>
 	Script,
+
+	/// <summary>Nothing: the word stands for a picture.</summary>
+	Emote,
 }
 
 /// <summary>A part of a line of the output that can be clicked.</summary>
 /// <param name="At">Where it starts in the line.</param>
 /// <param name="Length">How long it is.</param>
 /// <param name="Kind">What it leads to.</param>
-/// <param name="Target">The address, the path on the server or the name of the script.</param>
+/// <param name="Target">The address, the path on the server, the name of the script or the word of the picture.</param>
 public sealed partial record OutputLink(int At, int Length, OutputLinkKind Kind, string Target)
 {
 	/// <summary>The kind of the script.</summary>
@@ -46,7 +49,11 @@ public sealed partial record OutputLink(int At, int Length, OutputLinkKind Kind,
 			return [new OutputLink(file.Groups[1].Index, file.Groups[1].Length, OutputLinkKind.File, file.Groups[1].Value)];
 		if (source == OutputSource.Nc && NamedScript().Match(text) is { Success: true } script)
 			return [new OutputLink(script.Groups[2].Index, script.Groups[2].Length, OutputLinkKind.Script, script.Groups[2].Value) { Script = KindOf(script.Groups[1].Value) }];
-		return [.. WebAddress().Matches(text).Select(match => PageAt(match.Index, match.Value)).OfType<OutputLink>()];
+		var pages = WebAddress().Matches(text).Select(match => PageAt(match.Index, match.Value)).OfType<OutputLink>().ToList();
+		if (source is OutputSource.Rc or OutputSource.Channel or OutputSource.Talk or OutputSource.Own)
+			pages.AddRange(EmoteWord().Matches(text).Where(match => match.Index > 0 && !pages.Exists(page => match.Index < page.At + page.Length && page.At < match.Index + match.Length))
+				.Select(match => new OutputLink(match.Index, match.Length, OutputLinkKind.Emote, match.Value)).ToList());
+		return [.. pages.OrderBy(link => link.At)];
 	}
 
 	/// <summary>The link to the line of a script a message of the compiler is about; null when it names none.</summary>
@@ -93,6 +100,9 @@ public sealed partial record OutputLink(int At, int Length, OutputLinkKind Kind,
 		var target = address.StartsWith("www.", StringComparison.OrdinalIgnoreCase) ? "https://" + address : address;
 		return address.Equals("www", StringComparison.OrdinalIgnoreCase) || !IsPage(target) ? null : new OutputLink(at, address.Length, OutputLinkKind.Web, target);
 	}
+
+	[GeneratedRegex(@"(?<![\p{L}\p{N}_])(?:Kappa|PMNormal|:v)(?![\p{L}\p{N}_])", RegexOptions.CultureInvariant)]
+	private static partial Regex EmoteWord();
 
 	private static ScriptKind KindOf(string word) => word.ToUpperInvariant() switch
 	{

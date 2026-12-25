@@ -126,17 +126,18 @@ public sealed class AvaloniaPainter : IPainter
 	public PointI DrawText(string text, FontSpec font, Rgba color, int maxWidth, TextAlign align)
 	{
 		var layout = _cache.Layout(text, font, color, maxWidth, align);
-		layout.Draw(_context, new Point(0, 0));
-		return Size(layout, text);
+		layout.Draw(_context, new Point(0, layout.TextLines.Count == 1 ? Math.Min(0, Math.Round(_cache.LineOf(font).Baseline - layout.Baseline)) : 0));
+		return Size(layout, font);
 	}
 
 	/// <inheritdoc/>
-	public PointI MeasureText(string text, FontSpec font, int maxWidth, TextAlign align) => Size(_cache.Layout(text, font, new Rgba(0, 0, 0), maxWidth, align), text);
+	public PointI MeasureText(string text, FontSpec font, int maxWidth, TextAlign align) => Size(_cache.Layout(text, font, new Rgba(0, 0, 0), maxWidth, align), font);
 
 	/// <inheritdoc/>
 	public double Advance(int codePoint, FontSpec font) => _cache.Advance(codePoint, font);
 
-	private static PointI Size(TextLayout layout, string text) => new(Math.Max(1, (int)Math.Ceiling(layout.WidthIncludingTrailingWhitespace)), Math.Max(0, (int)Math.Ceiling(layout.Height)));
+	/// <summary>The size of a text; a single line keeps the height of its font when some letters come from another one.</summary>
+	private PointI Size(TextLayout layout, FontSpec font) => new(Math.Max(1, (int)Math.Ceiling(layout.WidthIncludingTrailingWhitespace)), Math.Max(0, (int)Math.Ceiling(layout.TextLines.Count == 1 ? Math.Min(layout.Height, _cache.LineOf(font).Height) : layout.Height)));
 
 	private static Rect ToRect(RectI rect) => new(rect.Min.X, rect.Min.Y, rect.Dx, rect.Dy);
 }

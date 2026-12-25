@@ -164,7 +164,14 @@ public sealed partial class UiContext
 {
 	private FontSpec CodeFont(CodeEditorState state) => state.Font is "monospace" or "chevyray" ? FieldFont(state.Size) : new FontSpec(state.Font, Math.Max(1, Sp(state.Size)));
 
-	private void BuildRows(CodeEditorState state, int width, Func<char, double> advance, double space)
+	/// <summary>How wide the character at a place is, and how many places it takes.</summary>
+	private (double Width, int Places) CharacterAt(string text, int at, FontSpec font, double tab)
+	{
+		var places = Characters.After(text, at) - at;
+		return (text[at] == '\t' ? tab : places == 1 ? Painter.Advance(text[at], font) : Painter.MeasureText(text.Substring(at, places), font, 1 << 20, TextAlign.Start).X, places);
+	}
+
+	private void BuildRows(CodeEditorState state, int width, FontSpec font, double space)
 	{
 		var editor = state.Editor;
 		var key = (editor.Version, width, state.Wrap, (int)(space * 100), state.LayoutVersion, state.Folding);
@@ -189,9 +196,9 @@ public sealed partial class UiContext
 			var from = 0;
 			var x = 0.0;
 			var lastSpace = -1;
-			for (var index = 0; index < text.Length; index++)
+			for (var index = 0; index < text.Length;)
 			{
-				var step = text[index] == '\t' ? editor.TabWidth * space : advance(text[index]);
+				var (step, places) = CharacterAt(text, index, font, editor.TabWidth * space);
 				for (; hint < state.Hints.Count && state.Hints[hint].Offset == editor.LineStarts[line] + index; hint++)
 					step += HintWidth(state, state.Hints[hint]);
 				if (x + step > width && index > from)
@@ -201,16 +208,19 @@ public sealed partial class UiContext
 					from = cut;
 					x = 0;
 					lastSpace = -1;
-					for (var again = from; again < index; again++)
+					for (var again = from; again < index;)
 					{
-						x += text[again] == '\t' ? editor.TabWidth * space : advance(text[again]);
+						var (wide, taken) = CharacterAt(text, again, font, editor.TabWidth * space);
+						x += wide;
 						if (text[again] == ' ')
 							lastSpace = again;
+						again += taken;
 					}
 				}
 				x += step;
 				if (text[index] == ' ')
 					lastSpace = index;
+				index += places;
 			}
 			rows.Add((line, from, text.Length));
 		}
@@ -257,13 +267,16 @@ public sealed partial class UiContext
 		var typed = "";
 		if (focused)
 			typed = ReadEditorKeys(state, Math.Max(1, rect.Dy / lineHeight), lineHeight);
-		BuildRows(state, Math.Max(1, content.Dx - 8), character => Painter.Advance(character, font), space);
+		BuildRows(state, Math.Max(1, content.Dx - 8), font, space);
 		var rows = state.Rows;
 		int ColumnX(string text, int start, int column, bool end = false)
 		{
 			var x = 0.0;
-			for (var index = 0; index < column && index < text.Length; index++)
-				x += text[index] == '\t' ? editor.TabWidth * space : Painter.Advance(text[index], font);
+			for (var index = 0; index < column && index < text.Length;)
+			{
+				var (width, places) = CharacterAt(text, index, font, editor.TabWidth * space);
+				(x, index) = (x + width, index + places);
+			}
 			for (var hint = state.FirstHint(start); hint < state.Hints.Count && state.Hints[hint].Offset <= start + column - (end ? 1 : 0); hint++)
 				x += HintWidth(state, state.Hints[hint]);
 			return (int)Math.Round(x);
@@ -272,14 +285,14 @@ public sealed partial class UiContext
 		{
 			var left = 0.0;
 			var hint = state.FirstHint(start);
-			for (var index = 0; index < text.Length; index++)
+			for (var index = 0; index < text.Length;)
 			{
 				for (; hint < state.Hints.Count && state.Hints[hint].Offset == start + index; hint++)
 					left += HintWidth(state, state.Hints[hint]);
-				var width = text[index] == '\t' ? editor.TabWidth * space : Painter.Advance(text[index], font);
+				var (width, places) = CharacterAt(text, index, font, editor.TabWidth * space);
 				if (x < left + width / 2)
 					return index;
-				left += width;
+				(left, index) = (left + width, index + places);
 			}
 			return text.Length;
 		}
@@ -307,7 +320,7 @@ public sealed partial class UiContext
 		if (info.Started && arrow >= 0)
 		{
 			state.Fold(arrow, null);
-			BuildRows(state, Math.Max(1, content.Dx - 8), character => Painter.Advance(character, font), space);
+			BuildRows(state, Math.Max(1, content.Dx - 8), font, space);
 			rows = state.Rows;
 		}
 		else if ((info.Started || info.Dragging) && !state.Toggling)

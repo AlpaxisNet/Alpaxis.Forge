@@ -5,6 +5,12 @@ namespace Alpaxis.Forge.Remote.Tests;
 public sealed class OutputLinkTests
 {
 	[Theory]
+	[InlineData(OutputSource.Rc, "Bob: Kappa https://example.org/Kappa :v", "5+5 11+25 37+2")]
+	[InlineData(OutputSource.Rc, "Kappa: Kappas x:value", "")]
+	[InlineData(OutputSource.Nc, "Bob: Kappa", "")]
+	public void Words_stand_for_pictures(OutputSource source, string text, string expected) => Assert.Equal(expected, string.Join(' ', OutputLink.Find(source, text).Select(link => link.At + "+" + link.Length)));
+
+	[Theory]
 	[InlineData("Bob: see https://example.org/a_(b), or www.example.org/x?y=1.", "https://example.org/a_(b) https://www.example.org/x?y=1")]
 	[InlineData("(http://example.org:8080/news) \"https://example.org\"", "http://example.org:8080/news https://example.org")]
 	[InlineData("Awww.that is xhttps://no.link and www. and https:// too", "")]

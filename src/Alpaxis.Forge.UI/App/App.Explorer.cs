@@ -214,6 +214,8 @@ public sealed partial class ForgeEditor
 					c.Stroke(row, 1, c.Th.Accent);
 				if (info.Hover && _explorerDrag is null && AboutFile(node) is { Length: > 0 } about)
 					c.Tooltip(about, info.Position + place.Min);
+				if (info.Hover && _explorerDrag is null)
+					HoverPicture(c, node, info.Position + place.Min);
 				var x = row.Min.X + 6 + depth * c.Dp(14);
 				var middle = row.Min.Y + height / 2.0;
 				if (node.HasChildren)

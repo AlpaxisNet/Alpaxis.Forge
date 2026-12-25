@@ -123,7 +123,11 @@ internal sealed class VimEditor(CodeEditorState state)
 
 	/// <summary>Leaves one caret without a selection, at an offset.</summary>
 	/// <param name="offset">The offset.</param>
-	public void SetCaret(int offset) => State.SetCarets([(offset, offset)]);
+	public void SetCaret(int offset)
+	{
+		offset = offset > Caret ? Characters.EndOf(Model.Text, offset) : Characters.StartOf(Model.Text, offset);
+		State.SetCarets([(offset, offset)]);
+	}
 
 	/// <summary>Leaves only the first caret, with its selection.</summary>
 	public void OneCaret()
@@ -159,6 +163,9 @@ internal sealed class VimEditor(CodeEditorState state)
 	public void Replace(int start, int length, string text)
 	{
 		var (anchor, caret, shown) = (new VimMark(Model.Anchor), new VimMark(Model.Caret), Caret == Model.Caret ? null : new VimMark(Caret));
+		var end = Characters.EndOf(Model.Text, start + length);
+		start = Characters.StartOf(Model.Text, start);
+		length = end - start;
 		var change = new TextChange(start, length, text.Length);
 		Model.Replace(start, start + length, text, false);
 		anchor.Follow(change);

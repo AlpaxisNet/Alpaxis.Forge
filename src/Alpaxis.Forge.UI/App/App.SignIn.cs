@@ -102,7 +102,7 @@ public sealed partial class ForgeEditor
 	{
 		_signAttempt++;
 		(_signPage, _signBusy, _signError, _signFocus) = (SignPage.Account, "", "", true);
-		(_signId, _signDirect, _signRemember) = (account?.Id ?? 0, account is { Direct: true }, account is null || account.HasPassword);
+		(_signId, _signDirect, _signRemember) = (account?.Id ?? 0, account is { Direct: true }, account is null ? !Shared.On("dontsavepassword") : account.HasPassword);
 		_signPlace = account is null ? _signPlace : Logins!.PlaceOf(account);
 		_signAccount.SetText(account?.Name ?? "");
 		_signPassword.SetText("");
@@ -529,6 +529,8 @@ public sealed partial class ForgeEditor
 					return;
 				}
 				var (name, password, server, direct) = (_account, _signRemember ? _password : "", _signPlace, _signDirect);
+				if (saved is null && _signRemember == Shared.On("dontsavepassword"))
+					KeepOption("dontsavepassword", _signRemember ? "false" : "true");
 				FetchServers(() => Logins is { Problem: "" } logins ? logins.Save(_signId, name, password, server, direct) : _signId);
 				break;
 			default:

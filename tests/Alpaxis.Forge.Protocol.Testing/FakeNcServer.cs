@@ -121,6 +121,9 @@ public sealed class FakeNcServer : LoopbackServer
             case ClientPacketId.NcNpcGet:
                 _ = connection.SendAsync(ServerPacketId.NcNpcAttributes, RcText.GetBytes(CommaText.Tokenize("Variables dump from npc Guard\n\nGuard.type: OBJECT")));
                 break;
+            case ClientPacketId.NcLevelListGet:
+                _ = connection.SendAsync(ServerPacketId.NcLevelList, RcText.GetBytes(CommaText.Tokenize("start.nw\ncave one.nw")));
+                break;
             case ClientPacketId.NcLocalNpcsGet:
                 _ = connection.SendAsync(ServerPacketId.NcLevelDump, RcText.GetBytes(CommaText.Tokenize("Variables dump from level " + packet.Text + "\n\nLocalNpc (in level " + packet.Text + " at pos (30, 30))")));
                 break;

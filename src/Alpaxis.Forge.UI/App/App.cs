@@ -221,6 +221,7 @@ public sealed partial class ForgeEditor : IThemedScreen
 		DrawTutorial(c, window);
 		CaptureTabPreview(c, new PointI(window.Dx, window.Dy));
 		DrawTabDragPreview(c);
+		DrawPicture(c, window);
 		c.DrawTooltip(window);
 		DrawPerfOverlay(c, window);
 		if (ShouldAnimate())

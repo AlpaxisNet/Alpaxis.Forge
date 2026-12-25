@@ -14,7 +14,7 @@ public sealed partial class ForgeEditor
 {
 	private static readonly Dictionary<string, string[]> PageOptions = new()
 	{
-		["Server"] = ["afkenabled", "afktimeout", "attachaway", "globalhotkey", "nomassmessages", "nomassifclienton", "globalpms", "buddytracking", "nohtmlinpms", "nohtmlimages", "usenewbantype", "newpmalerts", "notificationsounds", "autoreconnectnc", "syncenabled", "separatenc", "separatefindresults", "rctimestamps", "logrcchat", "chatlogfile"],
+		["Server"] = ["afkenabled", "afktimeout", "attachaway", "globalhotkey", "nomassmessages", "nomassifclienton", "globalpms", "buddytracking", "nohtmlinpms", "nohtmlimages", "usenewbantype", "newpmalerts", "notificationsounds", "autoreconnectnc", "syncenabled", "separatenc", "separatefindresults", "rctimestamps", "logrcchat", "chatlogfile", "chatfontfamily", "chatfontsize", "filebrowserhoverpreview", "downloadfolder"],
 		["Script"] =
 		[
 			"syntaxhighlighting", "autoindenting", "smarthomeend", "showbrackets", "highlightchanges", "showlinenumbers", "scriptdiagnostics", "lsp", "lspcontext", "lspfinders", "lsphover", "lspsignature", "lspclasses", "lsplivetext",
@@ -80,6 +80,12 @@ public sealed partial class ForgeEditor
 		rows.Check("clock24", "24 hour clock", Clock24, on => Clock24 = on);
 		rows.Options(("separatenc", "NPC server in its own tab"), ("separatefindresults", "Results of /find in their own tab"), ("logrcchat", "Write the chat to a file"));
 		rows.Field("chatlogfile", "Chat log file", "logs/log.txt");
+		rows.Field("chatfontfamily", "Chat font", "Sans");
+		rows.Number("chatfontsize", "Chat font size", "pt, 9 is the size of the program", 6, 48);
+		rows.Gap("Files");
+		rows.Options(("filebrowserhoverpreview", "Show pictures under the pointer"));
+		if (Host.CanChooseFolder && Logins is not null)
+			FolderRow(rows, "downloadfolder", "Downloads");
 		if (Host.HasGlobalHotkey)
 			HotkeySettings(c, rows, _sharedDraft!);
 	}
@@ -111,18 +117,25 @@ public sealed partial class ForgeEditor
 		rows.Note("Programs of yours or others that add buttons to the script editor. They run with your rights, so install only what you trust.");
 	}
 
+	/// <summary>Draws the folder an option names, which starts in the one of the options when it is relative.</summary>
+	private void FolderRow(SettingsRows rows, string option, string label)
+	{
+		var draft = _sharedDraft!;
+		rows.Place(option, label, draft[option].StartsWith('~') ? draft[option] : Path.Combine(OptionFolder, draft[option]), "", ("Choose...", true, () => Fire(async () =>
+		{
+			if (await Host.PickFolderAsync().ConfigureAwait(true) is { Length: > 0 } picked)
+				draft[option] = picked;
+		})));
+	}
+
 	private void ExternalSettings(SettingsRows rows, SharedOptions draft)
 	{
 		rows.Gap("External editor");
 		var scope = Math.Max(0, Array.IndexOf(ExternalScopes, draft["externaleditorscope"]));
 		rows.Choice("externaleditorscope", "Open there", ExternalScopeNames[scope], ExternalScopeNames, scope, index => draft["externaleditorscope"] = ExternalScopes[index]);
 		rows.Field("externaleditorcommand", "Program", "code {file}");
-		if (Logins is { } logins)
-			rows.Place("externaleditorworkspace", "Folder", Path.Combine(logins.Folder, draft["externaleditorworkspace"]), "", ("Choose...", true, () => Fire(async () =>
-			{
-				if (await Host.PickFolderAsync().ConfigureAwait(true) is { Length: > 0 } picked)
-					draft["externaleditorworkspace"] = picked;
-			})));
+		if (Logins is not null)
+			FolderRow(rows, "externaleditorworkspace", "Folder");
 		rows.Note("What you save there is saved to the server at once. Without a program the one your system uses for the file opens it. The menu of a tab has it too: Open in External Editor.");
 	}
 

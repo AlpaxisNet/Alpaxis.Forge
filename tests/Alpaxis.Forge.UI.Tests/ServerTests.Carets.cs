@@ -32,6 +32,27 @@ public sealed partial class ServerTests
 	}
 
 	[AvaloniaFact]
+	public async Task Scripts_with_emoji_are_shown_and_edited()
+	{
+		const string code = "// a \ud83c\udf55 and \u2764\ufe0f\n// next\nthis.a = \"\ud83d\ude00\";\n";
+		await OpenWeaponAsync("-Shop", "");
+		var editor = Script.Editor.Editor;
+		editor.Insert(code);
+		editor.SetCaret(5, false);
+		_studio.Draw();
+		_studio.Picture("326-script-emoji");
+		_studio.Press(PhysicalKey.ArrowRight);
+		_studio.Type("x");
+		Assert.StartsWith("// a \ud83c\udf55x and ", editor.Text, StringComparison.Ordinal);
+		_studio.Press(PhysicalKey.Backspace);
+		_studio.Press(PhysicalKey.Backspace);
+		Assert.StartsWith("// a  and \u2764\ufe0f\n", editor.Text, StringComparison.Ordinal);
+		_studio.Press(PhysicalKey.End);
+		_studio.Press(PhysicalKey.Backspace);
+		Assert.StartsWith("// a  and \n", editor.Text, StringComparison.Ordinal);
+	}
+
+	[AvaloniaFact]
 	public async Task Carets_are_added_above_below_and_at_line_ends_and_let_go()
 	{
 		await OpenWeaponAsync("-Shop", "a;\nb;\nc;\n");
