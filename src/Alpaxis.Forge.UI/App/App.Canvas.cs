@@ -860,7 +860,7 @@ public sealed partial class ForgeEditor
 		}
 		Label(8, "Width:");
 		NumberBox("brushW", 53, () => level.BrushW, value => level.BrushW = value, 1, 64);
-		Label(160, "Height:");
+		Label(172, "Height:");
 		NumberBox("brushH", 226, () => level.BrushH, value => level.BrushH = value, 1, 64);
 		var zoomRect = RectI.From(r.Min.X + 367, r.Min.Y + 12, r.Min.X + 496, r.Min.Y + 20);
 		c.MarkRect("level.control:zoom", zoomRect);

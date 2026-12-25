@@ -108,9 +108,9 @@ public sealed partial class ForgeEditor
 		if (doc.Level is not { } level)
 			return [];
 		var parts = new List<(string, string, byte[])> { (GoPath.Base(path), path, level.Data()) };
-		for (var index = 0; index < level.Members.Count; index++)
-			if (level.Member(index) is { } member)
-				parts.Add((level.Members[index].File(), level.Members[index].Path != "" ? level.Members[index].Path : GoPath.Join(GoPath.Dir(path), level.Members[index].File()), LevelFormat.Encode(member)));
+		foreach (var (cell, data) in level.EveryMember())
+			if (data is not null)
+				parts.Add((cell.File(), cell.Path != "" ? cell.Path : GoPath.Join(GoPath.Dir(path), cell.File()), data));
 		return parts;
 	}
 

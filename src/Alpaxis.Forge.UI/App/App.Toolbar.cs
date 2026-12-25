@@ -207,6 +207,7 @@ public sealed partial class ForgeEditor
 				var reloaded = await LevelDocument.OpenAsync(Assets, Art, Storage, level.Path).ConfigureAwait(true);
 				if (reloaded is null)
 					return;
+				RenewFiles(reloaded, level);
 				ResetLevelSelection();
 				level.Adopt(reloaded);
 				level.Dirty = false;
@@ -227,7 +228,7 @@ public sealed partial class ForgeEditor
 		{
 			await work().ConfigureAwait(true);
 		}
-		catch (Exception failure) when (failure is System.IO.IOException or UnauthorizedAccessException or LevelFormatException or ArgumentException or InvalidOperationException)
+		catch (Exception failure) when (failure is System.IO.IOException or UnauthorizedAccessException or LevelFormatException or ArgumentException or InvalidOperationException or TimeoutException)
 		{
 			_status = failure.Message;
 			Server?.Report(failure.Message);

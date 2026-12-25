@@ -117,7 +117,7 @@ public sealed partial class ForgeEditor
 		if (OnServer(doc))
 			return [];
 		var path = doc.PicturePath != "" ? doc.PicturePath : PathOf(doc);
-		var levels = doc.Level is { GMap: not null, Path: not "" } map ? map.Members.Select(member => member.Path != "" ? member.Path : GoPath.Join(GoPath.Dir(map.Path), member.File())) : [];
+		var levels = doc.Level is { GMap: not null, Path: not "" } map ? map.AllMembers().Select(member => member.Path != "" ? member.Path : GoPath.Join(GoPath.Dir(map.Path), member.File())) : [];
 		return levels.Prepend(path).Where(Path.IsPathRooted);
 	}
 

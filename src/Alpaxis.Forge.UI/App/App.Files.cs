@@ -1,11 +1,13 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using System.Threading.Tasks;
 using Alpaxis.Forge.Editing;
 using Alpaxis.Forge.Formats;
 using Alpaxis.Forge.Gani;
 using Alpaxis.Forge.Levels;
+using Alpaxis.Forge.Remote;
 using Alpaxis.Forge.Text;
 
 namespace Alpaxis.Forge.UI.App;
@@ -18,6 +20,8 @@ public sealed partial class ForgeEditor
 	/// <summary>The animation document of the active tab, or null.</summary>
 	public Doc? ActiveGaniDoc() => Active >= 0 && Active < Docs.Count && Docs[Active] is { Kind: DocKind.Gani, Gani: not null } doc ? doc : null;
 
+	private readonly Dictionary<string, Task> _opening = new(StringComparer.Ordinal);
+
 	/// <summary>Opens a level or animation from a path as a new tab, or switches to its tab when it is open.</summary>
 	public async Task OpenPathAsync(string path)
 	{
@@ -27,7 +31,30 @@ public sealed partial class ForgeEditor
 			Active = open;
 			return;
 		}
+		if (_opening.TryGetValue(path, out var running))
+		{
+			await running.ConfigureAwait(true);
+			return;
+		}
 		ReadAnew(path);
+		var opening = OpenAnewAsync(path);
+		_opening[path] = opening;
+		try
+		{
+			await opening.ConfigureAwait(true);
+		}
+		finally
+		{
+			_opening.Remove(path);
+		}
+	}
+
+	/// <summary>Tells how many levels of a server's map were not found; empty when all were.</summary>
+	private static string NotFound(LevelDocument? map) => map is not null && ServerPath.IsServer(map.Path) && map.AllMembers() is var levels && levels.Count(member => member.Level is null && member.Refused == "") is > 0 and var missing
+		? string.Create(CultureInfo.InvariantCulture, $"; {missing} of its {levels.Count} levels {(missing == 1 ? "was" : "were")} not found") : "";
+
+	private async Task OpenAnewAsync(string path)
+	{
 		if (FileTypes.IsAnimation(path))
 		{
 			var data = await Storage.ReadAsync(path).ConfigureAwait(true) ?? throw new System.IO.FileNotFoundException(path);
@@ -39,7 +66,15 @@ public sealed partial class ForgeEditor
 			OpenTileset(GoPath.Base(path), path, AptFormat.Read(await Storage.ReadAsync(path).ConfigureAwait(true) ?? throw new System.IO.FileNotFoundException(path)));
 			return;
 		}
-		var level = await LevelDocument.OpenAsync(Assets, Art, Storage, path).ConfigureAwait(true) ?? throw new System.IO.FileNotFoundException(path);
+		var progress = new Progress<(int Read, int All)>(state =>
+		{
+			if (!_opening.ContainsKey(path))
+				return;
+			_status = string.Create(CultureInfo.InvariantCulture, $"Reading {GoPath.Base(path)}: {state.Read} of {state.All} levels");
+			Host.RequestFrame();
+		});
+		var level = await LevelDocument.OpenAsync(Assets, Art, Storage, path, progress).ConfigureAwait(true) ?? throw new System.IO.FileNotFoundException(path);
+		RenewFiles(level);
 		level.CenterView(1100, 700);
 		AddLevelTab(level);
 	}
@@ -65,7 +100,7 @@ public sealed partial class ForgeEditor
 			{
 				await OpenPathAsync(path).ConfigureAwait(true);
 			}
-			catch (Exception failure) when (failure is System.IO.IOException or UnauthorizedAccessException or LevelFormatException)
+			catch (Exception failure) when (failure is System.IO.IOException or UnauthorizedAccessException or LevelFormatException or TimeoutException)
 			{
 				_status = "Open failed: " + failure.Message;
 				return;
@@ -75,7 +110,7 @@ public sealed partial class ForgeEditor
 				level.Zoom = 2;
 				level.CenterPending = true;
 			}
-			_status = "Opened " + name;
+			_status = "Opened " + name + NotFound(Docs.Find(doc => doc.Level?.Path == path)?.Level);
 			return;
 		}
 		if (FileTypes.IsAnimation(name))
@@ -280,21 +315,13 @@ public sealed partial class ForgeEditor
 			{
 				if (OnServer(doc) && !Unsaved(doc))
 					continue;
-				if (doc.Script is { Owner: null } text)
-					await SaveTextAsync(doc, text, false).ConfigureAwait(true);
-				else if (doc.Level is { Path: not "" } level && await KeepSavingAsync(level.Path, level.Lost(level.Path)).ConfigureAwait(true))
-					await SaveAsync(doc, () => level.SaveAsync(Storage)).ConfigureAwait(true);
-				else if (doc.Gani is not null && doc.GaniPath != "")
-					await SaveGaniDocAsync(doc).ConfigureAwait(true);
-				else if (doc.Tileset is { Path: not "" } tileset)
-					await SaveTilesetAsync(doc, tileset).ConfigureAwait(true);
+				await SaveDocAsync(doc).ConfigureAwait(true);
 			}
 			catch (Exception failure) when (failure is System.IO.IOException or UnauthorizedAccessException)
 			{
 				failed.Add(failure.Message);
 			}
 		}
-		_targetSpots.Clear();
 		_status = failed.Count > 0 ? "Save failed: " + string.Join("; ", failed) : "Saved all documents";
 		SyncDocTitles();
 	});

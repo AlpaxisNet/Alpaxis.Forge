@@ -245,7 +245,7 @@ public sealed partial class ForgeEditor
 			y += 26;
 			CheckRow("settingsShowHud", y, "Show HUD in Play Mode", ShowHud, v => ShowHud = v);
 			y += 26;
-			CheckRow("settingsAutoSave", y, "Auto Save", Autosave, v => Autosave = v);
+			CheckRow("settingsAutoSave", y, "Auto Save Files on This Computer", Autosave, v => Autosave = v);
 			y += 26;
 			CheckRow("settingsAutoReload", y, "Auto Reload Changed Files", AutoReload, v => AutoReload = v);
 			y += 26;

@@ -40,20 +40,40 @@ public sealed partial class LevelDocument
 		return (level, cells);
 	}
 
-	/// <summary>Reads the member levels not loaded yet from beside the map, or else by file name from the working folder.</summary>
-	public async Task LoadMembersAsync(IForgeStorage storage, CancellationToken cancel = default)
+	/// <summary>Reads the member levels not loaded yet from beside the map, or else by file name from the working folder; for a map on a server from the other folders there.</summary>
+	/// <param name="storage">The files.</param>
+	/// <param name="progress">Gets how many levels of a map on a server were read, and of how many.</param>
+	/// <param name="cancel">Ends the wait.</param>
+	public async Task LoadMembersAsync(IForgeStorage storage, IProgress<(int Read, int All)>? progress = null, CancellationToken cancel = default)
 	{
 		if (GMap is null || Path == "")
 			return;
 		var found = new Dictionary<string, string>();
 		var contents = new Dictionary<string, Level>();
 		var fresh = !Members.Any(member => member.Level is not null);
-		foreach (var member in Members.Concat(_floors.Values.SelectMany(floor => floor.Members)).Where(member => member.Level is null).ToList())
+		var wanted = AllMembers().Where(member => member.Level is null).ToList();
+		Dictionary<string, FoundFile>? far = null;
+		if (storage is IFarFiles files && files.IsFar(Path))
+		{
+			var names = wanted.Select(member => member.File()).ToHashSet(StringComparer.OrdinalIgnoreCase);
+			var read = progress is null ? null : new Counted(count => progress.Report((count, names.Count)));
+			far = (await files.ReadManyAsync(GoPath.Dir(Path), names, read, cancel).ConfigureAwait(false)).ToDictionary(file => GoPath.Base(file.Path), StringComparer.OrdinalIgnoreCase);
+		}
+		foreach (var member in wanted)
 		{
 			var path = GoPath.Join(GoPath.Dir(Path), member.File());
-			if (!await storage.ExistsAsync(path, cancel).ConfigureAwait(false) && Assets.TryFindWorkspaceFile(member.File(), out var indexed))
-				path = indexed;
-			var data = await storage.ReadAsync(path, cancel).ConfigureAwait(false);
+			byte[]? data;
+			if (far is not null)
+			{
+				var there = far.GetValueOrDefault(member.File());
+				(path, data) = (there?.Path ?? path, there?.Content);
+			}
+			else
+			{
+				if (!await storage.ExistsAsync(path, cancel).ConfigureAwait(false) && Assets.TryFindWorkspaceFile(member.File(), out var indexed))
+					path = indexed;
+				data = await storage.ReadAsync(path, cancel).ConfigureAwait(false);
+			}
 			if (data is null)
 				continue;
 			try
@@ -83,6 +103,11 @@ public sealed partial class LevelDocument
 			if (data is not null && found.TryGetValue(member.Name, out var path) && path != "")
 				(member.Path, member.Saved) = (path, data);
 		_source = Path;
+	}
+
+	private sealed class Counted(Action<int> report) : IProgress<int>
+	{
+		public void Report(int value) => report(value);
 	}
 
 	/// <summary>Cuts one loaded member level out of the merged map level; null when it is not loaded.</summary>

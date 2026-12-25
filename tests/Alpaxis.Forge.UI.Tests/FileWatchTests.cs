@@ -115,6 +115,60 @@ public sealed class FileWatchTests : IDisposable
 	}
 
 	[AvaloniaFact]
+	public async Task Files_are_saved_by_themselves_a_moment_after_the_last_change()
+	{
+		await OpenAsync("town.apx");
+		var town = Doc;
+		void Move(int to) => (town.Level!.Level.Objects[0].X, town.Level.Dirty) = (to, true);
+		async Task PassAsync(double seconds)
+		{
+			for (var end = DateTime.UtcNow.AddSeconds(seconds); DateTime.UtcNow < end; await Task.Delay(50))
+				_studio.Draw();
+		}
+		Move(20);
+		await PassAsync(3.5);
+		Assert.True(town.Level!.Dirty);
+		_studio.Editor.Autosave = true;
+		await PassAsync(2);
+		Move(21);
+		await PassAsync(2);
+		Assert.True(town.Level.Dirty);
+		await _studio.WaitAsync(() => _studio.Editor.Status == "Saved town.apx", "the saved level");
+		Assert.False(town.Level.Dirty);
+		Assert.Contains("x=21", File.ReadAllText(In("town.apx")), StringComparison.Ordinal);
+		await OpenAsync("notes.txt");
+		_studio.Editor.AutoReload = false;
+		Write("notes.txt", "from another program");
+		Doc.Script!.Editor.SetText("mine");
+		Doc.Script.Dirty = true;
+		var blank = _studio.Editor.Docs.First(doc => doc.Level is { Path: "" }).Level!;
+		blank.Dirty = true;
+		await PassAsync(4);
+		Assert.Equal("from another program", File.ReadAllText(In("notes.txt")));
+		Assert.True(blank.Dirty);
+		Assert.False(_studio.Editor.ShowConfirm);
+	}
+
+	[AvaloniaFact]
+	public async Task Unsaved_work_of_an_earlier_run_is_saved_only_after_another_change()
+	{
+		await OpenAsync("notes.txt");
+		Doc.Script!.Editor.SetText("earlier");
+		Doc.Script.Dirty = true;
+		await _studio.WaitAsync(() => Encoding.UTF8.GetString(_studio.Host.Stored.GetValueOrDefault("session.json") ?? []).Contains("earlier", StringComparison.Ordinal), "the stored tabs");
+		using var next = new Studio(new FileSystemStorage(), Settings, _studio.Host.Stored["session.json"]);
+		next.Editor.Autosave = true;
+		await next.WaitAsync(() => next.Editor.Docs.Exists(doc => doc.Script is { Dirty: true }), "the restored tab");
+		var text = next.Editor.Docs.Find(doc => doc.Script is not null)!.Script!;
+		for (var end = DateTime.UtcNow.AddSeconds(4); DateTime.UtcNow < end; await Task.Delay(50))
+			next.Draw();
+		Assert.Equal((true, "first\nsecond\nthird"), (text.Dirty, File.ReadAllText(In("notes.txt"))));
+		text.Editor.SetText("later");
+		await next.WaitAsync(() => !text.Dirty, "the saved text");
+		Assert.Equal("later", File.ReadAllText(In("notes.txt")));
+	}
+
+	[AvaloniaFact]
 	public async Task What_is_changed_while_a_file_is_written_stays_unsaved()
 	{
 		var files = new HeldStorage(new FileSystemStorage());

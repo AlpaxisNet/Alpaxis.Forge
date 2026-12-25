@@ -12,13 +12,15 @@ using Alpaxis.Forge.Text;
 namespace Alpaxis.Forge.Remote;
 
 /// <summary>The files of a connected game server, as the account's folder rights show them; paths are written <c>levels/start.nw</c>.</summary>
-public sealed class ServerStorage : IForgeStorage, IDisposable
+public sealed class ServerStorage : IFarFiles, IDisposable
 {
+	private const int ReadsAtOnce = 4;
 	private static readonly FileBrowserEntry Unknown = new("", "", -1, -1);
 	private readonly IRcSession _session;
 	private readonly IRcFileBrowser _files;
 	private readonly SemaphoreSlim _turn = new(1, 1);
 	private readonly ConcurrentDictionary<string, FileBrowserEntry> _opened = new(StringComparer.OrdinalIgnoreCase);
+	private readonly ConcurrentDictionary<string, FileBrowserEntry> _read = new(StringComparer.OrdinalIgnoreCase);
 	private readonly SemaphoreSlim _textTurn = new(1, 1);
 	private readonly ConcurrentDictionary<string, string?> _texts = new(StringComparer.Ordinal);
 
@@ -51,6 +53,7 @@ public sealed class ServerStorage : IForgeStorage, IDisposable
 			cancel.ThrowIfCancellationRequested();
 			if (content is null)
 				throw new IOException($"The server did not send {file}{Reason()}.");
+			_read[file] = entry;
 			_opened.TryAdd(file, entry);
 			return content;
 		}
@@ -58,6 +61,67 @@ public sealed class ServerStorage : IForgeStorage, IDisposable
 		{
 			_turn.Release();
 		}
+	}
+
+	/// <inheritdoc/>
+	public bool IsFar(string path) => true;
+
+	/// <inheritdoc/>
+	public async Task<IReadOnlyList<FoundFile>> ReadManyAsync(string folder, IReadOnlyCollection<string> names, IProgress<int>? read = null, CancellationToken cancel = default)
+	{
+		var home = CleanFolder(folder);
+		var top = home[..(home.IndexOf('/', StringComparison.Ordinal) + 1)];
+		var left = names.ToHashSet(StringComparer.OrdinalIgnoreCase);
+		var found = new List<(string Folder, FileBrowserEntry Entry)>();
+		await _turn.WaitAsync(cancel).ConfigureAwait(false);
+		try
+		{
+			var folders = (await RightsAsync(cancel).ConfigureAwait(false)).Select(right => right.Folder.Replace('\\', '/')).Where(other => other.StartsWith(top, StringComparison.OrdinalIgnoreCase));
+			foreach (var place in folders.Prepend(home).Distinct(StringComparer.OrdinalIgnoreCase).ToList())
+				if (left.Count > 0)
+					foreach (var entry in await EntriesAsync(place, cancel).ConfigureAwait(false))
+						if (!entry.IsDirectory && left.Remove(entry.Name))
+							found.Add((place, entry));
+		}
+		finally
+		{
+			_turn.Release();
+		}
+		var done = 0;
+		using var gate = new SemaphoreSlim(ReadsAtOnce);
+		using var stop = CancellationTokenSource.CreateLinkedTokenSource(cancel);
+		return await Task.WhenAll(found.Select(async item =>
+		{
+			var file = item.Folder + item.Entry.Name;
+			await gate.WaitAsync(stop.Token).ConfigureAwait(false);
+			try
+			{
+				var content = item.Entry.Size == 0 ? [] : await _files.DownloadAsync(file, stop.Token).ConfigureAwait(false);
+				stop.Token.ThrowIfCancellationRequested();
+				if (content is null)
+				{
+					var reason = Reason();
+					await stop.CancelAsync().ConfigureAwait(false);
+					throw new IOException($"The server did not send {file}{reason}.");
+				}
+				_read[file] = item.Entry;
+				_opened.TryAdd(file, item.Entry);
+				read?.Report(Interlocked.Increment(ref done));
+				return new FoundFile(file, content);
+			}
+			finally
+			{
+				gate.Release();
+			}
+		})).ConfigureAwait(false);
+	}
+
+	/// <summary>Compares later changes of a file with what was read last, also when it had been opened before.</summary>
+	/// <param name="path">The file.</param>
+	public void Renew(string path)
+	{
+		if (_read.TryGetValue(Clean(path), out var entry))
+			_opened[Clean(path)] = entry;
 	}
 
 	/// <summary>Reads a file only to show it, which does not count as opening it; null when it does not exist, is empty or is larger than allowed.</summary>
@@ -489,6 +553,10 @@ public sealed class ServerStorage : IForgeStorage, IDisposable
 			if (!await request().ConfigureAwait(false))
 				throw new IOException($"The request for {what} could not be sent{Reason()}.");
 			return await answer.Task.WaitAsync(Timeout, cancel).ConfigureAwait(false);
+		}
+		catch (TimeoutException)
+		{
+			throw new TimeoutException($"The server did not answer the request for {what}.");
 		}
 		finally
 		{

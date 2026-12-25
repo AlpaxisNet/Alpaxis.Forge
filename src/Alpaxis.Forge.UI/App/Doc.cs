@@ -25,6 +25,12 @@ public sealed class Doc
 	/// <summary>Its last save, which may not have ended yet.</summary>
 	internal System.Threading.Tasks.Task Saving { get; set; } = System.Threading.Tasks.Task.CompletedTask;
 
+	/// <summary>What tells one state of its unsaved changes from another, when it was last looked at.</summary>
+	internal object? Edits { get; set; }
+
+	/// <summary>When <see cref="Edits"/> last became different; null once that state was saved by itself.</summary>
+	internal System.DateTime? EditedAt { get; set; }
+
 	/// <summary>The level, for a level document.</summary>
 	public LevelDocument? Level { get; set; }
 

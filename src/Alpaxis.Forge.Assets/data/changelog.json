@@ -72,7 +72,10 @@
       "The timeline limits the width of long frames and shows their length",
       "New icons for animations, Map Gen and particles",
       "A picture in the working directory no longer takes the place of a toolbar icon with the same name, such as the sign button",
-      "What you change while a level or animation is still being saved stays marked as unsaved"
+      "What you change while a level or animation is still being saved stays marked as unsaved",
+      "A map on a server opens much faster, shows how many of its levels were read, and finds those in other folders of the server; each is saved where it is",
+      "The levels on every floor of a map count when files are changed by another program, moved or compared",
+      "Auto Save works: files on your computer are saved 3 seconds after the last change; new files and those of a server are left to you"
     ]
   },
   {

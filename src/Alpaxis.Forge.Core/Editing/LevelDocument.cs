@@ -203,7 +203,7 @@ public sealed partial class LevelDocument
 	}
 
 	/// <summary>Opens a level or map from a storage.</summary>
-	public static async Task<LevelDocument?> OpenAsync(AssetCatalog assets, LevelArt art, IForgeStorage storage, string path, CancellationToken cancel = default)
+	public static async Task<LevelDocument?> OpenAsync(AssetCatalog assets, LevelArt art, IForgeStorage storage, string path, IProgress<(int Read, int All)>? progress = null, CancellationToken cancel = default)
 	{
 		var data = await storage.ReadAsync(path, cancel).ConfigureAwait(false);
 		if (data is null)
@@ -212,7 +212,7 @@ public sealed partial class LevelDocument
 		document.Path = path;
 		document.Name = GoPath.Base(path);
 		if (document.GMap is not null)
-			await document.LoadMembersAsync(storage, cancel).ConfigureAwait(false);
+			await document.LoadMembersAsync(storage, progress, cancel).ConfigureAwait(false);
 		return document;
 	}
 

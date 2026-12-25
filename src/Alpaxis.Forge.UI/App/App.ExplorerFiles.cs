@@ -342,7 +342,7 @@ public sealed partial class ForgeEditor
 		foreach (var doc in Docs)
 		{
 			var moved = false;
-			foreach (var member in doc.Level?.Members ?? [])
+			foreach (var member in doc.Level?.AllMembers() ?? [])
 				if (Now(member.Path) is { } place)
 					(member.Path, moved) = (place, true);
 			if (doc.Level is { } level && Now(level.Path) is { } file)

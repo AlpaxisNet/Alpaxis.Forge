@@ -138,6 +138,28 @@ public sealed class ServerStorageTests : IAsyncLifetime
 	}
 
 	[Fact]
+	public async Task Reads_many_files_and_finds_those_in_other_folders()
+	{
+		var big = Enumerable.Range(0, 90_000).Select(index => (byte)index).ToArray();
+		for (var index = 0; index < 12; index++)
+			_server.Files[$"levels/part{index}.nw"] = [(byte)index, .. big];
+		_server.Files["levels/images/part12.nw"] = "far"u8.ToArray();
+		_server.Files["levels/images/part1.nw"] = "hidden by the one in levels"u8.ToArray();
+		_server.Files["config/part13.nw"] = "no level"u8.ToArray();
+		var read = await _storage.ReadManyAsync("levels", [.. Enumerable.Range(0, 14).Select(index => $"Part{index}.nw"), "empty.txt"]);
+		Assert.Equal(["levels/empty.txt", "levels/images/part12.nw", .. Enumerable.Range(0, 12).Select(index => $"levels/part{index}.nw").Order(StringComparer.Ordinal)], read.Select(file => file.Path).Order(StringComparer.Ordinal));
+		Assert.All(read.Where(file => file.Content.Length > 90_000), file => Assert.Equal($"levels/part{file.Content[0]}.nw", file.Path));
+		Assert.Equal("far"u8.ToArray(), read.Single(file => file.Path == "levels/images/part12.nw").Content);
+		_server.Files["levels/part3.nw"] = "changed by somebody"u8.ToArray();
+		await Assert.ThrowsAsync<ServerFileChangedException>(() => _storage.WriteAsync("levels/part3.nw", "mine"u8.ToArray()));
+		await _storage.ReadManyAsync("levels", ["part3.nw"]);
+		await Assert.ThrowsAsync<ServerFileChangedException>(() => _storage.WriteAsync("levels/part3.nw", "mine"u8.ToArray()));
+		_storage.Renew("levels/part3.nw");
+		await _storage.WriteAsync("levels/part3.nw", "mine"u8.ToArray());
+		Assert.Equal("mine"u8.ToArray(), _server.Files["levels/part3.nw"]);
+	}
+
+	[Fact]
 	public async Task Answers_several_requests_at_once()
 	{
 		var reads = await Task.WhenAll(_storage.ReadAsync("levels/start.nw"), _storage.ReadAsync("config/options.txt"), _storage.ReadAsync("levels/images/tree.png"));

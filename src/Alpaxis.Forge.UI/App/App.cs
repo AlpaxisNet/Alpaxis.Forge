@@ -126,6 +126,7 @@ public sealed partial class ForgeEditor : IThemedScreen
 	public void OpenDocument(Doc doc)
 	{
 		Docs.Add(doc);
+		Remember(doc);
 		Active = Docs.Count - 1;
 	}
 
@@ -187,6 +188,7 @@ public sealed partial class ForgeEditor : IThemedScreen
 		_lastInput = c.Frame.LastInput;
 		var frameStart = DateTime.UtcNow;
 		PollFileChanges(c);
+		PollAutosave(c);
 		var window = c.Frame.Window;
 		_winW = window.Dx;
 		_winH = window.Dy;

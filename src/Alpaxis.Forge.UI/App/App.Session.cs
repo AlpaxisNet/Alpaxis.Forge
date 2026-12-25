@@ -294,8 +294,10 @@ public sealed partial class ForgeEditor
 				for (var index = 0; index < session.Tabs.Count; index++)
 				{
 					var tab = session.Tabs[index];
-					if (tab.Script?.Owner is not null == inLevel && (tab.Script is { } script ? RestoreScript(tab, script, restored) : await RestoreTab(tab).ConfigureAwait(true)))
-						restored[index] = Docs[^1];
+					if (tab.Script?.Owner is not null != inLevel || !(tab.Script is { } script ? RestoreScript(tab, script, restored) : await RestoreTab(tab).ConfigureAwait(true)))
+						continue;
+					var doc = restored[index] = Docs[^1];
+					(doc.Edits, doc.EditedAt) = (IsUnsaved(doc) ? EditsOf(doc) : null, null);
 				}
 			}
 			var others = Docs.Where(doc => Array.IndexOf(restored, doc) < 0).ToList();

@@ -140,8 +140,13 @@ public sealed partial class LevelDocument
 		SwapTo(shown);
 	}
 
+	/// <summary>The levels of every floor of a map.</summary>
+	/// <returns>Those of the shown floor first.</returns>
+	public List<GMapCell> AllMembers() => [.. Members, .. _floors.Values.SelectMany(floor => floor.Members)];
+
 	/// <summary>The levels of every floor as they would be written; null for one that is not loaded.</summary>
-	private List<(GMapCell Cell, byte[]? Data)> EveryMember()
+	/// <returns>The levels with their data.</returns>
+	public List<(GMapCell Cell, byte[]? Data)> EveryMember()
 	{
 		var found = new List<(GMapCell, byte[]?)>();
 		OnEveryFloor(() => found.AddRange(Members.Select((member, index) => (member, Member(index) is { } level ? LevelFormat.Encode(level) : null))));

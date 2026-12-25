@@ -4,6 +4,7 @@ using System.Globalization;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using Alpaxis.Forge.Editing;
 using Alpaxis.Forge.Formats;
 using Alpaxis.Forge.Geometry;
 using Alpaxis.Forge.Imaging;
@@ -141,8 +142,21 @@ public sealed partial class ForgeEditor
 	/// <summary>Makes the next read of a server file the one its changes are compared with, unless an open map holds the file.</summary>
 	private void ReadAnew(string path)
 	{
-		if (ServerPath.TryParse(path, out _, out var file) && !Docs.Any(doc => doc.Level is { } level && level.Members.Any(member => member.Path == path)))
+		if (ServerPath.TryParse(path, out _, out var file) && !Docs.Any(doc => doc.Level is { } level && level.AllMembers().Any(member => member.Path == path)))
 			ServerAt(path)?.Files.Forget(file);
+	}
+
+	/// <summary>Compares later changes of a server's level or map with what was just read, except for files another tab has open.</summary>
+	/// <param name="read">The level or map that was read.</param>
+	/// <param name="shown">The one of a tab it takes the place of.</param>
+	private void RenewFiles(LevelDocument read, LevelDocument? shown = null)
+	{
+		if (ServerAt(read.Path) is not { } server)
+			return;
+		var open = Docs.Where(doc => doc.Level is null || doc.Level != shown).SelectMany(doc => (doc.Level?.AllMembers().Select(member => member.Path) ?? []).Prepend(PathOf(doc))).ToHashSet(StringComparer.OrdinalIgnoreCase);
+		foreach (var path in read.AllMembers().Select(member => member.Path).Prepend(read.Path))
+			if (!open.Contains(path) && ServerPath.TryParse(path, out _, out var file))
+				server.Files.Renew(file);
 	}
 
 	/// <summary>Opens a script of a server in a tab, or shows its tab.</summary>
