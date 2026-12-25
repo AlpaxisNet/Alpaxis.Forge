@@ -109,6 +109,9 @@ public sealed partial class CodeEditorState
 	/// <summary>Looks at each key press before the editor does; returning true keeps the editor from acting on it.</summary>
 	public Func<KeyEventData, bool>? KeyHook { get; set; }
 
+	/// <summary>Looks at typed or pasted text before the editor writes it; returning true keeps it out of the text.</summary>
+	public Func<string, bool>? TypeHook { get; set; }
+
 	/// <summary>The text typed during the latest frame; empty when none.</summary>
 	public string Typed { get; private set; } = "";
 
@@ -574,14 +577,14 @@ public sealed partial class UiContext
 		}
 		foreach (var typed in Frame.Keys.TakeTyped(state))
 		{
-			if (typed == "\t" || readOnly)
+			if (typed == "\t" || state.TypeHook?.Invoke(typed) == true || readOnly)
 				continue;
 			state.AtCarets(_ => editor.Insert(typed));
 			typedText.Append(typed);
 		}
 		foreach (var pasted in Frame.Keys.TakePasted(state))
 		{
-			if (readOnly)
+			if (state.TypeHook?.Invoke(pasted) == true || readOnly)
 				continue;
 			var lines = pasted.ReplaceLineEndings("\n").Split('\n');
 			var apart = state.More.Count > 0 && lines.Length == state.More.Count + 1;

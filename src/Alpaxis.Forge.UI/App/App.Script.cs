@@ -120,7 +120,7 @@ public sealed partial class ForgeEditor
 		c.Fill(status, c.Th.PanelHeader);
 		var caretLine = editor.Editor.LineOf(editor.Editor.Caret);
 		var caretColumn = editor.Editor.Caret - editor.Editor.LineStarts[caretLine];
-		c.TextMid(RectI.From(status.Min.X + 8, status.Min.Y, status.Max.X - 8, status.Max.Y), string.Create(CultureInfo.InvariantCulture, $"Line {caretLine + 1}, Col {caretColumn + 1}{(editor.More.Count > 0 ? string.Create(CultureInfo.InvariantCulture, $" ({editor.More.Count + 1} carets)") : "")}   {(sd.Plain ? "Text" : "GS2")}   {ScriptPlace(sd, doc)}"), c.Metrics.SmallSize, c.Th.Text, TextAlign.Start);
+		c.TextMid(RectI.From(status.Min.X + 8, status.Min.Y, status.Max.X - 8, status.Max.Y), string.Create(CultureInfo.InvariantCulture, $"Line {caretLine + 1}, Col {caretColumn + 1}{(editor.More.Count > 0 ? string.Create(CultureInfo.InvariantCulture, $" ({editor.More.Count + 1} carets)") : "")}   {(sd.Assist.Chord is { } chord ? chord + " ...   " : "")}{(sd.Plain ? "Text" : "GS2")}   {ScriptPlace(sd, doc)}"), c.Metrics.SmallSize, c.Th.Text, TextAlign.Start);
 		DrawProblems(c, status, sd);
 		if (sd.Dirty)
 			c.TextMid(RectI.From(status.Min.X, status.Min.Y, status.Max.X - 8, status.Max.Y), "modified", c.Metrics.SmallSize, c.Th.Warning, TextAlign.End);

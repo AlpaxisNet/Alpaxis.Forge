@@ -9,6 +9,7 @@ using Alpaxis.Forge.Scripting.Semantics;
 using Alpaxis.Forge.Scripts;
 using Alpaxis.Forge.Text;
 using Alpaxis.Forge.Theme;
+using Alpaxis.Forge.UI.Keys;
 using Alpaxis.Forge.UI.Toolkit;
 
 namespace Alpaxis.Forge.UI.App;
@@ -43,8 +44,17 @@ internal sealed class ScriptAssist
 	/// <summary>The help that is shown for the pointer; null when none.</summary>
 	public HoverContent? Hover { get; set; }
 
-	/// <summary>Where the pointer was when the help appeared.</summary>
+	/// <summary>Where the help is shown.</summary>
 	public PointI Anchor { get; set; }
+
+	/// <summary>Where the pointer was at that time; the help goes away when it moves on.</summary>
+	public PointI Pointed { get; set; }
+
+	/// <summary>The first of two keys that belong together, while the second is waited for.</summary>
+	public KeyStroke? Chord { get; set; }
+
+	/// <summary>Whether the text of the key pressed last is not written, because the key ended a pair of keys.</summary>
+	public bool DropsText { get; set; }
 
 	/// <summary>The character the pointer has rested on.</summary>
 	public int Resting { get; set; } = -1;
@@ -140,17 +150,13 @@ public sealed partial class ForgeEditor
 		var editor = sd.Editor.Editor;
 		var ctrl = (key.Modifiers & KeyModifiers.Ctrl) != 0;
 		var shift = (key.Modifiers & KeyModifiers.Shift) != 0;
-		var alt = (key.Modifiers & KeyModifiers.Alt) != 0;
+		if (MappedKey(sd, key, false))
+			return true;
 		if (LevelKeyIs(key, "save"))
 		{
-			if (NpcModal is { } window && window.Script == sd)
-				SaveNpcEditor(window);
-			else
-				SaveActive();
+			SaveScript(sd);
 			return true;
 		}
-		if (FindKey(sd, key, false) || LineKey(sd, key))
-			return true;
 		if (sd.Plain)
 			return false;
 		assist.Hover = null;
@@ -202,17 +208,8 @@ public sealed partial class ForgeEditor
 				return true;
 			case KeyNames.Tab when assist.Stops.Count > 0 && !shift:
 				return NextStop(sd, 1);
-			case "F" when alt && shift:
-				FormatScript(ActiveScript(out var doc) == sd ? doc : null, sd);
-				return true;
 			case "F8":
 				NextProblem(sd);
-				return true;
-			case "F12" when shift:
-				FindUses(sd);
-				return true;
-			case "F12":
-				GoToDefinition(sd, editor.Caret, DateTime.Now);
 				return true;
 		}
 		return false;
@@ -284,6 +281,7 @@ public sealed partial class ForgeEditor
 		var state = sd.Editor;
 		var editor = state.Editor;
 		state.KeyHook = key => ScriptKey(sd, key);
+		state.TypeHook = _ => assist.DropsText;
 		var before = editor.Version;
 		var caretBefore = editor.Caret;
 		var lengthBefore = editor.Text.Length;
@@ -441,7 +439,7 @@ public sealed partial class ForgeEditor
 		var assist = sd.Assist;
 		var state = sd.Editor;
 		var pointer = state.Area.LastPos;
-		if (assist.Hover is not null && (Math.Abs(pointer.X - assist.Anchor.X) > c.Dp(24) || Math.Abs(pointer.Y - assist.Anchor.Y) > c.Dp(10)))
+		if (assist.Hover is not null && (Math.Abs(pointer.X - assist.Pointed.X) > c.Dp(24) || Math.Abs(pointer.Y - assist.Pointed.Y) > c.Dp(10)))
 			assist.Hover = null;
 		var index = state.PointerIndex;
 		if (index != assist.Resting)
@@ -458,9 +456,11 @@ public sealed partial class ForgeEditor
 			return;
 		}
 		assist.Looked = true;
-		assist.Hover = HoverInfo.At(state.Text, index, assist.Problems, _api, null, Shared.On("lsphover") ? HelpContext(sd, false) : null) is { Blocks.Count: > 0 } content ? content : null;
-		assist.Anchor = pointer;
+		assist.Hover = HelpAt(sd, index);
+		assist.Anchor = assist.Pointed = pointer;
 	}
+
+	private HoverContent? HelpAt(ScriptDoc sd, int index) => HoverInfo.At(sd.Editor.Text, index, sd.Assist.Problems, _api, null, Shared.On("lsphover") ? HelpContext(sd, false) : null) is { Blocks.Count: > 0 } content ? content : null;
 
 	private (Rgba Background, Rgba Foreground, Rgba Border, Rgba Selected) PopupColors(UiContext c)
 	{

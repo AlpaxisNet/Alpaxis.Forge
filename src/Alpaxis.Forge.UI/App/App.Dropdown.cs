@@ -32,9 +32,13 @@ public sealed partial class ForgeEditor
 		c.Stroke(r, 1, c.Th.BorderHover);
 		c.TextMid(RectI.From(r.Min.X + 8, r.Min.Y, r.Max.X - 24, r.Max.Y), value, c.Metrics.BodySize, c.Th.Text, TextAlign.Start);
 		c.DrawIcon(Icon("chevron-down", new Rgba(0xff, 0xff, 0xff)), RectI.From(r.Max.X - 20, r.Min.Y + (r.Dy - 16) / 2, r.Max.X - 4, r.Min.Y + (r.Dy - 16) / 2 + 16));
-		var info = Area(id).Update(c.Frame, r, PointerCursor.Pointer);
-		if (!info.Clicked)
-			return;
+		if (Area(id).Update(c.Frame, r, PointerCursor.Pointer).Clicked)
+			OpenDropdown(id, r, items, selected, pick);
+	}
+
+	/// <summary>Opens a list under a place, or closes it when it is open.</summary>
+	private void OpenDropdown(string id, RectI r, IReadOnlyList<string> items, int selected, Action<int> pick)
+	{
 		if (DropdownId == id)
 		{
 			DropdownId = "";

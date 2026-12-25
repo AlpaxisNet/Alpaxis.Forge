@@ -18,7 +18,9 @@ public sealed partial class ForgeEditor
 		[
 			"syntaxhighlighting", "autoindenting", "smarthomeend", "showbrackets", "highlightchanges", "showlinenumbers", "scriptdiagnostics", "lsp", "lspcontext", "lspfinders", "lsphover", "lspsignature", "lspclasses", "lsplivetext",
 			"lspreferences", "lspdefinition", "lspusages", "lspusageranking", "lspdetails", "scriptusetabs", "scripttabwidth", "scriptfontfamily", "scriptfontsize", "autocompletesource",
+			"scriptfolding", "minimap", "lspparamhints",
 		],
+		["Script Keys"] = ["scriptkeybinds", "scriptkeymap"],
 		["Format"] = ["formatindentwidth", "formatusetabs", "formattrimtrailing", "removelinecomments", "removeblockcomments", "preserveclientside"],
 	};
 
@@ -46,6 +48,9 @@ public sealed partial class ForgeEditor
 					break;
 				case "Script":
 					ScriptSettings(rows);
+					break;
+				case "Script Keys":
+					ScriptKeySettings(c, rows, draft);
 					break;
 				default:
 					FormatSettings(rows);
@@ -185,6 +190,62 @@ public sealed partial class ForgeEditor
 		{
 			app.DropdownButton(c, "settings.option:" + id, RectI.From(Label(label), Y, area.Max.X, Y + c.Dp(24)), value, items, selected, pick);
 			Y += c.Dp(30);
+		}
+
+		/// <summary>Draws a text field that is no option and returns what is in it.</summary>
+		public string Text(string name, string label, string hint) => Input(name, hint, app.Input("settings.option:" + name).Text, RectI.From(Label(label), Y, area.Max.X, Y + c.Dp(24)));
+
+		/// <summary>Draws buttons beside each other.</summary>
+		public void Buttons(params (string Id, string Label, string Tip, Action Run)[] buttons)
+		{
+			var x = Label("");
+			foreach (var (id, label, tip, run) in buttons)
+			{
+				var width = c.Measure(label, c.Metrics.BodySize, c.Metrics.FontName, 1 << 20, TextAlign.Start).X + c.Dp(20);
+				if (x + width > area.Max.X)
+					(x, Y) = (area.Min.X + c.Dp(110), Y + c.Dp(28));
+				var place = RectI.From(x, Y, x + width, Y + c.Dp(22));
+				c.MarkRect("settings.button:" + id, place);
+				if (c.Button(app.Bs("settings.button:" + id), place, label, new ButtonOptions { Kind = ButtonKind.Small, Tooltip = tip }))
+					run();
+				x = place.Max.X + c.Dp(6);
+			}
+			Y += c.Dp(30);
+		}
+
+		/// <summary>Draws a command with its keys; those the user added have a border in the accent colour.</summary>
+		public void Command(string id, string title, IReadOnlyList<(string Text, bool Own)> keys, Action<string>? remove, Action<RectI>? add, string pressed)
+		{
+			Wrap();
+			c.TextMid(RectI.From(area.Min.X, Y, area.Min.X + c.Dp(210), Y + c.Dp(22)), title, 12, Ink, TextAlign.Start);
+			var (left, right) = (area.Min.X + c.Dp(214), area.Max.X - c.Dp(28));
+			var x = left;
+			foreach (var (text, own) in pressed != "" ? keys.Append((pressed, true)) : keys)
+			{
+				var width = c.Measure(text, c.Metrics.SmallSize, c.Metrics.FontName, 1 << 20, TextAlign.Start).X + c.Dp(12);
+				if (x > left && x + width > right)
+					(x, Y) = (left, Y + c.Dp(24));
+				var place = RectI.From(x, Y + c.Dp(1), x + width, Y + c.Dp(21));
+				var waiting = pressed != "" && text == pressed && own;
+				c.MarkRect((waiting ? "settings.pressed:" : "settings.key:") + id + ":" + text, place);
+				var info = app.Area("settings.key:" + id + ":" + text).Update(c.Frame, place, remove is null || waiting ? PointerCursor.Default : PointerCursor.Pointer);
+				c.Fill(place, waiting ? c.Th.PanelDark : c.Th.InputBg);
+				c.Stroke(place, 1, own ? c.Th.Accent : c.Th.BorderHover);
+				c.TextMid(place, text, c.Metrics.SmallSize, info.Hover && remove is not null && !waiting ? c.Th.Error : c.Th.Text, TextAlign.Center);
+				if (info.Hover && remove is not null && !waiting)
+					c.Tooltip("Click to take it away", place.Min + info.Position);
+				if (info.Clicked && !waiting)
+					remove?.Invoke(text);
+				x = place.Max.X + c.Dp(4);
+			}
+			if (add is not null)
+			{
+				var more = RectI.From(area.Max.X - c.Dp(24), Y, area.Max.X, Y + c.Dp(22));
+				c.MarkRect("settings.addkey:" + id, more);
+				if (c.Button(app.Bs("settings.addkey:" + id), more, "+", new ButtonOptions { Kind = ButtonKind.Small, Tooltip = "Add a key" }))
+					add(RectI.From(area.Max.X - c.Dp(230), more.Min.Y, area.Max.X, more.Max.Y));
+			}
+			Y += c.Dp(26);
 		}
 
 		private string Input(string name, string hint, string value, RectI field)

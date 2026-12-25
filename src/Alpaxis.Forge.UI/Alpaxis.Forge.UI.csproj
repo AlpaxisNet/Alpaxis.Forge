@@ -9,5 +9,6 @@
     <ProjectReference Include="..\Alpaxis.Forge.Mcp\Alpaxis.Forge.Mcp.csproj" />
     <ProjectReference Include="..\Alpaxis.Forge.Remote\Alpaxis.Forge.Remote.csproj" />
     <ProjectReference Include="..\Alpaxis.Forge.Engine\Alpaxis.Forge.Engine.csproj" />
+    <InternalsVisibleTo Include="Alpaxis.Forge.UI.Tests" />
   </ItemGroup>
 </Project>

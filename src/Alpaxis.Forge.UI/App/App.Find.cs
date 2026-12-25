@@ -59,28 +59,6 @@ public sealed partial class ForgeEditor
 		(mode == FindMode.Line ? _find.Line : _find.Query).Editor.SelectAll();
 	}
 
-	/// <summary>Reads the keys that find and go to a line, which work in the text and in the bar.</summary>
-	private bool FindKey(ScriptDoc sd, KeyEventData key, bool inBar)
-	{
-		var ctrl = (key.Modifiers & (KeyModifiers.Ctrl | KeyModifiers.Alt)) == KeyModifiers.Ctrl;
-		switch (key.Name)
-		{
-			case "F" when ctrl:
-				OpenFind(sd, FindMode.Find, !inBar);
-				return true;
-			case "H" when ctrl:
-				OpenFind(sd, FindMode.Replace, !inBar);
-				return true;
-			case "G" when ctrl:
-				OpenFind(sd, FindMode.Line, false);
-				return true;
-			case "F3":
-				FindNext(sd, (key.Modifiers & KeyModifiers.Shift) != 0);
-				return true;
-		}
-		return false;
-	}
-
 	private void FindNext(ScriptDoc sd, bool backwards)
 	{
 		var (editor, query) = (sd.Editor.Editor, _find.Query.Text);
@@ -179,7 +157,7 @@ public sealed partial class ForgeEditor
 				else if (key.Name is KeyNames.Return or KeyNames.Enter)
 					enter((key.Modifiers & KeyModifiers.Shift) != 0);
 				else
-					return FindKey(sd, key, true);
+					return MappedKey(sd, key, true);
 				return true;
 			};
 			c.MarkRect("find." + id, place);
@@ -261,123 +239,5 @@ public sealed partial class ForgeEditor
 			return "Not found";
 		var current = found.BinarySearch((editor.SelectionStart, editor.SelectionEnd));
 		return current >= 0 ? string.Create(CultureInfo.InvariantCulture, $"{current + 1} of {found.Count}") : string.Create(CultureInfo.InvariantCulture, $"{found.Count} found");
-	}
-
-	/// <summary>Selects the word at the caret, or adds a caret at the next place the selected text is at.</summary>
-	private static void NextOccurrence(CodeEditorState state)
-	{
-		var editor = state.Editor;
-		if (!editor.HasSelection)
-		{
-			if (LineEditing.WordAt(editor.Text, editor.Caret) is { } word)
-				editor.Select(word.Start, word.End);
-			return;
-		}
-		var (text, sought, carets) = (editor.Text, editor.SelectedText, state.Carets);
-		var taken = carets.Select(caret => Math.Min(caret.Anchor, caret.Caret)).ToHashSet();
-		var from = editor.SelectionEnd;
-		for (var tries = 0; tries <= taken.Count; tries++)
-		{
-			var found = text.IndexOf(sought, from, StringComparison.Ordinal) is >= 0 and var ahead ? ahead : text.IndexOf(sought, StringComparison.Ordinal);
-			if (!taken.Contains(found))
-			{
-				state.SetCarets([(found, found + sought.Length), .. carets]);
-				return;
-			}
-			from = found + sought.Length;
-		}
-	}
-
-	/// <summary>Adds a caret on the line above the first or below the last one.</summary>
-	private static void CaretBeside(CodeEditorState state, int step)
-	{
-		var (editor, carets) = (state.Editor, state.Carets);
-		var outer = step < 0 ? carets.Min(caret => caret.Caret) : carets.Max(caret => caret.Caret);
-		var line = editor.LineOf(outer);
-		if (line + step < 0 || line + step >= editor.LineCount)
-			return;
-		var at = editor.IndexOf(line + step, editor.Caret - editor.LineStarts[editor.LineOf(editor.Caret)]);
-		state.SetCarets([(at, at), .. carets]);
-	}
-
-	/// <summary>Reads the keys that change whole lines, grow the selection or add carets.</summary>
-	private static bool LineKey(ScriptDoc sd, KeyEventData key)
-	{
-		var (state, editor) = (sd.Editor, sd.Editor.Editor);
-		var ctrl = (key.Modifiers & KeyModifiers.Ctrl) != 0;
-		var shift = (key.Modifiers & KeyModifiers.Shift) != 0;
-		var alt = (key.Modifiers & KeyModifiers.Alt) != 0;
-		TextSelection now = new(editor.Anchor, editor.Caret);
-		IReadOnlyList<TextSelection> all = [.. state.Carets.Select(caret => new TextSelection(caret.Anchor, caret.Caret))];
-		switch (key.Name)
-		{
-			case "L" when ctrl && !shift && !alt:
-				SelectAll(LineEditing.SelectLines(editor.Text, all));
-				return true;
-			case "L" when ctrl && shift && !alt:
-				SelectAll(LineEditing.AllOccurrences(editor.Text, now));
-				return true;
-			case "D" when ctrl && !shift && !alt:
-				NextOccurrence(state);
-				return true;
-			case "I" when alt && shift && !ctrl:
-				SelectAll(LineEditing.SplitIntoLines(editor.Text, all, false));
-				return true;
-			case KeyNames.UpArrow or KeyNames.DownArrow when ctrl && alt && !shift:
-				CaretBeside(state, key.Name == KeyNames.UpArrow ? -1 : 1);
-				return true;
-			case "\\" when ctrl && shift && !alt:
-				if (CodePairs.Partner(editor.Text, editor.Caret) is { } partner)
-					editor.SetCaret(partner, false);
-				return true;
-			case "[" or "]" when ctrl && shift && !alt:
-				state.FoldAtCaret(key.Name == "[");
-				return true;
-			case KeyNames.RightArrow when alt && shift && !ctrl:
-				var larger = LineEditing.Expand(editor.Text, now);
-				if (sd.Assist.Grown.Count == 0 || sd.Assist.Grown[^1].To != now)
-					sd.Assist.Grown.Clear();
-				if (larger != now)
-					sd.Assist.Grown.Add((now, larger));
-				Select(larger);
-				return true;
-			case KeyNames.LeftArrow when alt && shift && !ctrl:
-				if (sd.Assist.Grown.Count > 0 && sd.Assist.Grown[^1].To == now)
-				{
-					Select(sd.Assist.Grown[^1].From);
-					sd.Assist.Grown.RemoveAt(sd.Assist.Grown.Count - 1);
-				}
-				return true;
-		}
-		Func<string, IReadOnlyList<TextSelection>, LineEditResult>? edit = (key.Name, ctrl, shift, alt) switch
-		{
-			(KeyNames.UpArrow, false, false, true) => (text, at) => LineEditing.MoveLines(text, at, -1),
-			(KeyNames.DownArrow, false, false, true) => (text, at) => LineEditing.MoveLines(text, at, 1),
-			(KeyNames.UpArrow, false, true, true) => (text, at) => LineEditing.CopyLines(text, at, -1),
-			(KeyNames.DownArrow, false, true, true) => (text, at) => LineEditing.CopyLines(text, at, 1),
-			("K", true, true, false) => LineEditing.DeleteLines,
-			(KeyNames.Return or KeyNames.Enter, true, _, false) => (text, at) => LineEditing.InsertLine(text, at, shift, state.AutoIndent),
-			("]", true, false, false) => (text, at) => LineEditing.Indent(text, at, editor.SoftTab ? new string(' ', editor.TabWidth) : "\t"),
-			("[", true, false, false) => (text, at) => LineEditing.Outdent(text, at, editor.TabWidth),
-			("/", true, false, false) => (text, at) => LineEditing.CommentLines(text, at, sd.Plain ? "#" : "//", CommentChange.Toggle),
-			("A", false, true, true) when !sd.Plain => LineEditing.ToggleBlockComment,
-			_ => null,
-		};
-		if (edit is null)
-			return false;
-		if (state.ReadOnly)
-			return true;
-		var before = editor.Text;
-		var result = edit(before, all);
-		if (result.Edits.Count > 0)
-		{
-			var (from, to) = (result.Edits.Min(change => change.Offset), result.Edits.Max(change => change.Offset + change.Length));
-			var after = LineEditing.Apply(before, result.Edits);
-			editor.Replace(from, to, after[from..(after.Length - before.Length + to)], false);
-		}
-		SelectAll(result.Selections);
-		return true;
-		void SelectAll(IReadOnlyList<TextSelection> selections) => state.SetCarets([.. selections.Select(selection => (selection.Anchor, selection.Caret))]);
-		void Select(TextSelection selection) => editor.Select(selection.Anchor, selection.Caret);
 	}
 }

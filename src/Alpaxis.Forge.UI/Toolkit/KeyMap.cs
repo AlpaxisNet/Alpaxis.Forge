@@ -42,6 +42,7 @@ public static class KeyMap
 			Key.OemQuotes => "'",
 			Key.OemQuestion => "/",
 			Key.OemPipe => "\\",
+			Key.OemBackslash => "<",
 			Key.OemTilde => "`",
 			Key.Add => "+",
 			Key.Subtract => "-",

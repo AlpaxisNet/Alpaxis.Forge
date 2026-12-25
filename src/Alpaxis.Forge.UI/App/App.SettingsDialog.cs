@@ -11,7 +11,7 @@ namespace Alpaxis.Forge.UI.App;
 public sealed partial class ForgeEditor
 {
 	private static readonly string[] SettingsFontNames = ["Arial", "chevyray", "chevyrayOeuf", "Comic Sans MS", "Courier New", "Georgia", "Helvetica", "Impact", "Press Start 2P", "Silkscreen", "Tahoma", "Tempus Sans ITC", "Times New Roman", "Trebuchet MS", "Verdana"];
-	private static readonly string[] SettingsTabs = ["General", "Canvas", "Server", "Script", "Format", "MCP", "Keybinds"];
+	private static readonly string[] SettingsTabs = ["General", "Canvas", "Server", "Script", "Format", "MCP", "Keybinds", "Script Keys"];
 	private static readonly string[] SettingsFontStyles = ["Normal", "Italic", "Bold", "Bold Italic"];
 	private static readonly string[] SettingsFontSizes = ["8px", "10px", "12px", "14px", "16px", "18px", "20px"];
 
@@ -149,7 +149,7 @@ public sealed partial class ForgeEditor
 			if (!info.Clicked || active)
 				continue;
 			SettingsTab = index;
-			_keybindCapture = "";
+			(_keybindCapture, _keysFor, _keysNote) = ("", null, "");
 			_settingsKbScroll.Offset = _settingsGeneralScroll.Offset = _settingsPageScroll.Offset = _mcpScroll.Offset = 0;
 		}
 		return tabs[SettingsTab];
