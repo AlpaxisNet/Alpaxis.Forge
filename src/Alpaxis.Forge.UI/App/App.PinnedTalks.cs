@@ -97,6 +97,10 @@ public sealed partial class ForgeEditor
 	/// <summary>Shows where a conversation goes while it is dragged onto the tabs or away from them.</summary>
 	private void DrawPinDrag(UiContext c)
 	{
+		if (_pinning is { } window && !_floats.Contains(window))
+			_pinning = null;
+		if (_unpinning is { } gone && _tab?.View.Talks.ContainsValue(gone) != true)
+			_unpinning = null;
 		if (_pinning is not null)
 		{
 			c.Fill(_outputHead, c.Th.Accent.WithAlpha(70));
