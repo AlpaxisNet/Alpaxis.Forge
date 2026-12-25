@@ -51,6 +51,9 @@ public sealed partial class ForgeEditor
 	private FloatWindow? FloatOf(Conversation talk) => _floats.Find(window => window.Talk == talk);
 
 	/// <summary>Opens a window, or brings the one with the same name to the front.</summary>
+	/// <summary>Names a window; with several servers the name holds the server.</summary>
+	private string WindowId(ServerConnection server, string id) => _servers.Count > 1 ? id + "@" + server.Name : id;
+
 	private void OpenFloat(FloatWindow window)
 	{
 		var open = _floats.Find(known => known.Id == window.Id) ?? window;
@@ -79,7 +82,7 @@ public sealed partial class ForgeEditor
 		var (x, y) = c.Frame.Router.Position;
 		if (c.Frame.Router.PressedThisFrame && _floats.FindLast(window => new PointI((int)x, (int)y).In(window.Rect)) is { } pressed)
 			Raise(pressed);
-		foreach (var window in _floats.ToList())
+		foreach (var window in _floats.ToList().Where(_floats.Contains))
 			DrawFloat(c, body, window);
 	}
 

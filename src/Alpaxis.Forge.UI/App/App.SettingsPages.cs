@@ -13,7 +13,7 @@ public sealed partial class ForgeEditor
 {
 	private static readonly Dictionary<string, string[]> PageOptions = new()
 	{
-		["Server"] = ["afkenabled", "afktimeout", "nomassmessages", "nomassifclienton", "globalpms", "buddytracking", "nohtmlinpms", "nohtmlimages", "newpmalerts", "notificationsounds", "autoreconnectnc", "separatenc", "rctimestamps", "logrcchat", "chatlogfile"],
+		["Server"] = ["afkenabled", "afktimeout", "nomassmessages", "nomassifclienton", "globalpms", "buddytracking", "nohtmlinpms", "nohtmlimages", "usenewbantype", "newpmalerts", "notificationsounds", "autoreconnectnc", "separatenc", "rctimestamps", "logrcchat", "chatlogfile"],
 		["Script"] =
 		[
 			"syntaxhighlighting", "autoindenting", "smarthomeend", "showbrackets", "highlightchanges", "showlinenumbers", "scriptdiagnostics", "lsp", "lspcontext", "lspfinders", "lsphover", "lspsignature", "lspclasses", "lsplivetext",
@@ -67,7 +67,7 @@ public sealed partial class ForgeEditor
 			("globalpms", "Allow messages from other servers"), ("buddytracking", "Show me on other buddy lists"),
 			("nohtmlinpms", "Show HTML in messages as typed"), ("nohtmlimages", "Leave out images in messages"));
 		rows.Gap("Connection");
-		rows.Options(("autoreconnectnc", "Reconnect to the NPC server"));
+		rows.Options(("autoreconnectnc", "Reconnect to the NPC server"), ("usenewbantype", "Use the new ban types"));
 		rows.Check("staffserversonly", "List only servers I am staff on", StaffServersOnly, on => StaffServersOnly = on);
 		rows.Gap("Output");
 		rows.Options(("rctimestamps", "Show times"));

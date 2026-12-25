@@ -136,6 +136,7 @@ public sealed partial class ForgeEditor
 			Host.RequestFrame();
 		};
 		server.Alerted += PlayAlert;
+		FollowPlayers(server);
 		server.IsWatched = talk => FloatOf(talk) is not null;
 		server.Messaged += talk =>
 		{

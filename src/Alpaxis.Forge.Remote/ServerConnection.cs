@@ -60,6 +60,9 @@ public sealed partial class ServerConnection : IDisposable
 		session.NcChatReceived += (_, e) => Add(OutputSource.Nc, e.Text);
 		session.AdminMessageReceived += (_, e) => Add(OutputSource.Message, e.Text);
 		session.PrivateMessageReceived += (_, e) => Receive(e);
+		session.PmServerPlayersReceived += (_, e) => Receive(e);
+		session.PmServersUpdated += (_, _) => Changed?.Invoke();
+		session.PmGuildsUpdated += (_, _) => Changed?.Invoke();
 		session.ServerDataReceived += (_, e) =>
 		{
 			if (e.Kind == "statuslist")
@@ -141,6 +144,12 @@ public sealed partial class ServerConnection : IDisposable
 	/// <summary>The players on this server, by name.</summary>
 	public IReadOnlyList<RcPlayer> Players => [.. _session.Players.Where(player => !player.IsExternal && !player.IsChannel && !player.IsNpcServer).OrderBy(player => player.Account, StringComparer.OrdinalIgnoreCase)];
 
+	/// <summary>The answers that tools of an agent wait for.</summary>
+	internal ClaimedAnswers Claims { get; } = new();
+
+	/// <summary>The types of bans the server offers, once they were asked for.</summary>
+	internal IReadOnlyList<BanType> BanTypes { get; set; } = [];
+
 	/// <summary>The scripts open in the editor, as they are being edited.</summary>
 	internal OpenScriptRegistry OpenScripts { get; } = new();
 
@@ -213,6 +222,7 @@ public sealed partial class ServerConnection : IDisposable
 		var changed = options.Differences(_options);
 		_options = options;
 		_history.Folder = folder;
+		_session.UseNewBanProtocol = options.On("usenewbantype");
 		_logFile = folder != "" && options.On("logrcchat") && options["chatlogfile"].Trim() is { Length: > 0 } file ? Path.Combine(folder, file) : "";
 		if (options["nickname"].Trim() is { Length: > 0 } nickname)
 			_nickname = nickname;
@@ -384,7 +394,7 @@ public sealed partial class ServerConnection : IDisposable
 	{
 		_away = away;
 		await _session.SetNicknameAsync(_nickname + (away ? " - Away" : "")).ConfigureAwait(false);
-		await _session.SendRawPacketAsync((int)ClientPacketId.PlayerProps, new[] { (byte)'U', (byte)(away ? 33 : 32) }).ConfigureAwait(false);
+		await SendStatusAsync().ConfigureAwait(false);
 	}
 
 	/// <summary>Notes whether this account has a game client on, which decides about mass messages.</summary>

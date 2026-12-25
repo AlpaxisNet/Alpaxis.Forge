@@ -307,7 +307,7 @@ public sealed partial class ForgeEditor
 			return Task.FromResult(McpActionResult.Ok);
 		}
 
-		public IDisposable ClaimAnswer(McpSessionTarget target, string kind, string key) => new Claim();
+		public IDisposable ClaimAnswer(McpSessionTarget target, string kind, string key) => app.ServerNamed(target.ServerName) is { } open && open.Tools == target ? open.Claims.Claim(kind, key) : new Claim();
 
 		public async Task<bool> ApproveAsync(string description, CancellationToken cancellationToken) => await app.AskUser("Allow this?", description, "", cancellationToken).ConfigureAwait(true) != McpApproval.Deny;
 

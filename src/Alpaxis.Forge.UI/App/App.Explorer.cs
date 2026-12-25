@@ -133,7 +133,16 @@ public sealed partial class ForgeEditor
 			c.MarkRect("explorer.backup", keep);
 		if (offers && c.Button(Bs("explorerBackup"), keep, runs ? "Backup " + (_backupProgress.FoldersTotal == 0 ? 0 : 100 * _backupProgress.FoldersDone / _backupProgress.FoldersTotal).ToString(CultureInfo.InvariantCulture) + "%" : "", new ButtonOptions { Kind = ButtonKind.Toolbar, Icon = runs ? null : Icon("save", c.Th.Text), IconSize = 12, Tooltip = "Back up the server's files" }))
 			OpenBackup();
-		var search = RectI.From(r.Min.X + 6, y + 6, offers ? keep.Min.X - 4 : r.Max.X - 6, y + 6 + c.Dp(24));
+		var people = RectI.From(keep.Min.X - 4 - c.Dp(24), keep.Min.Y, keep.Min.X - 4, keep.Max.Y);
+		if (Server is { IsOpen: true } open)
+		{
+			c.MarkRect("explorer.players", people);
+			if (c.Button(Bs("explorerPlayers"), people, "", new ButtonOptions { Kind = ButtonKind.Toolbar, Icon = Icon("user", c.Th.Text), IconSize = 12, Tooltip = "Player list" }))
+				OpenPlayers(open);
+		}
+		else
+			people = keep;
+		var search = RectI.From(r.Min.X + 6, y + 6, offers || people != keep ? people.Min.X - 4 : r.Max.X - 6, y + 6 + c.Dp(24));
 		c.MarkRect("explorer.search", search);
 		var (filter, _) = c.Input(Tree.Filter, search, "", "Search");
 		var foot = RectI.From(r.Min.X, r.Max.Y - (ActiveLevel() is null ? c.Dp(22) : 0), r.Max.X, r.Max.Y);
@@ -206,7 +215,7 @@ public sealed partial class ForgeEditor
 				var noteWidth = note == "" ? 0 : Math.Min(row.Dx / 2, c.Measure(note, c.Metrics.SmallSize, c.Metrics.FontName, 1 << 20, TextAlign.Start).X + 4);
 				c.WithClip(RectI.From(x, row.Min.Y, right - noteWidth, row.Max.Y), () => c.TextMid(RectI.From(x, row.Min.Y, x + 4000, row.Max.Y), node.Label, c.Metrics.BodySize, node.Kind == NodeKind.Action ? c.Th.Accent : c.Th.Text, TextAlign.Start));
 				if (note != "")
-					c.TextMid(RectI.From(right - noteWidth, row.Min.Y, right, row.Max.Y), note, c.Metrics.SmallSize, Tree.Marked.Contains(node) ? c.Th.Text : c.Th.TextDim, TextAlign.End);
+					c.TextMid(RectI.From(right - noteWidth, row.Min.Y, right, row.Max.Y), note, c.Metrics.SmallSize, Tree.Marked.Contains(node) ? c.Th.Text : c.Th.TextDim.Mix(c.Th.Text, 0.5f), TextAlign.End);
 				var several = info.Ctrl || info.Shift;
 				if (info.Started && (several || !Tree.Marked.Contains(node)))
 					MarkNode(node, info.Ctrl, info.Shift, rows);

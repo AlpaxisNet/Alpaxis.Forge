@@ -71,7 +71,7 @@ public sealed partial class ForgeEditor
 		window = new FloatWindow
 		{
 			Kind = "talk",
-			Id = "talk:" + talk.Account + (_servers.Count > 1 ? "@" + server.Name : ""),
+			Id = WindowId(server, "talk:" + talk.Account),
 			Server = server.Name,
 			Talk = talk,
 			Title = () => "PM: " + talk.Name + (talk.Server != "" ? " (on " + talk.Server + ")" : _servers.Count > 1 ? " - " + server.Name : ""),
@@ -188,6 +188,7 @@ public sealed partial class ForgeEditor
 	/// <param name="atEnd">Whether the end is in view first.</param>
 	private void OpenText(ServerConnection server, string id, string title, string text, Regex headers, bool atEnd)
 	{
+		id = WindowId(server, id);
 		var view = new TextView(id);
 		view.Text.SetText(text);
 		view.Text.Tokens = [.. headers.Matches(text).Select(match => new SyntaxToken(match.Index, match.Index + match.Length, "header"))];

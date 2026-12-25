@@ -10,5 +10,6 @@
     <ProjectReference Include="..\Alpaxis.Forge.Scripting\Alpaxis.Forge.Scripting.csproj" />
     <InternalsVisibleTo Include="Alpaxis.Forge.Remote.Tests" />
     <InternalsVisibleTo Include="Alpaxis.Forge.UI" />
+    <InternalsVisibleTo Include="Alpaxis.Forge.UI.Tests" />
   </ItemGroup>
 </Project>

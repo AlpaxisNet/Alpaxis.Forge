@@ -19,6 +19,7 @@ public sealed class SharedOptions
 		["buddytracking"] = "true",
 		["showbuddies"] = "false",
 		["nohtmlinpms"] = "false",
+		["usenewbantype"] = "true",
 		["nohtmlimages"] = "false",
 		["newpmalerts"] = "true",
 		["notificationsounds"] = "true",

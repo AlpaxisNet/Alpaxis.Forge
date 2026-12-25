@@ -48,12 +48,7 @@ public sealed partial class ForgeEditor
 				AddScriptItems(node.Script!, AddItem, AddLine);
 				break;
 			case NodeKind.Player:
-				Add("Private Message", () => OpenNode(node));
-				Add("Message History", () => OpenHistory(_menuServer!, node.Label));
-				if (node.Player is { } player)
-					AddPlayerItems(player, AddItem, AddLine);
-				else
-					Add("Copy Account", () => CopyOut(node.Label));
+				AddPlayerItems(node.Label, node.Player, node.Talk, AddItem, AddLine);
 				break;
 			case NodeKind.Channel:
 				Add("Join", () => OpenNode(node));
@@ -169,7 +164,11 @@ public sealed partial class ForgeEditor
 		else if (group.Id == "NPCs" && scripts)
 			add("New NPC...", AskNewNpc, false);
 		else if (group.Id is "Players" or "Staff")
-			add("Admin Message to Everyone...", () => AskText("Admin message to everyone", "Send", [("Message", "")], texts => Tell(texts[0], session => session.SendAdminMessageToAllAsync(texts[0]), "Sent the message to everyone")), false);
+		{
+			add("Player List...", () => OpenPlayers(_menuServer!), false);
+			add("Admin Message to Everyone...", () => AdminMessageToAll(_menuServer!), false);
+			add("Accounts...", () => OpenAccounts(_menuServer!), false);
+		}
 		else if (group.Id == "Channels")
 			add("Join a Channel...", () => AskText("Join a channel", "Join", [("Channel", "#")], texts =>
 			{
@@ -200,28 +199,6 @@ public sealed partial class ForgeEditor
 
 	private static string KindName(ScriptKind kind) => kind switch { ScriptKind.Weapon => "weapon", ScriptKind.Class => "class", _ => "NPC" };
 
-	private void AddPlayerItems(RcPlayer player, Action<string, Action, bool> add, Action line)
-	{
-		void Add(string label, Action run) => add(label, run, false);
-		var name = player.Account;
-		Add("Admin Message...", () => AskText("Admin message to " + name, "Send", [("Message", "")], texts => Tell(texts[0], session => session.SendAdminMessageAsync(player.Id, texts[0]), "Sent the message to " + name)));
-		line();
-		Add("Warp...", () => AskText("Warp " + name, "Warp", [("Level", player.Level), ("X", "30"), ("Y", "30")], texts => Place(texts, (session, x, y) => session.WarpPlayerAsync(player.Id, texts[0], x, y), "Warped " + name)));
-		if (FileTypes.IsLevel(player.Level))
-			Add("Update Their Level", () => UpdateLevels(_menuServer, [player.Level]));
-		add("Disconnect...", () => AskText("Disconnect " + name, "Disconnect", [("Reason", "")], texts =>
-		{
-			Request(session => session.DisconnectPlayerAsync(player.Id, texts[0]), "Disconnected " + name);
-			return "";
-		}), true);
-		line();
-		Add("Copy Account", () => CopyOut(name));
-		if (player.Nickname != "")
-			Add("Copy Nickname", () => CopyOut(player.Nickname));
-		if (player.Level != "")
-			Add("Copy Level", () => CopyOut(player.Level));
-	}
-
 	/// <summary>Sends a request to the server and says when it is done.</summary>
 	private void Request(Func<IRcSession, Task<bool>> request, string done) => Fire(async () =>
 	{
@@ -231,14 +208,6 @@ public sealed partial class ForgeEditor
 			throw new IOException(server.Session.LastError is { Length: > 0 } error ? error : "The server did not get the request.");
 		_status = done;
 	});
-
-	private string Tell(string message, Func<IRcSession, Task<bool>> request, string done)
-	{
-		if (message == "")
-			return "Write a message.";
-		Request(request, done);
-		return "";
-	}
 
 	/// <summary>Reads a level and a place in it from the fields and sends the request with them.</summary>
 	private string Place(IReadOnlyList<string> texts, Func<IRcSession, double, double, Task<bool>> request, string done)
