@@ -78,6 +78,11 @@ public sealed class CodeEditorState
 	/// <summary>The vertical scroll in pixels.</summary>
 	public int ScrollY { get; set; }
 
+	/// <summary>How far the text could be scrolled down in the latest frame, in pixels; 0 when all of it is in view.</summary>
+	public int ScrollRoom { get; private set; }
+
+	internal void SetScrollRoom(int room) => ScrollRoom = room;
+
 	/// <summary>The state of the vertical scrollbar.</summary>
 	public ButtonState Bar { get; } = new();
 
@@ -271,8 +276,9 @@ public sealed partial class UiContext
 		var caretText = editor.Line(rows[caretRow].Line)[rows[caretRow].From..rows[caretRow].To];
 		var caretColumn = editor.Caret - editor.LineStarts[rows[caretRow].Line] - rows[caretRow].From;
 		var caretX = ColumnX(caretText, caretColumn);
-		var contentHeight = rows.Count * lineHeight + lineHeight;
+		var contentHeight = rows.Count * lineHeight + (rows.Count * lineHeight <= rect.Dy ? 0 : lineHeight);
 		var maxScrollY = Math.Max(0, contentHeight - rect.Dy);
+		state.SetScrollRoom(maxScrollY);
 		if (state.Followed != (editor.Caret, editor.Version))
 		{
 			state.Followed = (editor.Caret, editor.Version);

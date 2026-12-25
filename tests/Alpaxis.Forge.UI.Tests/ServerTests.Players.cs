@@ -1,6 +1,7 @@
 using Alpaxis.Forge.Protocol.Testing;
 using Alpaxis.Forge.Protocol.Text;
 using Alpaxis.Forge.Protocol.Wire;
+using Alpaxis.Forge.Remote;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
 
@@ -187,5 +188,35 @@ public sealed partial class ServerTests
 		Assert.DoesNotContain(client.Received, packet => packet.Id == (int)ClientPacketId.AccountDelete);
 		_studio.Click("confirm.yes");
 		Assert.Equal("Bea", (await client.WaitForPacketAsync(ClientPacketId.AccountDelete)).Text);
+	}
+
+	[AvaloniaFact]
+	public void The_parts_of_folder_rights_are_told_apart()
+	{
+		const string Text = "rw levels/*\nr\n-r config/*.txt\r\nw C:/x/*\nrw ../up/*\nrw /top/*\nrw levels";
+		var tokens = FolderRightsText.Tokens(Text);
+		Assert.Equal(["read", "write", "mark", "wildcard"], tokens.Take(4).Select(token => token.Scope));
+		Assert.Equal(["r", "w C:/x/*", "rw ../up/*", "rw /top/*", "rw levels"], tokens.Where(token => token.Scope == "wrong").Select(token => Text[token.Start..token.End]));
+		Assert.Equal((2, (int?)null), (FolderRightsText.WrongLine(Text), FolderRightsText.WrongLine("rw levels/*\n\nr config/")));
+	}
+
+	[AvaloniaFact]
+	public async Task The_wheel_turns_a_field_with_several_lines()
+	{
+		var client = await OpenPlayersAsync();
+		await PickAsync("Bob", "Edit Rights");
+		await client.WaitForPacketAsync(ClientPacketId.PlayerRightsGet);
+		var lines = Enumerable.Range(0, 60).Select(number => $"rw levels/part{number}/*").Append("rw nothing");
+		await client.SendAsync(ServerPacketId.PlayerRights, new PacketWriter().WriteGString("Bob").WriteGInt5(1).WriteGString("").WriteGShortString(CommaText.Tokenize(string.Join('\n', lines))));
+		await _studio.ShownAsync("float:rights:Bob");
+		_studio.Click("form.tab:rights:Bob:Folder Rights");
+		_studio.Wheel("form:rights:Bob.folders", 3);
+		_studio.Picture("194-folder-rights-wheel");
+		_studio.Click("form:rights:Bob.folders");
+		_studio.Type("#");
+		_studio.Picture("197-folder-rights-typed");
+		_studio.Click("form.send:rights:Bob");
+		var set = (await client.WaitForPacketAsync(ClientPacketId.PlayerRightsSet)).Text;
+		Assert.Matches("#[^,]*part(1[5-9]|[2-5][0-9])/", set);
 	}
 }

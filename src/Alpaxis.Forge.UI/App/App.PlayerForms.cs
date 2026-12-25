@@ -129,6 +129,22 @@ public sealed partial class ForgeEditor
 		OpenForm(server, "message", title, new PointI(360, 200), new PointI(240, 140), form, form.Box("text", "", true));
 	}
 
+	private static void ColorFolderRights(UiContext c, CodeEditorState box)
+	{
+		(box.Highlight, box.Tokens) = (true, FolderRightsText.Tokens(box.Text));
+		foreach (var (scope, color) in new[] { ("read", c.Th.Success), ("write", c.Th.Warning), ("wildcard", c.Th.Accent), ("mark", c.Th.TextDim), ("wrong", c.Th.Error) })
+			box.Colors.Scopes[scope] = color;
+	}
+
+	/// <summary>Says which line of the folder rights the server does not use, and returns where the note ends.</summary>
+	private static int DrawFolderRightsNote(UiContext c, RectI r, FormView form)
+	{
+		if (form.Note != "" || FolderRightsText.WrongLine(form["folders"]) is not { } line)
+			return r.Min.X;
+		OneLine(c, r, "Line " + line.ToString(CultureInfo.InvariantCulture) + " is not used: write it like rw levels/*", c.Metrics.SmallSize, c.Th.Error);
+		return r.Max.X;
+	}
+
 	private void OpenRights(ServerConnection server, string account, PlayerRights rights)
 	{
 		FormView form = null!;
@@ -141,6 +157,7 @@ public sealed partial class ForgeEditor
 		{
 			if (rows.Tab == 1)
 			{
+				ColorFolderRights(rows.Context, form.Box("folders"));
 				rows.Box("folders");
 				return;
 			}
@@ -151,7 +168,7 @@ public sealed partial class ForgeEditor
 			Tabs = ["Rights", "Folder Rights"],
 			Send = session => session.SetPlayerRightsAsync(account, new PlayerRights(
 				(rights.Rights & ~KnownRights) | Enumerable.Range(0, 20).Where(bit => form.Checks["right" + bit.ToString(CultureInfo.InvariantCulture)]).Aggregate(0, (bits, bit) => bits | (1 << bit)), form["ip"], form["folders"])),
-			Foot = (c, r) => form.Tab == 1 ? r.Min.X : DrawButtons(c, r, [("rights.preset:0", "Clear", "Take all rights away", () => Set(0)),
+			Foot = (c, r) => form.Tab == 1 ? DrawFolderRightsNote(c, r, form) : DrawButtons(c, r, [("rights.preset:0", "Clear", "Take all rights away", () => Set(0)),
 				.. RightPresets.Select((bits, index) => (index + 1).ToString(CultureInfo.InvariantCulture)).Select((name, index) => ("rights.preset:" + name, name, "Set the rights of staff group " + name, (Action)(() => Set(RightPresets[index]))))]),
 		};
 		form["ip"] = rights.IpRange;

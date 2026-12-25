@@ -42,6 +42,9 @@ public sealed partial class ForgeEditor
 
 		public Dictionary<string, bool> Checks { get; } = [];
 		public ScrollState Scroll { get; } = new();
+
+		/// <summary>The fields with several lines in view and where they are.</summary>
+		public List<(string Name, CodeEditorState State, RectI Place)> Boxes { get; } = [];
 		public string Note { get; set; } = "";
 		public bool Failed { get; set; }
 		public bool Sends { get; set; }
@@ -114,9 +117,17 @@ public sealed partial class ForgeEditor
 		var foot = RectI.From(r.Min.X, r.Max.Y - c.Dp(34), r.Max.X, r.Max.Y);
 		var view = RectI.From(r.Min.X, top, r.Max.X, foot.Min.Y);
 		var rows = new FormRows(this, c, view, form);
+		form.Boxes.Clear();
 		c.WithClip(view, () => form.Rows(rows));
 		var height = rows.End() - view.Min.Y;
 		form.Scroll.Offset = Clamp(form.Scroll.Offset + Area("form.scroll:" + form.Id).UpdateScroll(c.Frame, view), 0, Math.Max(0, height - view.Dy));
+		foreach (var (name, state, place) in form.Boxes)
+		{
+			if (state.ScrollRoom == 0 || Area(name + ".wheel").UpdateScroll(c.Frame, place.Intersect(view)) is not (not 0 and var turned))
+				continue;
+			state.ScrollY = Clamp(state.ScrollY + turned, 0, state.ScrollRoom);
+			c.Invalidate();
+		}
 		ScrollBar(c, "form.bar:" + form.Id, view, form.Scroll, height);
 		var right = foot.Max.X - c.Dp(8);
 		if (form.Send is not null)
@@ -305,6 +316,7 @@ public sealed partial class ForgeEditor
 			var state = form.Box(key);
 			c.MarkRect(Name(key), row);
 			app.DrawBox(c, row, state);
+			form.Boxes.Add((Name(key), state, row));
 		}
 
 		/// <summary>Places a list whose rows are marked and unmarked with a click.</summary>
