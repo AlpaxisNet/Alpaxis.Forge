@@ -232,13 +232,14 @@ public sealed class LevelRenderer(AssetCatalog assets, LevelArt art, GaniDrawer 
 	{
 		if (look.Ani is null)
 			return;
-		var frame = 0;
+		var (frame, part) = (0, 0.0);
 		if (option.GifAnimations && look.Ani.Frames.Count > 1)
 		{
-			frame = look.Ani.FrameAt((int)(option.GifTime * 1000 % look.Ani.TotalDuration()));
+			var time = (int)(option.GifTime * 1000 % look.Ani.TotalDuration());
+			(frame, part) = (look.Ani.FrameAt(time), look.Ani.PartAt(time));
 			c.Invalidate();
 		}
-		gani.RenderAt(c, at.X, at.Y, look.Ani, frame, look.Dir, zoom, look.Skip);
+		gani.RenderAt(c, at.X, at.Y, look.Ani, frame, look.Dir, zoom, look.Skip, part);
 		var bounds = look.Bounds();
 		var center = at.X + LevelDocument.Scaled(bounds.Min.X + bounds.Max.X, zoom) / 2;
 		void Label(string text, int size, int y)

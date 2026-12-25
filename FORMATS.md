@@ -111,6 +111,13 @@ frame wait=3:
 	down 0 12,36
 	right 0 12,36
 	sound step.wav at=1.5,2 after=2
+	hit body at=8,16 size=32,32
+	hit sword down at=8,40 size=24,12
+	point hand down at=22,30
+	event step
+end
+frame time=16:
+	down 0 12,36
 end
 script:
 	function onPlayerEnters() {
@@ -125,18 +132,27 @@ end
 | `onedirection` | Frames have one row, `all`, for every direction |
 | `antialias` | Smooth pictures |
 | `rotateprojectile` | A shot is turned to its angle |
+| `smooth` | Sprites and points slide from one frame to the next instead of jumping. A sprite goes to the place of the same sprite in the next frame, the second one of a number to the second one and so on; one that is missing there stays where it is. The last frame goes over to the first when the animation loops. Hit boxes do not slide |
 | `layer <number>` | Drawing layer of an animation that is an attribute of another |
 | `next <name>` | Animation that follows at the end when it does not loop, without an extension |
 | `use <file>` | Takes the sprites of another `.apa`, so that frames can place them by their numbers. A sprite of the file itself wins over a shared one of its number, and among several `use` lines the first one that has the number wins. Only one step deep: `use` lines of the other file do not count. Its frames, defaults and script are not taken. A `.gani` cannot be used |
 | `default <TYPE> <image>` | Picture for a type such as `HEAD`, `ATTR1` or `PARAM1` while it has none |
 | `sprite <number> <image>` | `at=left,top` and `size=width,height` in the picture. The image is a file name or one of `BODY`, `HEAD`, `SHIELD`, `SWORD`, `HORSE`, `SPRITES`, `PICS`, `ATTRn`, `PARAMn`. `name` is a description. `zoom`, `stretchx`, `stretchy` (1), `rotate` in radians (0), `color=red,green,blue,alpha` (1,1,1,1), `mode` (blend mode) |
 | `attach <sprite> <other>` | Draws the other sprite at `at=x,y` with the first one, in front of it or, with the value `behind`, behind it |
-| `frame:` | One frame. `wait` is the number of extra ticks of 0.05 seconds (0): a frame lasts `1 + wait` ticks |
+| `frame:` | One frame. `wait` is the number of extra ticks of 0.05 seconds (0): a frame lasts `1 + wait` ticks. `time=<milliseconds>` in its place gives any other length |
 | `movie` | The file is a movie with `length` ticks (100) and `actor` elements instead of frames |
 | `actor <KIND> <name>:` | An actor of a movie: `CHAR`, `SPRITE`, `SOUND` or `TEXT`. Rows `time settings`, with the settings as in the `FRAME` lines of a `.gani` movie |
 | `script:` | The script of the animation |
 
 Rows of a frame are `up`, `left`, `down`, `right` or `all`, then pairs `sprite x,y` in drawing order, the first at the back. The sprite is a number, `ATTRn` or `PARAMn`. A direction without a row shows nothing. `sound <file>` plays at `at=x,y` in tiles (1.5,2) on tick `after` of the frame (0 is its first tick).
+
+| Row | Meaning |
+| --- | --- |
+| `hit <name> <direction>` | A box at `at=x,y` with `size=width,height`, in pixels from the origin of the animation. `body` is where someone can be hit; any other name, such as `sword`, hits. It counts for this frame only. An animation without `hit` rows hits as it always did |
+| `point <name> <direction>` | A place at `at=x,y` for hats, weapons and effects. A frame without the point keeps the last one |
+| `event <name>` | Client scripts are told when the frame begins |
+
+Without a direction (`up`, `left`, `down` or `right`), a box or point counts for all of them; with `onedirection` it never has one.
 
 ## Map (.apm)
 
@@ -195,7 +211,7 @@ This map is three levels wide and two high, and it has a hole in the second row:
 
 ## Only in these formats
 
-Spots, areas, notes, `settings`, the looks of layers, links with `at` and the names and classes of NPCs exist only in `.apx` files, `defaults` and `zone` only in `.apm` files, and shared sprites (`use`) only in `.apa` files. The first line of a file decides, not its name. In an `.nw` such a line is an unknown line and nothing reads it. The editor greys these things out in older files, and it lists what would be lost before it saves a file as one of them. An `.apa` saved as `.gani` gets copies of the sprites it shares.
+Spots, areas, notes, `settings`, the looks of layers, links with `at` and the names and classes of NPCs exist only in `.apx` files, `defaults` and `zone` only in `.apm` files, and shared sprites (`use`), hit boxes, points, events, `smooth` and `time` only in `.apa` files. The first line of a file decides, not its name. In an `.nw` such a line is an unknown line and nothing reads it. The editor greys these things out in older files, and it lists what would be lost before it saves a file as one of them. An `.apa` saved as `.gani` gets copies of the sprites it shares.
 
 ## Names
 

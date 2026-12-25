@@ -197,6 +197,8 @@ public sealed partial class ForgeEditor
 							c.DrawImage(image, Rc(clip.Min.X + (clip.Dx - dw) / 2, clip.Min.Y + (clip.Dy - dh) / 2, clip.Min.X + (clip.Dx - dw) / 2 + dw, clip.Min.Y + (clip.Dy - dh) / 2 + dh), false);
 					}
 				}
+				if (!movie)
+					DrawMarkDots(c, new PointI(card.Min.X + (int)(6 * u), cardY + (int)(5 * u)), animation.Frames[i]);
 				c.TextFont(Rc(card.Min.X, cardY, card.Max.X, cardY + (int)(16 * u)), i.ToString(CultureInfo.InvariantCulture), 12, "Arial", IconWhite, TextAlign.Center);
 				c.TextFont(Rc(card.Min.X, cardY + cardHeight - (int)(19 * u), card.Max.X, cardY + cardHeight - (int)(5 * u)), Duration(i).ToString(CultureInfo.InvariantCulture) + " ms", 12, "Arial", IconWhite, TextAlign.Center);
 				cx += w;

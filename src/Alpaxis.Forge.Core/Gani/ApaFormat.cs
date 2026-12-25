@@ -12,10 +12,13 @@ namespace Alpaxis.Forge.Gani;
 /// <summary>The Alpaxis animation format (.apa); FORMATS.md describes it.</summary>
 public static class ApaFormat
 {
-	private const int Tick = 50;
+	/// <summary>The length of a tick in milliseconds.</summary>
+	public const int Tick = 50;
+
 	private const double HalfTurn = 3.141592653589793;
 	private const int RotationDigits = 12;
 	private static readonly string[] Directions = ["up", "left", "down", "right"];
+	private static readonly string[] Marks = ["hit", "point", "event"];
 
 	/// <summary>Writes an animation.</summary>
 	/// <param name="animation">The animation.</param>
@@ -23,7 +26,7 @@ public static class ApaFormat
 	public static byte[] Encode(Animation animation)
 	{
 		var text = ApxText.Begin(ApxText.AnimationHeader);
-		foreach (var (name, on) in new[] { ("loop", animation.Loop), ("continuous", animation.Continuous), ("onedirection", animation.SingleDir && !animation.Movie), ("antialias", animation.Antialias), ("rotateprojectile", animation.RotateProjectile) })
+		foreach (var (name, on) in new[] { ("loop", animation.Loop), ("continuous", animation.Continuous), ("onedirection", animation.SingleDir && !animation.Movie), ("antialias", animation.Antialias), ("rotateprojectile", animation.RotateProjectile), ("smooth", animation.Smooth && !animation.Movie) })
 			if (on)
 				text.Append(name).Append('\n');
 		if (animation.HasLayer)
@@ -50,7 +53,7 @@ public static class ApaFormat
 		else
 		{
 			foreach (var frame in animation.Frames)
-				text.Append("frame").Named("wait", Math.Max(0, frame.Duration / Tick - 1), 0).Block(Rows(frame, animation.SingleDir));
+				(frame.Duration % Tick == 0 ? text.Append("frame").Named("wait", Math.Max(0, frame.Duration / Tick - 1), 0) : text.Append("frame").Named("time", frame.Duration)).Block(Rows(frame, animation.SingleDir));
 		}
 		if (animation.Script != "")
 			text.Append("script").Block(ApxText.Lines(animation.Script));
@@ -80,6 +83,9 @@ public static class ApaFormat
 					break;
 				case "rotateprojectile":
 					animation.RotateProjectile = true;
+					break;
+				case "smooth":
+					animation.Smooth = true;
 					break;
 				case "layer":
 					(animation.HasLayer, animation.Layer) = (true, GoNumber.Atoi(element.Value(0)));
@@ -190,11 +196,20 @@ public static class ApaFormat
 		}
 		foreach (var sound in frame.Sounds)
 			yield return new StringBuilder("sound").Value(sound.FileName).Append(" at=").Append(GoNumber.FormatPlain(sound.XOffset / 16)).Append(',').Append(GoNumber.FormatPlain(sound.YOffset / 16)).Named("after", Math.Max(1, sound.Tag) - 1, 0).ToString();
+		foreach (var mark in frame.Marks.Where(mark => !single || mark.Direction <= 0))
+		{
+			var row = new StringBuilder(Marks[(int)mark.Kind]).Value(mark.Name);
+			if (mark.Kind != FrameMarkKind.Event)
+				row.Append(single || mark.Direction < 0 ? "" : " " + Directions[mark.Direction]).Append(CultureInfo.InvariantCulture, $" at={mark.X},{mark.Y}");
+			if (mark.Kind == FrameMarkKind.Hit)
+				row.Append(CultureInfo.InvariantCulture, $" size={mark.Width},{mark.Height}");
+			yield return row.ToString();
+		}
 	}
 
 	private static Frame ReadFrame(ApxElement element)
 	{
-		var frame = new Frame { Duration = Tick * (1 + Math.Max(0, element.Whole("wait"))) };
+		var frame = new Frame { Duration = element.Whole("time") is > 0 and var time ? time : Tick * (1 + Math.Max(0, element.Whole("wait"))) };
 		for (var direction = 0; direction < 4; direction++)
 			frame.Dirs[direction] = [];
 		foreach (var row in element.Block ?? [])
@@ -205,6 +220,13 @@ public static class ApaFormat
 			{
 				var at = line.Text("at") == "" ? [1.5, 2] : line.Numbers("at", 2);
 				frame.Sounds.Add(new Sound { FileName = line.Value(0), XOffset = at[0] * 16, YOffset = at[1] * 16, Tag = 1 + Math.Max(0, line.Whole("after")) });
+				continue;
+			}
+			if (Array.IndexOf(Marks, line.Name) is >= 0 and var kind)
+			{
+				var (place, size) = (Point(line.Text("at")), Point(line.Text("size")));
+				if (line.Value(0) != "")
+					frame.Marks.Add(new FrameMark { Kind = (FrameMarkKind)kind, Name = line.Value(0), Direction = Array.IndexOf(Directions, line.Value(1)), X = place.X, Y = place.Y, Width = Math.Max(0, size.X), Height = Math.Max(0, size.Y) });
 				continue;
 			}
 			var direction = line.Name == "all" ? 0 : Array.IndexOf(Directions, line.Name);

@@ -3802,6 +3802,10 @@
       "type": "boolean",
       "description": "ROTATEPROJECTILE: a flag for the game client, written into the file; the editor draws the same either way"
      },
+     "smooth": {
+      "type": "boolean",
+      "description": "Sprites slide from one frame to the next instead of jumping. Only in .apa files"
+     },
      "defaults": {
       "type": "object",
       "properties": {},
@@ -4072,9 +4076,9 @@
        "properties": {
         "duration_ms": {
          "type": "integer",
-         "description": "How long the frame shows, in milliseconds; a multiple of 50 (one game tick)",
+         "description": "How long the frame shows, in milliseconds; a multiple of 50 (one game tick) in .gani files, any time in .apa files",
          "default": 50,
-         "minimum": 50
+         "minimum": 1
         },
         "pieces": {
          "type": "object",
@@ -4261,6 +4265,63 @@
           "additionalProperties": false
          },
          "description": "Sounds played during the frame"
+        },
+        "marks": {
+         "type": "array",
+         "description": "Hit boxes, points and events of the frame. Only in .apa files. They belong to the frame, so give them again when you replace it",
+         "items": {
+          "type": "object",
+          "properties": {
+           "kind": {
+            "type": "string",
+            "enum": [
+             "hit",
+             "point",
+             "event"
+            ],
+            "description": "hit: a box; body is where someone can be hit, any other name hits. point: a place for hats, weapons and effects; a frame without it keeps the last one. event: tells client scripts when the frame begins"
+           },
+           "name": {
+            "type": "string",
+            "description": "Name of the box, point or event, e.g. sword, hand or step"
+           },
+           "direction": {
+            "type": "string",
+            "enum": [
+             "all",
+             "up",
+             "left",
+             "down",
+             "right"
+            ],
+            "description": "Direction a box or point counts for",
+            "default": "all"
+           },
+           "x": {
+            "type": "integer",
+            "description": "Left edge of a box or place of a point, in pixels from the origin"
+           },
+           "y": {
+            "type": "integer",
+            "description": "Top edge of a box or place of a point, in pixels from the origin"
+           },
+           "width": {
+            "type": "integer",
+            "description": "Width of a box",
+            "minimum": 1
+           },
+           "height": {
+            "type": "integer",
+            "description": "Height of a box",
+            "minimum": 1
+           }
+          },
+          "required": [
+           "kind",
+           "name"
+          ],
+          "additionalProperties": false
+         }
         }
        },
        "required": [

@@ -142,6 +142,21 @@ internal sealed class Studio : IDisposable
 		Draw();
 	}
 
+	/// <summary>Drags from one point of the window to another.</summary>
+	public void Drag(Point from, Point to)
+	{
+		Draw();
+		_window.MouseMove(from);
+		_window.MouseDown(from, MouseButton.Left);
+		Draw();
+		_window.MouseMove(new Point((from.X + to.X) / 2, (from.Y + to.Y) / 2));
+		Draw();
+		_window.MouseMove(to);
+		Draw();
+		_window.MouseUp(to, MouseButton.Left);
+		Draw();
+	}
+
 	/// <summary>Drags from the middle of a place in several moves that all arrive before the next frame.</summary>
 	public void Drag(string rect, int fromTop, int down)
 	{

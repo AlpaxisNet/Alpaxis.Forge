@@ -49,8 +49,8 @@ public sealed class GaniDrawer(GaniRenderer renderer)
 		}
 	}
 
-	/// <summary>Draws a frame with its canvas anchored at a point.</summary>
-	public void RenderAt(UiContext c, int x, int y, Animation animation, int frame, int direction, double zoom, IReadOnlyDictionary<string, bool>? skip)
+	/// <summary>Draws a frame with its canvas anchored at a point; part is how far the time is between the frame and the next one.</summary>
+	public void RenderAt(UiContext c, int x, int y, Animation animation, int frame, int direction, double zoom, IReadOnlyDictionary<string, bool>? skip, double part = 0)
 	{
 		if (animation.Frames.Count == 0)
 			return;
@@ -59,7 +59,7 @@ public sealed class GaniDrawer(GaniRenderer renderer)
 		if (direction < 0 || direction > 3)
 			direction = 2;
 		var z = zoom <= 0 ? 1 : zoom;
-		foreach (var piece in animation.Frames[frame].Dirs[direction])
+		foreach (var piece in animation.PiecesAt(frame, direction, part))
 		{
 			var sprite = animation.ResolvePiece(piece);
 			if (sprite is null || (skip is not null && skip.GetValueOrDefault(sprite.Type)))

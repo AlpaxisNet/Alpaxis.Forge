@@ -321,6 +321,30 @@ public sealed class GaniView
 	/// <summary>The wheel area of the sprite edit panel.</summary>
 	public WheelArea SpriteEditWheel { get; } = new();
 
+	/// <summary>Whether hit boxes and points are shown on the canvas.</summary>
+	public bool ShowMarks { get; set; } = true;
+
+	/// <summary>The selected hit box, point or event by its place in the frame; -1 for none.</summary>
+	public int MarkSel { get; set; } = -1;
+
+	/// <summary>The frame the selected mark belongs to.</summary>
+	public int MarkFrame { get; set; } = -1;
+
+	/// <summary>What was changed last on the selected mark; one undo step holds all changes of one kind.</summary>
+	public string MarkEdit { get; set; } = "";
+
+	/// <summary>The drag of a mark: 0 none, 1 move, 2 resize.</summary>
+	public int MarkGrab { get; set; }
+
+	/// <summary>Where the drag of the mark started.</summary>
+	public PointI MarkFrom { get; set; }
+
+	/// <summary>The box of the mark when the drag started.</summary>
+	public RectI MarkStart { get; set; }
+
+	/// <summary>How far playing is between the frame shown and the next one.</summary>
+	public double FramePart { get; set; }
+
 	/// <summary>The selected sound.</summary>
 	public int SoundSel { get; set; }
 

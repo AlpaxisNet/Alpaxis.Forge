@@ -11,7 +11,9 @@ namespace Alpaxis.Forge.UI.App;
 /// <summary>Renders the frames of an animation for export and encodes them as a GIF.</summary>
 public static class GaniExporter
 {
-	/// <summary>Renders every frame of an animation onto a common canvas; the delays are in milliseconds, at least 10.</summary>
+	private const int SmoothStep = 30;
+
+	/// <summary>Renders every frame of an animation onto a common canvas; the delays are in milliseconds, at least 10. Smooth movement is cut into steps.</summary>
 	/// <param name="renderer">Finds the pictures of the sprites.</param>
 	/// <param name="animation">The animation.</param>
 	/// <param name="dir">The direction.</param>
@@ -23,6 +25,7 @@ public static class GaniExporter
 	{
 		if (animation.Frames.Count == 0)
 			throw new InvalidOperationException("animation has no frames");
+		animation = animation.InSteps(SmoothStep);
 		if (dir < 0 || dir > 3)
 			dir = 2;
 		var images = new List<PixelImage>();

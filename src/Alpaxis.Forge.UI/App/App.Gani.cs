@@ -270,9 +270,12 @@ public sealed partial class ForgeEditor
 		{
 			var ms = (int)(c.Frame.Now - view.PlayStart).TotalMilliseconds;
 			view.Frame = animation.FrameAt(ms);
+			view.FramePart = animation.PartAt(ms);
 			if (view.Frame != view.LastSoundFrame)
 			{
 				view.LastSoundFrame = view.Frame;
+				if (animation.Frames[view.Frame].Marks.Find(mark => mark.Kind == FrameMarkKind.Event) is { } sent)
+					_status = "Event: " + sent.Name;
 				if (view.Frame >= 0 && view.Frame < animation.Frames.Count && animation.Frames[view.Frame].Sounds.Count > 0)
 					PlaySoundNamed(animation.Frames[view.Frame].Sounds[0].FileName, 1);
 			}

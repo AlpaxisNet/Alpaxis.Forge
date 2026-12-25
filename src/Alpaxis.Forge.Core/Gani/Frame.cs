@@ -15,6 +15,9 @@ public sealed class Frame
 	/// <summary>The sounds of the frame.</summary>
 	public List<Sound> Sounds { get; set; } = [];
 
+	/// <summary>The hit boxes, points and events of the frame; only the Alpaxis format holds them.</summary>
+	public List<FrameMark> Marks { get; set; } = [];
+
 	/// <summary>Makes an independent copy.</summary>
-	public Frame Clone() => new() { Dirs = [.. Dirs.Select(pieces => pieces.Select(piece => piece.Clone()).ToList())], Duration = Duration, Sounds = [.. Sounds.Select(sound => sound.Clone())] };
+	public Frame Clone() => new() { Dirs = [.. Dirs.Select(pieces => pieces.Select(piece => piece.Clone()).ToList())], Duration = Duration, Sounds = [.. Sounds.Select(sound => sound.Clone())], Marks = [.. Marks.Select(mark => mark.Clone())] };
 }

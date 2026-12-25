@@ -42,6 +42,8 @@ public sealed partial class ForgeEditor
 	private double _playZoom = 1;
 	private int _playDir = 2;
 	private double _playNickTimer;
+	private double _playEventTimer;
+	private string _playEvent = "";
 	private string _playEmoticon = "";
 	private DateTime _playEmoticonUntil;
 	private readonly Dictionary<string, List<(PixelImage Frame, int DelayMilliseconds)>> _emoticonFrames = [];
@@ -528,6 +530,8 @@ public sealed partial class ForgeEditor
 		}
 		if (_playNickTimer > 0)
 			_playNickTimer -= dt;
+		if (_playEventTimer > 0)
+			_playEventTimer -= dt;
 		if (_playWarpCooldown > 0)
 			_playWarpCooldown -= dt;
 		if (_playChatTimer > 0)
@@ -559,7 +563,7 @@ public sealed partial class ForgeEditor
 		var sy = canvas.Min.Y + level.PanY + (int)((PlayY - 25) * zoom);
 		_playSignTop = sy + LevelDocument.Scaled(48, zoom);
 		_playDrawer ??= new GaniDrawer(new GaniRenderer(Assets));
-		_playDrawer.RenderAt(c, sx, sy, animation, _playFrame, _playDir, zoom, skip);
+		_playDrawer.RenderAt(c, sx, sy, animation, _playFrame, _playDir, zoom, skip, PlayFramePart(animation));
 		if (_playHidden)
 		{
 			var shake = 0;
@@ -621,10 +625,14 @@ public sealed partial class ForgeEditor
 		return animation;
 	}
 
+	private double PlayFramePart(Animation animation) => animation.Smooth && _playFrame >= 0 && _playFrame < animation.Frames.Count ? Math.Clamp(_playFrameTimer * 1000 / Math.Max(1, animation.Frames[_playFrame].Duration), 0, 1) : 0;
+
 	private void PlayFrameSounds(Animation? animation)
 	{
 		if (animation is null || _playFrame < 0 || _playFrame >= animation.Frames.Count)
 			return;
+		if (string.Join(", ", animation.Frames[_playFrame].Marks.Where(mark => mark.Kind == FrameMarkKind.Event).Select(mark => mark.Name)) is { Length: > 0 } events)
+			(_playEvent, _playEventTimer) = (events, 1);
 		foreach (var sound in animation.Frames[_playFrame].Sounds)
 			PlaySoundNamed(sound.FileName.StartsWith("PARAM", StringComparison.Ordinal) && int.TryParse(sound.FileName[5..], out var number) ? number > 0 && number <= _playGaniParameters.Length ? _playGaniParameters[number - 1] : "" : sound.FileName, 1);
 	}

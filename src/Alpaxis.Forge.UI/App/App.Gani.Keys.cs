@@ -51,10 +51,13 @@ public sealed partial class ForgeEditor
 			case "Deselect / Close":
 				view.PieceSel = -1;
 				view.PieceSelSet = [];
+				view.MarkSel = -1;
 				break;
 			case "Delete Piece":
 				if (!animation.Movie && view.PieceSelSet.Count > 0)
 					GaniDeleteSelectedPieces(animation, view);
+				else
+					DeleteMark(animation, view);
 				break;
 			case "Select All Sprites":
 				if (!animation.Movie)
@@ -175,8 +178,13 @@ public sealed partial class ForgeEditor
 	/// <summary>Moves the selected pieces by a distance; the arrow keys (or W, A, S, D when the keys are swapped) call it.</summary>
 	public void MoveGaniSelection(Animation? animation, GaniView? view, int dx, int dy)
 	{
-		if (animation is null || view is null || view.PieceSelSet.Count == 0 || view.Frame < 0 || view.Frame >= animation.Frames.Count)
+		if (animation is null || view is null || view.Frame < 0 || view.Frame >= animation.Frames.Count)
 			return;
+		if (view.PieceSelSet.Count == 0)
+		{
+			ChangeMark(animation, view, "keys", mark => (mark.X, mark.Y) = (mark.X + dx, mark.Y + dy));
+			return;
+		}
 		var dir = GaniEffectiveDir(animation, view.Dir);
 		var pieces = animation.Frames[view.Frame].Dirs[dir];
 		GaniSnapshot(animation, view);

@@ -47,6 +47,9 @@ public sealed class Animation
 	/// <summary>Whether the animation is continuous.</summary>
 	public bool Continuous { get; set; }
 
+	/// <summary>Whether sprites slide from one frame to the next; only the Alpaxis format holds it.</summary>
+	public bool Smooth { get; set; }
+
 	/// <summary>Whether only one direction is stored.</summary>
 	public bool SingleDir { get; set; }
 
@@ -288,6 +291,13 @@ public sealed class Animation
 			return lost;
 		if (UseProblems.Count > 0)
 			lost.Add($"the shared sprites that could not be read ({string.Join(", ", UseProblems)})");
+		if (Smooth)
+			lost.Add("the smooth movement");
+		foreach (var (kind, things) in new[] { (FrameMarkKind.Hit, "the hit boxes"), (FrameMarkKind.Point, "the points"), (FrameMarkKind.Event, "the events") })
+			if (Frames.Exists(frame => frame.Marks.Exists(mark => mark.Kind == kind)))
+				lost.Add(things);
+		if (Frames.Exists(frame => frame.Duration % ApaFormat.Tick != 0))
+			lost.Add($"frame times that are not a multiple of {ApaFormat.Tick} ms");
 		return lost;
 	}
 
@@ -434,6 +444,13 @@ public sealed class Animation
 			return changed;
 		Uses = [];
 		UseProblems = [];
+		Smooth = false;
+		foreach (var frame in Frames)
+		{
+			frame.Marks = [];
+			if (changed)
+				frame.Duration = Math.Max(1, (frame.Duration + ApaFormat.Tick / 2) / ApaFormat.Tick) * ApaFormat.Tick;
+		}
 		foreach (var index in Sprites.Keys.ToList())
 			MakeOwn(index);
 		return changed;

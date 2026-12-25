@@ -1,7 +1,9 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Linq;
 using Alpaxis.Forge.Editing;
+using Alpaxis.Forge.Gani;
 using Alpaxis.Forge.Geometry;
 using Alpaxis.Forge.Levels;
 using Alpaxis.Forge.Theme;
@@ -98,6 +100,9 @@ public sealed partial class ForgeEditor
 					}
 				}
 				c.Stroke(At(PlayX - 16, PlayY - 9, PlayX + 16, PlayY + 23), 1, new Rgba(0, 255, 0, 230));
+				if (PlayGaniAnim() is { } playing && _playFrame >= 0 && _playFrame < playing.Frames.Count)
+					foreach (var mark in playing.MarksAt(_playFrame, _playDir).Where(mark => mark.Kind == FrameMarkKind.Hit))
+						c.Stroke(At(PlayX - 24 + mark.X, PlayY - 25 + mark.Y, PlayX - 24 + mark.X + mark.Width, PlayY - 25 + mark.Y + mark.Height), 1, MarkColor(mark));
 			}
 			foreach (var item in level.Level.Objects)
 			{
@@ -109,6 +114,8 @@ public sealed partial class ForgeEditor
 			}
 			if (string.Join(", ", PlayAreas(level)) is { Length: > 0 } areas)
 				extra += "  AREA:" + areas;
+			if (_playEventTimer > 0)
+				extra += "  EVENT:" + _playEvent;
 			if (_playMouseTile && hover)
 			{
 				var wx = (mouseLocal.X - level.PanX) / zoom;

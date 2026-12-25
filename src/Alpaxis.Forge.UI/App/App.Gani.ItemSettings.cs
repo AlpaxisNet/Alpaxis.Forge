@@ -276,7 +276,7 @@ public sealed partial class ForgeEditor
 				}
 			}
 		}
-		return Math.Max(y, fy + 54);
+		return DrawGaniMarkSettings(c, r, animation, view, Math.Max(y, fy + 54)) + 16;
 	}
 
 	/// <summary>Draws the small up and down arrows of a numeric field and calls the step actions.</summary>
