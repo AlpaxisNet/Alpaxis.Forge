@@ -76,8 +76,8 @@ public sealed partial class ForgeEditor
 			ChooseWorkingDirectory();
 		if (AddButton("explorer", "list", "Explorer - your files and the server's", ShowExplorer))
 			ToggleExplorer();
-		if (AddButton("server", "link", _server is { } server ? "Disconnect from " + server.Name : "Connect to a server", _server is not null || ShowSignIn))
-			ToggleConnection();
+		if (AddButton("server", "link", _servers.Count > 0 ? "Connect to another server" : "Connect to a server", _servers.Count > 0 || ShowSignIn))
+			ToggleSignIn();
 		AddSeparator();
 		var schemeRect = RectI.From(x, y, x + size, y + size);
 		_menuTrig.Add(schemeRect);
@@ -223,7 +223,7 @@ public sealed partial class ForgeEditor
 		catch (Exception failure) when (failure is System.IO.IOException or UnauthorizedAccessException or LevelFormatException or ArgumentException or InvalidOperationException)
 		{
 			_status = failure.Message;
-			_server?.Report(failure.Message);
+			Server?.Report(failure.Message);
 		}
 		Host.RequestFrame();
 	}

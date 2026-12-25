@@ -24,7 +24,6 @@ public sealed partial class ForgeEditor
 	private static readonly TimeSpan CheckDelay = TimeSpan.FromMilliseconds(EditorLimits.AnalysisDelayMilliseconds);
 	private static readonly TimeSpan SweepInterval = TimeSpan.FromMilliseconds(500);
 	private static readonly TimeSpan ReadingTime = TimeSpan.FromSeconds(6);
-	private readonly HashSet<ServerScript> _published = [];
 	private ApiDefinitionSet _api = ApiDefinitionSet.BuiltInOnly;
 	private CompletionUsage? _usage;
 	private int _helpVersion;
@@ -39,17 +38,17 @@ public sealed partial class ForgeEditor
 	}
 
 	/// <summary>Follows the scripts of a server for the script help until the connection ends.</summary>
-	private void KeepScriptHelp(ServerConnection server) => Fire(async () =>
+	private void KeepScriptHelp(ServerTab tab) => Fire(async () =>
 	{
-		_published.Clear();
+		var server = tab.Connection;
 		server.Classes.Changed += (_, _) =>
 		{
 			_helpVersion++;
 			Host.RequestFrame();
 		};
-		while (_server == server)
+		while (_servers.Contains(tab))
 		{
-			PublishScripts(server);
+			PublishScripts(tab);
 			server.Classes.Sweep();
 			server.Rest(DateTime.UtcNow - _lastInput);
 			await Task.Delay(SweepInterval).ConfigureAwait(true);
@@ -57,8 +56,9 @@ public sealed partial class ForgeEditor
 		_helpVersion++;
 	});
 
-	private void PublishScripts(ServerConnection server)
+	private void PublishScripts(ServerTab tab)
 	{
+		var server = tab.Connection;
 		var open = new HashSet<ServerScript>();
 		foreach (var doc in Shared.On("lsplivetext") ? Docs : [])
 		{
@@ -67,14 +67,14 @@ public sealed partial class ForgeEditor
 			open.Add(remote);
 			server.OpenScripts.Publish(remote.Kind, remote.Name, remote.Id, sd.Editor.Text);
 		}
-		foreach (var closed in _published.Except(open).ToList())
+		foreach (var closed in tab.Published.Except(open).ToList())
 			server.OpenScripts.Remove(closed.Kind, closed.Name, closed.Id);
-		_published.Clear();
-		_published.UnionWith(open);
+		tab.Published.Clear();
+		tab.Published.UnionWith(open);
 	}
 
 	/// <summary>The scripts of the server the help reads; null when there are none or the options say no.</summary>
-	private ServerClassIndex? HelpClasses => Shared.On("lspclasses") ? _server?.Classes : null;
+	private ServerClassIndex? HelpClasses(ScriptDoc sd) => Shared.On("lspclasses") ? TabOf(sd)?.Connection.Classes : null;
 
 	/// <summary>What the script help knows of a script right now; null while a long script is still being read.</summary>
 	private IntelligenceContext? HelpContext(ScriptDoc sd, bool asked)
@@ -88,7 +88,7 @@ public sealed partial class ForgeEditor
 			assist.Model = ScriptModel.Build(editor.Text);
 			assist.ModelVersion = editor.Version;
 		}
-		return assist.Model is null ? null : new IntelligenceContext(assist.Model, _api, HelpClasses ?? (IClassSource)NoClassSource.Instance, (Shared.On("lspfinders") ? _server?.Names : null) ?? (IGameNames)NoGameNames.Instance, Shared.On("lspusageranking") ? Usage : null);
+		return assist.Model is null ? null : new IntelligenceContext(assist.Model, _api, HelpClasses(sd) ?? (IClassSource)NoClassSource.Instance, (Shared.On("lspfinders") ? TabOf(sd)?.Connection.Names : null) ?? (IGameNames)NoGameNames.Instance, Shared.On("lspusageranking") ? Usage : null);
 	}
 
 	/// <summary>Checks the script a moment after its last change, and again when the server's scripts arrived.</summary>
@@ -143,7 +143,7 @@ public sealed partial class ForgeEditor
 		var token = checking.Token;
 		var (text, version, api) = (editor.Text, editor.Version, _api);
 		var known = assist.ModelVersion == version ? assist.Model : null;
-		var index = HelpClasses;
+		var index = HelpClasses(sd);
 		var (checks, references) = (Shared.On("scriptdiagnostics"), Shared.On("lspreferences"));
 		var classes = index?.Snapshot();
 		try
@@ -269,7 +269,7 @@ public sealed partial class ForgeEditor
 			ShowTarget(sd, target);
 			return;
 		}
-		if (assist.Wanted is null && _server is { HasScripts: true })
+		if (assist.Wanted is null && TabOf(sd)?.Connection is { HasScripts: true })
 			assist.Wanted = (offset, editor.Caret, editor.Version, now + ReadingTime);
 		var word = WordAt(editor.Text, offset);
 		assist.Note = word == "" ? "Nothing to go to here." : "No definition found for " + word + ".";
@@ -288,13 +288,14 @@ public sealed partial class ForgeEditor
 			DefinitionKind.Weapon => ScriptKind.Weapon,
 			_ => ScriptKind.Npc,
 		};
-		if (_server?.Scripts(kind).FirstOrDefault(script => script.Name.Equals(target.ScriptName, StringComparison.OrdinalIgnoreCase)) is { } found)
+		var server = TabOf(sd)?.Connection;
+		if (server?.Scripts(kind).FirstOrDefault(script => script.Name.Equals(target.ScriptName, StringComparison.OrdinalIgnoreCase)) is { } found)
 			OpenServerScript(found, opened =>
 			{
 				opened.Editor.Editor.Select(target.Offset, target.Offset + target.Length);
 				if (sd.Window != "")
 					sd.Assist.Note = target.ScriptName + " is open in a tab behind this window.";
-			});
+			}, server);
 		else
 			sd.Assist.Note = target.ScriptName + " is not on the server any more.";
 	}
@@ -333,9 +334,10 @@ public sealed partial class ForgeEditor
 			_ => (word, target.Kind, target.ScriptName),
 		};
 		var scripts = new List<ScriptText> { new(ownKind, ownName, editor.Text) };
-		if (_server is { } server)
+		if (TabOf(sd) is { } tab)
 		{
-			PublishScripts(server);
+			PublishScripts(tab);
+			var server = tab.Connection;
 			scripts.AddRange(server.OpenScripts.All().Concat(server.Classes.ReadClasses()).Where(script => (script.Kind, script.Name) != (ownKind, ownName)));
 		}
 		var hits = await Task.Run(() => Navigation.UsagesOfDeclaration(context.Model, target, Navigation.KeyOf(ownKind, ownName), Navigation.Usages(name, kind, owner, scripts))).ConfigureAwait(true);

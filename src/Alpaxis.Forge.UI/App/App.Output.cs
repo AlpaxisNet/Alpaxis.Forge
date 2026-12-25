@@ -14,17 +14,12 @@ public sealed partial class ForgeEditor
 {
 	private static readonly (string Label, string Shows, OutputSource[] Sources)[] OutputParts = [("RC", "the staff chat and messages", [OutputSource.Rc, OutputSource.Message]), ("NC", "the NPC server", [OutputSource.Nc])];
 	private readonly InputState _command = new();
-	private readonly ScrollState _outputScroll = new();
 	private readonly List<string> _commandHistory = [];
 	private readonly Dictionary<OutputLine, List<(int At, int Length)>> _outputWrapped = [];
 	private readonly OutputPick _outputPick = new();
 	private IReadOnlyList<OutputLine> _outputMenuLines = [];
 	private int _commandAt;
 	private int _outputWidth;
-	private bool _outputHeld;
-	private bool _commandToNc;
-	private string _outputTab = "";
-	private string _channelWanted = "";
 
 	/// <summary>The name of the tab with the lines of the NPC server, which no channel can have.</summary>
 	private const string NcTab = "NC\n";
@@ -60,13 +55,13 @@ public sealed partial class ForgeEditor
 		(string Name, string Label, OutputSource? Source)[] own = apart ? [("", "Output", null), (NcTab, "NC", OutputSource.Nc), (FilesTab, "Files", OutputSource.Files)] : [("", "Output", null), (FilesTab, "Files", OutputSource.Files)];
 		var filters = apart ? [.. OutputParts.Where(part => part.Label != "NC")] : OutputParts;
 		var parts = clear.Min.X - c.Dp(8) - filters.Length * c.Dp(45);
-		if (server.Channels.FirstOrDefault(known => known.Name == _channelWanted) is { } wanted)
-			(_outputTab, _channelWanted, _outputHeld, _status) = (wanted.Name, "", false, "Joined " + wanted.Name);
-		var channel = server.Channels.FirstOrDefault(known => known.Name == _outputTab);
-		if (channel is null && !own.Any(tab => tab.Name == _outputTab))
-			_outputTab = "";
-		var whole = _outputTab == "";
-		var only = own.FirstOrDefault(tab => tab.Name == _outputTab).Source;
+		if (server.Channels.FirstOrDefault(known => known.Name == OutView.Wanted) is { } wanted)
+			(OutView.Tab, OutView.Wanted, OutView.Held, _status) = (wanted.Name, "", false, "Joined " + wanted.Name);
+		var channel = server.Channels.FirstOrDefault(known => known.Name == OutView.Tab);
+		if (channel is null && !own.Any(tab => tab.Name == OutView.Tab))
+			OutView.Tab = "";
+		var whole = OutView.Tab == "";
+		var only = own.FirstOrDefault(tab => tab.Name == OutView.Tab).Source;
 		DrawOutputTabs(c, RectI.From(header.Min.X, header.Min.Y, (whole ? parts : clear.Min.X) - c.Dp(8), header.Max.Y - 1), server, own);
 		if (OutputFolded || r.Dy <= header.Dy)
 			return;
@@ -83,7 +78,7 @@ public sealed partial class ForgeEditor
 			{
 				if (!OutputHidden.Remove(label))
 					OutputHidden.Add(label);
-				_outputHeld = false;
+				OutView.Held = false;
 				SaveSettings();
 			}
 		}
@@ -91,7 +86,7 @@ public sealed partial class ForgeEditor
 		if (c.Button(Bs("outputClear"), clear, "", new ButtonOptions { Kind = ButtonKind.Toolbar, Icon = Icon("trash", c.Th.Text), IconSize = 12, Tooltip = "Clear" }))
 			server.ClearOutput(channel);
 		var input = RectI.From(r.Min.X, r.Max.Y - c.Dp(26), r.Max.X, r.Max.Y);
-		DrawCommand(c, input, server, channel, apart ? _outputTab == NcTab : null);
+		DrawCommand(c, input, server, channel, apart ? OutView.Tab == NcTab : null);
 		var hidden = OutputParts.Where(part => whole && OutputHidden.Contains(part.Label)).SelectMany(part => part.Sources).ToHashSet();
 		IReadOnlyList<OutputLine> lines = channel?.Lines ?? server.Output;
 		if (channel is null)
@@ -117,7 +112,7 @@ public sealed partial class ForgeEditor
 			x = tab.Max.X;
 			var info = Area("outputTab:" + name).Update(c.Frame, tab, PointerCursor.Pointer);
 			c.MarkRect("output.tab:" + (channel is null ? labels[index] : name), tab);
-			var active = name == _outputTab;
+			var active = name == OutView.Tab;
 			if (active && labels.Count > 1)
 			{
 				c.Fill(tab, c.Th.TabActiveBg);
@@ -131,7 +126,7 @@ public sealed partial class ForgeEditor
 			if (channel is not null && c.Button(Bs("output.leave:" + name), RectI.From(tab.Max.X - c.Dp(21), tab.Min.Y + 3, tab.Max.X - c.Dp(4), tab.Max.Y - 3), "", new ButtonOptions { Kind = ButtonKind.Flat, Icon = Icon("times", c.Th.TextDim), IconSize = 9, Tooltip = channel.IsPublic ? "Leave" : "Close" }))
 				left = channel;
 			else if (info.Clicked)
-				(_outputTab, _outputHeld, OutputFolded) = (name, false, false);
+				(OutView.Tab, OutView.Held, OutputFolded) = (name, false, false);
 		}
 		if (left is not null)
 			LeaveChannel(server, left);
@@ -146,12 +141,12 @@ public sealed partial class ForgeEditor
 	/// <summary>Joins a channel and shows its tab once the server agreed.</summary>
 	private void JoinChannel(string name)
 	{
-		if (_server is not { } server)
+		if (Server is not { } server)
 			return;
 		name = name.Trim();
 		name = server.Channels.Where(channel => channel.IsPublic).Select(channel => channel.Name).Concat(server.NamedChannels.Select(channel => channel.Name)).FirstOrDefault(known => known.Equals(name, StringComparison.OrdinalIgnoreCase))
 			?? "#" + name.TrimStart('#').ToLowerInvariant();
-		(_channelWanted, OutputFolded) = (name, false);
+		(OutView.Wanted, OutputFolded) = (name, false);
 		if (server.Channels.Any(channel => channel.Name == name))
 			return;
 		_status = "Joining " + name;
@@ -208,18 +203,18 @@ public sealed partial class ForgeEditor
 			delta += info.Position.Y < 0 ? -height : height;
 			c.Invalidate();
 		}
-		var before = _outputHeld || info.Pressed ? _outputScroll.Offset : limit;
-		_outputScroll.Offset = Clamp(before + delta, 0, limit);
-		ScrollBar(c, "output.bar", view, _outputScroll, rows.Count * height + 6);
-		_outputHeld = _outputScroll.Offset < limit;
+		var before = OutView.Held || info.Pressed ? OutView.Scroll.Offset : limit;
+		OutView.Scroll.Offset = Clamp(before + delta, 0, limit);
+		ScrollBar(c, "output.bar", view, OutView.Scroll, rows.Count * height + 6);
+		OutView.Held = OutView.Scroll.Offset < limit;
 		PickOutput(c, pane, info, rows, lines, height, stamp, times);
 		var picked = PickedOutput(lines);
 		var font = c.FieldFont(c.Metrics.BodySize);
 		c.WithClip(pane, () =>
 		{
-			for (var index = _outputScroll.Offset / height; index < rows.Count; index++)
+			for (var index = OutView.Scroll.Offset / height; index < rows.Count; index++)
 			{
-				var y = view.Min.Y + 3 + index * height - _outputScroll.Offset;
+				var y = view.Min.Y + 3 + index * height - OutView.Scroll.Offset;
 				if (y >= view.Max.Y)
 					break;
 				var (line, number, text, first, at) = rows[index];
@@ -262,7 +257,7 @@ public sealed partial class ForgeEditor
 	{
 		if (rows.Count > 0 && (info.Started || info.Dragging))
 		{
-			var row = rows[Clamp((info.Position.Y - 3 + _outputScroll.Offset) / height, 0, rows.Count - 1)];
+			var row = rows[Clamp((info.Position.Y - 3 + OutView.Scroll.Offset) / height, 0, rows.Count - 1)];
 			var x = info.Position.X - stamp - 4;
 			var place = (row.Line, row.First && times && x < -4 ? -1 : row.At + c.IndexAt(row.Text, c.FieldFont(c.Metrics.BodySize), x));
 			if (info.Started)
@@ -390,12 +385,12 @@ public sealed partial class ForgeEditor
 	private void DrawCommand(UiContext c, RectI r, ServerConnection server, ChatChannel? channel, bool? scripts)
 	{
 		var choose = channel is null && scripts is null;
-		var nc = channel is null && (scripts ?? _commandToNc);
+		var nc = channel is null && (scripts ?? OutView.ToNc);
 		c.Fill(r, c.Th.PanelHeader);
 		var target = RectI.From(r.Min.X + 3, r.Min.Y + 2, r.Min.X + (choose ? c.Dp(40) : 0), r.Max.Y - 2);
 		c.MarkRect("output.target", target);
-		if (choose && c.Button(Bs("commandTarget"), target, _commandToNc ? "NC" : "RC", new ButtonOptions { Kind = ButtonKind.Toolbar, Tooltip = "Where the line goes: the staff chat (RC) or the NPC server (NC)" }))
-			_commandToNc = !_commandToNc;
+		if (choose && c.Button(Bs("commandTarget"), target, OutView.ToNc ? "NC" : "RC", new ButtonOptions { Kind = ButtonKind.Toolbar, Tooltip = "Where the line goes: the staff chat (RC) or the NPC server (NC)" }))
+			OutView.ToNc = !OutView.ToNc;
 		var field = RectI.From(r.Min.X + (choose ? c.Dp(40) : 0) + 3, r.Min.Y + 2, r.Max.X - 3, r.Max.Y - 2);
 		c.MarkRect("output.command", field);
 		c.Input(_command, field, "", channel is not null ? "Message to " + channel.Name : nc ? "Message to the NPC server" : "Message to the staff chat, or a command such as /help");
@@ -416,7 +411,7 @@ public sealed partial class ForgeEditor
 		_commandHistory.Add(text);
 		_commandAt = _commandHistory.Count;
 		_command.SetText("");
-		_outputHeld = false;
+		OutView.Held = false;
 		if (text.StartsWith("/join ", StringComparison.OrdinalIgnoreCase))
 		{
 			JoinChannel(text[6..]);

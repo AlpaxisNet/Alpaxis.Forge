@@ -1,0 +1,161 @@
+using System.Text;
+using Alpaxis.Forge.Imaging;
+using Alpaxis.Forge.Protocol.ListServer;
+using Alpaxis.Forge.Protocol.Testing;
+using Avalonia.Headless.XUnit;
+using Avalonia.Input;
+
+namespace Alpaxis.Forge.UI.Tests;
+
+public sealed partial class ServerTests
+{
+	private FakeGameServer SecondLand()
+	{
+		var second = new FakeGameServer();
+		second.Files["levels/castle.nw"] = Level();
+		second.Files["levels/notes.txt"] = "second land"u8.ToArray();
+		second.OnLoggedIn = connection => FakeGameServer.SendRcChatAsync(connection, "Hello from the second land.");
+		_list.Servers.Add(new ServerInfo("Second Land", "English", "Another land.", "", "", 1, second.Host, second.Port));
+		return second;
+	}
+
+	private async Task ConnectSecondAsync()
+	{
+		_studio.Click("server.add");
+		_studio.Type("secret");
+		_studio.Press(PhysicalKey.Enter);
+		await _studio.ShownAsync("signin.server:Second Land");
+		_studio.Picture("60-second-server");
+		_studio.Open("signin.server:Second Land");
+		await _studio.WaitAsync(() => _studio.Editor.ServerName == "Second Land", "the second connection");
+	}
+
+	private async Task OpenLevelsFolderAsync()
+	{
+		_studio.Click("explorer:Server Files");
+		await _studio.ShownAsync("explorer:levels");
+		_studio.Click("explorer:levels");
+		await _studio.ShownAsync("explorer:notes.txt");
+	}
+
+	[AvaloniaFact]
+	public async Task Several_servers_stay_connected_and_each_has_its_tab()
+	{
+		using var second = SecondLand();
+		await ConnectAsync();
+		await OpenLevelsFolderAsync();
+		_studio.Open("explorer:notes.txt");
+		await _studio.WaitAsync(() => _studio.Editor.Docs[^1].Title == "notes.txt", "the text");
+		var first = _studio.Editor.Docs[^1];
+		await ConnectSecondAsync();
+		Assert.Equal(["Test Land", "Second Land"], _studio.Editor.ServerNames);
+		Assert.True(_game.Connections[^1].IsClosed is false);
+		await _studio.WaitAsync(() => _studio.Editor.Output.Any(line => line.Text.Contains("second land", StringComparison.Ordinal)), "the greeting");
+		Assert.DoesNotContain(_studio.Editor.Output, line => line.Text.Contains("staff chat", StringComparison.Ordinal));
+		Assert.DoesNotContain("explorer:start.nw", _studio.Rects.Keys);
+		await OpenLevelsFolderAsync();
+		Assert.Contains("explorer:castle.nw", _studio.Rects.Keys);
+		_studio.Open("explorer:notes.txt");
+		await _studio.WaitAsync(() => _studio.Editor.Docs[^1] != first && _studio.Editor.Docs[^1].Title == "notes.txt", "the other text");
+		_studio.Picture("61-server-tabs");
+		_studio.Editor.Active = _studio.Editor.Docs.IndexOf(first);
+		_studio.Click("script.editor");
+		_studio.Press(PhysicalKey.Home, RawInputModifiers.Control);
+		_studio.Type("mine ");
+		_studio.Press(PhysicalKey.S, RawInputModifiers.Control);
+		await _studio.WaitAsync(() => Encoding.ASCII.GetString(_game.Files["levels/notes.txt"]).StartsWith("mine first line", StringComparison.Ordinal), "the saved text");
+		Assert.Equal("second land", Encoding.ASCII.GetString(second.Files["levels/notes.txt"]));
+		Assert.Equal("Second Land", _studio.Editor.ServerName);
+		_studio.Click("server.tab:Test Land");
+		Assert.Contains("explorer:start.nw", _studio.Rects.Keys);
+		Assert.Contains(_studio.Editor.Output, line => line.Text.Contains("staff chat", StringComparison.Ordinal));
+		await FakeGameServer.SendRcChatAsync(second.Connections[^1], "Someone: are you there?");
+		_studio.Click("server.close:Test Land");
+		await _studio.WaitAsync(() => _studio.Editor.ServerNames.Count == 1, "the closed tab");
+		Assert.Equal("Second Land", _studio.Editor.ServerName);
+		Assert.Contains(first, _studio.Editor.Docs);
+		_studio.Picture("64-one-left");
+		Assert.False(second.Connections[^1].IsClosed);
+	}
+
+	[AvaloniaFact]
+	public async Task Files_are_copied_to_another_server_by_dragging_them_over_its_tab()
+	{
+		using var second = SecondLand();
+		await ConnectAsync();
+		await OpenLevelsFolderAsync();
+		await ConnectSecondAsync();
+		await OpenLevelsFolderAsync();
+		_studio.Click("server.tab:Test Land");
+		_studio.Carry("explorer:start.nw", "server.tab:Second Land");
+		await _studio.WaitAsync(() => _studio.Editor.ServerName == "Second Land", "the tab under the pointer");
+		_studio.MoveTo("explorer:castle.nw");
+		_studio.Picture("62-drag-to-server");
+		_studio.LetGo("explorer:castle.nw");
+		await _studio.WaitAsync(() => second.Files.ContainsKey("levels/start.nw"), "the copy");
+		Assert.Equal(_game.Files["levels/start.nw"], second.Files["levels/start.nw"]);
+		await _studio.ShownAsync("explorer:start.nw");
+	}
+
+	[AvaloniaFact]
+	public async Task Each_level_is_drawn_with_the_pictures_of_its_server()
+	{
+		using var second = SecondLand();
+		static byte[] Tiles(int width)
+		{
+			var image = new PixelImage(width, 512);
+			image.Pixels.AsSpan().Fill(200);
+			return ImageCodec.EncodePng(image);
+		}
+		_game.Files["levels/" + _studio.Assets.DefaultTileset] = Tiles(2048);
+		second.Files["levels/" + _studio.Assets.DefaultTileset] = Tiles(1024);
+		await ConnectAsync();
+		await OpenLevelsFolderAsync();
+		_studio.Open("explorer:start.nw");
+		await _studio.WaitAsync(() => _studio.Editor.ActiveLevel()?.Tileset is { Width: 2048 }, "the tileset");
+		var first = _studio.Editor.Active;
+		await ConnectSecondAsync();
+		_studio.Draw();
+		Assert.Equal(2048, _studio.Editor.ActiveLevel()!.Tileset!.Width);
+		await OpenLevelsFolderAsync();
+		_studio.Open("explorer:castle.nw");
+		await _studio.WaitAsync(() => _studio.Editor.Docs[^1].Title == "castle.nw" && _studio.Editor.ActiveLevel()?.Tileset is { Width: 1024 }, "the other tileset");
+		_studio.Editor.Active = first;
+		_studio.Draw();
+		Assert.Equal(2048, _studio.Editor.ActiveLevel()!.Tileset!.Width);
+	}
+
+	[AvaloniaFact]
+	public async Task A_lost_server_comes_back_in_its_tab_with_its_own_account()
+	{
+		using var second = SecondLand();
+		await ConnectAsync();
+		await ConnectSecondAsync();
+		_studio.Click("server.tab:Test Land");
+		_game.Connections[^1].Close();
+		await _studio.ShownAsync("explorer.reconnect");
+		_studio.Picture("63-lost-server");
+		_studio.Click("explorer.reconnect");
+		await _studio.WaitAsync(() => _studio.Editor.ServerName == "Test Land", "the connection");
+		Assert.Equal(["Test Land", "Second Land"], _studio.Editor.ServerNames);
+		Assert.Equal(("Staff", "secret"), (_game.Logins[^1].Account, _game.Logins[^1].Password));
+		Assert.False(second.Connections[^1].IsClosed);
+	}
+
+	[AvaloniaFact]
+	public async Task Agents_connect_a_second_server_and_name_the_one_they_mean()
+	{
+		using var second = SecondLand();
+		StartAgents("mcplogin", "mcpwrite");
+		_studio.Editor.Logins!.SetOption("mcpapprove", "false");
+		await ConnectAsync();
+		_studio.Editor.Logins.Save(1, "Staff", "secret", _studio.Editor.Logins.Places[1]);
+		await AnswerAsync(Call("rc_submit_login"));
+		await AnswerAsync(Call("rc_connect_server", """{"server":"Second Land"}"""));
+		Assert.Equal("Test Land", _studio.Editor.ServerName);
+		var names = await AnswerAsync(Call("rc_list_connections"));
+		Assert.True(names.IndexOf("Test Land", StringComparison.Ordinal) < names.IndexOf("Second Land", StringComparison.Ordinal), names);
+		Assert.Contains("castle.nw", await AnswerAsync(Call("rc_list_files", """{"folder":"levels/","server":"Second Land"}""")), StringComparison.Ordinal);
+		Assert.Contains("start.nw", await AnswerAsync(Call("rc_list_files", """{"folder":"levels/"}""")), StringComparison.Ordinal);
+	}
+}

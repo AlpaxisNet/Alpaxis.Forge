@@ -39,7 +39,7 @@ public sealed partial class ForgeEditor
 	}
 
 	/// <summary>Whether the server tools go to a running Remote Control, because the studio itself is not connected.</summary>
-	private bool RelaysServerTools => _server is null && McpServerOfHost?.Config().RemoteControl.Enabled == true;
+	private bool RelaysServerTools => _servers.Count == 0 && McpServerOfHost?.Config().RemoteControl.Enabled == true;
 
 	private McpToolOptions ReadToolOptions()
 	{
@@ -147,7 +147,7 @@ public sealed partial class ForgeEditor
 		c.MarkRect("toolQuestion", r);
 		c.FillRounded(r, c.Dp(8), c.Th.DialogBg);
 		c.StrokeRounded(r, c.Dp(8), 1, c.Th.BorderHover, c.Th.DialogBg);
-		var from = _server is { } server ? "An agent asks — " + server.Name : "An agent asks";
+		var from = _servers.Count == 1 ? "An agent asks — " + _servers[0].Name : "An agent asks";
 		c.TextMid(RectI.From(r.Min.X + c.Dp(16), r.Min.Y + c.Dp(6), r.Max.X - c.Dp(16), r.Min.Y + c.Dp(26)), from, 11, c.Th.TextDim, TextAlign.Start);
 		c.TextMid(RectI.From(r.Min.X + c.Dp(16), r.Min.Y + c.Dp(24), r.Max.X - c.Dp(16), r.Min.Y + c.Dp(48)), question.Title, 13, c.Th.Text, TextAlign.Start);
 		var body = RectI.From(r.Min.X + c.Dp(14), r.Min.Y + c.Dp(52), r.Max.X - c.Dp(14), r.Min.Y + c.Dp(52) + textH);
@@ -186,7 +186,7 @@ public sealed partial class ForgeEditor
 
 	private Doc? ScriptDocOf(string editor) => Docs.FirstOrDefault(doc => doc.Script is not null && EditorName(doc) == editor);
 
-	/// <summary>The name agents use for an open script; equal names get a number.</summary>
+	/// <summary>The name agents use for an open script; one that is open from several servers also names its server, and equal names get a number.</summary>
 	private string EditorName(Doc doc)
 	{
 		string Plain(Doc of) => of.Script!.Remote?.Kind switch
@@ -195,7 +195,7 @@ public sealed partial class ForgeEditor
 			ScriptKind.Class => "Class: ",
 			ScriptKind.Npc => "NPC: ",
 			_ => "",
-		} + NameOf(of);
+		} + NameOf(of) + (of.Script.Server != "" && Docs.Any(other => other.Script is { Remote: { } remote } script && script.Server != of.Script.Server && (remote.Kind, NameOf(other)) == (of.Script.Remote?.Kind, NameOf(of))) ? " on " + of.Script.Server : "");
 		var name = Plain(doc);
 		var before = Docs.TakeWhile(other => other != doc).Count(other => other.Script is not null && Plain(other) == name);
 		return before == 0 ? name : name + " (" + (before + 1).ToString(System.Globalization.CultureInfo.InvariantCulture) + ")";
@@ -210,7 +210,7 @@ public sealed partial class ForgeEditor
 	/// <summary>Does what the server tools ask of the studio.</summary>
 	private sealed class ServerToolHost(ForgeEditor app) : IMcpHost
 	{
-		public Task<IReadOnlyList<string>> ListConnectionsAsync() => Task.FromResult<IReadOnlyList<string>>(app.ServerName == "" ? [] : [app.ServerName]);
+		public Task<IReadOnlyList<string>> ListConnectionsAsync() => Task.FromResult<IReadOnlyList<string>>([.. app._servers.Where(tab => tab.Connection.IsOpen).OrderBy(tab => tab != app._tab).Select(tab => tab.Name)]);
 
 		public Task<McpLoginState> GetLoginStateAsync() => Task.FromResult(new McpLoginState(app.ShowSignIn, app._account, app._password != ""));
 
@@ -233,15 +233,14 @@ public sealed partial class ForgeEditor
 		{
 			if (app._signServers.FirstOrDefault(known => known.DisplayName.Equals(server, StringComparison.OrdinalIgnoreCase) || known.Name.Equals(server, StringComparison.OrdinalIgnoreCase)) is not { } info)
 				return McpActionResult.Fail("The server is not in the last server list: " + server + (app._signServers.Count == 0 ? " (rc_submit_login receives it)." : " (rc_list_servers names them)."));
-			if (app._server is { IsOpen: true } open)
-			{
-				if (open.Name.Equals(info.DisplayName, StringComparison.OrdinalIgnoreCase))
-					return McpActionResult.Fail("The studio is already connected to " + open.Name + ".");
-				if (!replace)
-					return McpActionResult.Fail("The studio is connected to " + open.Name + " and keeps one connection; mode replace ends it first.");
-			}
+			if (app.ServerNamed(info.DisplayName) is { IsOpen: true })
+				return McpActionResult.Fail("The studio is already connected to " + info.DisplayName + ".");
+			var before = replace ? app._tab : null;
 			app.ConnectTo(info, true);
-			return await EndAsync().ConfigureAwait(true);
+			var end = await EndAsync().ConfigureAwait(true);
+			if (end.Success && before is not null && before.Name != info.DisplayName)
+				app.CloseServer(before);
+			return end;
 		}
 
 		private async Task<McpActionResult> EndAsync()
@@ -294,17 +293,17 @@ public sealed partial class ForgeEditor
 		}
 
 		public Task<McpSessionTarget?> FindSessionAsync(string server) =>
-			Task.FromResult(app._server is { IsOpen: true } open && (server == "" || open.Name.Equals(server, StringComparison.OrdinalIgnoreCase)) ? open.Tools : null);
+			Task.FromResult((server == "" ? app.Server : app._servers.Find(tab => tab.Name.Equals(server, StringComparison.OrdinalIgnoreCase))?.Connection) is { IsOpen: true } open ? open.Tools : null);
 
 		public async Task<McpActionResult> EnterChatLineAsync(McpSessionTarget target, string text) =>
-			app._server is { } open && open.Tools == target && await open.EnterAsync(text).ConfigureAwait(true) ? McpActionResult.Ok : McpActionResult.Fail("The line was not sent.");
+			app.ServerNamed(target.ServerName) is { } open && open.Tools == target && await open.EnterAsync(text).ConfigureAwait(true) ? McpActionResult.Ok : McpActionResult.Fail("The line was not sent.");
 
 		public Task<McpActionResult> OpenScriptEditorAsync(McpSessionTarget target, string kind, string name, int npcId)
 		{
 			var wanted = kind switch { "weapon" => ScriptKind.Weapon, "class" => ScriptKind.Class, _ => ScriptKind.Npc };
-			if (app._server is not { } open || open.Scripts(wanted).FirstOrDefault(script => wanted == ScriptKind.Npc ? script.Id == npcId : script.Name == name) is not { } found)
+			if (app.ServerNamed(target.ServerName) is not { } open || open.Scripts(wanted).FirstOrDefault(script => wanted == ScriptKind.Npc ? script.Id == npcId : script.Name == name) is not { } found)
 				return Task.FromResult(McpActionResult.Fail("The server has no such script: " + name));
-			app.OpenServerScript(found);
+			app.OpenServerScript(found, null, open);
 			return Task.FromResult(McpActionResult.Ok);
 		}
 

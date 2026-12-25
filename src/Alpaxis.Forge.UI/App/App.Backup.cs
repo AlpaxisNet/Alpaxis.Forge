@@ -34,7 +34,7 @@ public sealed partial class ForgeEditor
 
 	private void OpenBackup()
 	{
-		if (_server is not { } server)
+		if (Server is not { } server)
 			return;
 		CloseModals();
 		ShowBackup = true;
@@ -60,7 +60,7 @@ public sealed partial class ForgeEditor
 
 	private void StartBackup()
 	{
-		if (BackupRuns || _server is not { } server || server.Name != _backupServer)
+		if (BackupRuns || ServerNamed(_backupServer) is not { } server)
 			return;
 		var folder = _backupFolder.Text.Trim();
 		if (!Path.IsPathFullyQualified(folder))
@@ -111,9 +111,12 @@ public sealed partial class ForgeEditor
 	}
 
 	/// <summary>Does something at once when no backup runs, else after the user agreed to stop it.</summary>
-	private void AskToStopBackup(string what, Action act)
+	/// <param name="what">What the user wants to do.</param>
+	/// <param name="act">Does it.</param>
+	/// <param name="server">The server it ends the connection to; empty when it ends all.</param>
+	private void AskToStopBackup(string what, Action act, string server = "")
 	{
-		if (BackupRuns)
+		if (BackupRuns && (server == "" || server == _backupServer))
 			AskConfirm($"{_backupServer} is being backed up. {what} anyway? The next backup goes on where this one stopped.", false, act);
 		else
 			act();
@@ -182,7 +185,7 @@ public sealed partial class ForgeEditor
 			ShowBackup = false;
 		if (BackupRuns && c.Button(Bs("backup.stop"), go, "Stop", new ButtonOptions { Kind = ButtonKind.Dialog, Disabled = _backupStop!.IsCancellationRequested }))
 			_backupStop!.Cancel();
-		else if (!BackupRuns && c.Button(Bs("backup.start"), go, "Start backup", new ButtonOptions { Kind = ButtonKind.Dialog, Bold = true, Disabled = _server is not { IsOpen: true } }))
+		else if (!BackupRuns && c.Button(Bs("backup.start"), go, "Start backup", new ButtonOptions { Kind = ButtonKind.Dialog, Bold = true, Disabled = ServerNamed(_backupServer) is not { IsOpen: true } }))
 			StartBackup();
 	}
 }

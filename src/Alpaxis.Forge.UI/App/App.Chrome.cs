@@ -215,7 +215,7 @@ public sealed partial class ForgeEditor
 		_tabsBottom = r.Max.Y;
 		var items = new List<TabItem>(Docs.Count);
 		foreach (var doc in Docs)
-			items.Add(new TabItem(doc.Title, DocIcon(doc), true));
+			items.Add(new TabItem(TabTitle(doc), DocIcon(doc), true));
 		var action = c.TabBar(_tabBar, r, items, Active, Icon("times", c.Th.TextDim));
 		if (action == -1)
 			return;
@@ -239,6 +239,9 @@ public sealed partial class ForgeEditor
 			}
 		}
 	}
+
+	/// <summary>The title of a document, with its server when a document of the same name is open from another one.</summary>
+	private string TabTitle(Doc doc) => ServerNameOf(doc) is { Length: > 0 } server && Docs.Exists(other => NameOf(other) == NameOf(doc) && ServerNameOf(other) is { Length: > 0 } place && place != server) ? doc.Title + " (" + server + ")" : doc.Title;
 
 	private PixelImage? DocIcon(Doc doc)
 	{

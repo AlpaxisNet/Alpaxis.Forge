@@ -201,7 +201,7 @@ public sealed partial class ForgeEditor
 				SaveAsActive();
 				return;
 			}
-			SaveTo(async () =>
+			SaveTo(gani.GaniPath, async () =>
 			{
 				await SaveGaniDocAsync(gani).ConfigureAwait(true);
 				_status = "Saved " + GoPath.Base(gani.GaniPath);
@@ -216,7 +216,7 @@ public sealed partial class ForgeEditor
 			SaveAsActive();
 			return;
 		}
-		SaveTo(async () =>
+		SaveTo(level.Path, async () =>
 		{
 			await level.SaveAsync(Storage).ConfigureAwait(true);
 			_status = "Saved " + level.Name;

@@ -17,10 +17,10 @@ namespace Alpaxis.Forge.UI.App;
 public sealed partial class ForgeEditor
 {
 	private static readonly TimeSpan OpensAfter = TimeSpan.FromMilliseconds(700);
-	private readonly HashSet<ExplorerNode> _explorerMarked = [];
 	private readonly List<(ExplorerNode Node, RectI Row)> _explorerShown = [];
 	private RectI _explorerView;
 	private List<ExplorerNode>? _explorerDrag;
+	private (int Number, RectI Place) _dragRow;
 	private PointI? _dropAt;
 	private (ExplorerNode? Node, DateTime Since) _dropOver;
 
@@ -43,7 +43,7 @@ public sealed partial class ForgeEditor
 		var over = !AnyModal() && at.In(_explorerView);
 		var folder = over ? DropFolder(at) : null;
 		_dropAt = null;
-		if (folder is null && (!over || _server is null))
+		if (folder is null && (!over || Server is null))
 		{
 			foreach (var path in paths)
 				Fire(() => HandleDroppedPathAsync(path));
@@ -61,7 +61,7 @@ public sealed partial class ForgeEditor
 				if (!await Storage.IsFolderAsync(path).ConfigureAwait(true))
 					files.Add(path);
 			if (files.Count < paths.Count)
-				_server?.Report("Whole folders cannot be uploaded, only files.");
+				ServerAt(folder.Path)?.Report("Whole folders cannot be uploaded, only files.");
 			if (files.Count == 0)
 				_status = "Whole folders cannot be uploaded, only files.";
 			else
@@ -76,7 +76,7 @@ public sealed partial class ForgeEditor
 	{
 		if (!at.In(_explorerView))
 			return null;
-		var node = _explorerShown.FirstOrDefault(shown => at.In(shown.Row)).Node ?? _explorerPicked;
+		var node = _explorerShown.FirstOrDefault(shown => at.In(shown.Row)).Node ?? Tree.Picked;
 		if (node?.Kind == NodeKind.File)
 			node = node.Parent;
 		return node is { Kind: NodeKind.Folder } && HoldsFiles(node) ? node : null;
@@ -86,24 +86,24 @@ public sealed partial class ForgeEditor
 	private static bool HoldsFiles(ExplorerNode folder) => !ServerPath.TryParse(folder.Path, out _, out var place) || place != "";
 
 	/// <summary>The files an action on one of them is for: all that are marked when it is one of those, else only itself.</summary>
-	private List<ExplorerNode> FilesWith(ExplorerNode node) => _explorerMarked.Contains(node)
-		? [.. _explorerMarked.Where(marked => marked.Kind == NodeKind.File && ServerPath.IsServer(marked.Path) == ServerPath.IsServer(node.Path)).OrderBy(marked => marked.Path, StringComparer.OrdinalIgnoreCase)]
+	private List<ExplorerNode> FilesWith(ExplorerNode node) => Tree.Marked.Contains(node)
+		? [.. Tree.Marked.Where(marked => marked.Kind == NodeKind.File && ServerPath.IsServer(marked.Path) == ServerPath.IsServer(node.Path)).OrderBy(marked => marked.Path, StringComparer.OrdinalIgnoreCase)]
 		: [node];
 
 	private void MarkNode(ExplorerNode node, bool add, bool range, List<(ExplorerNode Node, int Depth)> rows)
 	{
-		var (from, to) = (range ? rows.FindIndex(row => row.Node == _explorerPicked) : -1, rows.FindIndex(row => row.Node == node));
+		var (from, to) = (range ? rows.FindIndex(row => row.Node == Tree.Picked) : -1, rows.FindIndex(row => row.Node == node));
 		if (from >= 0 && to >= 0)
 		{
-			_explorerMarked.Clear();
-			_explorerMarked.UnionWith(rows.GetRange(Math.Min(from, to), Math.Abs(to - from) + 1).Select(row => row.Node));
+			Tree.Marked.Clear();
+			Tree.Marked.UnionWith(rows.GetRange(Math.Min(from, to), Math.Abs(to - from) + 1).Select(row => row.Node));
 			return;
 		}
 		if (!add)
-			_explorerMarked.Clear();
-		if (!_explorerMarked.Add(node))
-			_explorerMarked.Remove(node);
-		_explorerPicked = node;
+			Tree.Marked.Clear();
+		if (!Tree.Marked.Add(node))
+			Tree.Marked.Remove(node);
+		Tree.Picked = node;
 	}
 
 	/// <summary>While files are dragged, scrolls at the edges and opens a closed folder the pointer rests on.</summary>
@@ -111,7 +111,7 @@ public sealed partial class ForgeEditor
 	{
 		var edge = c.Dp(16);
 		if (at.In(_explorerView) && (at.Y < _explorerView.Min.Y + edge || at.Y > _explorerView.Max.Y - edge))
-			_explorerScroll.Offset += at.Y < _explorerView.Min.Y + edge ? -c.Dp(5) : c.Dp(5);
+			Tree.Scroll.Offset += at.Y < _explorerView.Min.Y + edge ? -c.Dp(5) : c.Dp(5);
 		var node = _explorerShown.FirstOrDefault(shown => at.In(shown.Row)).Node;
 		if (node is not { Kind: NodeKind.Folder, Open: false })
 			_dropOver = default;
@@ -139,7 +139,7 @@ public sealed partial class ForgeEditor
 	{
 		if (DropFolder(at) is not { } folder || folder == files[0].Parent)
 			return;
-		if (ServerPath.TryParse(folder.Path, out _, out var place) && ServerPath.IsServer(files[0].Path))
+		if (ServerPath.TryParse(folder.Path, out var to, out var place) && ServerPath.TryParse(files[0].Path, out var from, out _) && from == to)
 			AskConfirm($"Move {NameFiles(files)} to {place}?", false, () => MoveFiles(files, folder.Path));
 		else if (ServerPath.IsServer(folder.Path) || ServerPath.IsServer(files[0].Path))
 			CopyFiles([.. files.Select(file => Incoming(file.Path))], folder.Path);
@@ -175,7 +175,7 @@ public sealed partial class ForgeEditor
 				await OpenServer(server).Files.UploadAsync(place + "/" + file.Name, data).ConfigureAwait(true);
 			else
 				await Storage.WriteAsync(Target(file), data).ConfigureAwait(true);
-		}, folder);
+		}, up ? ServerNamed(server) : files.Select(file => ServerAt(file.From)).FirstOrDefault(from => from is not null), folder);
 		if (taken.Count > 0)
 			AskConfirm($"{(up ? place : GoPath.Base(folder))} has {NameFiles(taken)} already. Replace {(taken.Count == 1 ? "it" : "them")}?", false, Run);
 		else if (files.Count > 0)
@@ -183,7 +183,7 @@ public sealed partial class ForgeEditor
 	});
 
 	/// <summary>Does the same with one file after the other, goes on when one fails, and lists the changed folders again.</summary>
-	private void WorkThrough<T>(IReadOnlyList<T> files, Func<T, string> name, string doing, string done, Func<T, Task> work, params string[] folders) => Fire(async () =>
+	private void WorkThrough<T>(IReadOnlyList<T> files, Func<T, string> name, string doing, string done, Func<T, Task> work, ServerConnection? server, params string[] folders) => Fire(async () =>
 	{
 		var (failed, reason) = (0, "");
 		for (var index = 0; index < files.Count; index++)
@@ -197,8 +197,8 @@ public sealed partial class ForgeEditor
 			catch (Exception failure) when (failure is IOException or UnauthorizedAccessException or TimeoutException)
 			{
 				(failed, reason) = (failed + 1, failure.Message);
-				_server?.Report(failure.Message);
-				if (_server is { IsOpen: false })
+				server?.Report(failure.Message);
+				if (server is { IsOpen: false })
 				{
 					failed += files.Count - index - 1;
 					break;
@@ -206,7 +206,7 @@ public sealed partial class ForgeEditor
 			}
 		}
 		var count = files.Count - failed;
-		_status = files.Count == 1 ? failed == 0 ? done + " " + name(files[0]) : reason : string.Create(CultureInfo.InvariantCulture, $"{done} {count} of {files.Count} files") + (failed == 0 ? "" : _server is null ? ": " + reason : "; the output says why");
+		_status = files.Count == 1 ? failed == 0 ? done + " " + name(files[0]) : reason : string.Create(CultureInfo.InvariantCulture, $"{done} {count} of {files.Count} files") + (failed == 0 ? "" : server is null ? ": " + reason : "; the output says why");
 		if (folders.Any(folder => !ServerPath.IsServer(folder)) && Assets.Workspace != "")
 			Assets.SetWorkspace(Assets.Workspace);
 		foreach (var folder in folders.Distinct())
@@ -226,10 +226,13 @@ public sealed partial class ForgeEditor
 			}
 			return null;
 		}
-		if (Find(_explorerRoots, path.TrimEnd('/', '\\')) is not { } folder)
-			return;
-		folder.Open = true;
-		LoadNode(folder);
+		foreach (var tree in Trees)
+		{
+			if (Find(tree.Roots, path.TrimEnd('/', '\\')) is not { } folder || (tree != Tree && folder.Children is null))
+				continue;
+			folder.Open |= tree == Tree;
+			LoadNode(folder);
+		}
 	}
 
 	private static string[] FoldersOf(IEnumerable<ExplorerNode> files) => [.. files.Select(file => file.Parent?.Path).OfType<string>().Distinct()];
@@ -243,7 +246,7 @@ public sealed partial class ForgeEditor
 			_ = ServerPath.TryParse(file.Path, out _, out var from);
 			await OpenServer(server).Files.MoveAsync(from, place).ConfigureAwait(true);
 			FollowFile(file.Path, folder.TrimEnd('/') + "/" + file.Label);
-		}, [.. FoldersOf(files), folder]);
+		}, ServerNamed(server), [.. FoldersOf(files), folder]);
 	}
 
 	private void AskMove(IReadOnlyList<ExplorerNode> files)
@@ -281,7 +284,7 @@ public sealed partial class ForgeEditor
 				_ = ServerPath.TryParse(renamed.Path, out var server, out var from);
 				await OpenServer(server).Files.RenameAsync(from, name).ConfigureAwait(true);
 				FollowFile(renamed.Path, file.Parent!.Path.TrimEnd('/') + "/" + name);
-			}, FoldersOf([file]));
+			}, ServerAt(file.Path), FoldersOf([file]));
 			return "";
 		});
 	}
@@ -295,7 +298,7 @@ public sealed partial class ForgeEditor
 		{
 			_ = ServerPath.TryParse(file.Path, out _, out var place);
 			await OpenServer(server).Files.DeleteAsync(place).ConfigureAwait(true);
-		}, FoldersOf(files)));
+		}, ServerNamed(server), FoldersOf(files)));
 	}
 
 	/// <summary>Lets the tabs of a file go on with its new place.</summary>
@@ -340,7 +343,7 @@ public sealed partial class ForgeEditor
 
 	private void AskUpload(IReadOnlyList<ExplorerNode> files)
 	{
-		if (_server is not { } server)
+		if (_menuServer is not { } server)
 			return;
 		AskText("Upload " + NameFiles(files) + " to " + server.Name, "Upload", [("Folder", _uploadFolder)], texts =>
 		{
@@ -396,9 +399,9 @@ public sealed partial class ForgeEditor
 		return level.Data();
 	}
 
-	private void UpdateLevels(IReadOnlyList<string> levels) => WorkThrough(levels, level => level, "Updating", "Asked the server to update", async level =>
+	private void UpdateLevels(ServerConnection? server, IReadOnlyList<string> levels) => WorkThrough(levels, level => level, "Updating", "Asked the server to update", async level =>
 	{
-		if (_server is not { } server || !await server.UpdateLevelAsync(level).ConfigureAwait(true))
+		if (server is null || !await server.UpdateLevelAsync(level).ConfigureAwait(true))
 			throw new IOException(level + " could not be updated.");
-	});
+	}, server);
 }

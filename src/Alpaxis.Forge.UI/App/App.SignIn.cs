@@ -413,7 +413,8 @@ public sealed partial class ForgeEditor
 			OneLine(c, RectI.From(left, top + c.Dp(24 + line * 15), right, top + c.Dp(39 + line * 15)), line == 1 && lines.Count > 2 ? lines[line].TrimEnd() + "..." : lines[line], c.Metrics.SmallSize, about == "" ? c.Th.TextFaint : c.Th.TextDim);
 		var foot = card.Max.Y - c.Dp(29);
 		var next = left;
-		foreach (var (label, tint) in _signDirect ? [(_signPlace.Address, c.Th.TextDim)] : new[] { (kind, color.Mix(new Rgba(0xff, 0xff, 0xff), 0.35f)), (server.Language, c.Th.TextDim) })
+		var connected = TabNamed(server.DisplayName) is { Connection.IsOpen: true } known && (known.Info.Host, known.Info.Port) == (server.Host, server.Port);
+		foreach (var (label, tint) in connected ? [("Connected", c.Th.Success)] : _signDirect ? [(_signPlace.Address, c.Th.TextDim)] : new[] { (kind, color.Mix(new Rgba(0xff, 0xff, 0xff), 0.35f)), (server.Language, c.Th.TextDim) })
 		{
 			if (label == "" || next >= right - c.Dp(30))
 				continue;
@@ -565,25 +566,49 @@ public sealed partial class ForgeEditor
 		});
 	}
 
-	private void ConnectTo(ServerInfo info, bool hidden = false) => RunSignIn("Connecting to " + info.DisplayName + "...", async attempt =>
+	/// <summary>Connects to a server with the account that is signed in, or shows its tab when it is connected already.</summary>
+	private void ConnectTo(ServerInfo info, bool hidden = false)
 	{
-		var server = await ServerConnection.ConnectAsync(info, _account, _password, SynchronizationContext.Current, ReadShared(), OptionFolder).ConfigureAwait(true);
-		if (attempt != _signAttempt || (!hidden && !ShowSignIn && _server is null))
+		var (account, password) = (_account, _password);
+		if (TabNamed(info.DisplayName) is { Connection.IsOpen: true } known)
 		{
-			server.Dispose();
+			if (known.Connection.Account != account || (known.Info.Host, known.Info.Port) != (info.Host, info.Port))
+			{
+				_signError = known.Connection.Account != account ? $"{known.Name} is connected already as {known.Connection.Account}. Disconnect it first." : $"A server named {known.Name} is connected already from another list. Disconnect it first.";
+				return;
+			}
+			ShowSignIn = false;
+			ShowServer(known);
 			return;
 		}
-		Attach(server, info);
-		ShowSignIn = false;
-		LastServer = info.Name;
-		SaveSettings();
-	});
+		RunSignIn("Connecting to " + info.DisplayName + "...", async attempt =>
+		{
+			var server = await ServerConnection.ConnectAsync(info, account, password, SynchronizationContext.Current, ReadShared(), OptionFolder).ConfigureAwait(true);
+			if (attempt != _signAttempt || (!hidden && !ShowSignIn))
+			{
+				server.Dispose();
+				return;
+			}
+			Attach(server, info, password, !hidden);
+			ShowSignIn = false;
+			LastServer = info.Name;
+			SaveSettings();
+		});
+	}
 
-	/// <summary>Connects again to the server whose connection was lost.</summary>
-	private void Reconnect()
+	/// <summary>Connects again to a server whose connection was lost, with the account it had.</summary>
+	private void Reconnect(ServerTab tab)
 	{
-		if (_serverInfo is { } info && _signBusy == "")
-			ConnectTo(info);
+		if (_signBusy != "")
+			return;
+		RunSignIn("Connecting to " + tab.Name + "...", async attempt =>
+		{
+			var server = await ServerConnection.ConnectAsync(tab.Info, tab.Connection.Account, tab.Password, SynchronizationContext.Current, ReadShared(), OptionFolder).ConfigureAwait(true);
+			if (attempt == _signAttempt && _servers.Contains(tab))
+				Attach(server, tab.Info, tab.Password, false);
+			else
+				server.Dispose();
+		}, tab.Connection);
 	}
 
 	/// <summary>Changes the saved accounts or list servers and shows why when that fails.</summary>
@@ -602,7 +627,7 @@ public sealed partial class ForgeEditor
 	}
 
 	/// <summary>Runs a step of the sign-in; a later step takes the place of one that has not ended.</summary>
-	private void RunSignIn(string busy, Func<int, Task> work)
+	private void RunSignIn(string busy, Func<int, Task> work, ServerConnection? again = null)
 	{
 		var attempt = ++_signAttempt;
 		(_signBusy, _signError) = (busy, "");
@@ -617,7 +642,7 @@ public sealed partial class ForgeEditor
 				if (attempt != _signAttempt)
 					return;
 				_signError = failure.Message;
-				_server?.Report(failure.Message);
+				again?.Report(failure.Message);
 			}
 			finally
 			{

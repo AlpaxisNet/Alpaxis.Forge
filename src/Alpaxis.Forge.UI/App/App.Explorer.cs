@@ -46,53 +46,35 @@ public sealed partial class ForgeEditor
 		public bool HasChildren => Kind is NodeKind.Folder or NodeKind.Group;
 	}
 
-	private readonly InputState _explorerFilter = new();
-	private readonly ScrollState _explorerScroll = new();
-	private readonly List<ExplorerNode> _explorerRoots = [];
-	private readonly Dictionary<string, ExplorerNode> _explorerGroups = [];
-	private ExplorerNode? _explorerPicked;
-	private string _explorerFolder = "\n";
-	private bool _explorerStale = true;
-
-	private void ResetExplorer()
-	{
-		_explorerRoots.Clear();
-		_explorerGroups.Clear();
-		_explorerPicked = null;
-		_explorerMarked.Clear();
-		_explorerFolder = "\n";
-		_explorerStale = true;
-	}
-
 	private void RefreshExplorerRoots()
 	{
-		if (_explorerFolder != Assets.Workspace || _explorerRoots.Count == 0)
+		if (Tree.Folder != Assets.Workspace || Tree.Roots.Count == 0)
 		{
-			_explorerFolder = Assets.Workspace;
-			_explorerRoots.Clear();
-			if (_server is { } connected)
+			Tree.Folder = Assets.Workspace;
+			Tree.Roots.Clear();
+			if (Server is { } connected)
 			{
 				var files = new ExplorerNode { Kind = NodeKind.Folder, Label = "Server Files", Id = "files", Path = ServerPath.Of(connected.Name, "") };
-				_explorerRoots.Add(files);
+				Tree.Roots.Add(files);
 				foreach (var name in new[] { "Weapons", "Classes", "NPCs", "Players", "Channels" })
-					_explorerRoots.Add(_explorerGroups[name] = new ExplorerNode { Kind = NodeKind.Group, Label = name, Id = name, Children = [], Open = _explorerGroups.TryGetValue(name, out var before) && before.Open });
+					Tree.Roots.Add(Tree.Groups[name] = new ExplorerNode { Kind = NodeKind.Group, Label = name, Id = name, Children = [], Open = Tree.Groups.TryGetValue(name, out var before) && before.Open });
 			}
-			var own = _explorerFolder == ""
+			var own = Tree.Folder == ""
 				? new ExplorerNode { Kind = NodeKind.Action, Label = "Choose your working folder...", Id = "choose", Act = ChooseWorkingDirectory }
-				: new ExplorerNode { Kind = NodeKind.Folder, Label = _server is null ? GoPath.Base(_explorerFolder) : "My Files", Id = "own", Path = _explorerFolder };
-			_explorerRoots.Add(own);
-			if (own.Kind == NodeKind.Folder && _server is null)
+				: new ExplorerNode { Kind = NodeKind.Folder, Label = Server is null ? GoPath.Base(Tree.Folder) : "My Files", Id = "own", Path = Tree.Folder };
+			Tree.Roots.Add(own);
+			if (own.Kind == NodeKind.Folder && Server is null)
 				ToggleNode(own);
-			_explorerStale = true;
+			Tree.Stale = true;
 		}
-		if (!_explorerStale || _server is not { } server)
+		if (!Tree.Stale || Server is not { } server)
 			return;
-		_explorerStale = false;
+		Tree.Stale = false;
 		foreach (var (name, kind) in new[] { ("Weapons", ScriptKind.Weapon), ("Classes", ScriptKind.Class), ("NPCs", ScriptKind.Npc) })
-			_explorerGroups[name].Children = Keep(_explorerGroups[name], server.Scripts(kind).Select(script => new ExplorerNode { Kind = NodeKind.Script, Label = NameOf(script), Id = name + ":" + script.Id.ToString(CultureInfo.InvariantCulture) + ":" + script.Name, Script = script }));
-		_explorerGroups["Players"].Children = Keep(_explorerGroups["Players"], server.Players.Select(player => new ExplorerNode { Kind = NodeKind.Player, Label = player.Account, Id = "player:" + player.Id.ToString(CultureInfo.InvariantCulture), Note = player.Level, Player = player }));
-		_explorerGroups["Channels"].Children = Keep(_explorerGroups["Channels"], server.NamedChannels.Select(channel => new ExplorerNode { Kind = NodeKind.Channel, Label = channel.Name, Id = "channel:" + channel.Name, Note = channel.Players }));
-		foreach (var group in _explorerGroups.Values)
+			Tree.Groups[name].Children = Keep(Tree.Groups[name], server.Scripts(kind).Select(script => new ExplorerNode { Kind = NodeKind.Script, Label = NameOf(script), Id = name + ":" + script.Id.ToString(CultureInfo.InvariantCulture) + ":" + script.Name, Script = script }));
+		Tree.Groups["Players"].Children = Keep(Tree.Groups["Players"], server.Players.Select(player => new ExplorerNode { Kind = NodeKind.Player, Label = player.Account, Id = "player:" + player.Id.ToString(CultureInfo.InvariantCulture), Note = player.Level, Player = player }));
+		Tree.Groups["Channels"].Children = Keep(Tree.Groups["Channels"], server.NamedChannels.Select(channel => new ExplorerNode { Kind = NodeKind.Channel, Label = channel.Name, Id = "channel:" + channel.Name, Note = channel.Players }));
+		foreach (var group in Tree.Groups.Values)
 			group.Note = group.Children!.Count.ToString(CultureInfo.InvariantCulture);
 	}
 
@@ -109,7 +91,7 @@ public sealed partial class ForgeEditor
 			(known.Note, known.Player) = (node.Note, node.Player);
 			return known;
 		}).ToList();
-		_explorerMarked.ExceptWith(before.Values);
+		Tree.Marked.ExceptWith(before.Values);
 		return kept;
 	}
 
@@ -118,42 +100,39 @@ public sealed partial class ForgeEditor
 		RefreshExplorerRoots();
 		c.MarkRect("explorer", r);
 		var y = r.Min.Y;
-		if (_server is { } server)
+		var offers = false;
+		if (_tab is { } tab)
 		{
-			var bar = RectI.From(r.Min.X, y, r.Max.X, y + c.Dp(26));
-			var state = !server.IsOpen ? "Not connected" : server.HasScripts ? "" : server.NamesScripts ? "Connecting to NC..." : "No NPC server";
-			c.Fill(RectI.From(bar.Min.X + 9, bar.Min.Y + bar.Dy / 2 - 3, bar.Min.X + 15, bar.Min.Y + bar.Dy / 2 + 3), !server.IsOpen ? c.Th.Error : server.HasScripts ? c.Th.Success : c.Th.Warning);
-			c.TextMid(RectI.From(bar.Min.X + 21, bar.Min.Y, bar.Max.X - c.Dp(90), bar.Max.Y), server.Name, c.Metrics.BodySize, c.Th.Text, TextAlign.Start);
-			var leave = RectI.From(bar.Max.X - c.Dp(28), bar.Min.Y + 2, bar.Max.X - 4, bar.Max.Y - 2);
-			c.MarkRect("explorer.disconnect", leave);
-			if (c.Button(Bs("explorerDisconnect"), leave, "", new ButtonOptions { Kind = ButtonKind.Toolbar, Icon = Icon("times", c.Th.Text), IconSize = 11, Tooltip = "Disconnect" }))
-				ToggleConnection();
-			var again = RectI.From(leave.Min.X - c.Dp(82), bar.Min.Y + 2, leave.Min.X - 3, bar.Max.Y - 2);
-			var keep = RectI.From(leave.Min.X - (BackupRuns ? c.Dp(98) : c.Dp(27)), bar.Min.Y + 2, leave.Min.X - 3, bar.Max.Y - 2);
-			var offers = server.IsOpen && Host.CanChooseFolder;
-			if (offers)
-				c.MarkRect("explorer.backup", keep);
-			if (offers && c.Button(Bs("explorerBackup"), keep, BackupRuns ? "Backup " + (_backupProgress.FoldersTotal == 0 ? 0 : 100 * _backupProgress.FoldersDone / _backupProgress.FoldersTotal).ToString(CultureInfo.InvariantCulture) + "%" : "", new ButtonOptions { Kind = ButtonKind.Toolbar, Icon = BackupRuns ? null : Icon("save", c.Th.Text), IconSize = 12, Tooltip = "Back up the server's files" }))
-				OpenBackup();
+			var server = tab.Connection;
+			offers = server.IsOpen && Host.CanChooseFolder;
 			if (!server.IsOpen)
+			{
+				var bar = RectI.From(r.Min.X, y, r.Max.X, y + c.Dp(26));
+				var again = RectI.From(bar.Max.X - c.Dp(88), bar.Min.Y + 3, bar.Max.X - 6, bar.Max.Y - 1);
+				c.TextMid(RectI.From(bar.Min.X + 9, bar.Min.Y, again.Min.X, bar.Max.Y), "Not connected", c.Metrics.SmallSize, c.Th.Error, TextAlign.Start);
 				c.MarkRect("explorer.reconnect", again);
-			if (server.IsOpen)
-				c.TextMid(RectI.From(bar.Max.X - c.Dp(180), bar.Min.Y, (offers ? keep : leave).Min.X - 6, bar.Max.Y), BackupRuns ? "" : state, c.Metrics.SmallSize, c.Th.TextDim, TextAlign.End);
-			else if (c.Button(Bs("reconnect"), again, _signBusy != "" ? "..." : "Reconnect", new ButtonOptions { Kind = ButtonKind.Toolbar, Disabled = _signBusy != "" }))
-				Reconnect();
-			y = bar.Max.Y;
+				if (c.Button(Bs("reconnect"), again, _signBusy != "" ? "..." : "Reconnect", new ButtonOptions { Kind = ButtonKind.Toolbar, Disabled = _signBusy != "" }))
+					Reconnect(tab);
+				y = bar.Max.Y;
+			}
 		}
 		else
 		{
 			var button = RectI.From(r.Min.X + 6, y + 6, r.Max.X - 6, y + 6 + c.Dp(26));
 			c.MarkRect("explorer.connect", button);
 			if (c.Button(Bs("explorerConnect"), button, "Connect to a server", new ButtonOptions { AlignLeft = true, Kind = ButtonKind.Toolbar, Icon = Icon("link", c.Th.Text), IconSize = 13 }))
-				ToggleConnection();
+				ToggleSignIn();
 			y = button.Max.Y;
 		}
-		var search = RectI.From(r.Min.X + 6, y + 6, r.Max.X - 6, y + 6 + c.Dp(24));
+		var runs = BackupRuns && _backupServer == Server?.Name;
+		var keep = RectI.From(r.Max.X - 6 - (offers ? c.Dp(runs ? 95 : 24) : 0), y + 6, r.Max.X - 6, y + 6 + c.Dp(24));
+		if (offers)
+			c.MarkRect("explorer.backup", keep);
+		if (offers && c.Button(Bs("explorerBackup"), keep, runs ? "Backup " + (_backupProgress.FoldersTotal == 0 ? 0 : 100 * _backupProgress.FoldersDone / _backupProgress.FoldersTotal).ToString(CultureInfo.InvariantCulture) + "%" : "", new ButtonOptions { Kind = ButtonKind.Toolbar, Icon = runs ? null : Icon("save", c.Th.Text), IconSize = 12, Tooltip = "Back up the server's files" }))
+			OpenBackup();
+		var search = RectI.From(r.Min.X + 6, y + 6, offers ? keep.Min.X - 4 : r.Max.X - 6, y + 6 + c.Dp(24));
 		c.MarkRect("explorer.search", search);
-		var (filter, _) = c.Input(_explorerFilter, search, "", "Search");
+		var (filter, _) = c.Input(Tree.Filter, search, "", "Search");
 		var foot = RectI.From(r.Min.X, r.Max.Y - (ActiveLevel() is null ? c.Dp(22) : 0), r.Max.X, r.Max.Y);
 		c.Fill(foot, c.Th.PanelHeader);
 		c.WithClip(foot, () => c.TextMid(RectI.From(foot.Min.X + 8, foot.Min.Y, foot.Min.X + 4000, foot.Max.Y), _status, c.Metrics.SmallSize, c.Th.TextDim, TextAlign.Start));
@@ -177,31 +156,33 @@ public sealed partial class ForgeEditor
 			rows.RemoveRange(at, rows.Count - at);
 			return false;
 		}
-		foreach (var root in _explorerRoots)
+		foreach (var root in Tree.Roots)
 			Add(root, 0);
 		var height = c.Dp(20);
-		_explorerScroll.Offset += Area("explorer.scroll").UpdateScroll(c.Frame, view);
-		_explorerScroll.Clamp(Math.Max(0, rows.Count * height - view.Dy));
+		Tree.Scroll.Offset += Area("explorer.scroll").UpdateScroll(c.Frame, view);
+		Tree.Scroll.Clamp(Math.Max(0, rows.Count * height - view.Dy));
 		var right = view.Max.X - (rows.Count * height > view.Dy ? c.BarWidth + 4 : 12);
 		ExplorerNode? toggled = null, opened = null;
 		_explorerView = view;
 		var target = _dropAt is { } over ? DropFolder(over) : null;
-		var (held, dropped) = (false, false);
+		var (held, dropped, drawn) = (false, false, 0);
 		_explorerShown.Clear();
 		c.WithClip(view, () =>
 		{
-			for (var index = _explorerScroll.Offset / height; index < rows.Count; index++)
+			for (var index = Tree.Scroll.Offset / height; index < rows.Count; index++)
 			{
 				var (node, depth) = rows[index];
-				var top = view.Min.Y + index * height - _explorerScroll.Offset;
+				var top = view.Min.Y + index * height - Tree.Scroll.Offset;
 				if (top >= view.Max.Y)
 					break;
 				var row = RectI.From(view.Min.X, top, view.Max.X, top + height);
 				var place = row.Intersect(view);
-				var info = Area("explorer.row:" + (index - _explorerScroll.Offset / height).ToString(CultureInfo.InvariantCulture)).Update(c.Frame, place, PointerCursor.Pointer);
+				var number = index - Tree.Scroll.Offset / height;
+				drawn = number + 1;
+				var info = Area("explorer.row:" + number.ToString(CultureInfo.InvariantCulture)).Update(c.Frame, place, PointerCursor.Pointer);
 				c.MarkRect("explorer:" + node.Label, row);
 				_explorerShown.Add((node, place));
-				if (_explorerMarked.Contains(node))
+				if (Tree.Marked.Contains(node))
 					c.Fill(row, c.Th.SelectionBg);
 				else if (info.Hover)
 					c.Fill(row, c.Th.PanelRaised);
@@ -224,19 +205,19 @@ public sealed partial class ForgeEditor
 				if (note != "")
 					c.TextMid(RectI.From(right - noteWidth, row.Min.Y, right, row.Max.Y), note, c.Metrics.SmallSize, c.Th.TextFaint, TextAlign.End);
 				var several = info.Ctrl || info.Shift;
-				if (info.Started && (several || !_explorerMarked.Contains(node)))
+				if (info.Started && (several || !Tree.Marked.Contains(node)))
 					MarkNode(node, info.Ctrl, info.Shift, rows);
-				if (info.RightClick && !_explorerMarked.Contains(node))
+				if (info.RightClick && !Tree.Marked.Contains(node))
 					MarkNode(node, false, false, rows);
 				if (info.RightClick && node.Kind != NodeKind.Action)
 				{
-					_explorerPicked = node;
+					Tree.Picked = node;
 					OpenExplorerMenu(c, node, info.Position + place.Min);
 				}
 				held |= info.Pressed || info.Released;
 				var way = info.Position - info.Origin;
 				if (_explorerDrag is null && info.Dragging && node.Kind == NodeKind.File && Math.Max(Math.Abs(way.X), Math.Abs(way.Y)) > c.Dp(5))
-					_explorerDrag = FilesWith(node);
+					(_explorerDrag, _dragRow) = (FilesWith(node), (number, place));
 				if (_explorerDrag is not null && (info.Pressed || info.Released))
 					_dropAt = info.Position + place.Min;
 				if (_explorerDrag is not null)
@@ -244,7 +225,7 @@ public sealed partial class ForgeEditor
 					dropped |= info.Released;
 					continue;
 				}
-				if (info.Clicked && !several && _explorerMarked.Count > 1)
+				if (info.Clicked && !several && Tree.Marked.Count > 1)
 					MarkNode(node, false, false, rows);
 				if (info.Clicked && !several && (node.HasChildren || node.Kind == NodeKind.Action))
 					toggled = node;
@@ -252,7 +233,13 @@ public sealed partial class ForgeEditor
 					opened = node;
 			}
 		});
-		ScrollBar(c, "explorer.bar", view, _explorerScroll, rows.Count * height);
+		if (_explorerDrag is not null && _dragRow.Number >= drawn)
+		{
+			var info = Area("explorer.row:" + _dragRow.Number.ToString(CultureInfo.InvariantCulture)).Update(c.Frame, _dragRow.Place, PointerCursor.Pointer);
+			(held, dropped) = (info.Pressed || info.Released, info.Released);
+			_dropAt = held ? info.Position + _dragRow.Place.Min : _dropAt;
+		}
+		ScrollBar(c, "explorer.bar", view, Tree.Scroll, rows.Count * height);
 		if (_dropAt is { } at)
 			FollowDrag(c, at);
 		if (_explorerDrag is { } dragged && (dropped || !held))
@@ -321,7 +308,8 @@ public sealed partial class ForgeEditor
 					var kind = entry.IsFolder ? NodeKind.Folder : NodeKind.File;
 					return before.Remove((kind, entry.Name), out var kept) ? kept : new ExplorerNode { Kind = kind, Label = entry.Name, Parent = node, Path = node.Path.TrimEnd('/', '\\') + "/" + entry.Name };
 				})];
-				_explorerMarked.ExceptWith(before.Values);
+				foreach (var tree in Trees)
+					tree.Marked.ExceptWith(before.Values);
 			}
 			catch (Exception failure) when (failure is System.IO.IOException or UnauthorizedAccessException)
 			{

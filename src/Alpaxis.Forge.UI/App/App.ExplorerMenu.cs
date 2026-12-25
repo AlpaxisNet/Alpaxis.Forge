@@ -17,11 +17,13 @@ public sealed partial class ForgeEditor
 {
 	private readonly List<(string Label, Action? Run, bool Danger)> _explorerItems = [];
 	private string? _explorerCopied;
+	private ServerConnection? _menuServer;
 	private string[] _newNpc = ["", "OBJECT", "onlinestartlocal.nw", "30.5", "30"];
 
 	private void OpenExplorerMenu(UiContext c, ExplorerNode node, PointI at)
 	{
 		_explorerItems.Clear();
+		_menuServer = Server;
 		void Add(string label, Action run, bool danger = false) => _explorerItems.Add((label, run, danger));
 		void Line()
 		{
@@ -90,11 +92,11 @@ public sealed partial class ForgeEditor
 		line();
 		if (remote)
 			Add("Download" + these + "...", () => DownloadFiles(files));
-		else if (_server is { IsOpen: true })
+		else if (_menuServer is { IsOpen: true })
 			Add("Upload" + these + "...", () => AskUpload(files));
 		var levels = files.Where(file => FileTypes.IsLevel(file.Label)).Select(file => file.Label).ToList();
 		if (remote && levels.Count > 0)
-			Add(levels.Count == 1 ? "Update Level for Players" : string.Create(CultureInfo.InvariantCulture, $"Update {levels.Count} Levels for Players"), () => UpdateLevels(levels));
+			Add(levels.Count == 1 ? "Update Level for Players" : string.Create(CultureInfo.InvariantCulture, $"Update {levels.Count} Levels for Players"), () => UpdateLevels(_menuServer, levels));
 		var older = files.Where(file => FormatConversion.CanConvert(file.Label)).ToList();
 		if (older.Count == 1)
 			Add(FileTypes.IsMap(older[0].Label) ? "Convert Map and Levels..." : "Convert to " + GoPath.Ext(FormatConversion.NewName(older[0].Label)), () => ConvertFile(older[0].Path));
@@ -147,7 +149,7 @@ public sealed partial class ForgeEditor
 
 	private void AddGroupItems(ExplorerNode group, Action<string, Action, bool> add)
 	{
-		var scripts = _server is { HasScripts: true };
+		var scripts = _menuServer is { HasScripts: true };
 		if (group.Id == "Weapons" && scripts)
 			add("New Weapon...", () => AskNewScript(ScriptKind.Weapon), false);
 		else if (group.Id == "Classes" && scripts)
@@ -168,7 +170,7 @@ public sealed partial class ForgeEditor
 
 	private void AddScriptItems(ServerScript script, Action<string, Action, bool> add, Action line)
 	{
-		add("Open", () => OpenServerScript(script), false);
+		add("Open", () => OpenServerScript(script, null, _menuServer), false);
 		if (script.Kind == ScriptKind.Npc)
 		{
 			add("Reset", () => Request(session => session.ResetNpcAsync(script.Id), "Reset " + NameOf(script)), false);
@@ -176,7 +178,7 @@ public sealed partial class ForgeEditor
 		}
 		add("Copy Name", () => CopyOut(NameOf(script)), false);
 		line();
-		add("Delete...", () => AskConfirm($"Delete the {KindName(script.Kind)} {NameOf(script)} from {_server?.Name}? This cannot be undone.", false, () => Request(async session => script.Kind switch
+		add("Delete...", () => AskConfirm($"Delete the {KindName(script.Kind)} {NameOf(script)} from {_menuServer?.Name}? This cannot be undone.", false, () => Request(async session => script.Kind switch
 		{
 			ScriptKind.Weapon => await session.DeleteWeaponAsync(script.Name).ConfigureAwait(true) && await session.RequestWeaponListAsync().ConfigureAwait(true),
 			ScriptKind.Class => await session.DeleteClassAsync(script.Name).ConfigureAwait(true),
@@ -195,7 +197,7 @@ public sealed partial class ForgeEditor
 		line();
 		Add("Warp...", () => AskText("Warp " + name, "Warp", [("Level", player.Level), ("X", "30"), ("Y", "30")], texts => Place(texts, (session, x, y) => session.WarpPlayerAsync(player.Id, texts[0], x, y), "Warped " + name)));
 		if (FileTypes.IsLevel(player.Level))
-			Add("Update Their Level", () => UpdateLevels([player.Level]));
+			Add("Update Their Level", () => UpdateLevels(_menuServer, [player.Level]));
 		add("Disconnect...", () => AskText("Disconnect " + name, "Disconnect", [("Reason", "")], texts =>
 		{
 			Request(session => session.DisconnectPlayerAsync(player.Id, texts[0]), "Disconnected " + name);
@@ -212,7 +214,7 @@ public sealed partial class ForgeEditor
 	/// <summary>Sends a request to the server and says when it is done.</summary>
 	private void Request(Func<IRcSession, Task<bool>> request, string done) => Fire(async () =>
 	{
-		if (_server is not { IsOpen: true } server)
+		if (_menuServer is not { IsOpen: true } server)
 			throw new IOException("There is no connection to a server.");
 		if (!await request(server.Session).ConfigureAwait(true))
 			throw new IOException(server.Session.LastError is { Length: > 0 } error ? error : "The server did not get the request.");
@@ -246,13 +248,13 @@ public sealed partial class ForgeEditor
 			var name = texts[0];
 			if (name.Trim('-') == "")
 				return "Enter a name.";
-			if (_server?.Scripts(kind).Any(script => script.Name == name) == true)
+			if (_menuServer?.Scripts(kind).Any(script => script.Name == name) == true)
 				return name + " exists already.";
 			Request(async session =>
 			{
 				var sent = weapon ? await session.AddWeaponAsync(name, texts[1], "").ConfigureAwait(true) && await session.RequestWeaponListAsync().ConfigureAwait(true) : await session.AddClassAsync(name, "\n").ConfigureAwait(true);
 				if (sent)
-					OpenServerScript(new ServerScript(kind, name));
+					OpenServerScript(new ServerScript(kind, name), null, _menuServer);
 				return sent;
 			}, "Created " + name);
 			return "";
@@ -270,7 +272,7 @@ public sealed partial class ForgeEditor
 			var id = 1000;
 			while (taken.Contains(id))
 				id++;
-			return session.CreateNpcAsync(texts[0], id, texts[1], _server!.Account, texts[2], texts[3], texts[4]);
+			return session.CreateNpcAsync(texts[0], id, texts[1], _menuServer!.Account, texts[2], texts[3], texts[4]);
 		}, "Created " + texts[0]);
 		return "";
 	});

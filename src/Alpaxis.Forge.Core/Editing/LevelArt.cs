@@ -312,6 +312,9 @@ public sealed partial class LevelArt(AssetCatalog assets)
 		return result;
 	}
 
+	/// <summary>Reads the animations of characters again when they are drawn next, because other files are there now.</summary>
+	public void ForgetAnimations() => _characterAnis.Clear();
+
 	private Animation? CharacterAnimation(string name)
 	{
 		name = FileTypes.AnimationName(name);

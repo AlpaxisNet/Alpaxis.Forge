@@ -383,7 +383,7 @@ public sealed partial class ForgeEditor
 		var fits = Shared.On("lspcontext");
 		var context = fits ? HelpContext(sd, trigger == CompletionTrigger.UserRequested && !members) : null;
 		assist.Later = fits && context is null ? (trigger, members, editor.Caret) : null;
-		var found = !members ? new CompletionEngine(_api).Propose(editor.Text, editor.Caret, _server?.Names.Players, trigger, context) : context is null ? null : ScriptIntelligence.Complete(context, editor.Caret, trigger);
+		var found = !members ? new CompletionEngine(_api).Propose(editor.Text, editor.Caret, TabOf(sd)?.Connection.Names.Players, trigger, context) : context is null ? null : ScriptIntelligence.Complete(context, editor.Caret, trigger);
 		assist.Found = found is { Items.Count: > 0 } ? found : null;
 		assist.Trigger = trigger;
 		assist.Selected = Math.Clamp(selected, 0, Math.Max(0, (found?.Items.Count ?? 1) - 1));

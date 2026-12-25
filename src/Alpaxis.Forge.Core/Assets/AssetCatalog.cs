@@ -124,6 +124,29 @@ public sealed class AssetCatalog(IAssetSource data)
 		ForgetImages(name);
 	}
 
+	/// <summary>Takes files that were given to the catalog away and gives it others, in one step.</summary>
+	/// <param name="leaving">The names of the files that go.</param>
+	/// <param name="coming">The files that come, by name.</param>
+	public void SwapCustomImages(IEnumerable<string> leaving, IReadOnlyDictionary<string, byte[]> coming)
+	{
+		lock (_lock)
+		{
+			var changed = new HashSet<string>(coming.Keys, StringComparer.OrdinalIgnoreCase);
+			foreach (var name in leaving)
+			{
+				changed.Add(name);
+				_customImages.Remove(name.ToLowerInvariant());
+			}
+			foreach (var (name, content) in coming)
+				_customImages[name.ToLowerInvariant()] = content;
+			foreach (var key in _gifs.Keys.Where(key => changed.Contains(Path.GetFileName(key))).ToList())
+				_gifs.Remove(key);
+			foreach (var key in _images.Keys.Where(key => changed.Contains(Path.GetFileName(key))).ToList())
+				_images.Remove(key);
+			_missing.Clear();
+		}
+	}
+
 	/// <summary>The path of the workspace file with the file name of the given path, if there is one.</summary>
 	public bool TryFindWorkspaceFile(string name, out string found)
 	{

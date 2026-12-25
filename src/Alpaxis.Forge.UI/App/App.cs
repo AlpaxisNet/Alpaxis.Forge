@@ -37,7 +37,7 @@ public sealed partial class ForgeEditor : IThemedScreen
 	public ForgeEditor(IForgeHost host, IForgeStorage storage, AssetCatalog assets)
 	{
 		Host = host;
-		Storage = new RoutedStorage(storage, name => _server is { } server && server.Name == name ? server.Files : null);
+		Storage = new RoutedStorage(storage, name => ServerNamed(name)?.Files);
 		Assets = assets;
 		if (host.SettingsFolder != "")
 			assets.Cache = new FileNameCache(System.IO.Path.Combine(host.SettingsFolder, FileNameStore));

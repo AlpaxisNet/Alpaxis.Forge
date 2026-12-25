@@ -108,6 +108,13 @@ internal sealed class Studio : IDisposable
 		}
 	}
 
+	/// <summary>Moves the pointer to a place; a button that is down stays down.</summary>
+	public void MoveTo(string rect)
+	{
+		_window.MouseMove(Middle(rect));
+		Draw();
+	}
+
 	/// <summary>Lets the button go over a place.</summary>
 	public void LetGo(string over)
 	{

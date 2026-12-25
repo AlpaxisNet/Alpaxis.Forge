@@ -13,6 +13,9 @@ public sealed class Doc
 	/// <summary>The title shown in the tab.</summary>
 	public string Title { get; set; } = "";
 
+	/// <summary>Which pictures of which server it was last drawn with.</summary>
+	internal int ArtVersion { get; set; }
+
 	/// <summary>The level, for a level document.</summary>
 	public LevelDocument? Level { get; set; }
 

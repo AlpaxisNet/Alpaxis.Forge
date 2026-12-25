@@ -95,7 +95,7 @@ public sealed partial class ForgeEditor
 				stop.Dispose();
 				if (Assets.Workspace != "" && !ServerPath.IsServer(sources[0]))
 					Assets.SetWorkspace(Assets.Workspace);
-				RefreshOpenFolders(_explorerRoots);
+				RefreshTrees();
 				Host.RequestFrame();
 			}
 		});
@@ -128,7 +128,7 @@ public sealed partial class ForgeEditor
 					_status = line;
 			if (done.Converted > 0)
 				_status = $"Converted {name} to {GoPath.Base(done.LastWritten)}" + (FileTypes.IsLevel(name) ? "; other files still link to " + name : "");
-			_server?.Report(_status);
+			Server?.Report(_status);
 		});
 		var target = FormatConversion.NewName(path);
 		Fire(async () =>
@@ -217,7 +217,7 @@ public sealed partial class ForgeEditor
 			}
 			SyncDocTitles();
 			_status = target == "" ? "Converted; save it to keep the new format" : "Converted to " + GoPath.Base(target) + "; " + GoPath.Base(path) + " stays as it was";
-			RefreshOpenFolders(_explorerRoots);
+			RefreshTrees();
 		}
 		Fire(async () =>
 		{
@@ -226,6 +226,12 @@ public sealed partial class ForgeEditor
 			else
 				await WriteAsync().ConfigureAwait(true);
 		});
+	}
+
+	private void RefreshTrees()
+	{
+		foreach (var tree in Trees)
+			RefreshOpenFolders(tree.Roots);
 	}
 
 	private static string NewTitle(string name, string extension) => (name = name.TrimStart('*')) == "" ? "untitled" + extension : name[..^GoPath.Ext(name).Length] + extension;

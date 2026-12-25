@@ -100,7 +100,8 @@ public sealed partial class ForgeEditor
 	private void UseShared()
 	{
 		_shared = null;
-		_server?.Use(Shared, OptionFolder);
+		foreach (var tab in _servers)
+			tab.Connection.Use(Shared, OptionFolder);
 		_helpVersion++;
 		Host.RequestFrame();
 	}
