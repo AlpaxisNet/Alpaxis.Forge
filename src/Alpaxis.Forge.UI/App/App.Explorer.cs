@@ -135,7 +135,10 @@ public sealed partial class ForgeEditor
 			c.MarkRect("explorer.backup", keep);
 		if (offers && c.Button(Bs("explorerBackup"), keep, runs ? "Backup " + (_backupProgress.FoldersTotal == 0 ? 0 : 100 * _backupProgress.FoldersDone / _backupProgress.FoldersTotal).ToString(CultureInfo.InvariantCulture) + "%" : "", new ButtonOptions { Kind = ButtonKind.Toolbar, Icon = runs ? null : Icon("save", c.Th.Text), IconSize = 12, Tooltip = "Back up the server's files" }))
 			OpenBackup();
-		var people = RectI.From(keep.Min.X - 4 - c.Dp(24), keep.Min.Y, keep.Min.X - 4, keep.Max.Y);
+		var sync = offers && CanSync ? RectI.From(keep.Min.X - 4 - c.Dp(24), keep.Min.Y, keep.Min.X - 4, keep.Max.Y) : keep;
+		if (sync != keep)
+			DrawSyncButton(c, sync, Server!);
+		var people = RectI.From(sync.Min.X - 4 - c.Dp(24), keep.Min.Y, sync.Min.X - 4, keep.Max.Y);
 		if (Server is { IsOpen: true } open)
 		{
 			c.MarkRect("explorer.players", people);
@@ -143,7 +146,7 @@ public sealed partial class ForgeEditor
 				OpenPlayers(open);
 		}
 		else
-			people = keep;
+			people = sync;
 		var search = RectI.From(r.Min.X + 6, y + 6, offers || people != keep ? people.Min.X - 4 : r.Max.X - 6, y + 6 + c.Dp(24));
 		c.MarkRect("explorer.search", search);
 		var (filter, _) = c.Input(Tree.Filter, search, "", "Search");
@@ -151,6 +154,13 @@ public sealed partial class ForgeEditor
 		c.Fill(foot, c.Th.PanelHeader);
 		c.WithClip(foot, () => c.TextMid(RectI.From(foot.Min.X + 8, foot.Min.Y, foot.Min.X + 4000, foot.Max.Y), _status, c.Metrics.SmallSize, c.Th.TextDim, TextAlign.Start));
 		DrawExplorerRows(c, RectI.From(r.Min.X, search.Max.Y + 6, r.Max.X, foot.Min.Y), filter.Trim());
+	}
+
+	/// <summary>Draws the arrow before a row that has more rows in it.</summary>
+	private static void DrawFolderArrow(UiContext c, int x, double middle, bool open)
+	{
+		(double X, double Y)[] arrow = open ? [(x + 1, middle - 2), (x + 5, middle + 2), (x + 9, middle - 2)] : [(x + 3, middle - 4), (x + 7, middle), (x + 3, middle + 4)];
+		c.Painter.StrokePolyline(arrow, 1.5, c.Map(c.Th.TextDim));
 	}
 
 	private void DrawExplorerRows(UiContext c, RectI view, string filter)
@@ -208,8 +218,7 @@ public sealed partial class ForgeEditor
 				var middle = row.Min.Y + height / 2.0;
 				if (node.HasChildren)
 				{
-					(double X, double Y)[] arrow = node.Open || filter != "" ? [(x + 1, middle - 2), (x + 5, middle + 2), (x + 9, middle - 2)] : [(x + 3, middle - 4), (x + 7, middle), (x + 3, middle + 4)];
-					c.Painter.StrokePolyline(arrow, 1.5, c.Map(c.Th.TextDim));
+					DrawFolderArrow(c, x, middle, node.Open || filter != "");
 				}
 				x += c.Dp(13);
 				var size = c.Dp(14);

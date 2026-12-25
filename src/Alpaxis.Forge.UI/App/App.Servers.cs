@@ -143,6 +143,7 @@ public sealed partial class ForgeEditor
 		};
 		server.Alerted += PlayAlert;
 		FollowPlayers(server);
+		FollowSync(server);
 		server.IsWatched = talk => FloatOf(talk) is not null || (tab == _tab && !OutputFolded && tab.View.Tab == TalkTab + talk.Account);
 		server.Messaged += talk =>
 		{
@@ -188,6 +189,7 @@ public sealed partial class ForgeEditor
 		if (at < 0)
 			return;
 		_servers.RemoveAt(at);
+		EndSync(tab.Name);
 		EndServer(tab);
 		(_explorerDrag, _dropAt) = (null, null);
 		if (_tab == tab)

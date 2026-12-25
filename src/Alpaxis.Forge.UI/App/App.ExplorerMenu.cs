@@ -152,7 +152,11 @@ public sealed partial class ForgeEditor
 		if (folder.Id == "files")
 			Add("Back Up All Files...", OpenBackup);
 		if (folder.Id == "files" && Host.CanChooseFolder && Server is { } server)
+		{
 			Add("Find Missing Files...", () => OpenMissing(server));
+			if (CanSync)
+				Add("Sync and Git Backups...", () => OpenSync(server));
+		}
 		line();
 		AddChanges([folder], add);
 		line();

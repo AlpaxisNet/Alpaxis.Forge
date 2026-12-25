@@ -32,7 +32,9 @@ internal sealed class TempFolder : IDisposable
 	{
 		try
 		{
-			if (Directory.Exists(Path)) Directory.Delete(Path, true);
+			if (!Directory.Exists(Path)) return;
+			foreach (string file in Directory.EnumerateFiles(Path, "*", SearchOption.AllDirectories)) File.SetAttributes(file, FileAttributes.Normal);
+			Directory.Delete(Path, true);
 		}
 		catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
 		{

@@ -95,6 +95,27 @@ public sealed partial class ForgeEditor
 		if (changed.Contains("autocompletesource"))
 			(_ref.Api, _ref.Failed) = (null, false);
 		UseShared();
+		if (changed.Contains("syncenabled"))
+			UseSyncOption(Shared.On("syncenabled"));
+	}
+
+	/// <summary>Stores one option outside the settings dialog and uses it.</summary>
+	private void KeepOption(string name, string value)
+	{
+		try
+		{
+			if (Logins is { } logins)
+				logins.SetOption(name, value);
+			else
+				_ownOptions[name] = value;
+		}
+		catch (IOException failure)
+		{
+			_status = failure.Message;
+		}
+		if (_sharedDraft is { } draft)
+			draft[name] = value;
+		UseShared();
 	}
 
 	private void UseShared()

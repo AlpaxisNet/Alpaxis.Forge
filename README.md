@@ -36,6 +36,7 @@ One program with its own title bar and toolkit, built in layers so that the edit
 | Setshape2 / setimgpart editor | Build tile shapes and generate GS1 or GS2 output |
 | Script help | Completion, call help, error marks, go to definition (F12) and uses (Shift+F12) across the scripts of the connected server |
 | Script editing | Find and replace (Ctrl+F, Ctrl+H, F3) with whole words and regular expressions, go to line (Ctrl+G), move, copy, delete, indent and comment lines, several carets (Ctrl+D, Ctrl+Shift+L, Alt+click), names of parameters in calls, folding, a minimap with the mistakes, the keys of VS Code, JetBrains, Sublime Text or Neovim (with its modes, registers, macros and `:` commands) or your own ones |
+| Sync and git backups | Keep the scripts, files and settings of a server in a folder, down only or both ways, with a list of conflicts; the folder can be a git repository that commits, pulls and pushes |
 | Code beautifier | Format GameScript code |
 | Theme editor | Restyle the editor with custom CSS |
 | GameScript reference | Look up GameScript functions and search your own script folders |

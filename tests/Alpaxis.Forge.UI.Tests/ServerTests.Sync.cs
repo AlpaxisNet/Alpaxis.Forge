@@ -1,0 +1,227 @@
+using Alpaxis.Forge.Remote.Sync;
+using Avalonia.Headless.XUnit;
+using Avalonia.Input;
+
+namespace Alpaxis.Forge.UI.Tests;
+
+public sealed partial class ServerTests
+{
+	private const string Conflicts = ".\u0067raal-sync/conflicts";
+	private string SyncRoot => Path.Combine(_folder, "kept");
+
+	private string Synced(string path) => Path.Combine(SyncRoot, "Test Land", path.Replace('/', Path.DirectorySeparatorChar));
+
+	private static string Row(string name) => "settings.option:sync." + name + "@Test Land";
+
+	private void FitSync() => _studio.Editor.FitSync = options => options with
+	{
+		TickInterval = TimeSpan.FromMilliseconds(20), MetadataFolderTimeout = TimeSpan.FromMilliseconds(300), ArrivalTimeout = TimeSpan.FromSeconds(1), MaxAutomaticDeletions = 1, DeletionDelay = TimeSpan.FromMilliseconds(20), ManifestSaveDelay = TimeSpan.Zero, WatchFileSystem = false,
+		GitEnvironment = new Dictionary<string, string>
+		{
+			["GIT_CONFIG_NOSYSTEM"] = "1", ["GIT_CONFIG_GLOBAL"] = Path.Combine(_folder, "no-config"), ["HOME"] = _folder, ["GIT_AUTHOR_NAME"] = "Test", ["GIT_AUTHOR_EMAIL"] = "test@example.invalid", ["GIT_COMMITTER_NAME"] = "Test", ["GIT_COMMITTER_EMAIL"] = "test@example.invalid",
+		},
+	};
+
+	private async Task OpenSyncAsync()
+	{
+		FitSync();
+		await ConnectAsync();
+		_studio.Click("explorer.sync");
+		await _studio.ShownAsync(Row("workspace"));
+		_studio.Host.Folder = SyncRoot;
+		await _studio.WaitAsync(() => _studio.Editor.SyncState("Test Land").State == SyncRunState.Stopped, "the sync");
+	}
+
+	private async Task SyncOnceAsync()
+	{
+		var before = _studio.Editor.SyncState("Test Land").Sequence;
+		_studio.Click("sync.once:Test Land");
+		await _studio.WaitAsync(() => _studio.Editor.SyncState("Test Land") is { State: SyncRunState.Stopped } now && now.Sequence > before, "the pass");
+	}
+
+	private void EndSyncTest()
+	{
+		_studio.Click("explorer.disconnect");
+		if (_studio.Editor.ShowConfirm)
+			_studio.Click("confirm.yes");
+		foreach (var file in Directory.Exists(SyncRoot) ? Directory.GetFiles(SyncRoot, "*", SearchOption.AllDirectories) : [])
+			File.SetAttributes(file, FileAttributes.Normal);
+	}
+
+	[AvaloniaFact]
+	public async Task Sync_keeps_a_server_in_a_folder_and_brings_changes_back()
+	{
+		await OpenSyncAsync();
+		_studio.Picture("260-sync");
+		await SyncOnceAsync();
+		Assert.Contains("this.price = 5", File.ReadAllText(Synced("weapons/weapon%045Shop.txt")), StringComparison.Ordinal);
+		Assert.Equal(_nc.Classes["npc_guard"], File.ReadAllText(Synced("classes/npc_guard.txt")));
+		Assert.False(Directory.Exists(Synced("levels")));
+
+		_studio.Click(Row("files"));
+		await _studio.ShownAsync(Row("exclude"));
+		_studio.Click(Row("exclude"));
+		_studio.Type("*.txt");
+		_studio.Press(PhysicalKey.Enter);
+		await _studio.WaitAsync(() => _studio.Editor.SyncState("Test Land").Settings.ExcludeFiles == "*.txt", "the setting");
+		await SyncOnceAsync();
+		_studio.Picture("261-sync-files");
+		Assert.Equal(_game.Files["levels/start.nw"], File.ReadAllBytes(Synced("levels/start.nw")));
+		Assert.False(File.Exists(Synced("levels/notes.txt")));
+
+		File.WriteAllText(Synced("classes/npc_guard.txt"), "function onCreated() {\n}\n");
+		await SyncOnceAsync();
+		Assert.Contains("Halt!", _nc.Classes["npc_guard"], StringComparison.Ordinal);
+		_studio.Click("sync.tab:Test Land:Changes");
+		await _studio.ShownAsync("sync.item:class:npc_guard");
+		_studio.Click("sync.tab:Test Land:Setup");
+		_studio.Click("dd:" + Row("direction"));
+		_studio.Click("dropdown:Both ways");
+		await _studio.ShownAsync(Row("deletes"));
+		await SyncOnceAsync();
+		await _studio.WaitAsync(() => _nc.Classes["npc_guard"].TrimEnd() == "function onCreated() {\n}", "the upload");
+		_studio.Click("sync.tab:Test Land:Activity");
+		_studio.Picture("262-sync-activity");
+		EndSyncTest();
+	}
+
+	[AvaloniaFact]
+	public async Task Changes_on_both_sides_of_a_sync_are_decided_by_the_user()
+	{
+		await OpenSyncAsync();
+		_studio.Click("dd:" + Row("direction"));
+		_studio.Click("dropdown:Both ways");
+		await SyncOnceAsync();
+		File.WriteAllText(Synced("classes/npc_guard.txt"), "// mine\n");
+		_nc.Classes["npc_guard"] = "// theirs\n";
+		File.WriteAllText(Synced("weapons/weapon%045System.txt"), File.ReadAllText(Synced("weapons/weapon%045System.txt")).Replace("onCreated", "onMine", StringComparison.Ordinal));
+		_nc.Weapons["-System"] = ("", "// theirs\n");
+		await SyncOnceAsync();
+		_studio.Click("sync.tab:Test Land:Changes (2)");
+		await _studio.ShownAsync("sync.mine:class:npc_guard");
+		_studio.Picture("263-sync-conflicts");
+		Assert.Equal(("// mine\n", "// theirs\n"), (File.ReadAllText(Synced("classes/npc_guard.txt")), _nc.Classes["npc_guard"]));
+		_studio.Click("sync.mine:class:npc_guard");
+		await _studio.WaitAsync(() => _nc.Classes["npc_guard"].TrimEnd() == "// mine", "my version on the server");
+		_studio.Click("sync.theirs:weapon:-System");
+		await _studio.WaitAsync(() => _studio.Editor.SyncState("Test Land").Items.IsEmpty, "the end of the conflicts");
+		Assert.Contains("// theirs", File.ReadAllText(Synced("weapons/weapon%045System.txt")), StringComparison.Ordinal);
+		Assert.Contains(Directory.GetFiles(Synced(Conflicts), "*", SearchOption.AllDirectories), file => File.ReadAllText(file).Contains("onMine", StringComparison.Ordinal));
+		EndSyncTest();
+	}
+
+	[AvaloniaFact]
+	public async Task A_sync_is_committed_with_git_and_keeps_its_token_encrypted()
+	{
+		await OpenSyncAsync();
+		await SyncOnceAsync();
+		_studio.Click("sync.tab:Test Land:Git");
+		await _studio.ShownAsync(Row("upstream"));
+		_studio.Click(Row("token"));
+		_studio.Type("not-a-real-token");
+		_studio.Click("settings.button:sync.savetoken@Test Land");
+		await _studio.WaitAsync(() => _studio.Editor.SyncState("Test Land").HasGitToken, "the token");
+		Assert.DoesNotContain(Directory.GetFiles(_folder, "*", SearchOption.AllDirectories).Select(File.ReadAllBytes), content => System.Text.Encoding.Latin1.GetString(content).Contains("not-a-real-token", StringComparison.Ordinal));
+		_studio.Click("settings.button:sync.removetoken@Test Land");
+		await _studio.WaitAsync(() => !_studio.Editor.SyncState("Test Land").HasGitToken, "the token to go");
+		if (GitBackup.FindGit(null) is null)
+			return;
+		_studio.Click("settings.button:sync.commit@Test Land");
+		await _studio.WaitAsync(() => _studio.Editor.GitStateOf("Test Land").StartsWith("Commit: fatal", StringComparison.Ordinal), "git's refusal");
+		_studio.Click("settings.button:sync.init@Test Land");
+		await _studio.WaitAsync(() => _studio.Editor.GitStateOf("Test Land") == "Initialize: done", "the repository");
+		_studio.Click("settings.button:sync.commit@Test Land");
+		await _studio.WaitAsync(() => _studio.Editor.GitStateOf("Test Land") == "Commit: done", "the commit");
+		_studio.Picture("264-sync-git");
+		EndSyncTest();
+	}
+
+	[AvaloniaFact]
+	public async Task A_sync_starts_by_itself_and_goes_on_after_a_reconnect()
+	{
+		await OpenSyncAsync();
+		_studio.Click("settings.button:" + Row("workspace")[16..] + ":Choose...");
+		_studio.Click(Row("auto"));
+		await _studio.WaitAsync(() => _studio.Editor.SyncState("Test Land").Settings is { AutoStart: true, Workspace.Length: > 0 }, "the settings");
+		Assert.Contains("syncenabled=true", File.ReadAllText(OptionFile), StringComparison.Ordinal);
+		_studio.Click("explorer.disconnect");
+		Assert.Equal(SyncRunState.Detached, _studio.Editor.SyncState("Test Land").State);
+		await ConnectAsync();
+		await _studio.WaitAsync(() => _studio.Editor.SyncState("Test Land").State == SyncRunState.Running && File.Exists(Synced("classes/npc_guard.txt")), "the sync");
+		OpenSettings("Server");
+		_studio.Click("settings.option:syncenabled");
+		_studio.Click("settingsOK");
+		await _studio.WaitAsync(() => _studio.Editor.SyncState("Test Land").State == SyncRunState.Detached, "the end of the sync");
+		EndSyncTest();
+	}
+
+	[AvaloniaFact]
+	public async Task Many_deletions_in_the_folder_reach_the_server_only_after_a_yes()
+	{
+		_nc.Classes["npc_king"] = "// king\n";
+		await OpenSyncAsync();
+		_studio.Click("dd:" + Row("direction"));
+		_studio.Click("dropdown:Both ways");
+		await _studio.ShownAsync(Row("deletes"));
+		_studio.Click(Row("deletes"));
+		await SyncOnceAsync();
+		File.Delete(Synced("classes/npc_guard.txt"));
+		File.Delete(Synced("classes/npc_king.txt"));
+		await SyncOnceAsync();
+		_studio.Click("sync.tab:Test Land:Changes (2)");
+		await _studio.ShownAsync("sync.delete:Test Land");
+		_studio.Picture("266-sync-deleted");
+		_studio.Click("sync.delete:Test Land");
+		_studio.Click("confirm.no");
+		Assert.Equal(2, _nc.Classes.Count);
+		_studio.Click("sync.delete:Test Land");
+		_studio.Click("confirm.yes");
+		await _studio.WaitAsync(() => _nc.Classes.IsEmpty, "the deletion");
+		EndSyncTest();
+	}
+
+	[AvaloniaFact]
+	public async Task A_backup_waits_until_the_files_are_no_longer_synchronised()
+	{
+		await OpenSyncAsync();
+		_studio.Click(Row("files"));
+		_game.EmulateFileBrowser = false;
+		_studio.Click("sync.once:Test Land");
+		await _studio.WaitAsync(() => _studio.Editor.SyncState("Test Land").FileSyncActive, "the files");
+		_studio.Click("explorer.backup");
+		_studio.Click("backup.choose");
+		_studio.Click("backup.go");
+		Assert.False(_studio.Editor.BackupRuns);
+		Assert.False(Directory.Exists(Path.Combine(SyncRoot, "levels")));
+		_studio.Click("backup.close");
+		_game.EmulateFileBrowser = true;
+		EndSyncTest();
+	}
+
+	[AvaloniaFact]
+	public async Task Folders_of_a_sync_are_ticked_in_a_list()
+	{
+		_game.FolderRights.Clear();
+		_game.FolderRights.AddRange(["rw levels/*", "rw world/*", "rw world/images/*"]);
+		_game.Files["world/images/tree.png"] = [1, 2, 3];
+		_game.Files["world/map.txt"] = [4];
+		await OpenSyncAsync();
+		_studio.Click(Row("files"));
+		await _studio.ShownAsync(Row("folders"));
+		_studio.Click("settings.button:" + Row("folders")[16..] + ":Choose...");
+		await _studio.ShownAsync("syncfolder:world");
+		_studio.Click("syncfolder.open:world");
+		await _studio.ShownAsync("syncfolder:world/images");
+		_studio.Click("syncfolder:world/images");
+		_studio.Click("syncfolder:levels");
+		_studio.Picture("265-sync-folders");
+		_studio.Click("syncfolder:levels");
+		_studio.Click("syncfolders.use");
+		await _studio.WaitAsync(() => _studio.Editor.SyncState("Test Land").Settings.FileFolders == "world/images/*", "the choice");
+		await SyncOnceAsync();
+		Assert.True(File.Exists(Synced("world/images/tree.png")));
+		Assert.False(File.Exists(Synced("world/map.txt")));
+		Assert.False(Directory.Exists(Synced("levels")));
+		EndSyncTest();
+	}
+}

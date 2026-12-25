@@ -68,6 +68,11 @@ public sealed partial class ForgeEditor
 			LogBackup("Choose the folder for the backup first.");
 			return;
 		}
+		if (SyncsFiles(server.Name))
+		{
+			LogBackup("The files are being synchronised. Stop the sync first.");
+			return;
+		}
 		if (!BackupFolders.TryGetValue(server.Name, out var known) || known != folder)
 		{
 			BackupFolders[server.Name] = folder;

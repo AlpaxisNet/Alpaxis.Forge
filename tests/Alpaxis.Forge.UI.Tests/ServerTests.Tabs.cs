@@ -115,7 +115,7 @@ public sealed partial class ServerTests
 		await ConnectAsync();
 		await OpenLevelsFolderAsync();
 		_studio.Open("explorer:start.nw");
-		await _studio.WaitAsync(() => _studio.Editor.ActiveLevel()?.Tileset is { Width: 2048 }, "the tileset");
+		await _studio.WaitAsync(() => _studio.Editor.Docs[^1].Title == "start.nw" && _studio.Editor.ActiveLevel()?.Tileset is { Width: 2048 }, "the tileset");
 		var first = _studio.Editor.Active;
 		await ConnectSecondAsync();
 		_studio.Draw();

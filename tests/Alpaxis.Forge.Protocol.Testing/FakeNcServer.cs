@@ -92,6 +92,9 @@ public sealed class FakeNcServer : LoopbackServer
             case ClientPacketId.NcWeaponDelete:
                 Weapons.TryRemove(packet.Text, out _);
                 break;
+            case ClientPacketId.NcClassDelete:
+                Classes.TryRemove(packet.Text, out _);
+                break;
             case ClientPacketId.NcClassEdit:
                 if (Classes.TryGetValue(packet.Text, out string? script))
                 {

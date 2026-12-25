@@ -70,6 +70,7 @@ public sealed partial class ForgeEditor
 
 	private async Task AskMissing(MissingView view, ServerConnection server, CancellationToken cancel)
 	{
+		RefuseWhileSyncing(server);
 		(view.Note, view.Files, view.Scroll.Offset) = ("Asking the server...", null, 0);
 		var files = await server.FindMissingAsync(note =>
 		{
@@ -109,8 +110,15 @@ public sealed partial class ForgeEditor
 		return size == 0 ? "The file is empty" : most > 0 && size > most ? "The file is larger than the server allows" : "";
 	}
 
+	private void RefuseWhileSyncing(ServerConnection server)
+	{
+		if (SyncsFiles(server.Name))
+			throw new IOException("The files are being synchronised. Stop the sync first.");
+	}
+
 	private async Task UploadMissing(MissingView view, ServerConnection server, CancellationToken cancel)
 	{
+		RefuseWhileSyncing(server);
 		var files = view.Files!.Where(file => file.Chosen && file.Ready).ToList();
 		var sent = new List<string>();
 		try

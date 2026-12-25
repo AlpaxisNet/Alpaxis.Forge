@@ -11,6 +11,7 @@ using Alpaxis.Forge.Geometry;
 using Alpaxis.Forge.Levels;
 using Alpaxis.Forge.Remote;
 using Alpaxis.Forge.Text;
+using Alpaxis.Forge.Theme;
 using Alpaxis.Forge.UI.Toolkit;
 
 namespace Alpaxis.Forge.UI.App;
@@ -321,7 +322,7 @@ public sealed partial class ForgeEditor
 	}
 
 	/// <summary>Draws the lines of a log that follows its end until it is scrolled up.</summary>
-	private void DrawLog(UiContext c, RectI log, string id, List<string> lines, ScrollState scroll, ref bool held)
+	private void DrawLog(UiContext c, RectI log, string id, List<string> lines, ScrollState scroll, ref bool held, Func<string, Rgba>? ink = null)
 	{
 		c.MarkRect(id + ".log", log);
 		c.Fill(log, c.Th.PanelDark);
@@ -341,7 +342,7 @@ public sealed partial class ForgeEditor
 					break;
 				var line = lines[index];
 				var failed = line.StartsWith("Could not", StringComparison.Ordinal) || line.StartsWith("Refused", StringComparison.Ordinal) || line.StartsWith("The backup failed", StringComparison.Ordinal);
-				c.TextMid(RectI.From(log.Min.X + c.Dp(8), top, log.Min.X + 4000, top + height), line, c.Metrics.SmallSize, failed ? c.Th.Error : c.Th.Text, TextAlign.Start);
+				c.TextMid(RectI.From(log.Min.X + c.Dp(8), top, log.Min.X + 4000, top + height), line, c.Metrics.SmallSize, ink?.Invoke(line) ?? (failed ? c.Th.Error : c.Th.Text), TextAlign.Start);
 			}
 		});
 	}

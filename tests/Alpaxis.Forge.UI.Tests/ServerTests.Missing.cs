@@ -21,7 +21,7 @@ public sealed partial class ServerTests
 		await ConnectAsync();
 		_studio.Click("explorer:Server Files", MouseButton.Right);
 		_studio.Picture("235-files-menu");
-		_studio.ClickMenu(3, 5);
+		_studio.Click("menu:Find Missing Files...");
 	}
 
 	[AvaloniaFact]

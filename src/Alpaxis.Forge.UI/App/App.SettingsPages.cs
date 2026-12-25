@@ -13,7 +13,7 @@ public sealed partial class ForgeEditor
 {
 	private static readonly Dictionary<string, string[]> PageOptions = new()
 	{
-		["Server"] = ["afkenabled", "afktimeout", "nomassmessages", "nomassifclienton", "globalpms", "buddytracking", "nohtmlinpms", "nohtmlimages", "usenewbantype", "newpmalerts", "notificationsounds", "autoreconnectnc", "separatenc", "rctimestamps", "logrcchat", "chatlogfile"],
+		["Server"] = ["afkenabled", "afktimeout", "nomassmessages", "nomassifclienton", "globalpms", "buddytracking", "nohtmlinpms", "nohtmlimages", "usenewbantype", "newpmalerts", "notificationsounds", "autoreconnectnc", "syncenabled", "separatenc", "rctimestamps", "logrcchat", "chatlogfile"],
 		["Script"] =
 		[
 			"syntaxhighlighting", "autoindenting", "smarthomeend", "showbrackets", "highlightchanges", "showlinenumbers", "scriptdiagnostics", "lsp", "lspcontext", "lspfinders", "lsphover", "lspsignature", "lspclasses", "lsplivetext",
@@ -72,7 +72,7 @@ public sealed partial class ForgeEditor
 			("globalpms", "Allow messages from other servers"), ("buddytracking", "Show me on other buddy lists"),
 			("nohtmlinpms", "Show HTML in messages as typed"), ("nohtmlimages", "Leave out images in messages"));
 		rows.Gap("Connection");
-		rows.Options(("autoreconnectnc", "Reconnect to the NPC server"), ("usenewbantype", "Use the new ban types"));
+		rows.Options(("autoreconnectnc", "Reconnect to the NPC server"), ("usenewbantype", "Use the new ban types"), ("syncenabled", "Sync and git backups"));
 		rows.Check("staffserversonly", "List only servers I am staff on", StaffServersOnly, on => StaffServersOnly = on);
 		rows.Gap("Output");
 		rows.Options(("rctimestamps", "Show times"));
@@ -195,6 +195,52 @@ public sealed partial class ForgeEditor
 
 		/// <summary>Draws a text field that is no option and returns what is in it.</summary>
 		public string Text(string name, string label, string hint) => Input(name, hint, app.Input("settings.option:" + name).Text, RectI.From(Label(label), Y, area.Max.X, Y + c.Dp(24)));
+
+		/// <summary>Draws a text field that keeps its own text.</summary>
+		public void Typed(InputState state, string id, string label, string hint)
+		{
+			var field = RectI.From(Label(label), Y, area.Max.X, Y + c.Dp(24));
+			c.MarkRect("settings.option:" + id, field);
+			c.InputSized(state, field, "", hint, 12, 8);
+			Y += c.Dp(30);
+		}
+
+		/// <summary>Draws a text that can only be changed with the buttons behind it.</summary>
+		public void Place(string id, string label, string text, string hint, params (string Label, bool On, Action Run)[] buttons)
+		{
+			var (left, right) = (Label(label), area.Max.X);
+			foreach (var (name, on, run) in buttons)
+			{
+				var place = RectI.From(right - c.Measure(name, c.Metrics.BodySize, c.Metrics.FontName, 1 << 20, TextAlign.Start).X - c.Dp(20), Y, right, Y + c.Dp(24));
+				c.MarkRect("settings.button:" + id + ":" + name, place);
+				if (c.Button(app.Bs("settings.button:" + id + ":" + name), place, name, new ButtonOptions { Kind = ButtonKind.Small, Disabled = !on }))
+					run();
+				right = place.Min.X - c.Dp(6);
+			}
+			var field = RectI.From(left, Y, right, Y + c.Dp(24));
+			c.MarkRect("settings.option:" + id, field);
+			c.Fill(field, c.Th.PanelDark);
+			c.Stroke(field, 1, c.Th.Border);
+			OneLine(c, RectI.From(field.Min.X + 8, field.Min.Y, field.Max.X - 8, field.Max.Y), text == "" ? hint : text, 12, text == "" ? c.Th.Placeholder : c.Th.Text);
+			Y += c.Dp(30);
+		}
+
+		/// <summary>Draws what is going on, how far it is and a line below that.</summary>
+		public void Progress(string state, int percent, string left, string below)
+		{
+			Wrap();
+			var line = RectI.From(area.Min.X, Y, area.Max.X, Y + c.Dp(20));
+			var told = percent < 0 ? "" : percent.ToString(CultureInfo.InvariantCulture) + "%" + (left == "" ? "" : ", " + left);
+			var wide = told == "" ? 0 : c.Measure(told, c.Metrics.SmallSize, c.Metrics.FontName, 1 << 20, TextAlign.Start).X + 4;
+			OneLine(c, RectI.From(line.Min.X, line.Min.Y, line.Max.X - wide - c.Dp(8), line.Max.Y), state, c.Metrics.BodySize, c.Th.Text);
+			c.TextMid(RectI.From(line.Max.X - wide, line.Min.Y, line.Max.X, line.Max.Y), told, c.Metrics.SmallSize, c.Th.TextDim, TextAlign.End);
+			var bar = RectI.From(area.Min.X, line.Max.Y + c.Dp(4), area.Max.X, line.Max.Y + c.Dp(10));
+			c.Fill(bar, c.Th.PanelDark);
+			if (percent > 0)
+				c.Fill(RectI.From(bar.Min.X, bar.Min.Y, bar.Min.X + bar.Dx * Math.Min(percent, 100) / 100, bar.Max.Y), c.Th.Accent);
+			OneLine(c, RectI.From(area.Min.X, bar.Max.Y + c.Dp(4), area.Max.X, bar.Max.Y + c.Dp(22)), below, c.Metrics.SmallSize, c.Th.TextDim);
+			Y = bar.Max.Y + c.Dp(32);
+		}
 
 		/// <summary>Draws buttons beside each other.</summary>
 		public void Buttons(params (string Id, string Label, string Tip, Action Run)[] buttons)
