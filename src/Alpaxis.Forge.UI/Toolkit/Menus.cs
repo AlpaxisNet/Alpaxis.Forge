@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Alpaxis.Forge.Geometry;
 using Alpaxis.Forge.Theme;
 
@@ -51,6 +52,9 @@ public sealed class MenuItem
 
 public sealed partial class UiContext
 {
+	/// <summary>The height of a popup menu with these entries.</summary>
+	public static int MenuHeight(IReadOnlyList<MenuItem> items, MenuKind kind) => items.Sum(item => item.Separator ? kind == MenuKind.Scheme ? 9 : 8 : item.Height > 0 ? item.Height : kind != MenuKind.Scheme ? 26 : item.Accent ? 34 : 35) + (kind == MenuKind.Scheme ? 2 : 10);
+
 	/// <summary>Draws a popup menu in a rectangle and returns the index of the entry clicked, or -1.</summary>
 	public int DrawMenu(ButtonState state, RectI rect, IReadOnlyList<MenuItem> items, MenuKind kind)
 	{
@@ -81,6 +85,7 @@ public sealed partial class UiContext
 				if (item.Height > 0)
 					height = item.Height;
 				var row = RectI.From(rect.Min.X + 1, y, rect.Max.X - 1, y + height);
+				MarkRect("menu:" + item.Label, row);
 				var hover = pointer.In(row);
 				var color = Th.MenuText;
 				if (item.Accent)

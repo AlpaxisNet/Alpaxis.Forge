@@ -131,4 +131,21 @@ public sealed class GaniEditTests : IDisposable
 		_studio.Draw();
 		Assert.Equal((1, null, false), (View.Frame, _studio.LastFrame.NextDue, _studio.LastFrame.InvalidateRequested));
 	}
+
+	[AvaloniaFact]
+	public async Task The_theme_menu_holds_all_its_entries_and_colors_the_canvas()
+	{
+		await OpenAsync();
+		var green = _studio.Editor.Theme.CanvasVoid;
+		_studio.Click("mainToolbar:colorScheme");
+		var (menu, last) = (_studio.Rects["popupMenu.menu"], _studio.Rects["menu:Custom CSS..."]);
+		Assert.True(last.Max.Y <= menu.Max.Y && last.Min.Y > menu.Min.Y, $"{last} in {menu}");
+		_studio.Picture("195-theme-menu");
+		_studio.Click("menu:Aqua");
+		Assert.NotEqual(green, _studio.Editor.Theme.CanvasVoid);
+		_studio.Picture("196-aqua-canvas");
+		_studio.Click("mainToolbar:colorScheme");
+		_studio.Click("menu:Custom CSS...");
+		Assert.True(_studio.Rects.ContainsKey("cssDialog"));
+	}
 }

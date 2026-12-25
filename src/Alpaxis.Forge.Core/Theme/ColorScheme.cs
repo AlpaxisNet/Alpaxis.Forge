@@ -89,7 +89,7 @@ public static class ColorScheme
 			TextDim = dim, TextFaint = faint, TabText = dim, Placeholder = faint,
 			AccentDark = Rgba.Rgb(0x4a9eff),
 			FrameBg = Solid(scheme.Frame), FrameSelected = Solid(scheme.Selected), FrameMulti = Solid(scheme.Multi), Divider = Solid(scheme.Divider),
-			RulerBg = border, RulerTick = text, RulerText = text, SpriteBg = bg, SpriteSelected = Rgba.Rgb(0x4a9eff),
+			CanvasVoid = hover, RulerBg = border, RulerTick = text, RulerText = text, SpriteBg = bg, SpriteSelected = Rgba.Rgb(0x4a9eff),
 		};
 		if (scheme.Bg >> 16 > 0x80)
 			palette = palette with { TextOn = text, ScrollThumb = hover };

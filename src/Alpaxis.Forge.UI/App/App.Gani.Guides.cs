@@ -21,9 +21,7 @@ public sealed partial class ForgeEditor
 		}
 		if (GaniGuides)
 		{
-			var bg = c.Th.CanvasVoid;
-			static byte Light(byte v) => (byte)(v + 0.4 * (255 - v));
-			var color = new Rgba(Light(bg.R), Light(bg.G), Light(bg.B), 153);
+			var color = c.Th.CanvasVoid.Mix(c.Th.Text, 0.45f).WithAlpha(153);
 			for (var y = Math.Floor((area.Min.Y - origin.Y) / (4 * z)) * 4; y * z < area.Max.Y - origin.Y; y += 4)
 				Rect(0, y, 1, y + 2, color);
 			for (var x = Math.Floor((area.Min.X - origin.X) / (4 * z)) * 4; x * z < area.Max.X - origin.X; x += 4)

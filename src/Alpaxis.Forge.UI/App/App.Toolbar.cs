@@ -90,7 +90,7 @@ public sealed partial class ForgeEditor
 			else
 			{
 				Menu = "theme";
-				MenuRect = RectI.From(schemeRect.Min.X, schemeRect.Max.Y + 2, schemeRect.Min.X + 150, schemeRect.Max.Y + 2 + 430);
+				MenuRect = RectI.From(schemeRect.Min.X, schemeRect.Max.Y + 2, schemeRect.Min.X + 150, schemeRect.Max.Y + 2 + size);
 			}
 		}
 		if (level is not null)

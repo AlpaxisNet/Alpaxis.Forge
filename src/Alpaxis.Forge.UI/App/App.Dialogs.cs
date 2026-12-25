@@ -483,6 +483,9 @@ public sealed partial class ForgeEditor
 				break;
 		}
 		var kind = Menu == "theme" ? MenuKind.Scheme : MenuKind.Tool;
+		var height = UiContext.MenuHeight(items, kind);
+		var top = Math.Max(window.Min.Y, Math.Min(MenuRect.Min.Y, window.Max.Y - height));
+		MenuRect = RectI.From(MenuRect.Min.X, top, MenuRect.Max.X, top + height);
 		var index = c.DrawMenu(Bs("popupMenu"), MenuRect, items, kind);
 		if (index < 0)
 			return;
