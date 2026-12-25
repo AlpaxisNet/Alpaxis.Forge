@@ -200,6 +200,7 @@ This map is three levels wide and two high, and it has a hole in the second row:
 | `tilemap <file> [<file>]` | Tile map, as `TILEMAP` in a `.gmap` |
 | `defaults` | What every level of the map takes over that neither it nor its zone sets; the values of `settings` |
 | `zone <name>` | A block of levels with a name and settings. `from=column,row` and `to=column,row` are its corners, counted from 1, and both belong to it. The rest are the values of `settings`. Where zones overlap the last one in the file counts, also for what it leaves out |
+| `mark <name>` | A place players see on their map screen: `level=<file>` of the map, `x` and `y` in tiles of that level, `icon=<file>` (the usual pin). A mark whose level is not on the map is not shown |
 | `loadall` | The server loads all levels at once |
 | `noautomap` | The client draws no map pictures of its own |
 | `terrain` | `seed`, `base`, `evenborders`, `height`, `chaos`, `levelheight`, `levelchaos` of generated ground |
@@ -211,7 +212,7 @@ This map is three levels wide and two high, and it has a hole in the second row:
 
 ## Only in these formats
 
-Spots, areas, notes, `settings`, the looks of layers, links with `at` and the names and classes of NPCs exist only in `.apx` files, `defaults` and `zone` only in `.apm` files, and shared sprites (`use`), hit boxes, points, events, `smooth` and `time` only in `.apa` files. The first line of a file decides, not its name. In an `.nw` such a line is an unknown line and nothing reads it. The editor greys these things out in older files, and it lists what would be lost before it saves a file as one of them. An `.apa` saved as `.gani` gets copies of the sprites it shares.
+Spots, areas, notes, `settings`, the looks of layers, links with `at` and the names and classes of NPCs exist only in `.apx` files, `defaults`, `zone` and `mark` only in `.apm` files, and shared sprites (`use`), hit boxes, points, events, `smooth` and `time` only in `.apa` files. The first line of a file decides, not its name. In an `.nw` such a line is an unknown line and nothing reads it. The editor greys these things out in older files, and it lists what would be lost before it saves a file as one of them. An `.apa` saved as `.gani` gets copies of the sprites it shares.
 
 ## Names
 

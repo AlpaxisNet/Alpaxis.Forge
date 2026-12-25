@@ -18,21 +18,24 @@ public enum SettingsOwner
 
 	/// <summary>A level of the map.</summary>
 	Member,
+
+	/// <summary>A mark on the map; it has a place and a name, but no settings.</summary>
+	Mark,
 }
 
 public sealed partial class LevelDocument
 {
-	/// <summary>Everything in the document that can have settings: a level only itself; a map itself, its zones and its loaded levels.</summary>
+	/// <summary>Everything in the document that can be set: a level only itself; a map itself, its zones, its marks and its loaded levels.</summary>
 	/// <returns>The owners, with the index among the zones or levels.</returns>
 	public IEnumerable<(SettingsOwner Owner, int Index)> SettingsOwners() => GMap is null
 		? [(SettingsOwner.Level, 0)]
-		: [(SettingsOwner.Map, 0), .. Enumerable.Range(0, GMap.Zones.Count).Select(index => (SettingsOwner.Zone, index)), .. Enumerable.Range(0, Members.Count).Where(index => Members[index].Level is not null).Select(index => (SettingsOwner.Member, index))];
+		: [(SettingsOwner.Map, 0), .. Enumerable.Range(0, GMap.Zones.Count).Select(index => (SettingsOwner.Zone, index)), .. Enumerable.Range(0, GMap.Marks.Count).Select(index => (SettingsOwner.Mark, index)), .. Enumerable.Range(0, Members.Count).Where(index => Members[index].Level is not null).Select(index => (SettingsOwner.Member, index))];
 
 	/// <summary>Whether the format of an owner can hold settings.</summary>
 	/// <param name="owner">The kind of owner.</param>
 	/// <param name="index">Which one of its kind.</param>
 	/// <returns>True for the Alpaxis formats.</returns>
-	public bool HoldsSettings(SettingsOwner owner, int index) => owner switch { SettingsOwner.Level => Level.Own, SettingsOwner.Member => index < Members.Count && Members[index].Level is { Own: true }, _ => GMap is { Own: true } };
+	public bool HoldsSettings(SettingsOwner owner, int index) => owner switch { SettingsOwner.Level => Level.Own, SettingsOwner.Member => index < Members.Count && Members[index].Level is { Own: true }, SettingsOwner.Mark => false, _ => GMap is { Own: true } };
 
 	/// <summary>The settings an owner sets itself.</summary>
 	/// <param name="owner">The kind of owner.</param>
@@ -43,6 +46,7 @@ public sealed partial class LevelDocument
 		SettingsOwner.Level => Level.Settings,
 		SettingsOwner.Member => index < Members.Count && Members[index].Level is { } member ? member.Settings : LevelSettings.None,
 		SettingsOwner.Zone => GMap is { } map && index < map.Zones.Count ? map.Zones[index].Settings : LevelSettings.None,
+		SettingsOwner.Mark => LevelSettings.None,
 		_ => GMap?.Defaults ?? LevelSettings.None,
 	};
 

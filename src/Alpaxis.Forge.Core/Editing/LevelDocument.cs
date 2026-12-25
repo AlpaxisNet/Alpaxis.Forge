@@ -322,6 +322,8 @@ public sealed partial class LevelDocument
 			lost.Add($"map settings ({map.Defaults})");
 		if (map.Zones.Count > 0)
 			lost.Add(LevelSpots.Phrase([.. map.Zones.Select(zone => zone.Name)], "zone", "zones"));
+		if (map.Marks.Count > 0)
+			lost.Add(LevelSpots.Phrase([.. map.Marks.Select(mark => mark.Name)], "mark", "marks"));
 		return lost;
 	}
 

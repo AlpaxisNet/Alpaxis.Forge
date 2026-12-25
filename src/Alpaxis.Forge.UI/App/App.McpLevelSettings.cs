@@ -72,6 +72,39 @@ public sealed partial class ForgeEditor
 			McpCommit(t, false);
 			return Map(("level", t.Name), ("zones", McpZones(map)));
 		});
+		r.Tool("map_set_mark", args =>
+		{
+			var t = McpUse(args.Str("level"));
+			if (t.Ed.GMap is not { } map || t.Member >= 0)
+				throw McpToolError.Failf("{0} is not a map. Marks belong to maps.", t.Label);
+			if (!map.Own)
+				throw McpToolError.Failf("{0} cannot hold marks. Only .apm maps do: convert it first.", t.Label);
+			var name = args.Str("name");
+			if (name.Trim() == "" || (args.Has("new_name") && args.Str("new_name").Trim() == ""))
+				throw new McpToolError("The name of the mark is empty.");
+			var at = map.Marks.FindIndex(mark => mark.Name == name);
+			if (args.Bool("delete"))
+			{
+				if (at < 0)
+					throw McpToolError.Failf("{0} has no mark {1}.", t.Label, name);
+				t.Ed.Snapshot();
+				map.Marks.RemoveAt(at);
+			}
+			else
+			{
+				var old = at < 0 ? new MapMark(name, "", LevelDocument.MemberSize / 2, LevelDocument.MemberSize / 2, "") : map.Marks[at];
+				var mark = old with { Name = args.Has("new_name") ? args.Str("new_name") : name, Level = args.Has("in") ? args.Str("in") : old.Level, X = args.NumOr("x", old.X), Y = args.NumOr("y", old.Y), Icon = args.Has("icon") ? args.Str("icon") : old.Icon };
+				if (!t.Ed.Members.Exists(member => member.File().Equals(mark.Level, StringComparison.OrdinalIgnoreCase)))
+					throw McpToolError.Failf("in names the level the mark is in; {0} has no level \"{1}\".", t.Label, mark.Level);
+				t.Ed.Snapshot();
+				if (at < 0)
+					map.Marks.Add(mark);
+				else
+					map.Marks[at] = mark;
+			}
+			McpCommit(t, false);
+			return Map(("level", t.Name), ("marks", McpMarks(map)));
+		});
 	}
 
 	private static (SettingsOwner Owner, int Index) McpSettingsOwner(McpLevelTarget t, string zone)
@@ -84,6 +117,8 @@ public sealed partial class ForgeEditor
 	}
 
 	private static SortedDictionary<string, object?> McpSettings(LevelSettings settings) => new(settings.Values().ToDictionary(pair => pair.Key, pair => (object?)pair.Value), StringComparer.Ordinal);
+
+	private static List<object?> McpMarks(GMap map) => [.. map.Marks.Select(mark => (object?)Map(("name", mark.Name), ("in", mark.Level), ("x", mark.X), ("y", mark.Y), ("icon", mark.Icon)))];
 
 	private static List<object?> McpZones(GMap map) => [.. map.Zones.Select(zone => (object?)Map(("name", zone.Name), ("from", new List<object?> { zone.Left, zone.Top }), ("to", new List<object?> { zone.Right, zone.Bottom }), ("settings", McpSettings(zone.Settings))))];
 }

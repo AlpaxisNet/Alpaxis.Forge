@@ -45,6 +45,8 @@ public sealed partial class ForgeEditor
 			}
 			if (level.GMap is { } map)
 				DrawZoneRows(c, level, map, owners, Row);
+			if (owner == SettingsOwner.Mark)
+				return;
 			if (!level.HoldsSettings(owner, index))
 			{
 				DrawNeedsOwn(c, "settings.needsOwn", Row(22), owner is SettingsOwner.Level or SettingsOwner.Member ? ApxFormat.Extension : FileTypes.Map);
@@ -92,6 +94,7 @@ public sealed partial class ForgeEditor
 		{
 			SettingsOwner.Map => "Whole map",
 			SettingsOwner.Zone => "Zone: " + (map.Zones[item.Index].Name is { Length: > 0 } name ? name : "(no name)"),
+			SettingsOwner.Mark => "Mark: " + (map.Marks[item.Index].Name is { Length: > 0 } name ? name : "(no name)"),
 			_ => level.Members[item.Index].File(),
 		};
 		DropdownButton(c, "settings.owner", nextRow(24), NameOf(_settingsOwner), [.. owners.Select(NameOf)], owners.IndexOf(_settingsOwner), at => _settingsOwner = owners[at]);
@@ -99,15 +102,17 @@ public sealed partial class ForgeEditor
 			return;
 		var (owner, index) = _settingsOwner;
 		var buttons = nextRow(24);
-		var end = DrawButtons(c, buttons, ("settings.newZone", "New Zone", "Give a block of levels a name and settings", () => ChangeSettings(level, "zone+", () =>
+		DrawButtons(c, buttons, ("settings.newZone", "New Zone", "Give a block of levels a name and settings", () => ChangeSettings(level, "zone+", () =>
 		{
 			map = level.GMap!;
 			map.Zones.Add(new MapZone("New Zone", 1, 1, Math.Max(1, map.Width), Math.Max(1, map.Height), LevelSettings.None));
 			_settingsOwner = (SettingsOwner.Zone, map.Zones.Count - 1);
-		})));
+		})), ("settings.newMark", "New Mark", "Show a place on the map screen of players", () => NewMapMark(level)));
+		if (owner == SettingsOwner.Mark && _settingsOwner == (owner, index))
+			DrawMapMarkRows(c, level, map, index, nextRow);
 		if (owner != SettingsOwner.Zone || index >= map.Zones.Count)
 			return;
-		DrawButtons(c, RectI.From(end, buttons.Min.Y, buttons.Max.X, buttons.Max.Y), ("settings.deleteZone", "Delete Zone", "", () => ChangeSettings(level, "zone-", () =>
+		DrawButtons(c, nextRow(24), ("settings.deleteZone", "Delete Zone", "", () => ChangeSettings(level, "zone-", () =>
 		{
 			level.GMap!.Zones.RemoveAt(index);
 			_settingsOwner = (SettingsOwner.Map, 0);
@@ -170,7 +175,7 @@ public sealed partial class ForgeEditor
 			use?.Invoke();
 	}
 
-	/// <summary>Draws the zones over a map while its settings are open.</summary>
+	/// <summary>Draws the zones and marks over a map while its settings are open.</summary>
 	private void DrawZones(UiContext c, LevelDocument level, RectI view)
 	{
 		if (RightTab != LevelSettingsTab || level.GMap is not { } map)
@@ -187,5 +192,6 @@ public sealed partial class ForgeEditor
 			c.Stroke(place, chosen ? 3 : 2, chosen ? c.Th.Accent : Warning);
 			c.TextMid(RectI.From(place.Min.X + c.Dp(8), place.Min.Y + c.Dp(4), place.Max.X, place.Min.Y + c.Dp(24)), zone.Name, c.Metrics.BodySize, chosen ? c.Th.Accent : Warning, TextAlign.Start);
 		}
+		DrawMapMarks(c, level, map, origin);
 	}
 }

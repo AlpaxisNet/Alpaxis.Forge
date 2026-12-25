@@ -104,6 +104,9 @@ public sealed partial class GMap
 	/// <summary>The zones of the map; only the Alpaxis format holds them.</summary>
 	public List<MapZone> Zones { get; set; } = [];
 
+	/// <summary>The places shown on the map screen of players; only the Alpaxis format holds them.</summary>
+	public List<MapMark> Marks { get; set; } = [];
+
 	/// <summary>Reads a map in either format.</summary>
 	public static GMap Parse(byte[] data)
 	{
@@ -117,6 +120,8 @@ public sealed partial class GMap
 					own.Defaults = LevelSettings.Read(element);
 				else if (element.Name == "zone" && MapZone.Read(element) is { } zone)
 					own.Zones.Add(zone);
+				else if (element.Name == "mark" && MapMark.Read(element) is { } mark)
+					own.Marks.Add(mark);
 			}
 			return own;
 		}
@@ -487,6 +492,7 @@ public sealed partial class GMap
 		copy.RandomSeeds = [.. RandomSeeds];
 		copy.MemberNames = [.. MemberNames];
 		copy.Zones = [.. Zones];
+		copy.Marks = [.. Marks];
 		copy._levels = [.. _levels];
 		copy.Overrides = [.. Overrides.Select(item => item.Clone())];
 		return copy;
@@ -502,6 +508,8 @@ public sealed partial class GMap
 			Defaults.Write(text.Append("defaults")).Append('\n');
 		foreach (var zone in Zones)
 			zone.Write(text);
+		foreach (var mark in Marks)
+			mark.Write(text);
 		return text.ToString();
 	}
 

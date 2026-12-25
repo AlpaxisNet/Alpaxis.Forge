@@ -224,7 +224,7 @@ public sealed partial class ForgeEditor
 			foreach (var row in grid)
 				columns = Math.Max(columns, row.Count);
 			var missing = t.Ed.Members.Where(m => m.Level is null).Select(m => m.Name).ToList();
-			info["map"] = Map(("columns", columns), ("rows", grid.Count), ("members", grid), ("missing_members", missing), ("terrain", map.HasTerrain), ("zones", McpZones(map)));
+			info["map"] = Map(("columns", columns), ("rows", grid.Count), ("members", grid), ("missing_members", missing), ("terrain", map.HasTerrain), ("zones", McpZones(map)), ("marks", McpMarks(map)));
 		}
 		else
 		{

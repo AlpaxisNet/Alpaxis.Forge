@@ -3109,6 +3109,63 @@
    }
   },
   {
+   "name": "map_set_mark",
+   "title": "Add or change a mark on a map",
+   "description": "A mark is a place that players see on their map screen: a shop, a quest, a warp. Adds the mark when the map has none of that name, else changes or deletes it. Only .apm maps hold marks.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "level": {
+      "type": "string",
+      "description": "The map: its name or its index from app_get_state. Defaults to the active one."
+     },
+     "name": {
+      "type": "string",
+      "description": "Text beside the mark, e.g. \"Bank\""
+     },
+     "in": {
+      "type": "string",
+      "description": "File name of the level of the map it is in; needed for a new mark"
+     },
+     "x": {
+      "type": "number",
+      "description": "Column in that level, in tiles",
+      "minimum": 0,
+      "maximum": 63.5
+     },
+     "y": {
+      "type": "number",
+      "description": "Row in that level, in tiles",
+      "minimum": 0,
+      "maximum": 63.5
+     },
+     "icon": {
+      "type": "string",
+      "description": "Picture file; empty for the usual pin"
+     },
+     "new_name": {
+      "type": "string",
+      "description": "Renames the mark"
+     },
+     "delete": {
+      "type": "boolean",
+      "description": "Deletes the mark"
+     }
+    },
+    "required": [
+     "name"
+    ],
+    "additionalProperties": false
+   },
+   "annotations": {
+    "title": "Add or change a mark on a map",
+    "readOnlyHint": false,
+    "destructiveHint": true,
+    "idempotentHint": true,
+    "openWorldHint": false
+   }
+  },
+  {
    "name": "world_generate",
    "title": "Generate a world from a terrain map",
    "description": "Build a whole overworld with the Level Generator: you describe the land as a terrain map and it paints real tiles with proper shorelines, cliffs, forest edges and scattered detail, split into 64x64 levels joined by a map. Describe the map with `map` (rows of characters), `shapes` (rectangles and ellipses painted over it), or both. Map characters: \".\" grass, \"T\" trees, \"~\" water, \"M\" mountains, \"f\" flowers, \"s\" sand, \"o\" sand_stones, \"O\" big_sand_stone, \"%\" swamp, \"b\" bushes, \"p\" puddle, \"P\" puddle_stone. Each character covers scale x scale tiles, so a world of C x R levels needs R*64/scale rows of C*64/scale characters (scale 4: 16 characters per level). Water, mountains and trees form in blocks about 6 tiles wide, so draw them at least that large; thin strokes vanish. Lakes and mountains come out ringed by cliffs that block walking, as in the classic overworld: check with level_get_walkability, and open a way in with tile objects (the Platform and Bridge pieces) where the player should get through. The result opens as a map ready for towns, NPCs and links (level_place_tile_object, level_add_npc, ...). Returns an overview picture. With folder, existing files of the same names are refused unless overwrite is set.",
