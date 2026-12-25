@@ -59,6 +59,7 @@ internal sealed class DesktopApp : ForgeApplication
 			surface.Screen = editor;
 			editor.StartMcp();
 			editor.UseExtensions();
+			editor.UseHotkey();
 			editor.OpenFiles(OpenRequests.FilesIn(desktop.Args ?? []));
 			var closed = new System.Threading.CancellationTokenSource();
 			_ = OpenRequests.ListenAsync(files => Dispatcher.UIThread.Post(() =>

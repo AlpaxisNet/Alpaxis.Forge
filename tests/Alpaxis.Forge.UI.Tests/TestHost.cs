@@ -50,6 +50,20 @@ internal sealed class TestHost(ForgeSurface surface) : IForgeHost, IForgeMcpHost
 		OpenedFiles.Add((path, string.Join('|', command)));
 		return Task.CompletedTask;
 	}
+	public bool HasGlobalHotkey => true;
+	public List<string> Hotkeys { get; } = [];
+	public string TakenHotkey { get; set; } = "";
+	public Task<string> UseGlobalHotkeyAsync(string keys)
+	{
+		Hotkeys.Add(keys);
+		return Task.FromResult(keys != "" && keys == TakenHotkey ? "another program uses it" : "");
+	}
+	public List<string> OpenedLinks { get; } = [];
+	public Task OpenLinkAsync(Uri address, IReadOnlyList<string> browsers)
+	{
+		OpenedLinks.Add(address.AbsoluteUri);
+		return Task.CompletedTask;
+	}
 	public Task<UpdateOffer?> CheckForUpdateAsync() => Task.FromResult<UpdateOffer?>(null);
 	public Task InstallUpdateAsync() => Task.CompletedTask;
 	public Task<string> RegisterFileAssociationsAsync() => Task.FromResult("");

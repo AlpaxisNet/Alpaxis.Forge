@@ -181,6 +181,16 @@ internal sealed partial class BrowserHost(ForgeSurface surface) : IForgeHost
 
 	public Task OpenFileAsync(string path, IReadOnlyList<string> command) => throw new InvalidOperationException("A web page cannot start other programs.");
 
+	public Task OpenLinkAsync(Uri address, IReadOnlyList<string> browsers)
+	{
+		OpenPage(address.AbsoluteUri);
+		return Task.CompletedTask;
+	}
+
+	public bool HasGlobalHotkey => false;
+
+	public Task<string> UseGlobalHotkeyAsync(string keys) => Task.FromResult("");
+
 	public async Task<string?> PickFolderAsync(Action<string>? report = null)
 	{
 		var count = await PickFolder(".png .gif .jpg .jpeg .bmp .apa .apx .apm .apt .gani .nw .\x67\x72\x61\x61\x6c .zelda .gmap .npc .txt .wav .mp3 .ogg .ttf .otf").ConfigureAwait(true);
@@ -268,6 +278,9 @@ internal sealed partial class BrowserHost(ForgeSurface surface) : IForgeHost
 
 	[JSImport("globalThis.forgeSetTitle")]
 	private static partial void SetDocumentTitle(string title);
+
+	[JSImport("globalThis.forgeOpenPage")]
+	private static partial void OpenPage(string address);
 
 	[JSImport("globalThis.forgePlayWav")]
 	private static partial void PlayWav(byte[] wav, double rate);

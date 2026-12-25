@@ -5,6 +5,7 @@ globalThis.forgeStoreSet = (key, value) => globalThis.localStorage.setItem('forg
 globalThis.forgeStoreRemove = key => globalThis.localStorage.removeItem('forge:' + key);
 globalThis.forgeBase = () => document.baseURI;
 globalThis.forgeSetTitle = title => { document.title = title; };
+globalThis.forgeOpenPage = address => { globalThis.open(address, '_blank', 'noopener,noreferrer'); };
 
 let folder = [];
 let batch = [];

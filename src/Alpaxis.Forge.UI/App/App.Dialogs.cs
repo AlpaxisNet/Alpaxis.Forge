@@ -122,6 +122,7 @@ public sealed partial class ForgeEditor
 		if (_colorDlg is not null)
 			DrawColorDialog(c, body);
 		AskTilesetStart(c);
+		DrawProposals(c);
 		if (Menu != "")
 			DrawMenu(c, body);
 		DrawDropdownOverlay(c, body);
@@ -444,11 +445,6 @@ public sealed partial class ForgeEditor
 		if (Menu == "explorer")
 		{
 			DrawExplorerMenu(c);
-			return;
-		}
-		if (Menu == "output")
-		{
-			DrawOutputMenu(c);
 			return;
 		}
 		var items = new List<MenuItem>();

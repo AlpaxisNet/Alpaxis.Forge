@@ -14,7 +14,7 @@ public sealed partial class ForgeEditor
 {
 	private static readonly Dictionary<string, string[]> PageOptions = new()
 	{
-		["Server"] = ["afkenabled", "afktimeout", "nomassmessages", "nomassifclienton", "globalpms", "buddytracking", "nohtmlinpms", "nohtmlimages", "usenewbantype", "newpmalerts", "notificationsounds", "autoreconnectnc", "syncenabled", "separatenc", "rctimestamps", "logrcchat", "chatlogfile"],
+		["Server"] = ["afkenabled", "afktimeout", "attachaway", "globalhotkey", "nomassmessages", "nomassifclienton", "globalpms", "buddytracking", "nohtmlinpms", "nohtmlimages", "usenewbantype", "newpmalerts", "notificationsounds", "autoreconnectnc", "syncenabled", "separatenc", "separatefindresults", "rctimestamps", "logrcchat", "chatlogfile"],
 		["Script"] =
 		[
 			"syntaxhighlighting", "autoindenting", "smarthomeend", "showbrackets", "highlightchanges", "showlinenumbers", "scriptdiagnostics", "lsp", "lspcontext", "lspfinders", "lsphover", "lspsignature", "lspclasses", "lsplivetext",
@@ -45,7 +45,7 @@ public sealed partial class ForgeEditor
 			switch (page)
 			{
 				case "Server":
-					ServerSettings(rows);
+					ServerSettings(c, rows);
 					break;
 				case "Script":
 					ScriptSettings(rows);
@@ -63,10 +63,10 @@ public sealed partial class ForgeEditor
 		ScrollBar(c, "settings.page.bar", panel, _settingsPageScroll, height);
 	}
 
-	private void ServerSettings(SettingsRows rows)
+	private void ServerSettings(UiContext c, SettingsRows rows)
 	{
 		rows.Field("nickname", "Nickname", "your account name");
-		rows.Options(("afkenabled", "Show me as away when I am inactive"));
+		rows.Options(("afkenabled", "Show me as away when I am inactive"), ("attachaway", "Away while the player list is closed"));
 		rows.Number("afktimeout", "Away after", "minutes", 1, 1440);
 		rows.Gap("Messages");
 		rows.Options(("newpmalerts", "Alert for new messages"), ("notificationsounds", "Play a sound for alerts"), ("nomassmessages", "Ignore mass messages"), ("nomassifclienton", "Ignore them if my client is on"),
@@ -78,8 +78,10 @@ public sealed partial class ForgeEditor
 		rows.Gap("Output");
 		rows.Options(("rctimestamps", "Show times"));
 		rows.Check("clock24", "24 hour clock", Clock24, on => Clock24 = on);
-		rows.Options(("separatenc", "NPC server in its own tab"), ("logrcchat", "Write the chat to a file"));
+		rows.Options(("separatenc", "NPC server in its own tab"), ("separatefindresults", "Results of /find in their own tab"), ("logrcchat", "Write the chat to a file"));
 		rows.Field("chatlogfile", "Chat log file", "logs/log.txt");
+		if (Host.HasGlobalHotkey)
+			HotkeySettings(c, rows, _sharedDraft!);
 	}
 
 	private void ScriptSettings(SettingsRows rows)

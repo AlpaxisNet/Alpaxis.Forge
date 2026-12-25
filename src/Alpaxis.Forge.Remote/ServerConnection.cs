@@ -340,9 +340,9 @@ public sealed partial class ServerConnection : IDisposable
 	/// <param name="text">The line.</param>
 	public void Report(string text) => Add(OutputSource.Studio, text);
 
-	/// <summary>Empties the output, or a channel.</summary>
-	/// <param name="channel">The channel; null for the output.</param>
-	public void ClearOutput(ChatChannel? channel = null) => (channel?.Kept ?? _output).Clear();
+	/// <summary>Takes lines out of the output.</summary>
+	/// <param name="which">Tells whether a line goes.</param>
+	public void ClearOutput(Predicate<OutputLine> which) => _output.RemoveAll(which);
 
 	/// <summary>The connection as the tools of agents use it.</summary>
 	internal McpSessionTarget Tools { get; }
@@ -353,10 +353,10 @@ public sealed partial class ServerConnection : IDisposable
 	{
 		switch (line.Trim().ToLowerInvariant())
 		{
-			case "/nc connect":
+			case "/nc connect" or "/nc c" or "/nc rc":
 				_scriptsOff = _scriptsLost = false;
 				return _session.IsNcConnected || await _session.ConnectNcAsync(_closing.Token).ConfigureAwait(true);
-			case "/nc disconnect":
+			case "/nc disconnect" or "/nc dc":
 				_scriptsOff = true;
 				return _session.DisconnectNc();
 			default:
@@ -438,10 +438,25 @@ public sealed partial class ServerConnection : IDisposable
 	private static bool Append(List<OutputLine> lines, OutputSource source, string text)
 	{
 		var added = text.Split('\n').Select(line => OutputLine.Read(DateTime.Now, source, line.TrimEnd('\r'))).ToList();
+		if (source == OutputSource.Nc)
+			LinkMessages(lines, added);
 		lines.AddRange(added);
 		if (lines.Count > KeptLines)
 			lines.RemoveRange(0, lines.Count - KeptLines);
 		return added.Exists(line => line.Alert);
+	}
+
+	/// <summary>Links the messages of the compiler to the lines of the script they are about, which the line before them names.</summary>
+	private static void LinkMessages(List<OutputLine> before, List<OutputLine> added)
+	{
+		for (var index = 0; index < added.Count; index++)
+		{
+			if (!OutputLink.IsCompilerOutput(added[index].Text))
+				continue;
+			var head = added.Take(index).Reverse().Concat(before.AsEnumerable().Reverse()).Where(line => line.Source == OutputSource.Nc).SkipWhile(line => OutputLink.IsCompilerOutput(line.Text)).FirstOrDefault();
+			if (head is { Links: [{ Kind: OutputLinkKind.Script } script] } && OutputLink.StartsCompilerOutput(head.Text) && OutputLink.InScript(added[index].Text, script) is { } link)
+				added[index] = added[index] with { Links = [link] };
+		}
 	}
 
 	/// <summary>Puts a line of the network chat in the channel it was said in, or in the private chat with who said it.</summary>

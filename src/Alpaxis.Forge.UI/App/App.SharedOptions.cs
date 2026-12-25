@@ -98,6 +98,11 @@ public sealed partial class ForgeEditor
 		if (changed.Contains("syncenabled"))
 			UseSyncOption(Shared.On("syncenabled"));
 		UseExtensions();
+		if (changed.Contains("globalhotkey"))
+			UseHotkey();
+		if (!Shared.On("attachaway"))
+			foreach (var tab in _servers)
+				ComeBack(tab.Connection);
 	}
 
 	/// <summary>Stores one option outside the settings dialog and uses it.</summary>

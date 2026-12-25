@@ -127,6 +127,60 @@ public sealed class DesktopHost(Window window, ForgeSurface surface) : IForgeHos
 		}
 	});
 
+	public System.Threading.Tasks.Task OpenLinkAsync(Uri address, System.Collections.Generic.IReadOnlyList<string> browsers) => System.Threading.Tasks.Task.Run(() =>
+	{
+		var system = OperatingSystem.IsWindows() ? new System.Diagnostics.ProcessStartInfo(address.AbsoluteUri) { UseShellExecute = true } : new System.Diagnostics.ProcessStartInfo(OperatingSystem.IsMacOS() ? "open" : "xdg-open", [address.AbsoluteUri]);
+		System.ComponentModel.Win32Exception? last = null;
+		foreach (var start in System.Linq.Enumerable.Append(System.Linq.Enumerable.Select(browsers, browser => new System.Diagnostics.ProcessStartInfo(browser, [address.AbsoluteUri]) { UseShellExecute = OperatingSystem.IsWindows() }), system))
+		{
+			try
+			{
+				using var started = System.Diagnostics.Process.Start(start);
+				return;
+			}
+			catch (System.ComponentModel.Win32Exception failure)
+			{
+				last = failure;
+			}
+		}
+		throw new System.IO.IOException("No browser could be started: " + last?.Message, last);
+	});
+
+	private GlobalHotkey? _hotkey;
+
+	/// <summary>The state the window had before it was minimized.</summary>
+	private WindowState _shown = window.WindowState;
+
+	public bool HasGlobalHotkey => GlobalHotkey.IsSupported;
+
+	public System.Threading.Tasks.Task<string> UseGlobalHotkeyAsync(string keys)
+	{
+		if (_hotkey is null && keys != "")
+		{
+			_hotkey = new GlobalHotkey(() => Dispatcher.UIThread.Post(ShowOrHide));
+			window.PropertyChanged += (_, change) =>
+			{
+				if (change.Property == Window.WindowStateProperty && window.WindowState == WindowState.Minimized)
+					_shown = change.GetOldValue<WindowState>();
+			};
+			window.Closed += (_, _) => _hotkey.End();
+		}
+		return _hotkey?.UseAsync(keys) ?? System.Threading.Tasks.Task.FromResult("");
+	}
+
+	/// <summary>Minimizes the window when it is in front, and brings it to the front when it is not.</summary>
+	private void ShowOrHide()
+	{
+		if (window.IsActive && window.WindowState != WindowState.Minimized)
+		{
+			window.WindowState = WindowState.Minimized;
+			return;
+		}
+		if (window.WindowState == WindowState.Minimized)
+			window.WindowState = _shown;
+		window.Activate();
+	}
+
 	public async System.Threading.Tasks.Task<PickedFile?> SaveFileAsync(string suggestedName, Func<string, System.Threading.Tasks.Task<byte[]?>> content)
 	{
 		var file = await window.StorageProvider.SaveFilePickerAsync(new Avalonia.Platform.Storage.FilePickerSaveOptions

@@ -12,14 +12,16 @@ namespace Alpaxis.Forge.UI.App;
 
 public sealed partial class ForgeEditor
 {
-	private static readonly (string Label, string Shows, OutputSource[] Sources)[] OutputParts = [("RC", "the staff chat and messages", [OutputSource.Rc, OutputSource.Message]), ("NC", "the NPC server", [OutputSource.Nc])];
+	private static readonly (string Label, string Shows, OutputSource[] Sources)[] OutputParts = [("RC", "the staff chat and messages", [OutputSource.Rc, OutputSource.Message, OutputSource.Found]), ("NC", "the NPC server", [OutputSource.Nc])];
 	private readonly InputState _command = new();
 	private readonly List<string> _commandHistory = [];
-	private (ChatPane Chat, IReadOnlyList<OutputLine> Lines)? _chatMenu;
 	private int _commandAt;
 
 	/// <summary>The name of the tab with the lines of the NPC server, which no channel can have.</summary>
 	private const string NcTab = "NC\n";
+
+	/// <summary>The name of the tab with the files the server found.</summary>
+	private const string FoundTab = "Found\n";
 
 	/// <summary>The name of the tab with the file transfers.</summary>
 	private const string FilesTab = "Files\n";
@@ -49,7 +51,10 @@ public sealed partial class ForgeEditor
 		}
 		var clear = RectI.From(fold.Min.X - c.Dp(29), fold.Min.Y, fold.Min.X - 3, fold.Max.Y);
 		var apart = Shared.On("separatenc");
-		(string Name, string Label, OutputSource? Source)[] own = apart ? [("", "Output", null), (NcTab, "NC", OutputSource.Nc), (FilesTab, "Files", OutputSource.Files)] : [("", "Output", null), (FilesTab, "Files", OutputSource.Files)];
+		var found = Shared.On("separatefindresults") && server.Output.Any(line => line.Source == OutputSource.Found);
+		(string Name, string Label, OutputSource? Source)[] own = [("", "Output", null), .. apart ? [(NcTab, "NC", OutputSource.Nc)] : Array.Empty<(string, string, OutputSource?)>(), (FilesTab, "Files", OutputSource.Files), .. found ? [(FoundTab, "Find Results", OutputSource.Found)] : Array.Empty<(string, string, OutputSource?)>()];
+		if (found && OutView.Wanted == FoundTab)
+			(OutView.Tab, OutView.Wanted, OutView.Held) = (FoundTab, "", false);
 		var filters = apart ? [.. OutputParts.Where(part => part.Label != "NC")] : OutputParts;
 		var parts = clear.Min.X - c.Dp(8) - filters.Length * c.Dp(45);
 		if (server.Channels.FirstOrDefault(known => known.Name == OutView.Wanted) is { } wanted)
@@ -109,19 +114,26 @@ public sealed partial class ForgeEditor
 			}
 		}
 		c.MarkRect("output.clear", clear);
-		if (c.Button(Bs("outputClear"), clear, "", new ButtonOptions { Kind = ButtonKind.Toolbar, Icon = Icon("trash", c.Th.Text), IconSize = 12, Tooltip = "Clear" }))
-			server.ClearOutput(channel);
+		bool Belongs(OutputLine line) => only is not null ? line.Source == only : !own.Any(tab => tab.Source == line.Source);
+		if (c.Button(Bs("outputClear"), clear, "", new ButtonOptions { Kind = ButtonKind.Toolbar, Icon = Icon("trash", c.Th.Text), IconSize = 12, Tooltip = "Clear" }) || OutView.Clears)
+		{
+			OutView.Clears = false;
+			if (channel is null)
+				server.ClearOutput(Belongs);
+			else
+				channel.Clear();
+		}
 		var input = RectI.From(r.Min.X, r.Max.Y - c.Dp(26), r.Max.X, r.Max.Y);
 		DrawCommand(c, input, server, channel, apart ? OutView.Tab == NcTab : null);
 		var hidden = OutputParts.Where(part => whole && OutputHidden.Contains(part.Label)).SelectMany(part => part.Sources).ToHashSet();
 		IReadOnlyList<OutputLine> lines = channel?.Lines ?? server.Output;
 		if (channel is null)
-			lines = only is not null ? [.. lines.Where(line => line.Source == only)] : [.. lines.Where(line => !hidden.Contains(line.Source) && !own.Any(tab => tab.Source == line.Source))];
+			lines = [.. lines.Where(line => Belongs(line) && !hidden.Contains(line.Source))];
 		DrawChat(c, OutView, RectI.From(r.Min.X, header.Max.Y, r.Max.X, input.Min.Y), lines, typed =>
 		{
 			_command.Editor.Insert(typed);
 			c.Frame.Focus(_command);
-		});
+		}, server);
 	}
 
 	/// <summary>Draws the tabs of the output: its own ones, one for each channel and one for each pinned conversation.</summary>
@@ -240,7 +252,8 @@ public sealed partial class ForgeEditor
 	/// <param name="view">Where.</param>
 	/// <param name="lines">The lines.</param>
 	/// <param name="type">Gets what is typed while the lines have the keys.</param>
-	private void DrawChat(UiContext c, ChatPane chat, RectI view, IReadOnlyList<OutputLine> lines, Action<string> type)
+	/// <param name="server">The server the links to files and scripts mean; null when the lines have none.</param>
+	private void DrawChat(UiContext c, ChatPane chat, RectI view, IReadOnlyList<OutputLine> lines, Action<string> type, ServerConnection? server = null)
 	{
 		var times = Shared.On("rctimestamps");
 		var stamp = times ? c.Dp(Clock24 ? 62 : 82) : c.Dp(4);
@@ -275,6 +288,8 @@ public sealed partial class ForgeEditor
 		chat.Held = chat.Scroll.Offset < limit;
 		PickLines(c, chat, pane, info, rows, lines, height, stamp, times, type);
 		var picked = PickedLines(chat, lines);
+		var mouse = info.Position + pane.Min;
+		OutputLink? over = null;
 		var font = c.FieldFont(c.Metrics.BodySize);
 		c.WithClip(pane, () =>
 		{
@@ -306,21 +321,75 @@ public sealed partial class ForgeEditor
 				};
 				var left = view.Min.X + stamp + 4;
 				var named = color == c.Th.Text ? Math.Min(text.Length, line.NameLength - at) : 0;
-				if (named > 0)
+				for (var from = 0; from < text.Length;)
 				{
-					c.TextMid(RectI.From(left, y, view.Max.X, y + height), text[..named], c.Metrics.BodySize, lit ? c.Th.Text : line.Source == OutputSource.Own ? c.Th.Success : name, TextAlign.Start);
-					left += c.Measure(text[..named], c.Metrics.BodySize, c.Metrics.FontName, 1 << 20, TextAlign.Start).X;
+					var link = line.Links.FirstOrDefault(link => link.At + link.Length > at + from);
+					var inside = link is not null && link.At <= at + from;
+					var to = Math.Min(text.Length, link is null ? text.Length : (inside ? link.At + link.Length : link.At) - at);
+					if (!inside && from < named)
+						to = Math.Min(to, named);
+					var width = c.Measure(text[from..to], c.Metrics.BodySize, c.Metrics.FontName, 1 << 20, TextAlign.Start).X;
+					var place = RectI.From(left, y, left + width, y + height);
+					var shade = lit ? c.Th.Text : inside ? c.Th.Accent : from >= named ? color : line.Source == OutputSource.Own ? c.Th.Success : name;
+					c.TextMid(RectI.From(left, y, view.Max.X, y + height), text[from..to], c.Metrics.BodySize, shade, TextAlign.Start);
+					if (inside)
+						c.MarkRect("link:" + link!.Target, place);
+					if (inside && info.Hover)
+					{
+						c.Frame.SetCursor(place, PointerCursor.Pointer);
+						if (mouse.In(place))
+						{
+							over = link;
+							c.Fill(RectI.From(place.Min.X, place.Max.Y - 2, place.Max.X, place.Max.Y - 1), shade);
+						}
+					}
+					(left, from) = (left + width, to);
 				}
-				c.TextMid(RectI.From(left, y, view.Max.X, y + height), text[Math.Max(0, named)..], c.Metrics.BodySize, lit ? c.Th.Text : color, TextAlign.Start);
 			}
 		});
+		if (over is not null && info.Clicked && picked is null)
+			Follow(over, server);
+		if (info.RightClick)
+			OpenChatMenu(c, chat, mouse, lines, over, server);
 	}
+
+	/// <summary>Opens what a link in the output leads to.</summary>
+	/// <param name="link">The link.</param>
+	/// <param name="server">The server its line came from.</param>
+	private void Follow(OutputLink link, ServerConnection? server)
+	{
+		if (link.Kind == OutputLinkKind.Web)
+			Fire(() => Host.OpenLinkAsync(new Uri(link.Target), Browsers()));
+		else if (link.Kind == OutputLinkKind.File && server is not null)
+			OpenStudioFile(ServerPath.Of(server.Name, link.Target));
+		else if (server?.Scripts(link.Script).FirstOrDefault(script => script.Name.Equals(link.Target, StringComparison.OrdinalIgnoreCase)) is { } script)
+			OpenServerScript(script, opened => ShowLine(opened, link), server);
+		else
+			_status = link.Target + " is not in the list of scripts.";
+	}
+
+	private static void ShowLine(ScriptDoc sd, OutputLink link)
+	{
+		if (link.Line == 0)
+			return;
+		var editor = sd.Editor.Editor;
+		var line = link.LineIn(editor.Text);
+		ShowPart(sd, editor.LineStarts[line - 1], line < editor.LineCount ? editor.LineStarts[line] - 1 : editor.Text.Length);
+	}
+
+	/// <summary>The browsers set in Remote Control; its first setting names ones that are not meant.</summary>
+	private string[] Browsers() => Logins?.Option("webbrowsers") is { Length: > 0 } set && set != "firefox,mozilla,konqueror,netscape" ? set.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries) : [];
 
 	private string TimeOf(OutputLine line) => line.At.ToString(Clock24 ? "HH:mm:ss" : "hh:mm:ss tt", CultureInfo.InvariantCulture);
 
 	/// <summary>Marks text of a chat with the pointer and copies it with the usual keys; other typing goes to the line below.</summary>
 	private void PickLines(UiContext c, ChatPane chat, RectI pane, ClickInfo info, List<OutputRow> rows, IReadOnlyList<OutputLine> lines, int height, int stamp, bool times, Action<string> type)
 	{
+		if (chat.TakesKeys)
+		{
+			chat.TakesKeys = false;
+			c.Frame.Focus(chat.Pick);
+		}
 		if (rows.Count > 0 && (info.Started || info.Dragging))
 		{
 			var row = rows[Clamp((info.Position.Y - 3 + chat.Scroll.Offset) / height, 0, rows.Count - 1)];
@@ -344,15 +413,13 @@ public sealed partial class ForgeEditor
 				(chat.Pick.To, chat.Pick.Word) = (place, false);
 			}
 		}
-		if (info.RightClick)
-			OpenChatMenu(c, chat, info.Position + pane.Min, lines);
 		foreach (var key in c.Frame.Keys.TakeKeys(chat.Pick))
 		{
 			if (!key.Pressed)
 				continue;
 			var ctrl = (key.Modifiers & KeyModifiers.Ctrl) != 0;
 			if (ctrl && key.Name == "C")
-				CopyLines(c, chat, lines);
+				c.Frame.Keys.ClipboardOut = MarkedText(chat, lines) ?? c.Frame.Keys.ClipboardOut;
 			else if (ctrl && key.Name == "A")
 				PickAllLines(chat, lines);
 			else if (key.Name == KeyNames.Escape)
@@ -386,12 +453,13 @@ public sealed partial class ForgeEditor
 		return (first, from.At).CompareTo((last, to.At)) < 0 ? ((first, from.At), (last, to.At)) : ((last, to.At), (first, from.At));
 	}
 
-	private void CopyLines(UiContext c, ChatPane chat, IReadOnlyList<OutputLine> lines)
+	/// <summary>The marked text of a chat; null when nothing is marked.</summary>
+	private string? MarkedText(ChatPane chat, IReadOnlyList<OutputLine> lines)
 	{
 		if (PickedLines(chat, lines) is not { } picked)
-			return;
+			return null;
 		var times = Shared.On("rctimestamps");
-		c.Frame.Keys.ClipboardOut = string.Join('\n', Enumerable.Range(picked.From.Number, picked.To.Number - picked.From.Number + 1).Select(number =>
+		return string.Join('\n', Enumerable.Range(picked.From.Number, picked.To.Number - picked.From.Number + 1).Select(number =>
 		{
 			var line = lines[number];
 			var (from, to) = (number == picked.From.Number ? picked.From.At : -1, number == picked.To.Number ? picked.To.At : line.Text.Length);
@@ -399,28 +467,24 @@ public sealed partial class ForgeEditor
 		}));
 	}
 
-	private void OpenChatMenu(UiContext c, ChatPane chat, PointI at, IReadOnlyList<OutputLine> lines)
+	private void OpenChatMenu(UiContext c, ChatPane chat, PointI at, IReadOnlyList<OutputLine> lines, OutputLink? link, ServerConnection? server)
 	{
-		_chatMenu = (chat, lines);
-		Menu = "output";
-		MenuRect = RectI.From(Math.Min(at.X, _winW - 154), Math.Min(at.Y, _winH - 66), Math.Min(at.X, _winW - 154) + 150, Math.Min(at.Y, _winH - 66) + 62);
-		_menuSeen = "";
-		c.Invalidate();
-	}
-
-	private void DrawOutputMenu(UiContext c)
-	{
-		if (_chatMenu is not var (chat, lines))
-			return;
-		var index = c.DrawMenu(Bs("popupMenu"), MenuRect, [new MenuItem { Label = "Copy", Enabled = PickedLines(chat, lines) is not null }, new MenuItem { Label = "Select All", Enabled = lines.Count > 0 }], MenuKind.Tool);
-		if (index < 0)
-			return;
-		Menu = "";
-		if (index == 0)
-			CopyLines(c, chat, lines);
-		else
-			PickAllLines(chat, lines);
-		c.Frame.Focus(chat.Pick);
+		_explorerItems.Clear();
+		if (link is not null)
+		{
+			AddItem(link.Kind switch { OutputLinkKind.Web => "Open Link", OutputLinkKind.File => "Open File", _ => "Open Script" }, () => Follow(link, server));
+			AddItem(link.Kind switch { OutputLinkKind.Web => "Copy Link", OutputLinkKind.File => "Copy Path", _ => "Copy Name" }, () => CopyOut(link.Target));
+			AddLine();
+		}
+		if (MarkedText(chat, lines) is { } marked)
+			AddItem("Copy", () => CopyOut(marked));
+		if (lines.Count > 0)
+			AddItem("Select All", () =>
+			{
+				PickAllLines(chat, lines);
+				chat.TakesKeys = true;
+			});
+		ShowItems(c, at);
 	}
 
 	/// <summary>One drawn row of the output: a line, its number, the part of it the row shows and where that part starts.</summary>
@@ -434,6 +498,8 @@ public sealed partial class ForgeEditor
 		public ScrollState Scroll { get; } = new();
 		public bool Held { get; set; }
 		public OutputPick Pick { get; } = new();
+		public bool TakesKeys { get; set; }
+		public bool Clears { get; set; }
 		public Dictionary<OutputLine, List<(int At, int Length)>> Wrapped { get; } = [];
 		public int Width { get; set; }
 	}
@@ -470,14 +536,17 @@ public sealed partial class ForgeEditor
 			OutView.ToNc = !OutView.ToNc;
 		var field = RectI.From(r.Min.X + (choose ? c.Dp(40) : 0) + 3, r.Min.Y + 2, r.Max.X - 3, r.Max.Y - 2);
 		c.MarkRect("output.command", field);
+		_command.KeyHook ??= ProposalKey;
 		c.Input(_command, field, "", channel is not null ? "Message to " + channel.Name : nc ? "Message to the NPC server" : "Message to the staff chat, or a command such as /help");
 		if (_command.Arrow != 0 && _commandHistory.Count > 0)
 		{
 			_commandAt = Clamp(_commandAt + _command.Arrow, 0, _commandHistory.Count);
 			_command.SetText(_commandAt < _commandHistory.Count ? _commandHistory[_commandAt] : "");
 			_command.Editor.End(false, true);
+			CloseProposals();
 		}
 		_command.Arrow = 0;
+		FindProposals(c, field, server, channel is null && !nc);
 		if (!_command.Submitted)
 			return;
 		_command.Submitted = false;
@@ -488,6 +557,7 @@ public sealed partial class ForgeEditor
 		_commandHistory.Add(text);
 		_commandAt = _commandHistory.Count;
 		_command.SetText("");
+		CloseProposals();
 		OutView.Held = false;
 		if (text.StartsWith("/join ", StringComparison.OrdinalIgnoreCase))
 		{
@@ -499,9 +569,13 @@ public sealed partial class ForgeEditor
 			LeaveChannel(server, channel);
 			return;
 		}
+		if (RunCommand(c, server, text))
+			return;
+		if (channel is null)
+			text = ChatSuggestions.WithAccount(text, server.Account);
 		Fire(async () =>
 		{
-			if (!await (channel is not null ? server.SendToChannelAsync(channel, text) : nc ? server.SendNcAsync(text) : server.EnterAsync(text)).ConfigureAwait(true))
+			if (!await (channel is not null ? server.SendToChannelAsync(channel, text) : nc && !text.StartsWith("/nc ", StringComparison.OrdinalIgnoreCase) ? server.SendNcAsync(text) : server.EnterAsync(text)).ConfigureAwait(true))
 				throw new System.IO.IOException("The line was not sent: " + (nc ? "the NPC server" : server.Name) + " is not connected.");
 		});
 	}

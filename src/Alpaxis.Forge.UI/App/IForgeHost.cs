@@ -55,6 +55,19 @@ public interface IForgeHost
 	/// <param name="command">The program and its arguments; empty for the program the system has for such files.</param>
 	Task OpenFileAsync(string path, IReadOnlyList<string> command);
 
+	/// <summary>Shows a web page in a browser. A failure is thrown.</summary>
+	/// <param name="address">The address of the page.</param>
+	/// <param name="browsers">The browsers to try first.</param>
+	Task OpenLinkAsync(Uri address, IReadOnlyList<string> browsers);
+
+	/// <summary>Whether a key can show and hide the window while another program is in front.</summary>
+	bool HasGlobalHotkey { get; }
+
+	/// <summary>Takes the keys that show and hide the window, and gives back those of before.</summary>
+	/// <param name="keys">The keys, such as <c>Ctrl+Alt+R</c>, or an empty text for none.</param>
+	/// <returns>Why they can not be used, or an empty text.</returns>
+	Task<string> UseGlobalHotkeyAsync(string keys);
+
 	/// <summary>Looks for a newer version of the program; null when there is none. A failure is thrown.</summary>
 	Task<UpdateOffer?> CheckForUpdateAsync();
 

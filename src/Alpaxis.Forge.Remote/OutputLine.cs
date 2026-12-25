@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Text.RegularExpressions;
 
 namespace Alpaxis.Forge.Remote;
@@ -32,6 +33,9 @@ public enum OutputSource
 
 	/// <summary>What an extension writes.</summary>
 	Extension,
+
+	/// <summary>What the server answers to a search for files.</summary>
+	Found,
 }
 
 /// <summary>A line of the output.</summary>
@@ -43,6 +47,9 @@ public sealed partial record OutputLine(DateTime At, OutputSource Source, string
 {
 	/// <summary>The length of the name at the start when it is known; null when it has to be read from the text.</summary>
 	internal int? Named { get; init; }
+
+	/// <summary>The parts of the line that can be clicked, in their order.</summary>
+	public IReadOnlyList<OutputLink> Links { get; internal init; } = OutputLink.Find(Source, Text);
 
 	/// <summary>The length of the part up to and including the first colon, which names who or what the line is about; 0 when there is none.</summary>
 	public int NameLength
@@ -60,6 +67,8 @@ public sealed partial record OutputLine(DateTime At, OutputSource Source, string
 	public static OutputLine Read(DateTime at, OutputSource source, string text)
 	{
 		var mark = AlertMark().Match(text);
+		if (source == OutputSource.Rc && (text.StartsWith("Server: File found (", StringComparison.Ordinal) || text.StartsWith("Server: No files found matching: ", StringComparison.Ordinal)))
+			source = OutputSource.Found;
 		return new OutputLine(at, source, mark.Success ? text[mark.Length..].TrimStart() : text, mark.Success);
 	}
 

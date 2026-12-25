@@ -34,6 +34,7 @@ One program with its own title bar and toolkit, built in layers so that the edit
 | Map Gen | Makes connected levels (`.apx`) and their map (`.apm`), with terrain when wanted |
 | ParticleEmu | Preview GS2 particle effects with raw code, visual and node graph editors |
 | Setshape2 / setimgpart editor | Build tile shapes and generate GS1 or GS2 output |
+| Output | Click a web address, a found file or the line of a script error to open it; commands and players are suggested after `/`, `/find` answers in a tab of its own, and `/rchelp` lists the commands of the program itself |
 | Script help | Completion, call help, error marks, go to definition (F12) and uses (Shift+F12) across the scripts of the connected server |
 | Script editing | Find and replace (Ctrl+F, Ctrl+H, F3) with whole words and regular expressions, go to line (Ctrl+G), move, copy, delete, indent and comment lines, several carets (Ctrl+D, Ctrl+Shift+L, Alt+click), names of parameters in calls, folding, a minimap with the mistakes, the keys of VS Code, JetBrains, Sublime Text or Neovim (with its modes, registers, macros and `:` commands) or your own ones |
 | Debug information | The menu of a server tab shows its connection, the session and the program as text to copy; it holds no password |
@@ -41,6 +42,7 @@ One program with its own title bar and toolkit, built in layers so that the edit
 | External editor | Open a script or text of a server in another program; what is saved there is saved on the server, and what is saved in the studio is written to its file |
 | Sync and git backups | Keep the scripts, files and settings of a server in a folder, down only or both ways, with a list of conflicts; the folder can be a git repository that commits, pulls and pushes |
 | Code beautifier | Format GameScript code |
+| Global hotkey | A key combination shows and hides the window from any program (Settings > Server); not on Wayland or macOS |
 | Theme editor | Restyle the editor with custom CSS |
 | GameScript reference | Look up GameScript functions and search your own script folders |
 | MCP server | Let AI agents drive the desktop app to build content and view the results; it serves HTTP and stdio (`--mcp-stdio`). On the connected server agents read and, where allowed, write scripts, files, players and settings; each change is asked about first and the old version is kept |

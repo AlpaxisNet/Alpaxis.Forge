@@ -43,6 +43,9 @@ public sealed partial class ForgeEditor
 		/// <summary>The document it belongs to; it closes with the tab of that document.</summary>
 		public Doc? Doc { get; init; }
 
+		/// <summary>Runs when the user closes it.</summary>
+		public Action? Closed { get; init; }
+
 		/// <summary>The conversation it shows.</summary>
 		public TalkView? Talk { get; init; }
 
@@ -76,6 +79,7 @@ public sealed partial class ForgeEditor
 		_floats.Remove(window);
 		if (window.Field is { } field && c.Frame.IsFocused(field))
 			c.Frame.Focus(null);
+		window.Closed?.Invoke();
 		c.Invalidate();
 	}
 

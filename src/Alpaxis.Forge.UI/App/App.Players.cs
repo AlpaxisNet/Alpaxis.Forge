@@ -28,6 +28,9 @@ public sealed partial class ForgeEditor
 		public HashSet<string> Marked { get; } = [];
 		public HashSet<string> Closed { get; } = [];
 		public string Anchor { get; set; } = "";
+
+		/// <summary>Whether closing the list made the account away.</summary>
+		public bool Away { get; set; }
 	}
 
 	/// <summary>A row of the player list.</summary>
@@ -59,6 +62,7 @@ public sealed partial class ForgeEditor
 			Size = new PointI(520, 440),
 			Least = new PointI(430, 220),
 			Field = view.Filter,
+			Closed = () => LeavePlayers(name, view),
 			Draw = (c, r) =>
 			{
 				if (ServerNamed(name) is { } open)
@@ -66,6 +70,27 @@ public sealed partial class ForgeEditor
 			},
 		});
 		Fire(server.RefreshPlayersAsync);
+		ComeBack(server);
+	}
+
+	/// <summary>Shows the account as away while its player list is closed, when the user has chosen so.</summary>
+	private void LeavePlayers(string name, PlayersView view)
+	{
+		if (!Shared.On("attachaway") || ServerNamed(name) is not { IsOpen: true, Status: 0 } server)
+			return;
+		view.Away = true;
+		Fire(() => server.SetStatusAsync(1));
+		_status = "You are shown as away until you open the player list again";
+	}
+
+	/// <summary>Shows the account as online again when closing the player list made it away.</summary>
+	private void ComeBack(ServerConnection server)
+	{
+		if (!_playerLists.TryGetValue(server.Name, out var view) || !view.Away)
+			return;
+		view.Away = false;
+		if (server.Status == 1)
+			Fire(() => server.SetStatusAsync(0));
 	}
 
 	private void DrawPlayers(UiContext c, RectI r, PlayersView view, ServerConnection server)
