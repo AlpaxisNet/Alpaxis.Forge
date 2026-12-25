@@ -71,7 +71,7 @@ internal sealed class DesktopApp : ForgeApplication
 			window.Closed += (_, _) =>
 			{
 				closed.Cancel();
-				host.ShowTray(null);
+				host.EndTray();
 				editor.SaveSession();
 				editor.StopMcp();
 				editor.EndExtensions();

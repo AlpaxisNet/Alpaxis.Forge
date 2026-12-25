@@ -4,7 +4,9 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Presenters;
 using Avalonia.Controls.Primitives;
+using Avalonia.Controls.Shapes;
 using Avalonia.Controls.Templates;
+using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Media.Immutable;
 using Avalonia.Styling;
@@ -22,7 +24,7 @@ public static class MenuLook
 	{
 		ArgumentNullException.ThrowIfNull(resources);
 		ArgumentNullException.ThrowIfNull(theme);
-		var (back, edge, text, hover) = (Brush(theme.MenuBg), Brush(theme.BorderHover), Brush(theme.Text), Brush(theme.MenuHover));
+		var (back, edge, text, hover, dot) = (Brush(theme.MenuBg), Brush(theme.BorderHover), Brush(theme.Text), Brush(theme.MenuHover), Brush(theme.Accent));
 		var line = new FuncControlTemplate<TemplatedControl>((_, _) => new Border { Height = 1, Margin = new Thickness(0, 4), Background = Brush(theme.Border) });
 		resources[typeof(MenuFlyoutPresenter)] = new ControlTheme(typeof(MenuFlyoutPresenter))
 		{
@@ -47,9 +49,16 @@ public static class MenuLook
 				new Setter(TemplatedControl.BackgroundProperty, Brushes.Transparent),
 				new Setter(TemplatedControl.TemplateProperty, new FuncControlTemplate<Entry>((item, _) => new Border
 				{
-					Padding = new Thickness(12, 5),
+					Padding = new Thickness(24, 5, 12, 5),
 					[!Border.BackgroundProperty] = item[!TemplatedControl.BackgroundProperty],
-					Child = new ContentPresenter { [!ContentPresenter.ContentProperty] = item[!HeaderedSelectingItemsControl.HeaderProperty] },
+					Child = new Panel
+					{
+						Children =
+						{
+							new Ellipse { Width = 6, Height = 6, Fill = dot, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(-14, 0, 0, 0), [!Visual.IsVisibleProperty] = item[!Entry.IsCheckedProperty] },
+							new ContentPresenter { [!ContentPresenter.ContentProperty] = item[!HeaderedSelectingItemsControl.HeaderProperty] },
+						},
+					},
 				})),
 			},
 			Children =
