@@ -158,7 +158,10 @@ public sealed partial class ForgeEditor
 				_playSaidLock = true;
 		}
 		while (world.Warps.TryDequeue(out var warp))
-			TriggerPlayLink(new LevelObject { Type = LevelObjectKind.Link, NextLevel = warp.Level, NextX = warp.X.ToString(System.Globalization.CultureInfo.InvariantCulture), NextY = warp.Y.ToString(System.Globalization.CultureInfo.InvariantCulture) });
+		{
+			var (place, spot) = LevelSpots.Split(warp.Level);
+			TriggerPlayLink(new LevelObject { Type = LevelObjectKind.Link, NextLevel = place, Spot = spot, NextX = warp.X.ToString(System.Globalization.CultureInfo.InvariantCulture), NextY = warp.Y.ToString(System.Globalization.CultureInfo.InvariantCulture) });
+		}
 	}
 
 	/// <summary>Breaks the bush or sign at a point of the level, to grow back later.</summary>

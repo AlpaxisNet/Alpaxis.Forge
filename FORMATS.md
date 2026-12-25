@@ -27,6 +27,9 @@ sign x=10 y=12:
 	Welcome to the town!
 	Mind the well.
 end
+link x=10 y=0 width=2 height=1 to=town.apx at=front_door newx=30 newy=12
+spot front_door x=30 y=12 dir=down
+note "Mara: the bridge is not finished" x=12 y=5
 chest x=5 y=6 item=greenrupee sign=1
 baddy x=20 y=11.5 type=2:
 	Ha!
@@ -47,7 +50,9 @@ end
 | --- | --- |
 | `tileset <image>` | The tileset. `type` is its tile type table, default 0 |
 | `layer <number>:` | Rows `x y tiles`: the first tile's position and then two characters for each tile, the same base64 tile numbers as in `.nw` (`A`-`Z`, `a`-`z`, `0`-`9`, `+`, `/`; first character times 64 plus the second). Layer 0 is the ground. Above layer 0 the pair `//` is no tile, and rows and row ends without tiles are left out |
-| `link` | `x`, `y`, `width` (1), `height` (1), `to` (file name with extension), `newx`, `newy` (a number, `playerx` or `playery`; 0), `newlayer` (0), `layer` (0) |
+| `link` | `x`, `y`, `width` (1), `height` (1), `to` (file name with extension), `at` (name of a spot of that level, none), `newx`, `newy` (a number, `playerx` or `playery`; 0), `newlayer` (0), `layer` (0). With `at` the player arrives at the spot. `newx` and `newy` count when the level has no such spot or is not an `.apx` |
+| `spot <name>` | A named place to arrive at. `x`, `y` (the position of the player, as `newx` and `newy`), `dir` (`up`, `left`, `down` or `right`: where the player looks; without it they keep looking the same way), `layer` (0). The name has letters, digits, `_` and `-`, and belongs to one spot of the level; the first of two equal ones counts. Scripts warp to `town.apx#front_door` |
+| `note <text>` | A note for the people who build the level: `x`, `y`, `layer` (0). Only the editor shows it. Servers skip it and never send it to players |
 | `sign` | `x`, `y`, `layer` (0); the block is the text |
 | `chest` | `x`, `y`, `item` (`greenrupee`), `sign` (number of the sign that is shown, -1 for none), `layer` (0) |
 | `baddy` | `x`, `y`, `type` (0), `layer` (0); the block has up to three verses: on sight, when hurt, on attack. An empty line is a verse without text |
@@ -151,6 +156,10 @@ This map is three levels wide and two high, and it has a hole in the second row:
 | `heightmap:` | `height + 1` rows of `width + 1` numbers |
 | `seeds:` | `height` rows of `width` whole numbers |
 | `heights <level>:` | Nine rows of nine heights for one level |
+
+## Only in these formats
+
+Spots, notes and links with `at` exist only in `.apx` files. The first line of a file decides, not its name. In an `.nw` such a line is an unknown line and nothing reads it. The editor greys these things out in older files, and it lists what would be lost before it saves an `.apx` level as one of them.
 
 ## Names
 

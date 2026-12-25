@@ -1,5 +1,5 @@
 {
- "instructions": "# Working in Forge\n\nForge is an editor suite for online game content, and you are driving the running app: every edit you make appears live in its window. You can build levels (.apx), maps (.apm, grids of levels forming one seamless world), NPC scripts (GameScript), animations (.apa) and GS2 particle effects.\n\n## Before you build\n1. Call app_get_state to see what is open and where files live.\n2. Read app_get_guide \"world-building\" before creating a world, and the format guide for whatever you are making (\"gscript\", \"gani-format\", \"particles\", \"tiles\").\n3. Agree a folder for the work, create it, and make it the workspace (workspace_set_directory) so images and levels resolve by name.\n\n## Conventions that never change\n- Positions are in tiles (16 pixels), x right, y down. A level is 64x64 tiles.\n- In a map, pass the map's name as `level` for world coordinates, or a member level's name for that level's own 0-63 coordinates.\n- A tile index is row * 128 + column in the classic 128-column tileset image (in general: row * the tileset's columns + column). Never guess indices: use world_generate, the tile object library (level_list_tile_objects) or tiles you have read with level_get_tiles / level_view_tileset.\n- A player takes up 2x2 tiles on the ground, half a tile right of and one tile below its position.\n- File paths are absolute. Level file names are lowercase with no spaces.\n\n## Tiles\n- Build land with world_generate and structures with level_place_tile_object; it returns each footprint. Keep footprints from overlapping each other, water and cliffs, and keep a structure inside one 64x64 level of a map.\n- After every batch of edits take a level_screenshot and look at it: wrong tiles, cut-off buildings and overlaps are only visible there. Zoom into each structure you placed. Fix what is wrong before going on; level_undo reverts a step.\n\n## Links between levels\nA link is a rectangle that warps the player. Get every one of these right:\n- The target is a level file name. To arrive in a map, name the member level and give coordinates inside it (0-63), never the map file and never world coordinates.\n- Put the link on ground the player can reach: for a door, the walkable row directly in front of it, 2 tiles wide (level_get_walkability shows it). Door tiles themselves are solid.\n- target_x / target_y are the player's position. To arrive on the free 2x2 block whose top-left tile is (c, r), use (c - 0.5, r - 1). Arrive beside the link that leads back, not on it.\n- Every link needs a way back: a door into a house needs a link out of that house that arrives in front of the door.\n- The target level must exist: create it and save it into the same folder.\n\n## NPCs and scripts\n- Do not write GameScript from memory. Confirm a function's name and argument order with script_reference (api.gscript.dev), and search the user's own script folders with script_examples_search. The guide \"gscript\" is the short version.\n- In GS2, join strings with @ (never +) and give every variable its prefix (this., temp., player., client., server.). Event names are exact and case-sensitive (onPlayerTouchsMe).\n- Run script_check on every script you write.\n- An NPC's image must exist: app_list_bundled_files and workspace_find_files list what does; app_view_image shows one.\n\n## Verify before you say it is done\n- level_check on the map and on every separate level, until none reports an error. It finds unreachable and dangling links, arrivals inside walls, missing images, script errors and unset tiles.\n- Walk the important routes in play mode (play_start, play_move): from the start point to each door, through it, and back out. Stop play mode before editing another level.\n- Look at animations with gani_render_sheet and at particle effects with particle_render.\n- Save with level_save (a map saves all its member levels) and gani_save, then confirm the files with fs_list_directory. Nothing is on disk until saved.\n\n## Live servers\nEverything above works on local files. The rc_* tools and remote_upload / remote_download act on a real game server with players on it: the one the studio is connected to, or those of Remote Control while the studio has none and the user allowed that.\n- Touch a server only when the user asked for that in this conversation. Being asked to build something is not being asked to upload it.\n- Start with remote_status, read the guide \"remote-control\", and name the server in every call.\n- Read before you write. Send only what you checked and saved locally, and run remote_upload with dry_run first.\n- The user is normally asked before a change (remote_status says whether that is on). If they decline, stop and ask what they want: no retrying, no other route. If it does not ask, get the user's go-ahead yourself first. Never change these settings, in the studio, in Remote Control or in their files.\n\n## Conduct\n- Each call that edits tiles, objects, sprites or frames is one undo step (level_undo, gani_undo); settings, layers and tilesets are not undoable. No tool opens a dialog. If the app seems stuck, check app_dialogs.\n- Report what you built, where the files are, and anything you could not verify.",
+ "instructions": "# Working in Forge\n\nForge is an editor suite for online game content, and you are driving the running app: every edit you make appears live in its window. You can build levels (.apx), maps (.apm, grids of levels forming one seamless world), NPC scripts (GameScript), animations (.apa) and GS2 particle effects.\n\n## Before you build\n1. Call app_get_state to see what is open and where files live.\n2. Read app_get_guide \"world-building\" before creating a world, and the format guide for whatever you are making (\"gscript\", \"gani-format\", \"particles\", \"tiles\").\n3. Agree a folder for the work, create it, and make it the workspace (workspace_set_directory) so images and levels resolve by name.\n\n## Conventions that never change\n- Positions are in tiles (16 pixels), x right, y down. A level is 64x64 tiles.\n- In a map, pass the map's name as `level` for world coordinates, or a member level's name for that level's own 0-63 coordinates.\n- A tile index is row * 128 + column in the classic 128-column tileset image (in general: row * the tileset's columns + column). Never guess indices: use world_generate, the tile object library (level_list_tile_objects) or tiles you have read with level_get_tiles / level_view_tileset.\n- A player takes up 2x2 tiles on the ground, half a tile right of and one tile below its position.\n- File paths are absolute. Level file names are lowercase with no spaces.\n\n## Tiles\n- Build land with world_generate and structures with level_place_tile_object; it returns each footprint. Keep footprints from overlapping each other, water and cliffs, and keep a structure inside one 64x64 level of a map.\n- After every batch of edits take a level_screenshot and look at it: wrong tiles, cut-off buildings and overlaps are only visible there. Zoom into each structure you placed. Fix what is wrong before going on; level_undo reverts a step.\n\n## Links between levels\nA link is a rectangle that warps the player. Get every one of these right:\n- The target is a level file name. To arrive in a map, name the member level and give coordinates inside it (0-63), never the map file and never world coordinates.\n- Put the link on ground the player can reach: for a door, the walkable row directly in front of it, 2 tiles wide (level_get_walkability shows it). Door tiles themselves are solid.\n- target_x / target_y are the player's position. To arrive on the free 2x2 block whose top-left tile is (c, r), use (c - 0.5, r - 1). Arrive beside the link that leads back, not on it.\n- Every link needs a way back: a door into a house needs a link out of that house that arrives in front of the door.\n- Between .apx levels, arrive at a named spot instead of a position: level_add_spot in the target level, then target_spot in the link. Moving the spot then moves every link to it. Older levels (.nw) have no spots and no notes.\n- The target level must exist: create it and save it into the same folder.\n\n## NPCs and scripts\n- Do not write GameScript from memory. Confirm a function's name and argument order with script_reference (api.gscript.dev), and search the user's own script folders with script_examples_search. The guide \"gscript\" is the short version.\n- In GS2, join strings with @ (never +) and give every variable its prefix (this., temp., player., client., server.). Event names are exact and case-sensitive (onPlayerTouchsMe).\n- Run script_check on every script you write.\n- An NPC's image must exist: app_list_bundled_files and workspace_find_files list what does; app_view_image shows one.\n\n## Verify before you say it is done\n- level_check on the map and on every separate level, until none reports an error. It finds unreachable and dangling links, arrivals inside walls, missing images, script errors and unset tiles.\n- Walk the important routes in play mode (play_start, play_move): from the start point to each door, through it, and back out. Stop play mode before editing another level.\n- Look at animations with gani_render_sheet and at particle effects with particle_render.\n- Save with level_save (a map saves all its member levels) and gani_save, then confirm the files with fs_list_directory. Nothing is on disk until saved.\n\n## Live servers\nEverything above works on local files. The rc_* tools and remote_upload / remote_download act on a real game server with players on it: the one the studio is connected to, or those of Remote Control while the studio has none and the user allowed that.\n- Touch a server only when the user asked for that in this conversation. Being asked to build something is not being asked to upload it.\n- Start with remote_status, read the guide \"remote-control\", and name the server in every call.\n- Read before you write. Send only what you checked and saved locally, and run remote_upload with dry_run first.\n- The user is normally asked before a change (remote_status says whether that is on). If they decline, stop and ask what they want: no retrying, no other route. If it does not ask, get the user's go-ahead yourself first. Never change these settings, in the studio, in Remote Control or in their files.\n\n## Conduct\n- Each call that edits tiles, objects, sprites or frames is one undo step (level_undo, gani_undo); settings, layers and tilesets are not undoable. No tool opens a dialog. If the app seems stuck, check app_dialogs.\n- Report what you built, where the files are, and anything you could not verify.",
  "tools": [
   {
    "name": "app_get_state",
@@ -600,6 +600,11 @@
      "path": {
       "type": "string",
       "description": "Absolute path to save to (.apx, .nw, .\u0067\u0072\u0061\u0061\u006c, .zelda, or .apm or .gmap for a map). Omit to save where it was opened from or last saved."
+     },
+     "leave_out": {
+      "type": "boolean",
+      "description": "Save even when the format of the file cannot hold spots, notes or links to spots; they are left out. Without it such a save is refused.",
+      "default": false
      }
     },
     "required": [],
@@ -1687,7 +1692,7 @@
   {
    "name": "level_list_objects",
    "title": "List objects in a level",
-   "description": "List the NPCs, links, signs, chests and baddies in a level with their ids, positions and properties. NPC scripts are summarised unless include_scripts is true.",
+   "description": "List the NPCs, links, signs, chests, baddies, spots and notes in a level with their ids, positions and properties. NPC scripts are summarised unless include_scripts is true.",
    "inputSchema": {
     "type": "object",
     "properties": {
@@ -1702,7 +1707,9 @@
        "link",
        "sign",
        "chest",
-       "baddy"
+       "baddy",
+       "spot",
+       "note"
       ],
       "description": "Only list this type"
      },
@@ -1846,6 +1853,10 @@
       "type": "string",
       "description": "File name of the level to warp to, e.g. \"house1.apx\""
      },
+     "target_spot": {
+      "type": "string",
+      "description": "Name of a spot of the target level (level_add_spot) where the player arrives; it follows the spot when that is moved. target_x and target_y count when the spot is missing. Only in .apx levels."
+     },
      "target_x": {
       "type": "string",
       "description": "Destination tile column, or \"playerx\"",
@@ -1928,6 +1939,114 @@
    },
    "annotations": {
     "title": "Add a sign",
+    "readOnlyHint": false,
+    "destructiveHint": false,
+    "idempotentHint": false,
+    "openWorldHint": false
+   }
+  },
+  {
+   "name": "level_add_spot",
+   "title": "Add a spot",
+   "description": "Add a named place where links and scripts let a player arrive. A link names it with target_spot and follows it when it is moved; a script warps to \"town.apx#front_door\". Only .apx levels hold spots.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "level": {
+      "type": "string",
+      "description": "Level to act on: its name (a level tab, a map, or a member level of an open map) or its index from app_get_state. Defaults to the active level."
+     },
+     "x": {
+      "type": "number",
+      "description": "Player position, as target_x of a link: for the free 2x2 block whose top-left tile is (c, r) it is c - 0.5",
+      "minimum": 0
+     },
+     "y": {
+      "type": "number",
+      "description": "Player position, as target_y of a link: r - 1 for that block",
+      "minimum": 0
+     },
+     "name": {
+      "type": "string",
+      "description": "Name, unique in the level: letters, digits, _ and -"
+     },
+     "direction": {
+      "type": "string",
+      "enum": [
+       "",
+       "up",
+       "left",
+       "down",
+       "right"
+      ],
+      "description": "Where the player looks on arrival; empty for the way they look already",
+      "default": ""
+     },
+     "layer": {
+      "type": "integer",
+      "description": "Layer the object is on, as written in the level file (0 is the ground layer, the usual one). The editor keeps and saves it; .\u0067\u0072\u0061\u0061\u006c and .zelda files cannot hold it.",
+      "default": 0,
+      "minimum": 0,
+      "maximum": 7
+     }
+    },
+    "required": [
+     "x",
+     "y",
+     "name"
+    ],
+    "additionalProperties": false
+   },
+   "annotations": {
+    "title": "Add a spot",
+    "readOnlyHint": false,
+    "destructiveHint": false,
+    "idempotentHint": false,
+    "openWorldHint": false
+   }
+  },
+  {
+   "name": "level_add_note",
+   "title": "Add a note",
+   "description": "Leave a note for the people who build the level. It is shown in the editor only and never sent to players. Only .apx levels hold notes.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "level": {
+      "type": "string",
+      "description": "Level to act on: its name (a level tab, a map, or a member level of an open map) or its index from app_get_state. Defaults to the active level."
+     },
+     "x": {
+      "type": "number",
+      "description": "Tile column",
+      "minimum": 0
+     },
+     "y": {
+      "type": "number",
+      "description": "Tile row",
+      "minimum": 0
+     },
+     "text": {
+      "type": "string",
+      "description": "The text"
+     },
+     "layer": {
+      "type": "integer",
+      "description": "Layer the object is on, as written in the level file (0 is the ground layer, the usual one). The editor keeps and saves it; .\u0067\u0072\u0061\u0061\u006c and .zelda files cannot hold it.",
+      "default": 0,
+      "minimum": 0,
+      "maximum": 7
+     }
+    },
+    "required": [
+     "x",
+     "y",
+     "text"
+    ],
+    "additionalProperties": false
+   },
+   "annotations": {
+    "title": "Add a note",
     "readOnlyHint": false,
     "destructiveHint": false,
     "idempotentHint": false,
@@ -2048,7 +2167,7 @@
   {
    "name": "level_update_object",
    "title": "Change an object",
-   "description": "Move an object or change its properties. Only the fields you give are changed. Fields per type: npc (image, script), link (width, height, target_level, target_x, target_y, target_layer), sign (text), chest (item, sign_index), baddy (baddy_type, verses); every type also has layer.",
+   "description": "Move an object or change its properties. Only the fields you give are changed. Fields per type: npc (image, script), link (width, height, target_level, target_spot, target_x, target_y, target_layer), sign (text), chest (item, sign_index), baddy (baddy_type, verses), spot (name, direction), note (text); every type also has layer.",
    "inputSchema": {
     "type": "object",
     "properties": {
@@ -2080,7 +2199,22 @@
      },
      "text": {
       "type": "string",
-      "description": "Sign text"
+      "description": "Sign or note text"
+     },
+     "name": {
+      "type": "string",
+      "description": "Spot name"
+     },
+     "direction": {
+      "type": "string",
+      "enum": [
+       "",
+       "up",
+       "left",
+       "down",
+       "right"
+      ],
+      "description": "Spot: where the player looks on arrival; empty for the way they look already"
      },
      "width": {
       "type": "integer",
@@ -2097,6 +2231,10 @@
      "target_level": {
       "type": "string",
       "description": "Link target level"
+     },
+     "target_spot": {
+      "type": "string",
+      "description": "Link: the spot of the target level the player arrives at; empty for target_x and target_y"
      },
      "target_x": {
       "type": "string",
@@ -2179,7 +2317,9 @@
        "link",
        "sign",
        "chest",
-       "baddy"
+       "baddy",
+       "spot",
+       "note"
       ],
       "description": "Delete objects of this type"
      },
@@ -5845,7 +5985,7 @@
    "name": "guide-rules",
    "title": "Working in Forge: the rules",
    "description": "The operating rules for agents: conventions, linking, verification. Read first",
-   "text": "# Working in Forge\n\nForge is an editor suite for online game content, and you are driving the running app: every edit you make appears live in its window. You can build levels (.apx), maps (.apm, grids of levels forming one seamless world), NPC scripts (GameScript), animations (.apa) and GS2 particle effects.\n\n## Before you build\n1. Call app_get_state to see what is open and where files live.\n2. Read app_get_guide \"world-building\" before creating a world, and the format guide for whatever you are making (\"gscript\", \"gani-format\", \"particles\", \"tiles\").\n3. Agree a folder for the work, create it, and make it the workspace (workspace_set_directory) so images and levels resolve by name.\n\n## Conventions that never change\n- Positions are in tiles (16 pixels), x right, y down. A level is 64x64 tiles.\n- In a map, pass the map's name as `level` for world coordinates, or a member level's name for that level's own 0-63 coordinates.\n- A tile index is row * 128 + column in the classic 128-column tileset image (in general: row * the tileset's columns + column). Never guess indices: use world_generate, the tile object library (level_list_tile_objects) or tiles you have read with level_get_tiles / level_view_tileset.\n- A player takes up 2x2 tiles on the ground, half a tile right of and one tile below its position.\n- File paths are absolute. Level file names are lowercase with no spaces.\n\n## Tiles\n- Build land with world_generate and structures with level_place_tile_object; it returns each footprint. Keep footprints from overlapping each other, water and cliffs, and keep a structure inside one 64x64 level of a map.\n- After every batch of edits take a level_screenshot and look at it: wrong tiles, cut-off buildings and overlaps are only visible there. Zoom into each structure you placed. Fix what is wrong before going on; level_undo reverts a step.\n\n## Links between levels\nA link is a rectangle that warps the player. Get every one of these right:\n- The target is a level file name. To arrive in a map, name the member level and give coordinates inside it (0-63), never the map file and never world coordinates.\n- Put the link on ground the player can reach: for a door, the walkable row directly in front of it, 2 tiles wide (level_get_walkability shows it). Door tiles themselves are solid.\n- target_x / target_y are the player's position. To arrive on the free 2x2 block whose top-left tile is (c, r), use (c - 0.5, r - 1). Arrive beside the link that leads back, not on it.\n- Every link needs a way back: a door into a house needs a link out of that house that arrives in front of the door.\n- The target level must exist: create it and save it into the same folder.\n\n## NPCs and scripts\n- Do not write GameScript from memory. Confirm a function's name and argument order with script_reference (api.gscript.dev), and search the user's own script folders with script_examples_search. The guide \"gscript\" is the short version.\n- In GS2, join strings with @ (never +) and give every variable its prefix (this., temp., player., client., server.). Event names are exact and case-sensitive (onPlayerTouchsMe).\n- Run script_check on every script you write.\n- An NPC's image must exist: app_list_bundled_files and workspace_find_files list what does; app_view_image shows one.\n\n## Verify before you say it is done\n- level_check on the map and on every separate level, until none reports an error. It finds unreachable and dangling links, arrivals inside walls, missing images, script errors and unset tiles.\n- Walk the important routes in play mode (play_start, play_move): from the start point to each door, through it, and back out. Stop play mode before editing another level.\n- Look at animations with gani_render_sheet and at particle effects with particle_render.\n- Save with level_save (a map saves all its member levels) and gani_save, then confirm the files with fs_list_directory. Nothing is on disk until saved.\n\n## Live servers\nEverything above works on local files. The rc_* tools and remote_upload / remote_download act on a real game server with players on it: the one the studio is connected to, or those of Remote Control while the studio has none and the user allowed that.\n- Touch a server only when the user asked for that in this conversation. Being asked to build something is not being asked to upload it.\n- Start with remote_status, read the guide \"remote-control\", and name the server in every call.\n- Read before you write. Send only what you checked and saved locally, and run remote_upload with dry_run first.\n- The user is normally asked before a change (remote_status says whether that is on). If they decline, stop and ask what they want: no retrying, no other route. If it does not ask, get the user's go-ahead yourself first. Never change these settings, in the studio, in Remote Control or in their files.\n\n## Conduct\n- Each call that edits tiles, objects, sprites or frames is one undo step (level_undo, gani_undo); settings, layers and tilesets are not undoable. No tool opens a dialog. If the app seems stuck, check app_dialogs.\n- Report what you built, where the files are, and anything you could not verify."
+   "text": "# Working in Forge\n\nForge is an editor suite for online game content, and you are driving the running app: every edit you make appears live in its window. You can build levels (.apx), maps (.apm, grids of levels forming one seamless world), NPC scripts (GameScript), animations (.apa) and GS2 particle effects.\n\n## Before you build\n1. Call app_get_state to see what is open and where files live.\n2. Read app_get_guide \"world-building\" before creating a world, and the format guide for whatever you are making (\"gscript\", \"gani-format\", \"particles\", \"tiles\").\n3. Agree a folder for the work, create it, and make it the workspace (workspace_set_directory) so images and levels resolve by name.\n\n## Conventions that never change\n- Positions are in tiles (16 pixels), x right, y down. A level is 64x64 tiles.\n- In a map, pass the map's name as `level` for world coordinates, or a member level's name for that level's own 0-63 coordinates.\n- A tile index is row * 128 + column in the classic 128-column tileset image (in general: row * the tileset's columns + column). Never guess indices: use world_generate, the tile object library (level_list_tile_objects) or tiles you have read with level_get_tiles / level_view_tileset.\n- A player takes up 2x2 tiles on the ground, half a tile right of and one tile below its position.\n- File paths are absolute. Level file names are lowercase with no spaces.\n\n## Tiles\n- Build land with world_generate and structures with level_place_tile_object; it returns each footprint. Keep footprints from overlapping each other, water and cliffs, and keep a structure inside one 64x64 level of a map.\n- After every batch of edits take a level_screenshot and look at it: wrong tiles, cut-off buildings and overlaps are only visible there. Zoom into each structure you placed. Fix what is wrong before going on; level_undo reverts a step.\n\n## Links between levels\nA link is a rectangle that warps the player. Get every one of these right:\n- The target is a level file name. To arrive in a map, name the member level and give coordinates inside it (0-63), never the map file and never world coordinates.\n- Put the link on ground the player can reach: for a door, the walkable row directly in front of it, 2 tiles wide (level_get_walkability shows it). Door tiles themselves are solid.\n- target_x / target_y are the player's position. To arrive on the free 2x2 block whose top-left tile is (c, r), use (c - 0.5, r - 1). Arrive beside the link that leads back, not on it.\n- Every link needs a way back: a door into a house needs a link out of that house that arrives in front of the door.\n- Between .apx levels, arrive at a named spot instead of a position: level_add_spot in the target level, then target_spot in the link. Moving the spot then moves every link to it. Older levels (.nw) have no spots and no notes.\n- The target level must exist: create it and save it into the same folder.\n\n## NPCs and scripts\n- Do not write GameScript from memory. Confirm a function's name and argument order with script_reference (api.gscript.dev), and search the user's own script folders with script_examples_search. The guide \"gscript\" is the short version.\n- In GS2, join strings with @ (never +) and give every variable its prefix (this., temp., player., client., server.). Event names are exact and case-sensitive (onPlayerTouchsMe).\n- Run script_check on every script you write.\n- An NPC's image must exist: app_list_bundled_files and workspace_find_files list what does; app_view_image shows one.\n\n## Verify before you say it is done\n- level_check on the map and on every separate level, until none reports an error. It finds unreachable and dangling links, arrivals inside walls, missing images, script errors and unset tiles.\n- Walk the important routes in play mode (play_start, play_move): from the start point to each door, through it, and back out. Stop play mode before editing another level.\n- Look at animations with gani_render_sheet and at particle effects with particle_render.\n- Save with level_save (a map saves all its member levels) and gani_save, then confirm the files with fs_list_directory. Nothing is on disk until saved.\n\n## Live servers\nEverything above works on local files. The rc_* tools and remote_upload / remote_download act on a real game server with players on it: the one the studio is connected to, or those of Remote Control while the studio has none and the user allowed that.\n- Touch a server only when the user asked for that in this conversation. Being asked to build something is not being asked to upload it.\n- Start with remote_status, read the guide \"remote-control\", and name the server in every call.\n- Read before you write. Send only what you checked and saved locally, and run remote_upload with dry_run first.\n- The user is normally asked before a change (remote_status says whether that is on). If they decline, stop and ask what they want: no retrying, no other route. If it does not ask, get the user's go-ahead yourself first. Never change these settings, in the studio, in Remote Control or in their files.\n\n## Conduct\n- Each call that edits tiles, objects, sprites or frames is one undo step (level_undo, gani_undo); settings, layers and tilesets are not undoable. No tool opens a dialog. If the app seems stuck, check app_dialogs.\n- Report what you built, where the files are, and anything you could not verify."
   },
   {
    "mimeType": "text/markdown",

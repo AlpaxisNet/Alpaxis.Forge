@@ -84,8 +84,9 @@ public sealed partial class ForgeEditor
 		LevelObjectKind.Npc => 0,
 		LevelObjectKind.Baddy => 1,
 		LevelObjectKind.Chest => 2,
-		LevelObjectKind.Sign => 3,
-		_ => 4,
+		LevelObjectKind.Sign or LevelObjectKind.Note => 3,
+		LevelObjectKind.Link => 4,
+		_ => 5,
 	};
 
 	/// <summary>Whether an object covers a tile.</summary>
@@ -183,6 +184,12 @@ public sealed partial class ForgeEditor
 				item.NextX = "0";
 				item.NextY = "0";
 				break;
+			case "placeSpot":
+				(item.Type, item.Spot) = (LevelObjectKind.Spot, "spot1");
+				break;
+			case "placeNote":
+				item.Type = LevelObjectKind.Note;
+				break;
 			case "placeCharacter":
 				item.Type = LevelObjectKind.Npc;
 				item.Code = CharacterScript.Text;
@@ -201,6 +208,11 @@ public sealed partial class ForgeEditor
 		var item = PendingObject(id, x, y);
 		if (item is null)
 			return;
+		if (LevelSpots.NeedsOwn(item) && !level.OwnAt(x, y))
+		{
+			_status = "Spots, notes and links to spots need " + ApxFormat.Extension;
+			return;
+		}
 		level.Snapshot();
 		for (var index = level.Level.Objects.Count - 1; index >= 0; index--)
 		{

@@ -128,7 +128,7 @@ public sealed partial class ForgeEditor
 	private void SaveAsActive() => Fire(async () =>
 	{
 		var name = LevelDocument.Untitled;
-		Func<string, byte[]> data;
+		Func<string, Task<byte[]?>> data;
 		LevelDocument? level = null;
 		Doc? gani = null;
 		if (ActiveGaniDoc() is { Gani: { } animation } doc)
@@ -137,7 +137,7 @@ public sealed partial class ForgeEditor
 			name = GoPath.Base(doc.Title);
 			if (name is "" or "untitled" || name.StartsWith('*'))
 				name = "untitled" + FileTypes.Animation;
-			data = chosen => !animation.FormatFor(chosen) && !doc.GaniDirty && animation.Raw.Length > 0 ? animation.Raw : animation.Encode();
+			data = chosen => Task.FromResult<byte[]?>(!animation.FormatFor(chosen) && !doc.GaniDirty && animation.Raw.Length > 0 ? animation.Raw : animation.Encode());
 		}
 		else if (ActiveLevel() is { } active)
 		{
@@ -149,8 +149,10 @@ public sealed partial class ForgeEditor
 			name = name.TrimStart('*');
 			if (name == "")
 				name = LevelDocument.Untitled;
-			data = chosen =>
+			data = async chosen =>
 			{
+				if (active.GMap is null && !await KeepSavingAsync(chosen, active.Lost(chosen)).ConfigureAwait(true))
+					return null;
 				active.FormatFor(chosen);
 				return active.Data();
 			};
@@ -168,6 +170,7 @@ public sealed partial class ForgeEditor
 			level.Name = baseName;
 			level.Path = saved.Path;
 			level.Dirty = false;
+			_targetSpots.Clear();
 			SyncDocTitles();
 		}
 		if (gani is not null)
@@ -218,7 +221,10 @@ public sealed partial class ForgeEditor
 		}
 		SaveTo(level.Path, async () =>
 		{
+			if (!await KeepSavingAsync(level.Path, level.Lost(level.Path)).ConfigureAwait(true))
+				return;
 			await level.SaveAsync(Storage).ConfigureAwait(true);
+			_targetSpots.Clear();
 			_status = "Saved " + level.Name;
 			SyncDocTitles();
 		});
@@ -235,7 +241,7 @@ public sealed partial class ForgeEditor
 					continue;
 				if (doc.Script is { Owner: null } text)
 					await SaveTextAsync(doc, text, false).ConfigureAwait(true);
-				else if (doc.Level is { Path: not "" } level)
+				else if (doc.Level is { Path: not "" } level && await KeepSavingAsync(level.Path, level.Lost(level.Path)).ConfigureAwait(true))
 					await level.SaveAsync(Storage).ConfigureAwait(true);
 				else if (doc.Gani is not null && doc.GaniPath != "")
 					await SaveGaniDocAsync(doc).ConfigureAwait(true);
@@ -245,6 +251,7 @@ public sealed partial class ForgeEditor
 				failed.Add(failure.Message);
 			}
 		}
+		_targetSpots.Clear();
 		_status = failed.Count > 0 ? "Save failed: " + string.Join("; ", failed) : "Saved all documents";
 		SyncDocTitles();
 	});

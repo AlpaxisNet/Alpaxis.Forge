@@ -362,17 +362,25 @@ public sealed partial class ForgeEditor
 			}
 			SelectedObjects.Clear();
 			SelectedObject = -1;
+			var left = 0;
 			foreach (var item in _objClipboard)
 			{
 				var placed = item.Clone();
 				placed.X = Math.Max(0, Math.Min(level.Level.Width - 1, baseX + (item.X - _objClipOX)));
 				placed.Y = Math.Max(0, Math.Min(level.Level.Height - 1, baseY + (item.Y - _objClipOY)));
+				if (LevelSpots.NeedsOwn(placed) && !level.OwnAt(placed.X, placed.Y))
+				{
+					left++;
+					if (placed.Type != LevelObjectKind.Link)
+						continue;
+					placed.Spot = "";
+				}
 				level.AddObject(placed);
 				var index = level.Level.Objects.Count - 1;
 				SelectedObjects.Add(index);
 				SelectedObject = index;
 			}
-			_status = "Pasted objects";
+			_status = left == 0 ? "Pasted objects" : "Pasted without spots and notes: they need " + ApxFormat.Extension;
 			return;
 		}
 		if (_clipboard is null)

@@ -164,13 +164,14 @@ internal sealed partial class BrowserHost(ForgeSurface surface) : IForgeHost
 		return new PickedFile(files[0].Name, "", memory.ToArray());
 	}
 
-	public async Task<PickedFile?> SaveFileAsync(string suggestedName, Func<string, byte[]> content)
+	public async Task<PickedFile?> SaveFileAsync(string suggestedName, Func<string, Task<byte[]?>> content)
 	{
 		var top = TopLevel.GetTopLevel(surface) ?? throw new InvalidOperationException("the page has no view yet");
 		var file = await top.StorageProvider.SaveFilePickerAsync(new Avalonia.Platform.Storage.FilePickerSaveOptions { SuggestedFileName = suggestedName }).ConfigureAwait(true);
 		if (file is null)
 			return null;
-		var data = content(file.Name);
+		if (await content(file.Name).ConfigureAwait(true) is not { } data)
+			return null;
 		await using (var stream = await file.OpenWriteAsync().ConfigureAwait(true))
 			await stream.WriteAsync(data).ConfigureAwait(true);
 		return new PickedFile(file.Name, "", data);

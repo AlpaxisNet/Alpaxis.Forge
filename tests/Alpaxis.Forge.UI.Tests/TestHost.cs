@@ -33,11 +33,11 @@ internal sealed class TestHost(ForgeSurface surface) : IForgeHost, IForgeMcpHost
 	public string SaveAs { get; set; } = "";
 	public byte[]? Saved { get; private set; }
 	public string Suggested { get; private set; } = "";
-	public Task<PickedFile?> SaveFileAsync(string suggestedName, Func<string, byte[]> content)
+	public async Task<PickedFile?> SaveFileAsync(string suggestedName, Func<string, Task<byte[]?>> content)
 	{
 		Suggested = suggestedName;
-		Saved = SaveAs == "" ? null : content(SaveAs);
-		return Task.FromResult(SaveAs == "" ? null : new PickedFile(SaveAs, "", content(SaveAs)));
+		Saved = SaveAs == "" ? null : await content(SaveAs).ConfigureAwait(true);
+		return Saved is null ? null : new PickedFile(SaveAs, "", Saved);
 	}
 	public string? Folder { get; set; }
 	public string OpenedFolder { get; private set; } = "";
@@ -46,7 +46,12 @@ internal sealed class TestHost(ForgeSurface surface) : IForgeHost, IForgeMcpHost
 	public Task<UpdateOffer?> CheckForUpdateAsync() => Task.FromResult<UpdateOffer?>(null);
 	public Task InstallUpdateAsync() => Task.CompletedTask;
 	public Task<string> RegisterFileAssociationsAsync() => Task.FromResult("");
-	public void SetTitle(string title) => surface.RequestFrame();
+	public string Title { get; private set; } = "";
+	public void SetTitle(string title)
+	{
+		Title = title;
+		surface.RequestFrame();
+	}
 	public void Minimize() => surface.RequestFrame();
 	public void ToggleMaximize() => surface.RequestFrame();
 	public void Close() => Closed = true;

@@ -21,6 +21,18 @@ namespace Alpaxis.Forge.UI.Drawing;
 /// <param name="gani">Draws animations.</param>
 public sealed class LevelRenderer(AssetCatalog assets, LevelArt art, GaniDrawer gani)
 {
+	private const int LabelSize = 11;
+	private const int NoteLine = 15;
+	private const int NoteLines = 4;
+	private const int NoteWidth = 190;
+	private static readonly Rgba LabelBack = new(0, 0, 0, 170);
+
+	/// <summary>The colour of spots.</summary>
+	public static Rgba SpotColor { get; } = new(0x4f, 0xd1, 0xff);
+
+	/// <summary>The colour of notes.</summary>
+	public static Rgba NoteColor { get; } = new(0xff, 0xe0, 0x6e);
+
 	private const int ChunkTiles = 64;
 
 	private readonly ConditionalWeakTable<LevelDocument, Dictionary<PointI, Chunk>> _chunks = [];
@@ -86,6 +98,39 @@ public sealed class LevelRenderer(AssetCatalog assets, LevelArt art, GaniDrawer 
 		}
 	}
 
+	private void DrawSpot(UiContext c, RectI r, LevelObject item)
+	{
+		c.Fill(r, SpotColor.WithAlpha(40));
+		c.Stroke(r, 2, SpotColor);
+		var size = Math.Min(32, r.Dx * 2 / 3);
+		var icon = RectI.From(0, 0, size, size).Add(new PointI(r.Min.X + (r.Dx - size) / 2, r.Min.Y + (r.Dy - size) / 2));
+		if (assets.IconTinted(item.Direction == "" ? "map-pin" : "arrow-" + item.Direction, 64, SpotColor) is { } picture)
+			c.DrawIcon(picture, icon);
+		var width = c.Measure(item.Spot, LabelSize, c.Metrics.FontName, 1 << 20, TextAlign.Start).X + 8;
+		var label = RectI.From(0, 0, width, 16).Add(new PointI(r.Min.X + (r.Dx - width) / 2, r.Max.Y + 2));
+		c.Fill(label, LabelBack);
+		c.TextMid(label, item.Spot, LabelSize, SpotColor, TextAlign.Center);
+	}
+
+	private void DrawNote(UiContext c, RectI r, LevelObject item)
+	{
+		if (assets.IconTinted("note", 64, NoteColor) is { } picture)
+			c.DrawIcon(picture, r);
+		var lines = c.WrapFast(item.Text, LabelSize, c.Metrics.FontName, NoteWidth);
+		if (item.Text == "" || lines.Count == 0)
+			return;
+		if (lines.Count > NoteLines)
+		{
+			lines = lines.GetRange(0, NoteLines);
+			lines[^1] += " ...";
+		}
+		var width = lines.Max(line => c.Measure(line, LabelSize, c.Metrics.FontName, 1 << 20, TextAlign.Start).X) + 10;
+		var label = RectI.From(r.Max.X + 2, r.Min.Y, r.Max.X + 2 + width, r.Min.Y + lines.Count * NoteLine + 4);
+		c.Fill(label, LabelBack);
+		for (var index = 0; index < lines.Count; index++)
+			c.TextMid(RectI.From(label.Min.X + 5, label.Min.Y + 2 + index * NoteLine, label.Max.X, label.Min.Y + 2 + (index + 1) * NoteLine), lines[index], LabelSize, NoteColor, TextAlign.Start);
+	}
+
 	/// <summary>Draws one object with its position anchored at a screen point.</summary>
 	public void DrawObject(UiContext c, PointI at, LevelObject item, double zoom, RenderOptions option)
 	{
@@ -105,6 +150,14 @@ public sealed class LevelRenderer(AssetCatalog assets, LevelArt art, GaniDrawer 
 			case LevelObjectKind.Sign:
 				if (option.ShowSigns)
 					Area(new Rgba(255, 0, 0));
+				break;
+			case LevelObjectKind.Spot:
+				if (option.ShowSpots)
+					DrawSpot(c, Box(art.ObjectBounds(item)), item);
+				break;
+			case LevelObjectKind.Note:
+				if (option.ShowSpots)
+					DrawNote(c, Box(art.ObjectBounds(item)), item);
 				break;
 			case LevelObjectKind.Chest:
 				var chestName = option.Opened?.Invoke(item) == true ? "chestopen.png" : "chest.png";

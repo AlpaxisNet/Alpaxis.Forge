@@ -147,7 +147,7 @@ public sealed partial class ForgeEditor
 
 	private static string McpPlural(int n) => n == 1 ? "" : "s";
 
-	private static string McpObjectKey(LevelObject o) => string.Join("\u0001", o.X.ToString("R", CultureInfo.InvariantCulture), o.Y.ToString("R", CultureInfo.InvariantCulture), (int)o.Type, o.LayerIndex, o.NextLevel, o.Width, o.Height, o.NextX, o.NextY, o.NextLayer, o.ItemName, o.SignIndex, o.BaddyType, string.Join("\u0002", o.Verses), o.Image, o.Code, o.Text);
+	private static string McpObjectKey(LevelObject o) => string.Join("\u0001", o.X.ToString("R", CultureInfo.InvariantCulture), o.Y.ToString("R", CultureInfo.InvariantCulture), (int)o.Type, o.LayerIndex, o.NextLevel, o.Width, o.Height, o.NextX, o.NextY, o.NextLayer, o.ItemName, o.SignIndex, o.BaddyType, string.Join("\u0002", o.Verses), o.Image, o.Code, o.Text, o.Spot, o.Direction);
 
 	private async Task<SortedDictionary<string, object?>> McpCheckLevel(McpLevelTarget t)
 	{
@@ -240,6 +240,14 @@ public sealed partial class ForgeEditor
 					if (o.Text.Trim() == "")
 						Report("warning", "sign", o.X, o.Y, "This sign has no text.", "Give it text with level_update_object or delete it.");
 					break;
+				case LevelObjectKind.Spot:
+					if (!LevelSpots.IsName(o.Spot))
+						Report("error", "spot", o.X, o.Y, "\"" + o.Spot + "\" cannot name a spot.", "Give it a name of letters, digits, _ and - with level_update_object.");
+					else if (LevelSpots.Find(ed.ObjectsBeside(o.X, o.Y), o.Spot) != o)
+						Report("error", "spot", o.X, o.Y, "Another spot of this level is named " + o.Spot + " too; only the first one counts.", "Rename one with level_update_object.");
+					if (McpBodyBlocked(walk, o.X + 0.5, o.Y + 1))
+						Report("error", "spot", o.X, o.Y, "A player who arrives at the spot " + o.Spot + " stands inside something solid.", "Move it with level_update_object: for the free 2x2 block whose top-left tile is (c, r) the spot is at (c - 0.5, r - 1).");
+					break;
 				case LevelObjectKind.Link:
 					links++;
 					await McpCheckLevelLink(t.Doc, walk, o, Where, Report).ConfigureAwait(true);
@@ -260,6 +268,16 @@ public sealed partial class ForgeEditor
 		else
 			result["verdict"] = N(errorCount) + " error" + McpPlural(errorCount) + " and " + N(warningCount) + " warning" + McpPlural(warningCount) + ". Fix the errors, then run level_check again.";
 		return result;
+	}
+
+	/// <summary>Whether something solid is where a player's 2x2 body stands.</summary>
+	private static bool McpBodyBlocked(McpWalk walk, double x, double y)
+	{
+		for (var ty = (int)Math.Floor(y); ty <= (int)Math.Ceiling(y + 2) - 1; ty++)
+			for (var tx = (int)Math.Floor(x); tx <= (int)Math.Ceiling(x + 2) - 1; tx++)
+				if (walk.Blocked(tx, ty))
+					return true;
+		return false;
 	}
 
 	private async Task McpCheckLevelLink(Doc doc, McpWalk walk, LevelObject o, Func<double, double, (string, double, double)> where, Action<string, string, double, double, string, string> report)
@@ -290,6 +308,13 @@ public sealed partial class ForgeEditor
 		var next = new double[2];
 		var placed = true;
 		var values = new[] { o.NextX, o.NextY };
+		if (o.Spot != "" && destination?.Level is { } arrival)
+		{
+			if (arrival.OwnAt(ox, oy) && LevelSpots.Find(arrival.ObjectsBeside(ox, oy), o.Spot) is { } spot)
+				values = [GoNumber.FormatPlain(spot.X - ox), GoNumber.FormatPlain(spot.Y - oy)];
+			else
+				Fail("warning", "\"" + target + "\" has no spot " + o.Spot + ", so target_x and target_y count.", "Add the spot there with level_add_spot, or change target_spot.");
+		}
 		for (var i = 0; i < 2; i++)
 		{
 			var axis = i == 0 ? "target_x" : "target_y";
@@ -325,12 +350,7 @@ public sealed partial class ForgeEditor
 		var dst = destination.Level!;
 		var dwalk = destination != doc ? new McpWalk(dst) : walk;
 		double ax = ox + next[0] + 0.5, ay = oy + next[1] + 1;
-		var blocked = false;
-		for (var ty = (int)Math.Floor(ay); ty <= (int)Math.Ceiling(ay + 2) - 1; ty++)
-		{
-			for (var tx = (int)Math.Floor(ax); tx <= (int)Math.Ceiling(ax + 2) - 1; tx++)
-				blocked = blocked || dwalk.Blocked(tx, ty);
-		}
+		var blocked = McpBodyBlocked(dwalk, ax, ay);
 		var arrive = Default(member, McpLevelDocName(destination));
 		if (blocked)
 		{

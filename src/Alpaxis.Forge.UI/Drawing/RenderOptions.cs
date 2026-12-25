@@ -19,6 +19,9 @@ public sealed class RenderOptions
 	/// <summary>Signs.</summary>
 	public bool ShowSigns { get; set; }
 
+	/// <summary>Spots and notes.</summary>
+	public bool ShowSpots { get; set; }
+
 	/// <summary>NPCs and baddies.</summary>
 	public bool ShowNpcs { get; set; }
 

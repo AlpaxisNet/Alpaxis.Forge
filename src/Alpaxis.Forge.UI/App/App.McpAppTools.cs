@@ -125,7 +125,7 @@ public sealed partial class ForgeEditor
 		ShowObject = false;
 		NpcModal = null;
 		ShowPlayer = false;
-		ShowConfirm = false;
+		RefuseConfirm();
 		ShowParticleExport = false;
 		ShowGaniImport = false;
 		ShowGaniImages = false;

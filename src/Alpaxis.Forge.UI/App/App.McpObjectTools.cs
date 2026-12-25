@@ -29,10 +29,12 @@ public sealed partial class ForgeEditor
 	private static readonly Dictionary<LevelObjectKind, string[]> McpObjectFields = new()
 	{
 		[LevelObjectKind.Npc] = ["image", "script"],
-		[LevelObjectKind.Link] = ["width", "height", "target_level", "target_x", "target_y", "target_layer"],
+		[LevelObjectKind.Link] = ["width", "height", "target_level", "target_spot", "target_x", "target_y", "target_layer"],
 		[LevelObjectKind.Sign] = ["text"],
 		[LevelObjectKind.Chest] = ["item", "sign_index"],
 		[LevelObjectKind.Baddy] = ["baddy_type", "verses"],
+		[LevelObjectKind.Spot] = ["name", "direction"],
+		[LevelObjectKind.Note] = ["text"],
 	};
 
 	private int _mcpObjectSerial;
@@ -84,10 +86,17 @@ public sealed partial class ForgeEditor
 				result["target_level"] = o.NextLevel;
 				result["target_x"] = Default(o.NextX, "0");
 				result["target_y"] = Default(o.NextY, "0");
+				if (o.Spot != "")
+					result["target_spot"] = o.Spot;
 				if (o.NextLayer != 0)
 					result["target_layer"] = o.NextLayer;
 				break;
-			case LevelObjectKind.Sign:
+			case LevelObjectKind.Spot:
+				result["name"] = o.Spot;
+				if (o.Direction != "")
+					result["direction"] = o.Direction;
+				break;
+			case LevelObjectKind.Sign or LevelObjectKind.Note:
 				result["text"] = o.Text;
 				break;
 			case LevelObjectKind.Chest:
@@ -132,9 +141,21 @@ public sealed partial class ForgeEditor
 
 	private static bool McpLegacy(McpLevelTarget t) => t.Ed.Level.SourceFormat is LegacyFormat.Classic or "zelda";
 
+	/// <summary>Refuses what the level at a place cannot hold, and a spot whose name is wrong or taken.</summary>
+	private static void McpCheckSpots(McpLevelTarget t, LevelObject o, double x, double y, string spot)
+	{
+		if ((LevelSpots.NeedsOwn(o) || spot != "") && !t.Ed.OwnAt(x, y))
+			throw McpToolError.Failf("{0} is not an .apx level. Only .apx levels hold spots, notes and links to spots: save it with level_save to a path ending in .apx first.", t.Label);
+		if (spot != "" && !LevelSpots.IsName(spot))
+			throw McpToolError.Failf("\"{0}\" cannot name a spot: use letters, digits, _ and -.", spot);
+		if (o.Type == LevelObjectKind.Spot && t.Ed.ObjectsBeside(x, y).Any(other => other != o && other.Type == LevelObjectKind.Spot && other.Spot == spot))
+			throw McpToolError.Failf("{0} already has a spot {1}.", t.Label, spot);
+	}
+
 	private SortedDictionary<string, object?> McpAddObject(McpLevelTarget t, LevelObject o)
 	{
 		McpCheckPosition(t, o.X, o.Y);
+		McpCheckSpots(t, o, o.X + t.Ox, o.Y + t.Oy, o.Spot);
 		if ((o.LayerIndex != 0 || o.NextLayer != 0) && McpLegacy(t))
 			throw McpToolError.Failf("{0} is a .{1} level, which cannot store an object's layer. Leave layer at 0, or use a .nw level.", t.Label, t.Ed.Level.SourceFormat);
 		if (t.Ed.Level.SourceFormat == "zelda" && o.Type is LevelObjectKind.Npc or LevelObjectKind.Chest)
@@ -179,6 +200,8 @@ public sealed partial class ForgeEditor
 	}
 
 	private static string McpScript(string code) => code.Replace("\r\n", "\n", StringComparison.Ordinal).TrimEnd('\n');
+
+	private static string McpDirection(McpArgs args) => args.Str("direction") is var direction && (direction == "" || LevelSpots.Directions.Contains(direction)) ? direction : throw McpToolError.Failf("direction is up, left, down or right, got \"{0}\".", direction);
 
 	private static string[] McpVerses(McpArgs args)
 	{
@@ -306,13 +329,25 @@ public sealed partial class ForgeEditor
 		{
 			string Text(string key) => Default(args.Str(key), "30");
 			McpCheckLink(args);
-			return Task.FromResult(new LevelObject { Type = LevelObjectKind.Link, NextLevel = args.Str("target_level"), Width = args.IntOr("width", 2), Height = args.IntOr("height", 1), NextX = Text("target_x"), NextY = Text("target_y"), NextLayer = args.Int("target_layer") });
+			return Task.FromResult(new LevelObject { Type = LevelObjectKind.Link, NextLevel = args.Str("target_level"), Width = args.IntOr("width", 2), Height = args.IntOr("height", 1), NextX = Text("target_x"), NextY = Text("target_y"), NextLayer = args.Int("target_layer"), Spot = args.Str("target_spot") });
 		});
 		Add("level_add_sign", args =>
 		{
 			if (args.Str("text").Trim() == "")
 				throw new McpToolError("The sign text is empty.");
 			return Task.FromResult(new LevelObject { Type = LevelObjectKind.Sign, Text = args.Str("text").Replace("\r\n", "\n", StringComparison.Ordinal) });
+		});
+		Add("level_add_spot", args =>
+		{
+			if (args.Str("name") == "")
+				throw new McpToolError("A spot needs a name.");
+			return Task.FromResult(new LevelObject { Type = LevelObjectKind.Spot, Spot = args.Str("name"), Direction = McpDirection(args) });
+		});
+		Add("level_add_note", args =>
+		{
+			if (args.Str("text").Trim() == "")
+				throw new McpToolError("The text of the note is empty.");
+			return Task.FromResult(new LevelObject { Type = LevelObjectKind.Note, Text = args.Str("text").Replace("\r\n", "\n", StringComparison.Ordinal) });
 		});
 		Add("level_add_chest", args =>
 		{
@@ -351,12 +386,18 @@ public sealed partial class ForgeEditor
 			if (o.Type == LevelObjectKind.Link)
 				McpCheckLink(args);
 			if (args.Has("text") && args.Str("text").Trim() == "")
-				throw new McpToolError("The sign text is empty; delete the sign with level_delete_objects instead.");
+				throw new McpToolError("The text is empty; delete the object with level_delete_objects instead.");
 			var verses = McpVerses(args);
 			var x = args.NumOr("x", o.X - t.Ox);
 			var y = args.NumOr("y", o.Y - t.Oy);
 			McpCheckPosition(t, x, y);
+			var spot = args.Has("name") ? args.Str("name") : args.Has("target_spot") ? args.Str("target_spot") : o.Spot;
+			if (o.Type == LevelObjectKind.Spot && spot == "")
+				throw new McpToolError("A spot needs a name.");
+			McpCheckSpots(t, o, t.Ox + x, t.Oy + y, spot);
+			var direction = args.Has("direction") ? McpDirection(args) : o.Direction;
 			t.Ed.Snapshot();
+			(o.Spot, o.Direction) = (spot, direction);
 			var before = o.Code;
 			o.X = t.Ox + x;
 			o.Y = t.Oy + y;

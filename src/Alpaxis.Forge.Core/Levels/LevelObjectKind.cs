@@ -17,4 +17,10 @@ public enum LevelObjectKind
 
 	/// <summary>A scripted object.</summary>
 	Npc,
+
+	/// <summary>A named place where links and scripts let a player arrive.</summary>
+	Spot,
+
+	/// <summary>A note for the people who build the level; players never see it.</summary>
+	Note,
 }

@@ -39,6 +39,11 @@ public sealed partial class ForgeEditor
 			stroke = new Rgba(255, 215, 0);
 			fill = new Rgba(255, 215, 0, 64);
 		}
+		else if (item.Type is LevelObjectKind.Spot or LevelObjectKind.Note)
+		{
+			stroke = item.Type == LevelObjectKind.Spot ? LevelRenderer.SpotColor : LevelRenderer.NoteColor;
+			fill = stroke.WithAlpha(64);
+		}
 		void Mark(RectI rect)
 		{
 			c.Fill(rect, fill);
@@ -70,6 +75,7 @@ public sealed partial class ForgeEditor
 	{
 		LevelObjectKind.Link => level.ShowLinks && FilterLinks,
 		LevelObjectKind.Sign => level.ShowSigns && FilterSigns,
+		LevelObjectKind.Spot or LevelObjectKind.Note => level.ShowSpots && FilterSpots,
 		LevelObjectKind.Baddy => level.ShowNpcs && FilterNpcs,
 		LevelObjectKind.Npc => level.ShowNpcs && FilterNpcs && (VisChars || !Art.IsCharacter(item.Code)),
 		_ => true,
@@ -331,7 +337,10 @@ public sealed partial class ForgeEditor
 		if (info.Released && _objDragActive)
 		{
 			if (_objDragMoved)
+			{
 				_status = "Moved objects";
+				ReturnMisplaced(level);
+			}
 			_objDragActive = false;
 			_objDragStart = [];
 		}
@@ -719,6 +728,7 @@ public sealed partial class ForgeEditor
 			ShowGrid = level.ShowGrid,
 			ShowLinks = level.ShowLinks,
 			ShowSigns = level.ShowSigns,
+			ShowSpots = level.ShowSpots && !bypass,
 			ShowNpcs = level.ShowNpcs,
 			Fade = level.Fade,
 			HoverX = HoverTileX,
@@ -758,8 +768,10 @@ public sealed partial class ForgeEditor
 		});
 		if (PendingBuiltin != "" && HoverTileOk && PendingObject(PendingBuiltin, HoverTileX, HoverTileY) is { } pending)
 		{
-			c.WithClip(canvas, () => c.WithOpacity(0.6, () => Renderer.DrawObject(c, level.ObjectOrigin(pending, canvas.Min, level.Scale), pending, level.Scale, new RenderOptions { ShowLinks = true, ShowSigns = true, ShowNpcs = true, ShowPlaceholders = true, NickSize = NickFontSize, ChatSize = ChatFontSize })));
+			c.WithClip(canvas, () => c.WithOpacity(0.6, () => Renderer.DrawObject(c, level.ObjectOrigin(pending, canvas.Min, level.Scale), pending, level.Scale, new RenderOptions { ShowLinks = true, ShowSigns = true, ShowSpots = true, ShowNpcs = true, ShowPlaceholders = true, NickSize = NickFontSize, ChatSize = ChatFontSize })));
 		}
+		if (!bypass)
+			c.WithClip(canvas, () => DrawSpotWarnings(c, level, canvas, info.Position + canvas.Min));
 		if (LinkPickIsDragging && LinkPickIsOwnedBy(Active))
 			c.WithClip(canvas, () => DrawLinkDrag(c, canvas, level));
 		if (_pasteActive && _clipboard is { } clip && level.Tileset is not null)

@@ -140,6 +140,9 @@ public sealed partial class LevelDocument
 	/// <summary>Whether signs are shown.</summary>
 	public bool ShowSigns { get; set; } = true;
 
+	/// <summary>Whether spots and notes are drawn.</summary>
+	public bool ShowSpots { get; set; } = true;
+
 	/// <summary>Whether the document has unsaved changes.</summary>
 	public bool Dirty { get; set; }
 
@@ -240,13 +243,37 @@ public sealed partial class LevelDocument
 	/// <param name="name">The name or path the level is saved under.</param>
 	public void FormatFor(string name)
 	{
-		if (GoPath.Ext(name).Equals(GoPath.Ext(Path == "" ? Name : Path), StringComparison.OrdinalIgnoreCase))
+		if (KeepsFormat(name))
 			return;
 		if (GMap is { } map)
 			map.Own = GoPath.Ext(name).Equals(FileTypes.Map, StringComparison.OrdinalIgnoreCase);
 		else
 			Level.SourceFormat = FileTypes.LevelFormatOf(name, Level.SourceFormat);
 	}
+
+	/// <summary>Whether the level at a tile is in the Alpaxis format; on a map its member level there counts.</summary>
+	/// <param name="x">The tile, horizontally.</param>
+	/// <param name="y">The tile, vertically.</param>
+	/// <returns>True when spots, notes and links to spots can be there.</returns>
+	public bool OwnAt(double x, double y) => GMap is null ? Level.Own : MemberAt(x, y) is >= 0 and var index && Members[index].Level!.Own;
+
+	/// <summary>Whether any level of the document is in the Alpaxis format.</summary>
+	public bool AnyOwn => GMap is null ? Level.Own : Members.Exists(member => member.Level is { Own: true });
+
+	/// <summary>The objects of the level a tile is in; on a map those of its member level there.</summary>
+	/// <param name="x">The tile, horizontally.</param>
+	/// <param name="y">The tile, vertically.</param>
+	/// <returns>The objects.</returns>
+	public IEnumerable<LevelObject> ObjectsBeside(double x, double y) => GMap is null ? Level.Objects : Level.Objects.Where(item => Owner(item) == MemberAt(x, y));
+
+	/// <summary>What is left out when the document is saved under a name, because its format or that of a member level cannot hold it.</summary>
+	/// <param name="name">The name or path.</param>
+	/// <returns>One phrase for each kind of thing; none when nothing is lost.</returns>
+	public List<string> Lost(string name) => LevelSpots.Lost(Level.Objects.Where(item => LevelSpots.NeedsOwn(item) && !(GMap is null ? (KeepsFormat(name) ? Level.SourceFormat : FileTypes.LevelFormatOf(name, Level.SourceFormat)) == ApxFormat.Name : Owner(item) is >= 0 and var index && Members[index].Level is { Own: true })));
+
+	private bool KeepsFormat(string name) => GoPath.Ext(name).Equals(GoPath.Ext(Path == "" ? Name : Path), StringComparison.OrdinalIgnoreCase);
+
+	private int MemberAt(double x, double y) => Members.FindIndex(member => member.Level is not null && x >= member.X * MemberSize && x < (member.X + 1) * MemberSize && y >= member.Y * MemberSize && y < (member.Y + 1) * MemberSize);
 
 	/// <summary>Serialises the level without writing it.</summary>
 	public byte[] Data() => GMap is not null ? GMap.SaveText() : LevelFormat.Encode(Level);
@@ -510,6 +537,8 @@ public sealed partial class LevelDocument
 	/// <summary>Appends an object and marks the document changed.</summary>
 	public void AddObject(LevelObject item)
 	{
+		if (item.Type == LevelObjectKind.Spot)
+			item.Spot = LevelSpots.FreeName(ObjectsBeside(item.X, item.Y), item.Spot);
 		Level.AddObject(item);
 		Dirty = true;
 		Touch();

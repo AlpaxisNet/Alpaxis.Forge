@@ -4,6 +4,7 @@ using Alpaxis.Forge.Editing;
 using Alpaxis.Forge.Geometry;
 using Alpaxis.Forge.Imaging;
 using Alpaxis.Forge.Levels;
+using Alpaxis.Forge.Text;
 using Alpaxis.Forge.Theme;
 using Alpaxis.Forge.UI.Toolkit;
 
@@ -14,6 +15,7 @@ public sealed partial class ForgeEditor
 	private const int LinkNew = 0;
 	private const int LinkExisting = 1;
 	private const int LinkPin = 2;
+	private const int LinkSpot = 3;
 
 	private LinkPickState? _linkPick;
 
@@ -65,7 +67,7 @@ public sealed partial class ForgeEditor
 			RestoreLinkDialog(pick);
 	}
 
-	private void ShowLinkConfirm(int kind, string nextLevel, string nextX, string nextY, int width, int height)
+	private void ShowLinkConfirm(int kind, string nextLevel, string nextX, string nextY, int width, int height, string spot = "")
 	{
 		if (_linkPick is not { } pick)
 			return;
@@ -75,6 +77,7 @@ public sealed partial class ForgeEditor
 		pick.NextLevel = nextLevel;
 		pick.NextX = nextX;
 		pick.NextY = nextY;
+		pick.Spot = spot;
 		pick.SizeW = width;
 		pick.SizeH = height;
 		pick.LevelIn = new InputState();
@@ -96,6 +99,7 @@ public sealed partial class ForgeEditor
 		item.NextLevel = pick.NextLevel.Trim();
 		item.NextX = pick.NextX.Trim();
 		item.NextY = pick.NextY.Trim();
+		item.Spot = level.OwnAt(item.X, item.Y) ? pick.Spot : "";
 		level.Dirty = true;
 		level.Touch();
 		_status = "Link destination set";
@@ -147,12 +151,17 @@ public sealed partial class ForgeEditor
 			if (!ok)
 				return;
 			var found = LinkObjectAt(level, tx, ty);
+			if (found < 0 && level.GMap is null && level.Level.Objects.Find(item => item.Type == LevelObjectKind.Spot && ObjectTileMatch(item, tx, ty)) is { } spot)
+			{
+				ShowLinkConfirm(LinkSpot, level.Name, GoNumber.FormatPlain(spot.X), GoNumber.FormatPlain(spot.Y), 1, 1, spot.Spot);
+				return;
+			}
 			if (found >= 0)
 			{
 				var item = level.Level.Objects[found];
 				var width = item.Width == 0 ? 2 : item.Width;
 				var height = item.Height == 0 ? 2 : item.Height;
-				ShowLinkConfirm(LinkExisting, item.NextLevel, item.NextX == "" ? "0" : item.NextX, item.NextY == "" ? "0" : item.NextY, width, height);
+				ShowLinkConfirm(LinkExisting, item.NextLevel, item.NextX == "" ? "0" : item.NextX, item.NextY == "" ? "0" : item.NextY, width, height, item.Spot);
 				return;
 			}
 			pick.Drag = true;
@@ -230,7 +239,7 @@ public sealed partial class ForgeEditor
 		c.TextMid(RectI.From(fromX, cy, fromX + fromW, cy + ch), fromText, 12, new Rgba(0x88, 0x88, 0x88), TextAlign.Start);
 		var textX = banner.Min.X + c.Dp(48);
 		var textW = fromX - c.Dp(14) - textX;
-		var lines = c.WrapFast("Link Helper — drag tiles or click a link to set destination. Or enter play mode and press Space to pin your position.", 12, "chevyray", textW);
+		var lines = c.WrapFast("Link Helper — drag tiles or click a link or spot to set destination. Or enter play mode and press Space to pin your position.", 12, "chevyray", textW);
 		if (lines.Count > 2)
 			lines = lines.GetRange(0, 2);
 		var ty = cy + (ch - lines.Count * 18) / 2;
@@ -299,6 +308,10 @@ public sealed partial class ForgeEditor
 			case LinkPin:
 				label = "Play Mode Pin";
 				titleIcon = Icon("play", yellow);
+				break;
+			case LinkSpot:
+				label = "Spot " + pick.Spot;
+				titleIcon = Icon("map-pin", yellow);
 				break;
 		}
 		if (pick.Kind == LinkNew)
@@ -405,6 +418,7 @@ public sealed partial class ForgeEditor
 		public string NextLevel = "";
 		public string NextX = "";
 		public string NextY = "";
+		public string Spot = "";
 		public int SizeW;
 		public int SizeH;
 		public InputState LevelIn = new();

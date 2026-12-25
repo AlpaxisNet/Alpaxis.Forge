@@ -2,7 +2,7 @@ using System;
 
 namespace Alpaxis.Forge.Levels;
 
-/// <summary>A link, sign, chest, baddy or NPC. Copies are made with <see cref="Clone"/>.</summary>
+/// <summary>A link, sign, chest, baddy, NPC, spot or note. Copies are made with <see cref="Clone"/>.</summary>
 public sealed class LevelObject
 {
 	/// <summary>Horizontal position in tiles.</summary>
@@ -35,6 +35,12 @@ public sealed class LevelObject
 	/// <summary>For a link, the layer the player arrives on.</summary>
 	public int NextLayer { get; set; }
 
+	/// <summary>For a spot, its name; for a link, the spot of the next level where the player arrives, or empty for <see cref="NextX"/> and <see cref="NextY"/>.</summary>
+	public string Spot { get; set; } = "";
+
+	/// <summary>For a spot, where the player looks on arrival: up, left, down or right; empty for the way they look already.</summary>
+	public string Direction { get; set; } = "";
+
 	/// <summary>For a chest, the item inside.</summary>
 	public string ItemName { get; set; } = "";
 
@@ -53,7 +59,7 @@ public sealed class LevelObject
 	/// <summary>For an NPC, its script.</summary>
 	public string Code { get; set; } = "";
 
-	/// <summary>For a sign, its text.</summary>
+	/// <summary>For a sign or note, its text.</summary>
 	public string Text { get; set; } = "";
 
 	/// <summary>Names the object while its level is open; it is not part of the level file.</summary>

@@ -527,7 +527,7 @@ public sealed partial class ForgeEditor
 			animation.FormatFor(file);
 			return animation.Encode();
 		}
-		if (await Host.SaveFileAsync(name + FileTypes.Animation, chosen => Made(chosen, MotionStem(chosen) + MotionSheet)).ConfigureAwait(true) is not { } saved)
+		if (await Host.SaveFileAsync(name + FileTypes.Animation, chosen => Task.FromResult<byte[]?>(Made(chosen, MotionStem(chosen) + MotionSheet))).ConfigureAwait(true) is not { } saved)
 			return;
 		var sheet = MotionStem(saved.Name) + MotionSheet;
 		var data = Made(saved.Name, sheet);

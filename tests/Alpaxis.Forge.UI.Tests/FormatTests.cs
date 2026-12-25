@@ -44,6 +44,43 @@ public sealed class FormatTests
 	}
 
 	[Fact]
+	public void Spots_and_notes_are_written_as_they_were_read()
+	{
+		const string Written = "link x=10 y=0 width=2 height=1 to=town.apx at=front_door newx=30 newy=12\nspot front_door x=30 y=12 dir=down\nspot well x=4.5 y=8 layer=1\nnote \"Mara: the bridge\\nis \\\"not\\\" finished\" x=12 y=5\n";
+		var level = LevelFormat.Decode(Bytes("APXLEVEL 1\n" + Written), "town.apx");
+		Assert.Equal([LevelObjectKind.Link, LevelObjectKind.Spot, LevelObjectKind.Spot, LevelObjectKind.Note], level.Objects.Select(item => item.Type));
+		Assert.Equal(("front_door", 30.0, 12.0, "down"), (level.Objects[1].Spot, level.Objects[1].X, level.Objects[1].Y, level.Objects[1].Direction));
+		Assert.Equal("Mara: the bridge\nis \"not\" finished", level.Objects[3].Text);
+		Assert.EndsWith(Written, Text(LevelFormat.Encode(level)), StringComparison.Ordinal);
+		Assert.Equal(["2 spots (front_door, well)", "1 link to a spot (town.apx#front_door)", "1 note"], LevelSpots.Lost(level.Objects));
+		var old = LevelFormat.Decode(NwFormat.Encode(level), "town.nw");
+		Assert.Equal((LevelObjectKind.Link, "", "30"), (Assert.Single(old.Objects).Type, old.Objects[0].Spot, old.Objects[0].NextX));
+	}
+
+	[Fact]
+	public void An_older_level_takes_no_spots_even_when_they_are_written_into_it()
+	{
+		var level = LevelFormat.Decode(Bytes("GLEVNW01\nspot front_door x=1 y=2\nnote hello x=1 y=2\nLINK town.apx 1 2 1 1 3 4 at=front_door\n"), "a.apx");
+		Assert.False(level.Own);
+		Assert.Empty(LevelSpots.Lost(level.Objects));
+	}
+
+	[Theory]
+	[InlineData("town.apx#front_door", "town.apx", "front_door")]
+	[InlineData("old house.APX#a", "old house.APX", "a")]
+	[InlineData("town.apx", "town.apx", "")]
+	[InlineData("town.nw#front_door", "town.nw#front_door", "")]
+	[InlineData("#1.apx", "#1.apx", "")]
+	public void Only_the_name_of_an_own_level_has_a_spot(string name, string level, string spot) => Assert.Equal((level, spot), LevelSpots.Split(name));
+
+	[Fact]
+	public void A_taken_name_gets_the_next_number()
+	{
+		LevelObject[] spots = [new() { Type = LevelObjectKind.Spot, Spot = "door" }, new() { Type = LevelObjectKind.Spot, Spot = "door1" }, new() { Type = LevelObjectKind.Link, Spot = "door2" }];
+		Assert.Equal(["door2", "well", "spot1"], new[] { "door", "well", "" }.Select(wish => LevelSpots.FreeName(spots, wish)));
+	}
+
+	[Fact]
 	public void An_older_level_keeps_everything_in_the_new_format()
 	{
 		var old = "GLEVNW01\n" + string.Concat(Enumerable.Range(0, 64).Select(row => $"BOARD 0 {row} 64 0 {string.Concat(Enumerable.Repeat(row % 2 == 0 ? "AB" : "//", 64))}\n"))

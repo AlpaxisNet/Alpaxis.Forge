@@ -239,6 +239,8 @@ public sealed partial class ForgeEditor
 		LevelObjectKind.Sign => "sign",
 		LevelObjectKind.Chest => "chest",
 		LevelObjectKind.Baddy => "baddy",
+		LevelObjectKind.Spot => "spot",
+		LevelObjectKind.Note => "note",
 		_ => kind.ToString().ToLowerInvariant(),
 	};
 
@@ -307,7 +309,7 @@ public sealed partial class ForgeEditor
 		return result;
 	}
 
-	private async Task<List<string>> McpWriteLevel(Doc d, string target)
+	private async Task<List<string>> McpWriteLevel(Doc d, string target, bool leaveOut = false)
 	{
 		var ed = d.Level!;
 		var ext = GoPath.Ext(target).TrimStart('.').ToLowerInvariant();
@@ -315,6 +317,8 @@ public sealed partial class ForgeEditor
 			throw McpToolError.Failf("{0} is a map of levels; save it to a path ending in .apm or .gmap. Its member levels are written next to it.", McpLevelDocName(d));
 		if (ed.GMap is null && !FileTypes.IsLevel(target))
 			throw McpToolError.Failf("Save a level to a path ending in .apx or .nw; got \"{0}\".", target);
+		if (!leaveOut && ed.Lost(target) is { Count: > 0 } lost)
+			throw McpToolError.Failf("{0} is in a format that cannot hold {1}. Save to a path ending in .apx, or pass leave_out true to save without them.", GoPath.Base(target), string.Join(", ", lost));
 		var (path, name, format, own) = (ed.Path, ed.Name, ed.Level.SourceFormat, ed.GMap?.Own);
 		if (ed.GMap is { } map)
 			map.Own = ext == FileTypes.Map[1..];
@@ -337,6 +341,7 @@ public sealed partial class ForgeEditor
 			if (m.Level is not null)
 				written.Add(m.File());
 		}
+		_targetSpots.Clear();
 		SyncDocTitles();
 		return written;
 	}
@@ -459,7 +464,7 @@ public sealed partial class ForgeEditor
 			if (target == "")
 				throw McpToolError.Failf("{0} has never been saved. Pass an absolute path, e.g. \"<folder>/{0}\". app_get_state lists the home, documents and workspace directories.", t.Name);
 			target = Absolute(target, "path");
-			var written = await McpWriteLevel(t.Doc, target).ConfigureAwait(true);
+			var written = await McpWriteLevel(t.Doc, target, args.Bool("leave_out")).ConfigureAwait(true);
 			return Map(("saved", GoPath.Base(target)), ("folder", Slash(GoPath.Dir(target))), ("files", written));
 		});
 		r.Tool("level_save_all", async (_, _) =>

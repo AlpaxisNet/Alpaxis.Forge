@@ -157,15 +157,7 @@ public sealed partial class LevelDocument
 	{
 		if (item.Home > 0 && item.X == item.HomeX && item.Y == item.HomeY)
 			return item.Home - 1;
-		for (var index = 0; index < Members.Count; index++)
-		{
-			var member = Members[index];
-			var x = item.X - member.X * MemberSize;
-			var y = item.Y - member.Y * MemberSize;
-			if (member.Level is not null && x >= 0 && x < MemberSize && y >= 0 && y < MemberSize)
-				return index;
-		}
-		return item.Home - 1;
+		return MemberAt(item.X, item.Y) is >= 0 and var index ? index : item.Home - 1;
 	}
 
 	private async Task<byte[]> SaveMapAsync(IForgeStorage storage, CancellationToken cancel)

@@ -19,6 +19,7 @@ public sealed partial class ForgeEditor
 	private string _menuSeen = "";
 	private int _menuFrame;
 	private Action? _confirmYes;
+	private Action? _confirmNo;
 	private string _confirmMsg = "";
 	private bool _confirmClear;
 	private bool _confirmClearChecked;
@@ -43,7 +44,7 @@ public sealed partial class ForgeEditor
 		ShowObject = false;
 		NpcModal = null;
 		ShowPlayer = false;
-		ShowConfirm = false;
+		RefuseConfirm();
 		McpOpen = false;
 		ShowSignIn = false;
 		ShowBackup = false;
@@ -337,7 +338,9 @@ public sealed partial class ForgeEditor
 
 	private void DrawConfirm(UiContext c, RectI window)
 	{
-		var h = _confirmClear ? 190 : 172;
+		var lines = c.WrapFast(_confirmMsg, 12, c.Metrics.FontName, 400 - 44);
+		var more = _confirmClear ? 0 : (int)(Math.Clamp(lines.Count - 4, 0, 6) * ChangelogLineH);
+		var h = (_confirmClear ? 190 : 172) + more;
 		var r = Centered(window, 400, h);
 		c.MarkRect("confirm.box", r);
 		c.Fill(r, c.Th.DialogBg);
@@ -348,8 +351,7 @@ public sealed partial class ForgeEditor
 		c.Text(RectI.From(title.Min.X + 40, title.Min.Y + 10, title.Max.X - 12, title.Min.Y + 28), "Confirm", 13, c.Th.Text, TextAlign.Start);
 		var msg = RectI.From(r.Min.X + 22, r.Min.Y + 54, r.Max.X - 22, r.Max.Y);
 		c.MarkRect("confirm.message", RectI.From(msg.Min.X, msg.Min.Y, msg.Max.X, msg.Min.Y + 38));
-		var lines = c.WrapFast(_confirmMsg, 12, c.Metrics.FontName, msg.Dx);
-		for (var index = 0; index < lines.Count && index <= 2; index++)
+		for (var index = 0; index < lines.Count && index < (_confirmClear ? 3 : 10); index++)
 			c.Text(RectI.From(msg.Min.X, msg.Min.Y + (int)(index * ChangelogLineH), msg.Max.X, msg.Min.Y + (int)((index + 1) * ChangelogLineH)), lines[index], 12, c.Th.Text, TextAlign.Start);
 		if (_confirmClear)
 		{
@@ -373,27 +375,32 @@ public sealed partial class ForgeEditor
 			if (clear.Clicked)
 				_confirmClearChecked = !_confirmClearChecked;
 		}
-		var by = r.Min.Y + 142;
+		var by = r.Min.Y + 142 + more;
 		var yes = RectI.From(r.Min.X + 138, by, r.Min.X + 198, by + 26);
 		var no = RectI.From(r.Min.X + 208, by, r.Min.X + 261, by + 26);
 		c.MarkRect("confirm.yes", yes);
 		c.MarkRect("confirm.no", no);
 		if (c.Button(Bs("confirmNo"), no, "No", new ButtonOptions { Kind = ButtonKind.Dialog }))
-		{
-			ShowConfirm = false;
-			_confirmYes = null;
-			_confirmClear = false;
-		}
+			RefuseConfirm();
 		if (c.Button(Bs("confirmYes"), yes, "Yes", new ButtonOptions { Kind = ButtonKind.Dialog }))
 		{
 			if (_confirmClear && _confirmClearChecked)
 				ClearPersistentSettings();
 			var action = _confirmYes;
 			ShowConfirm = false;
-			_confirmYes = null;
+			(_confirmYes, _confirmNo) = (null, null);
 			_confirmClear = false;
 			action?.Invoke();
 		}
+	}
+
+	/// <summary>Closes the open question as if No was clicked.</summary>
+	private void RefuseConfirm()
+	{
+		var refuse = _confirmNo;
+		ShowConfirm = _confirmClear = false;
+		(_confirmYes, _confirmNo) = (null, null);
+		refuse?.Invoke();
 	}
 
 	/// <summary>Lets the escape key close the open menu or the window that asks for a text.</summary>
@@ -457,12 +464,14 @@ public sealed partial class ForgeEditor
 				items.Add(new MenuItem { Label = "NPCs", Enabled = true, Checked = FilterNpcs, Checkbox = true });
 				items.Add(new MenuItem { Label = "Links", Enabled = true, Checked = FilterLinks, Checkbox = true });
 				items.Add(new MenuItem { Label = "Signs", Enabled = true, Checked = FilterSigns, Checkbox = true });
+				items.Add(new MenuItem { Label = "Spots and notes", Enabled = true, Checked = FilterSpots, Checkbox = true });
 				break;
 			case "visibility":
 				items.Add(new MenuItem { Label = "NPCs", Enabled = true, Checked = VisNpcs, Checkbox = true });
 				items.Add(new MenuItem { Label = "Characters", Enabled = true, Checked = VisChars, Checkbox = true });
 				items.Add(new MenuItem { Label = "Links", Enabled = true, Checked = VisLinks, Checkbox = true });
 				items.Add(new MenuItem { Label = "Signs", Enabled = true, Checked = VisSigns, Checkbox = true });
+				items.Add(new MenuItem { Label = "Spots and notes", Enabled = true, Checked = VisSpots, Checkbox = true });
 				items.Add(new MenuItem { Separator = true });
 				items.Add(new MenuItem { Label = "Layer 0", Enabled = true, Checked = VisLayer0, Checkbox = true });
 				items.Add(new MenuItem { Label = "Layer 1", Enabled = true, Checked = VisLayer1, Checkbox = true });
@@ -512,6 +521,9 @@ public sealed partial class ForgeEditor
 					case 2:
 						FilterSigns = !FilterSigns;
 						break;
+					case 3:
+						FilterSpots = !FilterSpots;
+						break;
 				}
 				if (ActiveLevel() is { } filtered)
 					DeselectFiltered(filtered);
@@ -531,13 +543,16 @@ public sealed partial class ForgeEditor
 					case 3:
 						VisSigns = !VisSigns;
 						break;
-					case 5:
-						VisLayer0 = !VisLayer0;
+					case 4:
+						VisSpots = !VisSpots;
 						break;
 					case 6:
-						VisLayer1 = !VisLayer1;
+						VisLayer0 = !VisLayer0;
 						break;
 					case 7:
+						VisLayer1 = !VisLayer1;
+						break;
+					case 8:
 						VisLayer2 = !VisLayer2;
 						break;
 				}
@@ -549,6 +564,7 @@ public sealed partial class ForgeEditor
 					level.ShowNpcs = VisNpcs;
 					level.ShowLinks = VisLinks;
 					level.ShowSigns = VisSigns;
+					level.ShowSpots = VisSpots;
 					DeselectFiltered(level);
 					level.Touch();
 				}
@@ -593,12 +609,13 @@ public sealed partial class ForgeEditor
 	}
 
 	/// <summary>Asks a question; the action runs when the user answers yes.</summary>
-	private void AskConfirm(string message, bool offerClear, Action yes)
+	private void AskConfirm(string message, bool offerClear, Action yes, Action? no = null)
 	{
+		RefuseConfirm();
 		_confirmMsg = message;
 		_confirmClear = offerClear;
 		_confirmClearChecked = false;
-		_confirmYes = yes;
+		(_confirmYes, _confirmNo) = (yes, no);
 		ShowConfirm = true;
 	}
 }

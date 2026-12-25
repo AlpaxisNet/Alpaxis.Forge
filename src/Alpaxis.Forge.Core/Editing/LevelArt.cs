@@ -184,6 +184,8 @@ public sealed partial class LevelArt(AssetCatalog assets)
 				return RectI.From(0, 0, Tiles(item.Width, 2), Tiles(item.Height, 2));
 			case LevelObjectKind.Sign:
 				return RectI.From(0, 0, 32, 16);
+			case LevelObjectKind.Spot:
+				return RectI.From(0, 0, 48, 48);
 			case LevelObjectKind.Baddy:
 				if (TryBaddy(item.BaddyType, out _, out var sprite))
 					return sprite.Sub(sprite.Min);

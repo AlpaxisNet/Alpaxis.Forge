@@ -109,7 +109,7 @@ public static class ApxFormat
 		switch (item.Type)
 		{
 			case LevelObjectKind.Link:
-				Place(text, "link", item).Named("width", item.Width).Named("height", item.Height).Named("to", item.NextLevel).Named("newx", item.NextX == "" ? "0" : item.NextX).Named("newy", item.NextY == "" ? "0" : item.NextY).Named("newlayer", item.NextLayer, 0).Named("layer", item.LayerIndex, 0).Append('\n');
+				Place(text, "link", item).Named("width", item.Width).Named("height", item.Height).Named("to", item.NextLevel).Named("at", item.Spot, "").Named("newx", item.NextX == "" ? "0" : item.NextX).Named("newy", item.NextY == "" ? "0" : item.NextY).Named("newlayer", item.NextLayer, 0).Named("layer", item.LayerIndex, 0).Append('\n');
 				break;
 			case LevelObjectKind.Sign:
 				Place(text, "sign", item).Named("layer", item.LayerIndex, 0).Block(ApxText.Lines(item.Text));
@@ -123,6 +123,12 @@ public static class ApxFormat
 			case LevelObjectKind.Npc:
 				Place(text, "npc", item).Named("image", item.Image, "").Named("layer", item.LayerIndex, 0).Block(ApxText.Lines(item.Code.TrimEnd('\n')));
 				break;
+			case LevelObjectKind.Spot:
+				Place(text.Append("spot").Value(item.Spot), "", item).Named("dir", item.Direction, "").Named("layer", item.LayerIndex, 0).Append('\n');
+				break;
+			case LevelObjectKind.Note:
+				Place(text.Append("note").Value(item.Text), "", item).Named("layer", item.LayerIndex, 0).Append('\n');
+				break;
 		}
 	}
 
@@ -134,7 +140,7 @@ public static class ApxFormat
 		{
 			case "link":
 				item.Type = LevelObjectKind.Link;
-				(item.Width, item.Height, item.NextLevel, item.NextX, item.NextY, item.NextLayer) = (element.Whole("width", 1), element.Whole("height", 1), element.Text("to"), element.Text("newx", "0"), element.Text("newy", "0"), element.Whole("newlayer"));
+				(item.Width, item.Height, item.NextLevel, item.NextX, item.NextY, item.NextLayer, item.Spot) = (element.Whole("width", 1), element.Whole("height", 1), element.Text("to"), element.Text("newx", "0"), element.Text("newy", "0"), element.Whole("newlayer"), element.Text("at"));
 				return item;
 			case "sign":
 				item.Type = LevelObjectKind.Sign;
@@ -153,6 +159,12 @@ public static class ApxFormat
 			case "npc":
 				item.Type = LevelObjectKind.Npc;
 				(item.Image, item.Code) = (element.Text("image"), string.Join('\n', block).TrimEnd('\n'));
+				return item;
+			case "spot":
+				(item.Type, item.Spot, item.Direction) = (LevelObjectKind.Spot, element.Value(0), LevelSpots.Directions.Contains(element.Text("dir")) ? element.Text("dir") : "");
+				return item;
+			case "note":
+				(item.Type, item.Text) = (LevelObjectKind.Note, element.Value(0));
 				return item;
 			default:
 				return null;

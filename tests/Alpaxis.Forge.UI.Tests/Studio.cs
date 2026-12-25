@@ -194,6 +194,13 @@ internal sealed class Studio : IDisposable
 		Draw();
 	}
 
+	/// <summary>Presses a key and keeps it down.</summary>
+	public void Hold(PhysicalKey key)
+	{
+		_window.KeyPressQwerty(key, RawInputModifiers.None);
+		Draw();
+	}
+
 	public Task<string?> ClipboardAsync() => Avalonia.Input.Platform.ClipboardExtensions.TryGetTextAsync(_window.Clipboard!);
 
 	public void Picture(string name)

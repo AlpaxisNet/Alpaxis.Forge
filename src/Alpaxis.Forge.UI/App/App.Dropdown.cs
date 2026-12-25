@@ -126,6 +126,7 @@ public sealed partial class ForgeEditor
 		for (var index = 0; index < _dropdownItems.Count; index++)
 		{
 			var row = RectI.From(r.Min.X + 1, y, r.Max.X - 1, y + 24);
+			c.MarkRect("dropdown:" + _dropdownItems[index], row);
 			var hover = info.Hover && mouse.In(row);
 			if (index == _dropdownSel || hover)
 				c.Fill(row, c.Th.MenuHover);

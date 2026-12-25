@@ -666,8 +666,16 @@ public sealed partial class ForgeEditor
 				_scripts?.Carry(left);
 			_playCarried = left is not null;
 		}
-		PlayX = Arrive(link.NextX, PlayX - 24, member.X) + 24;
-		PlayY = Arrive(link.NextY, PlayY - 25, member.Y) + 25;
+		if (target.OwnAt(member.X, member.Y) && LevelSpots.Find(target.ObjectsBeside(member.X, member.Y), link.Spot) is { } spot)
+		{
+			(PlayX, PlayY) = (spot.X * 16 + 24, spot.Y * 16 + 25);
+			_playDir = spot.Direction == "" ? _playDir : Array.IndexOf(LevelSpots.Directions, spot.Direction);
+		}
+		else
+		{
+			PlayX = Arrive(link.NextX, PlayX - 24, member.X) + 24;
+			PlayY = Arrive(link.NextY, PlayY - 25, member.Y) + 25;
+		}
 		PlayX = Math.Clamp(PlayX, 16, target.Level.Width * 16 - 16);
 		PlayY = Math.Clamp(PlayY, 9, target.Level.Height * 16 - 23);
 		(_playFromX, _playFromY) = (PlayX, PlayY);

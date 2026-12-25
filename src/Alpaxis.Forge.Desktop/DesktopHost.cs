@@ -136,12 +136,13 @@ public sealed class DesktopHost(Window window, ForgeSurface surface) : IForgeHos
 		using var shown = System.Diagnostics.Process.Start(OperatingSystem.IsWindows() ? new System.Diagnostics.ProcessStartInfo(path) { UseShellExecute = true } : new System.Diagnostics.ProcessStartInfo(OperatingSystem.IsMacOS() ? "open" : "xdg-open") { ArgumentList = { path } });
 	}
 
-	public async System.Threading.Tasks.Task<PickedFile?> SaveFileAsync(string suggestedName, Func<string, byte[]> content)
+	public async System.Threading.Tasks.Task<PickedFile?> SaveFileAsync(string suggestedName, Func<string, System.Threading.Tasks.Task<byte[]?>> content)
 	{
 		var file = await window.StorageProvider.SaveFilePickerAsync(new Avalonia.Platform.Storage.FilePickerSaveOptions { SuggestedFileName = suggestedName }).ConfigureAwait(true);
 		if (file is null)
 			return null;
-		var data = content(file.Name);
+		if (await content(file.Name).ConfigureAwait(true) is not { } data)
+			return null;
 		await using (var stream = await file.OpenWriteAsync().ConfigureAwait(true))
 		{
 			stream.SetLength(0);

@@ -40,6 +40,9 @@ public sealed class Level
 	/// <summary>The format the level was read from: <see cref="ApxFormat.Name"/>, "nw", <see cref="LegacyFormat.Classic"/> or "zelda".</summary>
 	public string SourceFormat { get; set; } = "nw";
 
+	/// <summary>Whether the level is in the Alpaxis format, the only one that holds spots, notes and links to spots.</summary>
+	public bool Own => SourceFormat == ApxFormat.Name;
+
 	/// <summary>Makes an independent copy.</summary>
 	public Level Clone()
 	{

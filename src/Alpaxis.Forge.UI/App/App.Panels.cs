@@ -8,6 +8,7 @@ using Alpaxis.Forge.Imaging;
 using Alpaxis.Forge.Levels;
 using Alpaxis.Forge.Text;
 using Alpaxis.Forge.Theme;
+using Alpaxis.Forge.UI.Drawing;
 using Alpaxis.Forge.UI.Toolkit;
 
 namespace Alpaxis.Forge.UI.App;
@@ -53,7 +54,8 @@ public sealed partial class ForgeEditor
 
 	private void DrawBuiltInPanel(UiContext c, RectI r, LevelDocument level)
 	{
-		var group = RectI.From(r.Min.X + 16, r.Min.Y + 16, r.Min.X + 16 + 233, r.Min.Y + 16 + 275);
+		var needsOwn = !level.AnyOwn;
+		var group = RectI.From(r.Min.X + 16, r.Min.Y + 16, r.Min.X + 16 + 233, r.Min.Y + 16 + 358 + (needsOwn ? 28 : 0));
 		c.Fill(group, c.Th.Panel);
 		c.Stroke(group, 1, c.Th.Border);
 		c.Text(RectI.From(group.Min.X + 9, group.Min.Y + 9, group.Max.X - 8, group.Min.Y + 27), "Built-In Objects", c.Metrics.BodySize, c.Th.Text, TextAlign.Start);
@@ -61,7 +63,7 @@ public sealed partial class ForgeEditor
 		const int Width = 106;
 		const int Height = 79;
 		const int Gap = 4;
-		(string Id, string Label, string Image)[] objects = [("placeBaddy", "Baddy", "baddy.png"), ("placeNPC", "NPC", "npc.png"), ("placeCharacter", "Character", "no.png"), ("placeChest", "Chest", "chest.png"), ("placeSign", "Sign", "sign.png"), ("placeLink", "Link", "")];
+		(string Id, string Label, string Image)[] objects = [("placeBaddy", "Baddy", "baddy.png"), ("placeNPC", "NPC", "npc.png"), ("placeCharacter", "Character", "no.png"), ("placeChest", "Chest", "chest.png"), ("placeSign", "Sign", "sign.png"), ("placeLink", "Link", ""), ("placeSpot", "Spot", ""), ("placeNote", "Note", "")];
 		for (var index = 0; index < objects.Length; index++)
 		{
 			var (id, label, imageName) = objects[index];
@@ -70,7 +72,7 @@ public sealed partial class ForgeEditor
 			var height = row > 0 ? 68 : Height;
 			var rect = RectI.From(group.Min.X + 9 + column * (Width + Gap), y + row * (Height + Gap), group.Min.X + 9 + column * (Width + Gap) + Width, y + row * (Height + Gap) + height);
 			var active = PendingBuiltin == id;
-			var blocked = ZeldaBlocked(level, id);
+			var blocked = ZeldaBlocked(level, id) || NeedsOwn(level, id);
 			var dimmed = blocked && id != "placeCharacter" ? 0.35 : 1.0;
 			if (c.Button(Bs(id), rect, "", new ButtonOptions { Kind = ButtonKind.Toolbar, Active = active, ActiveFill = new Rgba(0x2a, 0x4a, 0x6a), Disabled = blocked }) && !blocked)
 				DropOrArm(level, id, Bs(id).Area.LastPos, label);
@@ -81,6 +83,11 @@ public sealed partial class ForgeEditor
 				image = Icon("arrow-right", IconWhite);
 				size = new PointI(24, 24);
 			}
+			else if (id is "placeSpot" or "placeNote")
+			{
+				image = id == "placeSpot" ? Icon("map-pin", LevelRenderer.SpotColor) : Icon("note", LevelRenderer.NoteColor);
+				size = new PointI(24, 24);
+			}
 			var top = rect.Min.Y + (rect.Dy - size.Y - 4 - 16) / 2;
 			var icon = RectI.From(0, 0, size.X, size.Y).Add(new PointI(rect.Min.X + (rect.Dx - size.X) / 2, top));
 			c.MarkRect(id + ".icon", icon);
@@ -88,7 +95,7 @@ public sealed partial class ForgeEditor
 			{
 				if (image is not null)
 				{
-					if (id == "placeLink")
+					if (imageName == "")
 						c.DrawIcon(image, icon);
 					else
 						c.DrawImage(image, icon, true);
@@ -97,6 +104,8 @@ public sealed partial class ForgeEditor
 			});
 		}
 		c.MarkRect("builtin.group", group);
+		if (needsOwn)
+			DrawNeedsOwn(c, "builtin.needsOwn", RectI.From(group.Min.X + 9, group.Max.Y - 31, group.Max.X - 8, group.Max.Y - 9), ApxFormat.Extension);
 		var npcs = new List<int>();
 		for (var index = 0; index < level.Level.Objects.Count; index++)
 			if (level.Level.Objects[index].Type == LevelObjectKind.Npc)

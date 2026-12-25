@@ -32,12 +32,12 @@ public interface IForgeHost
 	Task<IReadOnlyList<PickedFile>> PickFilesAsync();
 
 	/// <summary>Lets the user choose where to save a file and writes it; null when they cancel.</summary>
-	Task<PickedFile?> SaveFileAsync(string suggestedName, byte[] content) => SaveFileAsync(suggestedName, _ => content);
+	Task<PickedFile?> SaveFileAsync(string suggestedName, byte[] content) => SaveFileAsync(suggestedName, _ => Task.FromResult<byte[]?>(content));
 
 	/// <summary>Lets the user choose where to save a file whose content depends on the chosen name; null when they cancel.</summary>
 	/// <param name="suggestedName">The name the choice begins with.</param>
-	/// <param name="content">Makes the content for the chosen name.</param>
-	Task<PickedFile?> SaveFileAsync(string suggestedName, Func<string, byte[]> content);
+	/// <param name="content">Makes the content for the chosen name; null leaves the file as it is.</param>
+	Task<PickedFile?> SaveFileAsync(string suggestedName, Func<string, Task<byte[]?>> content);
 
 	/// <summary>Whether the user can choose a folder files are written to; where they cannot, generated worlds are saved as one archive.</summary>
 	bool CanChooseFolder { get; }
