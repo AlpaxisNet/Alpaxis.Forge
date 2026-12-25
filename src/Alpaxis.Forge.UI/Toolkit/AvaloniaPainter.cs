@@ -36,6 +36,27 @@ public sealed class AvaloniaPainter : IPainter
 	public void FillRounded(RectI rect, int radius, Rgba top, Rgba bottom) => _context.DrawRectangle(_cache.Gradient(top, bottom), null, ToRect(rect), radius, radius);
 
 	/// <inheritdoc/>
+	public void FillAll(ReadOnlySpan<RectI> rects, Rgba color)
+	{
+		if (rects.IsEmpty)
+			return;
+		var geometry = new StreamGeometry();
+		using (var stream = geometry.Open())
+		{
+			stream.SetFillRule(FillRule.NonZero);
+			foreach (var rect in rects)
+			{
+				stream.BeginFigure(new Point(rect.Min.X, rect.Min.Y), true);
+				stream.LineTo(new Point(rect.Max.X, rect.Min.Y));
+				stream.LineTo(new Point(rect.Max.X, rect.Max.Y));
+				stream.LineTo(new Point(rect.Min.X, rect.Max.Y));
+				stream.EndFigure(true);
+			}
+		}
+		_context.DrawGeometry(_cache.Brush(color), null, geometry);
+	}
+
+	/// <inheritdoc/>
 	public double CapOffset(FontSpec font) => _cache.CapOffset(font);
 
 	/// <inheritdoc/>

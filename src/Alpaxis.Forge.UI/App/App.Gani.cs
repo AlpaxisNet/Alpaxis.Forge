@@ -466,6 +466,8 @@ public sealed partial class ForgeEditor
 				var row = i / cols;
 				var card = Rc(list.Min.X + 4 + col * cellWidth, list.Min.Y + 4 + row * cellHeight - view.SpriteScroll.Offset, list.Min.X + 4 + col * cellWidth + cardWidth, list.Min.Y + 4 + row * cellHeight + cardHeight - view.SpriteScroll.Offset);
 				c.MarkRect("gani.sprite:" + id, card);
+				if (card.Max.Y <= list.Min.Y || card.Min.Y >= list.Max.Y)
+					continue;
 				c.Fill(card, c.Th.SpriteBg);
 				if (id == view.Selected)
 				{

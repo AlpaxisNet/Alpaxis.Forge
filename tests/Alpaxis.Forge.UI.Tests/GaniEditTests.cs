@@ -50,6 +50,26 @@ public sealed class GaniEditTests : IDisposable
 	}
 
 	[AvaloniaFact]
+	public async Task A_long_frame_leaves_room_for_the_others_in_the_timeline()
+	{
+		await OpenAsync();
+		var frame = Doc.Gani!.Frames[0];
+		Doc.Gani.Frames.Clear();
+		for (var index = 0; index < 5; index++)
+		{
+			Doc.Gani.Frames.Add(frame.Clone());
+			Doc.Gani.Frames[index].Duration = index == 1 ? 1650 : 50;
+		}
+		View.Frame = 1;
+		_studio.Draw();
+		var strip = _studio.Rects["ganiTimelineStrip"];
+		foreach (var index in new[] { 0, 1, 2 })
+			Assert.True(_studio.Rects["ganiFrameCard:" + index].Max.X <= strip.Max.X, "card " + index);
+		Assert.True(_studio.Rects["ganiFrameCard:1"].Dx > _studio.Rects["ganiFrameCard:0"].Dx);
+		_studio.Picture("211-long-frame");
+	}
+
+	[AvaloniaFact]
 	public async Task The_layer_arrows_move_the_selected_sprite()
 	{
 		await OpenAsync();

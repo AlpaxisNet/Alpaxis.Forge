@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Globalization;
 using Alpaxis.Forge.Geometry;
 using Alpaxis.Forge.Gani;
@@ -22,8 +23,11 @@ public sealed partial class ForgeEditor
 		new(0xf7, 0x96, 0x46),
 	];
 
-	/// <summary>The small picture of a frame, made again only when something in it changed.</summary>
-	private PixelImage FrameThumb(Animation animation, GaniView view, int frame, int direction)
+	private long _thumbsUntil;
+	private int _thumbsMade;
+
+	/// <summary>The small picture of a frame, made again only when something in it changed; each repaint makes only a few, so playback does not wait for them.</summary>
+	private PixelImage? FrameThumb(UiContext c, Animation animation, GaniView view, int frame, int direction)
 	{
 		var hash = new HashCode();
 		void Add(Sprite sprite, PointI at)
@@ -48,6 +52,12 @@ public sealed partial class ForgeEditor
 			made.Picture.Retained = true;
 			return made.Picture;
 		}
+		if (_thumbsMade > 0 && Stopwatch.GetTimestamp() > _thumbsUntil)
+		{
+			c.Invalidate();
+			return made.Picture;
+		}
+		_thumbsMade++;
 		var picture = GaniRenderer.RenderImage(animation, frame, direction, 1);
 		view.Thumbs[(frame, direction)] = (looks, picture);
 		return picture;
@@ -137,11 +147,12 @@ public sealed partial class ForgeEditor
 			zoom = 1;
 		var pxPerMs = 1.5 * u * zoom;
 		var minFrameWidth = 48.0 * u * zoom;
+		var maxFrameWidth = 150.0 * u * zoom;
 		var widths = new double[count];
 		var totalWidth = 0.0;
 		for (var i = 0; i < count; i++)
 		{
-			widths[i] = Math.Max(Duration(i) * pxPerMs, minFrameWidth);
+			widths[i] = Math.Clamp(Duration(i) * pxPerMs, minFrameWidth, maxFrameWidth);
 			totalWidth += widths[i];
 		}
 		var maxScrollX = Math.Max(0, GoMath.RoundToInt(totalWidth + 2 * u - inner.Dx));
@@ -194,6 +205,7 @@ public sealed partial class ForgeEditor
 			view.FrameDragX = stripPos.X;
 		}
 
+		(_thumbsMade, _thumbsUntil) = (0, Stopwatch.GetTimestamp() + Stopwatch.Frequency / 200);
 		c.WithClip(inner, () =>
 		{
 			var cx = baseX;
@@ -216,9 +228,9 @@ public sealed partial class ForgeEditor
 				}
 				else if (TimelinePreviews)
 				{
-					var image = FrameThumb(animation, view, i, GaniEffectiveDir(animation, view.Dir));
-					var b = image.Bounds;
-					if (!b.IsEmpty && b.Dx > 1 && b.Dy > 1 && !clip.IsEmpty)
+					var image = FrameThumb(c, animation, view, i, GaniEffectiveDir(animation, view.Dir));
+					var b = image?.Bounds ?? default;
+					if (image is not null && !b.IsEmpty && b.Dx > 1 && b.Dy > 1 && !clip.IsEmpty)
 					{
 						var scale = Math.Min((clip.Dx - (int)(4 * u)) / (double)b.Dx, (clip.Dy - (int)(4 * u)) / (double)b.Dy);
 						if (scale > 0.5 * u)

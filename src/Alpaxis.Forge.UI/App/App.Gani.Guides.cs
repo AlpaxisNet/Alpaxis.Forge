@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.Runtime.InteropServices;
 using Alpaxis.Forge.Geometry;
 using Alpaxis.Forge.Gani;
 using Alpaxis.Forge.Numerics;
@@ -13,24 +15,26 @@ public sealed partial class ForgeEditor
 	private void DrawGaniGuides(UiContext c, PointI origin, RectI area, GaniView view)
 	{
 		var z = view.Zoom;
-		void Rect(double x0, double y0, double x1, double y1, Rgba color)
+		var parts = new List<RectI>();
+		void Rect(double x0, double y0, double x1, double y1)
 		{
 			var left = origin.X + GoMath.RoundToInt(x0 * z);
 			var top = origin.Y + GoMath.RoundToInt(y0 * z);
-			c.Fill(Rc(left, top, Math.Max(left + 1, origin.X + GoMath.RoundToInt(x1 * z)), Math.Max(top + 1, origin.Y + GoMath.RoundToInt(y1 * z))), color);
+			parts.Add(Rc(left, top, Math.Max(left + 1, origin.X + GoMath.RoundToInt(x1 * z)), Math.Max(top + 1, origin.Y + GoMath.RoundToInt(y1 * z))));
 		}
 		if (GaniGuides)
 		{
-			var color = c.Th.CanvasVoid.Mix(c.Th.Text, 0.45f).WithAlpha(153);
 			for (var y = Math.Floor((area.Min.Y - origin.Y) / (4 * z)) * 4; y * z < area.Max.Y - origin.Y; y += 4)
-				Rect(0, y, 1, y + 2, color);
+				Rect(0, y, 1, y + 2);
 			for (var x = Math.Floor((area.Min.X - origin.X) / (4 * z)) * 4; x * z < area.Max.X - origin.X; x += 4)
-				Rect(x, 0, x + 2, 1, color);
+				Rect(x, 0, x + 2, 1);
 			for (var v = 1.5; v < 48.5; v += 4)
 			{
-				Rect(48, v, 49, Math.Min(v + 2, 48.5), color);
-				Rect(v, 48, Math.Min(v + 2, 48.5), 49, color);
+				Rect(48, v, 49, Math.Min(v + 2, 48.5));
+				Rect(v, 48, Math.Min(v + 2, 48.5), 49);
 			}
+			c.Painter.FillAll(CollectionsMarshal.AsSpan(parts), c.Map(c.Th.CanvasVoid.Mix(c.Th.Text, 0.45f).WithAlpha(153)));
+			parts.Clear();
 		}
 		if (view.PixelGrid)
 		{
@@ -41,9 +45,10 @@ public sealed partial class ForgeEditor
 			for (var v = -512; v <= 512; v += 16)
 			{
 				var at = GoMath.RoundToInt(v * z) - width / 2;
-				c.Fill(Rc(at, lo, at + width, hi).Add(origin), color);
-				c.Fill(Rc(lo, at, hi, at + width).Add(origin), color);
+				parts.Add(Rc(at, Math.Max(lo, area.Min.Y - origin.Y), at + width, Math.Min(hi, area.Max.Y - origin.Y)).Add(origin));
+				parts.Add(Rc(Math.Max(lo, area.Min.X - origin.X), at, Math.Min(hi, area.Max.X - origin.X), at + width).Add(origin));
 			}
+			c.Painter.FillAll(CollectionsMarshal.AsSpan(parts), c.Map(color));
 		}
 	}
 
