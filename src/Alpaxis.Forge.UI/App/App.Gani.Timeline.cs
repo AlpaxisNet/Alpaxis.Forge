@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using Alpaxis.Forge.Geometry;
 using Alpaxis.Forge.Gani;
+using Alpaxis.Forge.Imaging;
 using Alpaxis.Forge.Numerics;
 using Alpaxis.Forge.Theme;
 using Alpaxis.Forge.UI.Toolkit;
@@ -20,6 +21,37 @@ public sealed partial class ForgeEditor
 		new(0x4b, 0xac, 0xc6),
 		new(0xf7, 0x96, 0x46),
 	];
+
+	/// <summary>The small picture of a frame, made again only when something in it changed.</summary>
+	private PixelImage FrameThumb(Animation animation, GaniView view, int frame, int direction)
+	{
+		var hash = new HashCode();
+		void Add(Sprite sprite, PointI at)
+		{
+			if (GaniRenderer.ImageFor(animation, sprite) is not { } image)
+				return;
+			hash.Add(image.Id);
+			hash.Add((at, sprite.Left, sprite.Top, sprite.Width, sprite.Height, sprite.AttachBehind));
+			hash.Add((sprite.Scale(), sprite.Rotation, sprite.Mode));
+			foreach (var part in sprite.ColorEffect ?? [])
+				hash.Add(part);
+			foreach (var attach in sprite.Attached)
+				if (animation.Sprites.TryGetValue(attach.Index, out var child))
+					Add(child, attach.Offset);
+		}
+		foreach (var piece in animation.Frames[frame].Dirs[direction])
+			if (animation.ResolvePiece(piece) is { } sprite)
+				Add(sprite, new PointI(piece.XOffset, piece.YOffset));
+		var looks = hash.ToHashCode();
+		if (view.Thumbs.TryGetValue((frame, direction), out var made) && made.Looks == looks)
+		{
+			made.Picture.Retained = true;
+			return made.Picture;
+		}
+		var picture = GaniRenderer.RenderImage(animation, frame, direction, 1);
+		view.Thumbs[(frame, direction)] = (looks, picture);
+		return picture;
+	}
 
 	private void DrawGaniTimeline(UiContext c, RectI r, Animation animation, GaniView view)
 	{
@@ -184,7 +216,7 @@ public sealed partial class ForgeEditor
 				}
 				else if (TimelinePreviews)
 				{
-					var image = GaniRenderer.RenderImage(animation, i, GaniEffectiveDir(animation, view.Dir), 1);
+					var image = FrameThumb(animation, view, i, GaniEffectiveDir(animation, view.Dir));
 					var b = image.Bounds;
 					if (!b.IsEmpty && b.Dx > 1 && b.Dy > 1 && !clip.IsEmpty)
 					{

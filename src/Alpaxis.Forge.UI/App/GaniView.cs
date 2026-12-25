@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using Alpaxis.Forge.Geometry;
 using Alpaxis.Forge.Gani;
+using Alpaxis.Forge.Imaging;
 using Alpaxis.Forge.UI.Toolkit;
 
 namespace Alpaxis.Forge.UI.App;
@@ -11,6 +12,9 @@ public sealed class GaniView
 {
 	/// <summary>The zoom steps the canvas moves along.</summary>
 	public static readonly double[] Zooms = [0.25, 0.3, 0.35, 0.4, 0.5, 0.75, 1, 2, 3, 4, 8, 12, 16, 24, 32, 48, 64];
+
+	/// <summary>The small pictures of the frames on the timeline, by frame and direction, each with a number for what it was made from.</summary>
+	public Dictionary<(int Frame, int Direction), (int Looks, PixelImage Picture)> Thumbs { get; } = [];
 
 	/// <summary>The frame shown.</summary>
 	public int Frame { get; set; }
