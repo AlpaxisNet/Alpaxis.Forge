@@ -262,7 +262,7 @@ public sealed partial class ForgeEditor
 	/// <summary>Uses the pictures of the server the active document is on or synced from; another document of this computer gets those of the tab that is shown.</summary>
 	private void SyncArt()
 	{
-		var doc = Active >= 0 && Active < Docs.Count && Docs[Active] is { Kind: not (DocKind.Script or DocKind.Picture or DocKind.Beautify) } shown ? shown : null;
+		var doc = Active >= 0 && Active < Docs.Count && Docs[Active] is { Kind: not (DocKind.Script or DocKind.Picture or DocKind.Beautify or DocKind.Convert) } shown ? shown : null;
 		if (doc is null && _syncedUsed == (_synced, _tab?.Name))
 			return;
 		var path = doc is null ? "" : PathOf(doc);

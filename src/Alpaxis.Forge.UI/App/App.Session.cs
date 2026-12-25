@@ -399,7 +399,7 @@ public sealed partial class ForgeEditor
 					return false;
 				}
 				return true;
-			case DocKind.Particle or DocKind.LevelGen or DocKind.MapGen or DocKind.Setshape or DocKind.Beautify:
+			case DocKind.Particle or DocKind.LevelGen or DocKind.MapGen or DocKind.Setshape or DocKind.Beautify or DocKind.Convert:
 				OpenDocument(new Doc { Kind = tab.Kind, Title = tab.Title });
 				return true;
 			case DocKind.Motion when Host is IMotionHost:

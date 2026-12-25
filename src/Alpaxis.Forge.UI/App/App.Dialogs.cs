@@ -36,7 +36,7 @@ public sealed partial class ForgeEditor
 	public bool AnyDialogOpen() => McpOpen || ShowMapGen || ShowPlayer || NpcModal is not null || SmallDialogOpen();
 
 	/// <summary>Whether a dialog without a tutorial is open.</summary>
-	private bool SmallDialogOpen() => ShowAbout || ShowSettings || ShowNewFile || ShowDefaults || ShowSignIn || ShowBackup || ShowConvert || ShowPrompt || ShowConfirm || _questions.Count > 0 || ShowGaniExport || ShowGaniImport || ShowGaniImages || ShowParticleExport || ShowObject || _cssEditor is not null || _tsDlg is not null || _tileDlg != TileDlgNone;
+	private bool SmallDialogOpen() => ShowAbout || ShowSettings || ShowNewFile || ShowDefaults || ShowSignIn || ShowBackup || ShowPrompt || ShowConfirm || _questions.Count > 0 || ShowGaniExport || ShowGaniImport || ShowGaniImages || ShowParticleExport || ShowObject || _cssEditor is not null || _tsDlg is not null || _tileDlg != TileDlgNone;
 
 	/// <summary>Closes the dialogs and menus that closing every modal also takes away.</summary>
 	private void CloseDialogs()
@@ -48,7 +48,6 @@ public sealed partial class ForgeEditor
 		McpOpen = false;
 		ShowSignIn = false;
 		ShowBackup = false;
-		ShowConvert = false;
 		ShowPrompt = false;
 		DropdownId = "";
 	}
@@ -112,8 +111,6 @@ public sealed partial class ForgeEditor
 			DrawPlayerSettings(c, body);
 		if (ShowBackup)
 			DrawBackup(c, body);
-		if (ShowConvert)
-			DrawConvert(c, body);
 		if (ShowPrompt)
 			DrawPrompt(c, body);
 		if (ShowConfirm)

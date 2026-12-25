@@ -35,4 +35,7 @@ public enum DocKind
 
 	/// <summary>A picture that is only looked at.</summary>
 	Picture,
+
+	/// <summary>The converter of older files to the Alpaxis formats.</summary>
+	Convert,
 }

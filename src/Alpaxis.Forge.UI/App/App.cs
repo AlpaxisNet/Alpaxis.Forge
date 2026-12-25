@@ -297,8 +297,11 @@ public sealed partial class ForgeEditor : IThemedScreen
 			var y = body.Min.Y;
 			var barHeight = c.Dp(52);
 			var tabHeight = c.Dp(32);
-			DrawMainToolbar(c, RectI.From(body.Min.X, y, body.Max.X, y + barHeight));
-			y += barHeight;
+			if (!Compact)
+			{
+				DrawMainToolbar(c, RectI.From(body.Min.X, y, body.Max.X, y + barHeight));
+				y += barHeight;
+			}
 			DrawDocTabs(c, RectI.From(body.Min.X, y, body.Max.X, y + tabHeight));
 			y += tabHeight;
 			DrawUtility(c, RectI.From(body.Min.X, y, body.Max.X, body.Max.Y), doc);

@@ -21,6 +21,7 @@ public sealed partial class ForgeEditor
 		[DocKind.Script] = "script",
 		[DocKind.Tileset] = "tileset",
 		[DocKind.Motion] = "motion",
+		[DocKind.Convert] = "convert",
 	};
 
 	private readonly Dictionary<Doc, string> _mcpIds = [];

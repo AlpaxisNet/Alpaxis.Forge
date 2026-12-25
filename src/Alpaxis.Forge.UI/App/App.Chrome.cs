@@ -218,6 +218,9 @@ public sealed partial class ForgeEditor
 			case DocKind.Motion:
 				DrawMotion(c, r);
 				break;
+			case DocKind.Convert:
+				DrawConvert(c, r);
+				break;
 			default:
 				c.Text(RectI.From(r.Min.X, r.Min.Y + 40, r.Max.X, r.Min.Y + 80), doc.Title, 16, c.Th.Text, TextAlign.Center);
 				break;
@@ -258,7 +261,7 @@ public sealed partial class ForgeEditor
 	}
 
 	/// <summary>The title of a document, with its server when a document of the same name is open from another one.</summary>
-	private string TabTitle(Doc doc) => ServerNameOf(doc) is { Length: > 0 } server && Docs.Exists(other => NameOf(other) == NameOf(doc) && ServerNameOf(other) is { Length: > 0 } place && place != server) ? doc.Title + " (" + server + ")" : doc.Title;
+	private string TabTitle(Doc doc) => doc.Kind == DocKind.Convert ? ConvertTitle(doc) : ServerNameOf(doc) is { Length: > 0 } server && Docs.Exists(other => NameOf(other) == NameOf(doc) && ServerNameOf(other) is { Length: > 0 } place && place != server) ? doc.Title + " (" + server + ")" : doc.Title;
 
 	private PixelImage? DocIcon(Doc doc)
 	{
@@ -284,6 +287,8 @@ public sealed partial class ForgeEditor
 				return Assets.IconTinted("th", 32, new Rgba(0x8c, 0xd0, 0x70));
 			case DocKind.Beautify or DocKind.Script:
 				return Assets.IconTinted("code", 32, _theme.Text);
+			case DocKind.Convert:
+				return Assets.IconTinted("exchange-alt", 32, _theme.Text);
 		}
 		return null;
 	}

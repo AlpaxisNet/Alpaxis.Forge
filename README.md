@@ -30,7 +30,7 @@ One program with its own title bar and toolkit, built in layers so that the edit
 | Level editor | Build `.apx`, `.nw` and binary levels with layers, NPC scripts, tiles and objects, and try them in play mode |
 | Tileset editor | Draw on a tileset picture what each tile does, and save it as an `.apt`: own tile types with their speed, moving tiles, and things that break or can be lifted |
 | Level generator | Paint a terrain map, then generate linked `.nw` levels and a `.gmap` |
-| Format converter | Turn `.nw`, `.gani` and `.gmap` files into the Alpaxis formats `.apx`, `.apa` and `.apm`, one file or a whole folder at a time; [FORMATS.md](FORMATS.md) describes them |
+| Format converter | Turn `.nw`, `.gani` and `.gmap` files into the Alpaxis formats `.apx`, `.apa` and `.apm`, one file or a whole folder at a time, in a tab that goes on while you work; [FORMATS.md](FORMATS.md) describes them |
 | Map Gen | Makes connected levels (`.apx`) and their map (`.apm`), with terrain when wanted |
 | ParticleEmu | Preview GS2 particle effects with raw code, visual and node graph editors |
 | Setshape2 / setimgpart editor | Build tile shapes and generate GS1 or GS2 output |

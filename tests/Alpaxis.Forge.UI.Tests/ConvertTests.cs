@@ -137,7 +137,36 @@ public sealed class ConvertTests
 	}
 
 	[AvaloniaFact]
-	public async Task The_window_converts_a_folder()
+	public async Task A_conversion_goes_on_while_its_tab_is_away()
+	{
+		var files = Files();
+		var held = new HeldStorage(files) { Held = new TaskCompletionSource() };
+		using var studio = new Studio(held);
+		if (studio.Editor.ShowConfirm)
+			studio.Click("confirm.no");
+		studio.Click("mainToolbar:convert");
+		studio.ClickMenu(1, 2);
+		studio.Host.Folder = "w";
+		studio.Click("convert.folder");
+		studio.Draw();
+		studio.Click("convert.go");
+		await studio.WaitAsync(() => held.Written > 0, "the first file");
+		studio.Picture("29-convert-running");
+		studio.Click("tab:0");
+		Assert.False(studio.Editor.ShowConvert);
+		studio.Click("tab.close:1");
+		Assert.Single(studio.Editor.Docs);
+		Assert.True(studio.Editor.ConvertRuns);
+		held.Held.SetResult();
+		await studio.WaitAsync(() => !studio.Editor.ConvertRuns, "the conversion");
+		Assert.Equal("Converted 4 of 5 files", studio.Editor.Status);
+		studio.Click("mainToolbar:convert");
+		studio.ClickMenu(1, 2);
+		Assert.True(studio.Editor.ShowConvert);
+	}
+
+	[AvaloniaFact]
+	public async Task The_tab_converts_a_folder()
 	{
 		var files = Files();
 		using var studio = new Studio(files);
@@ -154,7 +183,12 @@ public sealed class ConvertTests
 		await studio.WaitAsync(() => files.Files.ContainsKey("w/world.apm") && !studio.Editor.ConvertRuns, "the conversion");
 		studio.Picture("27-convert-done");
 		Assert.Equal("Converted 4 of 5 files", studio.Editor.Status);
-		studio.Click("convert.close");
+		studio.Click("tab:0");
+		studio.Click("mainToolbar:convert");
+		studio.ClickMenu(1, 2);
+		Assert.Equal(2, studio.Editor.Docs.Count);
+		studio.Picture("27-convert-again");
+		studio.Click("tab.close:1");
 		Assert.False(studio.Editor.ShowConvert);
 	}
 
