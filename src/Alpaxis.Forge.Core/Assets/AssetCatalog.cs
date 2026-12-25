@@ -17,6 +17,7 @@ namespace Alpaxis.Forge.Assets;
 public sealed class AssetCatalog(IAssetSource data)
 {
 	private const int WorkspaceLimit = 50000;
+	private const string OwnIcons = "icons/";
 	private static readonly TimeSpan MissingMemory = TimeSpan.FromSeconds(5);
 
 	private readonly object _lock = new();
@@ -292,7 +293,7 @@ public sealed class AssetCatalog(IAssetSource data)
 		}
 	}
 
-	/// <summary>Decodes and keeps a picture; a path without an extension resolves to the first matching file. Null when there is none.</summary>
+	/// <summary>Decodes and keeps a picture; a path without an extension resolves to the first matching file, and the program's own icons never come from the working folder. Null when there is none.</summary>
 	public PixelImage? Image(string name)
 	{
 		name = Normalize(name);
@@ -307,7 +308,7 @@ public sealed class AssetCatalog(IAssetSource data)
 		var candidates = extension == "" ? new[] { name + ".png", name + ".gif", name + ".jpg", name + ".bmp" } : extension == ".png" ? [name, Path.ChangeExtension(name, ".gif")] : [name];
 		foreach (var candidate in candidates)
 		{
-			var bytes = data.Read(candidate) ?? ReadWorkspace(candidate);
+			var bytes = data.Read(candidate) ?? (name.StartsWith(OwnIcons, StringComparison.OrdinalIgnoreCase) ? null : ReadWorkspace(candidate));
 			if (bytes is null)
 				continue;
 			var picture = ImageCodec.Decode(bytes);
