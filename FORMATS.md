@@ -233,7 +233,7 @@ end
 
 | Element of a level | Meaning |
 | --- | --- |
-| `size <width> <height>` | The size of the level in tiles, each from 1 to 1024; without it 64 64. Tiles beyond it do not exist: readers leave them out and writers do not write them. The levels of a map are always 64x64: a level of another size cannot be used on one, and the editor leaves its place empty and its file alone |
+| `size <width> <height>` | The size of the level in tiles, each from 1 to 1024; without it 64 64. Tiles beyond it do not exist: readers leave them out and writers do not write them. The levels of a map are always 64x64: a level of another size cannot be used on one, and the editor leaves its place empty and its file alone. [How the game plays them](#large-levels-and-floors-in-the-game) |
 | `tileset <image> id=<number>` | A further tileset with a number from 1 on. `type` is its own tile type table (0). The `tileset` without `id` is the first one, which every layer uses that names no other. Of two lines with the same number the last one counts |
 | `tileset=<number>` of `layer` | The layer is drawn with the tileset of that number, and its tiles take their walls and water from the table of that tileset. When there is none of that number, or its picture is missing, the first tileset of the level counts, then that of its map |
 | `turns <layer>:` | Rows `x y digits`: the first tile's position and then one digit for each tile. A digit is the sum of 1 (mirrored left to right), 2 (mirrored top to bottom) and 4 (turned clockwise by 90 degrees, after the mirroring). Rows and row ends without turned tiles are left out |
@@ -254,6 +254,17 @@ end
 | Element of a map | Meaning |
 | --- | --- |
 | `levels floor=<number>:` | A floor above (1, 2 and so on) or below (-1, -2 and so on) the usual one, with rows and gaps as in `levels:` and the same width and height. Without `floor` it is floor 0. The same place on two floors lies one above the other. Generated ground belongs to floor 0 |
+
+## Large levels and floors in the game
+
+The game plays a level larger than 64x64 as a map of parts, and every floor of a map as a map of its own:
+
+| File | What it becomes | Names in scripts |
+| --- | --- | --- |
+| `hall.apx`, larger than 64x64 | The map `hall.apm` with the parts `hall.<column>-<row>.apx`, counted from 0 | `level.name` is `hall.apm`, and positions are tiles of the whole level |
+| `world.apm` with floors | `world.apm` and `world.<floor>.apm` for the others, such as `world.-1.apm` | `level.floor` is the number of the floor |
+
+A real file with such a name is taken instead, so a folder should not have both `hall.apx` and `hall.apm`; the checks of the editor tell it. Areas can lie over the borders of the parts, and a roof with `fade=yes` fades in all of them at once. `heights:` do not count in levels larger than 64x64. `savelevel` on a large level writes the tiles back and leaves every other line as it is.
 
 ## Tileset (.apt)
 
@@ -290,7 +301,7 @@ Tiles 1,4 and 2,4 and 7,9 are blocking, 33,12 and 34,12 are chairs, a block of 1
 | `image <file>` | The picture. A file without it is refused |
 | `like` | Optional. `type=0`, `1` or `2`: start with everything the built-in type has, which is what its tiles do, what is animated, what breaks and the outside tile. The other lines change that. Without `like` every tile is walkable, nothing moves and nothing breaks |
 | `outside` | `at`: the tile shown where there is no level (0,0) |
-| `type <name>` | A type of its own. `like` is the built-in type it works as (`walkable`), `speed` multiplies the walking speed on it (1), `color=red,green,blue` is its color in the editor. The name has letters, digits, `_` and `-`; the name of a built-in type is refused |
+| `type <name>` | A type of its own. `like` is the built-in type it works as (`walkable`), `speed` multiplies the walking speed on it (1), `color=red,green,blue` is its color in the editor. The name has letters, digits, `_` and `-`, and it is found in any case of its letters; the name of a built-in type is refused. Of two lines with one name the last counts. `like` can be the number of a built-in type too, but no other type of its own |
 | `tiles <type> [<tile> ...]` | These tiles have that type: a name from `type`, or the name or number of a built-in one. Either single tiles after the type, each as `column,row` or as a tile number, or a block with `at` and `size` (1,1). Both may stand on one line. The last line for a tile counts. The order of `type` and `tiles` lines does not matter |
 | `animate` | `at` and `size` (1,1): the tiles of the first step. `steps` (4), `step` (0,1): how far the next step is from the one before, `time` (150): milliseconds for each step. Levels hold the tiles of the first step. `steps=1` makes tiles stand still that the built-in type animates |
 | `break <name>` | A thing at `at` with `size` (2,2). It counts only when all its tiles are in place. `left` is the upper left tile of what is left of it, in the same size. `by` lists what works on it: `sword`, `bomb`, `lift`, `horse`, or `none` for a thing the built-in type breaks. For `lift`, `glove` (1) is the strength it needs and `carry` (261) the sprite that is carried. `leaps` (0) is the effect, as in `putleaps` |
@@ -315,9 +326,9 @@ The built-in types, which are all the numbers the two built-in tables use. A num
 | 21 | `jump_stone` | Blocks, but the player can jump over it |
 | 22 | `blocking` | Blocks |
 
-A file is refused when it names no image, when `type` defines the name of a built-in type again, when `tiles` has a number that is not in the table, or when its version is higher than 1. Everything else that cannot be used is left out with one line in the log: `tiles` with a name that nobody defined (the tiles keep the type they had), an animation with a step outside the sheet, and a thing whose tiles or leftovers are outside it. A `type` with an unknown `like` works as `walkable`. Single tiles outside the sheet are left out, and a block is cut off at its edge.
+A file is refused when it names no image, when `type` defines the name of a built-in type again, when `tiles` has a number that is not in the table, or when its version is higher than 1. Everything else that cannot be used is left out with one line in the log: `tiles` with a name that nobody defined (the tiles keep the type they had), an animation with a step outside the sheet or with `steps` or `time` below 1, `like` with another number than 0, 1 and 2, and a thing whose tiles or leftovers are outside it. A `type` with an unknown `like` works as `walkable`. Single tiles outside the sheet are left out, and a block is cut off at its edge.
 
-A level or a map uses the file through its `tileset` line, which then stands for the picture, the types, the moving tiles and the things that break; `type` on that line does not count. Such a level or map is written as version 2. On a map it counts for every `.apx` level without a `tileset` line of its own, and each level is drawn with its own. `.nw` levels never use one. The script function `loadtiledef(file, levelstart)` loads one for all `.apx` levels whose names begin with `levelstart`; the longest one that fits counts, and it goes before the lines of the level and the map.
+A level or a map uses the file through its `tileset` line, which then stands for the picture, the types, the moving tiles and the things that break; `type` on that line does not count. Such a level or map is written as version 2. On a map it counts for every `.apx` level without a `tileset` line of its own, and each level is drawn with its own. `.nw` levels never use one. A layer with a tileset of its own keeps it, and when that file is missing or refused, the layer uses the tileset of the level, then that of the map. The script function `loadtiledef(file, levelstart)` loads one for all `.apx` levels whose names begin with `levelstart`; the longest one that fits counts, and it goes before the lines of the level and the map, but not before the tileset of a layer.
 
 The walking speed at a place is that of the lowest layer whose tile has a speed other than 1 or a type other than `walkable`. A moving tile shows step `time since the start / time` in turn, the same one everywhere.
 

@@ -22,8 +22,8 @@ public sealed record OwnTileType(string Name, int Like, double Speed = 1, Rgba? 
 /// <param name="Time">How long each step is shown, in milliseconds.</param>
 public sealed record TileAnimation(RectI Area, int Steps, PointI Step, int Time)
 {
-	/// <summary>Whether all steps are on the sheet.</summary>
-	public bool Fits => TilesetRules.Has(Area) && Step.X is > -TilesetRules.Columns and < TilesetRules.Columns && Step.Y is > -TilesetRules.Rows and < TilesetRules.Rows && Steps <= TilesetRules.Columns * TilesetRules.Rows && TilesetRules.Has(At(Steps - 1));
+	/// <summary>Whether it has steps that are all on the sheet and are shown for a time.</summary>
+	public bool Fits => Steps > 0 && Time > 0 && TilesetRules.Has(Area) && Step.X is > -TilesetRules.Columns and < TilesetRules.Columns && Step.Y is > -TilesetRules.Rows and < TilesetRules.Rows && Steps <= TilesetRules.Columns * TilesetRules.Rows && TilesetRules.Has(At(Steps - 1));
 
 	/// <summary>The tiles of a step.</summary>
 	/// <param name="step">The step, from 0.</param>
@@ -102,15 +102,15 @@ public sealed class TilesetRules
 	internal List<ApxElement> Undefined { get; } = [];
 
 	/// <summary>The names of types that are used and not defined.</summary>
-	public IReadOnlyList<string> UndefinedTypes => [.. Undefined.Select(element => element.Value(0)).Distinct(StringComparer.Ordinal)];
+	public IReadOnlyList<string> UndefinedTypes => [.. Undefined.Select(element => element.Value(0)).Distinct(StringComparer.OrdinalIgnoreCase)];
 
 	/// <summary>The number of a built-in type.</summary>
-	/// <param name="type">Its name or its number as text.</param>
+	/// <param name="type">Its name in any case, or its number as text.</param>
 	/// <returns>The number; -1 when there is none.</returns>
 	public static int BuiltInNumber(string type)
 	{
 		foreach (var (number, name) in BuiltIn)
-			if (name == type || number.ToString(System.Globalization.CultureInfo.InvariantCulture) == type)
+			if (name.Equals(type, StringComparison.OrdinalIgnoreCase) || number.ToString(System.Globalization.CultureInfo.InvariantCulture) == type)
 				return number;
 		return -1;
 	}
@@ -141,9 +141,9 @@ public sealed class TilesetRules
 	public string TypeName(PointI tile) => !Has(tile) ? BuiltIn[0] : Painted[tile.Y * Columns + tile.X] ?? BuiltIn.GetValueOrDefault(StartOf(tile), BuiltIn[0]);
 
 	/// <summary>The type a name stands for.</summary>
-	/// <param name="name">The name.</param>
+	/// <param name="name">The name, in any case.</param>
 	/// <returns>The own type; null for a built-in one.</returns>
-	public OwnTileType? OwnType(string name) => Types.Find(type => type.Name == name);
+	public OwnTileType? OwnType(string name) => Types.Find(type => type.Name.Equals(name, StringComparison.OrdinalIgnoreCase));
 
 	/// <summary>The number that says how a tile works.</summary>
 	/// <param name="tile">Its column and row.</param>
@@ -178,11 +178,11 @@ public sealed class TilesetRules
 	/// <param name="type">The type.</param>
 	public void Define(OwnTileType type)
 	{
-		if (Types.FindIndex(other => other.Name == type.Name) is >= 0 and var index)
+		if (Types.FindIndex(other => other.Name.Equals(type.Name, StringComparison.OrdinalIgnoreCase)) is >= 0 and var index)
 			Types[index] = type;
 		else
 			Types.Add(type);
-		foreach (var element in Undefined.Where(element => element.Value(0) == type.Name).ToList())
+		foreach (var element in Undefined.Where(element => element.Value(0).Equals(type.Name, StringComparison.OrdinalIgnoreCase)).ToList())
 		{
 			Undefined.Remove(element);
 			AptFormat.Paint(this, element);

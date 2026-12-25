@@ -149,8 +149,23 @@ public sealed partial class ForgeEditor
 
 	private static string McpObjectKey(LevelObject o) => string.Join("\u0001", o.X.ToString("R", CultureInfo.InvariantCulture), o.Y.ToString("R", CultureInfo.InvariantCulture), (int)o.Type, o.LayerIndex, o.NextLevel, o.Width, o.Height, o.NextX, o.NextY, o.NextLayer, o.ItemName, o.SignIndex, o.BaddyType, string.Join("\u0002", o.Verses), o.Image, o.Code, o.Text, o.Spot, o.Direction, o.Name, o.Class);
 
+	/// <summary>A file that has a name the game gives to what it makes of this one: the map and the parts of a large level, or the floors of a map.</summary>
+	private async Task<(string Made, string Found)?> McpTwin(Doc doc)
+	{
+		var (ed, level) = (doc.Level!, doc.Level!.Level);
+		var name = McpLevelDocName(doc);
+		name = name[..^GoPath.Ext(name).Length];
+		var parts = (Columns: (level.Width + LevelDocument.MemberSize - 1) / LevelDocument.MemberSize, Rows: (level.Height + LevelDocument.MemberSize - 1) / LevelDocument.MemberSize);
+		IEnumerable<string> made = ed.GMap is { Own: true } map ? map.Floors.Keys.Where(floor => floor != 0).Select(floor => name + "." + N(floor) + FileTypes.Map)
+			: ed.GMap is null && level.Own && parts != (1, 1) ? Enumerable.Range(0, parts.Columns * parts.Rows).Select(part => name + "." + N(part % parts.Columns) + "-" + N(part / parts.Columns) + ApxFormat.Extension).Prepend(name + FileTypes.Map) : [];
+		foreach (var file in made)
+			if (await McpFileKnown(ed, file).ConfigureAwait(true))
+				return (ed.GMap is null ? name + FileTypes.Map : file, file);
+		return null;
+	}
+
 	/// <summary>Looks for things in a level that do not work in the game, the worst first.</summary>
-	private async Task<(List<LevelProblem> Problems, int Links)> FindProblems(Doc doc)
+	internal async Task<(List<LevelProblem> Problems, int Links)> FindProblems(Doc doc)
 	{
 		var ed = doc.Level!;
 		var lvl = ed.Level;
@@ -214,6 +229,8 @@ public sealed partial class ForgeEditor
 			if (m.Level is null)
 				Report("error", "map", m.X * size, m.Y * size, "Member level " + m.Name + " is not loaded: its file was not found, so this part of the map is empty and will not be saved.", "Put the level file next to the .gmap and reopen it, or rebuild the gmap with gmap_from_levels.");
 		}
+		if (await McpTwin(doc).ConfigureAwait(true) is { } twin)
+			Report("warning", "file", 0, 0, "The game makes a map named " + twin.Made + " of " + (gmap ? "a floor of this map" : "a level larger than 64x64") + ", but there is a file " + twin.Found + ", which it takes instead.", "Give one of the two files another name.");
 		McpObjectIds(lvl);
 		var walk = new McpWalk(ed);
 		var signs = lvl.Objects.Count(o => o.Type == LevelObjectKind.Sign);

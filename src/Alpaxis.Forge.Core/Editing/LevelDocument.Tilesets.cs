@@ -22,7 +22,7 @@ public sealed partial class LevelDocument
 		get
 		{
 			if (_layerTileset.Revision != _revision || _layerTileset.Layer != Layer)
-				_layerTileset = (_revision, Layer, TilesetPicture(ExtraOf(Layer)?.Name ?? (GMap is null ? RulesFile : GMap.Rules)));
+				_layerTileset = (_revision, Layer, TilesetPicture(Usable(ExtraOf(Layer))?.Name ?? (GMap is null ? RulesFile : GMap.Rules)));
 			return _layerTileset.Picture ?? _mainTileset;
 		}
 		set => _mainTileset = value;
@@ -55,21 +55,21 @@ public sealed partial class LevelDocument
 	/// <param name="x">The tile, horizontally.</param>
 	/// <param name="y">The tile, vertically.</param>
 	/// <returns>The picture; that of the first tileset when the one of the layer cannot be read.</returns>
-	public PixelImage? PictureAt(int layer, double x, double y) => TilesetPicture(ExtraAt(layer, x, y)?.Name ?? FirstNameAt(x, y)) ?? _mainTileset;
+	public PixelImage? PictureAt(int layer, double x, double y) => TilesetPicture(Usable(ExtraAt(layer, x, y))?.Name ?? FirstNameAt(x, y)) ?? _mainTileset;
 
 	/// <summary>Which table tells the walls and water of a layer at a tile when no .apt does.</summary>
 	/// <param name="layer">The layer.</param>
 	/// <param name="x">The tile, horizontally.</param>
 	/// <param name="y">The tile, vertically.</param>
 	/// <returns>The type of the tileset that counts there.</returns>
-	public int TypeAt(int layer, double x, double y) => ExtraAt(layer, x, y)?.Type ?? (GMap is { } map && Level.TilesetType != 5 && LevelAt(x, y) is { Own: true } level ? level.TilesetName != "" ? level.TilesetType : map.Own ? map.TilesetType : Level.TilesetType : Level.TilesetType);
+	public int TypeAt(int layer, double x, double y) => Usable(ExtraAt(layer, x, y))?.Type ?? (GMap is { } map && Level.TilesetType != 5 && LevelAt(x, y) is { Own: true } level ? level.TilesetName != "" ? level.TilesetType : map.Own ? map.TilesetType : Level.TilesetType : Level.TilesetType);
 
 	/// <summary>What the tiles of a layer do at a place; null when no .apt counts there and the built-in tables do.</summary>
 	/// <param name="layer">The layer.</param>
 	/// <param name="x">The column, in tiles.</param>
 	/// <param name="y">The row, in tiles.</param>
 	/// <returns>The tileset.</returns>
-	public TilesetRules? RulesAt(int layer, double x, double y) => LevelAt(x, y) is not { Own: true } level ? null : Assets.Tileset(ExtraIn(level, layer)?.Name ?? RulesNameAt(x, y));
+	public TilesetRules? RulesAt(int layer, double x, double y) => LevelAt(x, y) is not { Own: true } level ? null : Assets.Tileset(Usable(ExtraIn(level, layer))?.Name ?? RulesNameAt(x, y));
 
 	/// <summary>What the walking speed at a place is multiplied with.</summary>
 	/// <param name="worldX">The place, in level pixels.</param>
@@ -244,6 +244,9 @@ public sealed partial class LevelDocument
 
 	/// <summary>A tile as the level at a place can hold it: only the Alpaxis format has turned ones.</summary>
 	private int Held(int tile, int x, int y) => TileTurn.Of(tile) == 0 || OwnAt(x, y) ? tile : TileTurn.Index(tile);
+
+	/// <summary>The tileset of a layer; null for an .apt that is missing or refused, because the layer then uses the first tileset.</summary>
+	private ExtraTileset? Usable(ExtraTileset? extra) => extra is not null && AptFormat.Is(extra.Name) && Assets.Tileset(extra.Name) is null ? null : extra;
 
 	private sealed record ScriptTileset(string File, string Start);
 

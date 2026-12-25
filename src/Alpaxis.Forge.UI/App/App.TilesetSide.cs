@@ -126,7 +126,7 @@ public sealed partial class ForgeEditor
 				if (type != own)
 					EditTileset(tab, key, changed => changed.Change(own.Name, type));
 			}
-			LevelField(c, "type.name", row("Name"), own.Name, "mud", text => text == own.Name || (AptFormat.IsTypeName(text) && rules.OwnType(text) is null) ? () =>
+			LevelField(c, "type.name", row("Name"), own.Name, "mud", text => AptFormat.IsTypeName(text) && (rules.OwnType(text) ?? own) == own ? () =>
 			{
 				Change("name", own with { Name = text });
 				tab.Type = text;

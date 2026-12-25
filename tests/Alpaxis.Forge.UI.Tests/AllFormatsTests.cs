@@ -95,6 +95,22 @@ public sealed class AllFormatsTests : IDisposable
 		await _studio.WaitAsync(() => _studio.Rects.Keys.Count(name => name.StartsWith("check:", StringComparison.Ordinal)) < before, "the shorter list");
 	}
 
+	[AvaloniaTheory]
+	[InlineData("hall.apx", "APXLEVEL 2\nsize 70 64\n", "hall.apm", "hall.apm")]
+	[InlineData("hall.apx", "APXLEVEL 2\nsize 70 64\n", "hall.1-0.apx", "hall.apm")]
+	[InlineData("hall.apx", "APXLEVEL 2\nsize 60 64\n", "hall.apm", "")]
+	[InlineData("hall.apm", "APXMAP 1\nsize 1 1\nlevels:\n\thouse.apx\nend\nlevels floor=-1:\n\thouse.apx\nend\n", "hall.-1.apm", "hall.-1.apm")]
+	public async Task The_checks_warn_of_files_with_a_name_the_game_gives(string file, string text, string other, string made)
+	{
+		_files.Files["C:/w/house.apx"] = Encoding.UTF8.GetBytes(House);
+		_files.Files["C:/w/" + file] = Encoding.UTF8.GetBytes(text);
+		_files.Files["C:/w/" + other] = [];
+		await _studio.Editor.OpenPathAsync("C:/w/" + file);
+		_studio.Draw();
+		var (problems, _) = await _studio.Editor.FindProblems(_studio.Editor.Docs[_studio.Editor.Active]);
+		Assert.Equal(made == "" ? [] : [$"a map named {made} of"], problems.Where(problem => problem.Kind == "file").Select(problem => problem.Text[problem.Text.IndexOf("a map", StringComparison.Ordinal)..(problem.Text.IndexOf(" of ", StringComparison.Ordinal) + 3)]));
+	}
+
 	[AvaloniaFact]
 	public async Task The_changes_stand_beside_the_saved_file()
 	{

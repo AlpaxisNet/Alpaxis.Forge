@@ -47,10 +47,10 @@ public static class AptFormat
 				case "outside" when Point(element, "at", default) is var outside && TilesetRules.Has(outside):
 					rules.Outside = outside;
 					break;
-				case "type" when rules.OwnType(element.Value(0)) is null:
-					rules.Types.Add(ReadType(element));
+				case "type":
+					rules.Define(ReadType(element));
 					break;
-				case "animate" when new TileAnimation(Area(element, new PointI(1, 1)), Math.Max(1, element.Whole("steps", 4)), Point(element, "step", new PointI(0, 1)), Math.Max(1, element.Whole("time", 150))) is var animation && animation.Fits:
+				case "animate" when new TileAnimation(Area(element, new PointI(1, 1)), element.Whole("steps", 4), Point(element, "step", new PointI(0, 1)), element.Whole("time", 150)) is var animation && animation.Fits:
 					rules.Animations.Add(animation);
 					break;
 				case "break" when (Area(element, new PointI(2, 2)), Point(element, "left", default)) is var (area, left) && TilesetRules.Has(area) && TilesetRules.Has(area.Add(new PointI(left.X - area.Min.X, left.Y - area.Min.Y))):
@@ -102,7 +102,7 @@ public static class AptFormat
 			rules.Undefined.Add(element);
 			return;
 		}
-		var name = number < 0 ? type : TilesetRules.BuiltIn[number];
+		var name = rules.OwnType(type)?.Name ?? TilesetRules.BuiltIn[number];
 		foreach (var value in element.Values.Skip(1))
 			if (Tile(value) is { } tile)
 				rules.Paint(new RectI(tile, new PointI(tile.X + 1, tile.Y + 1)), name);

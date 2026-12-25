@@ -84,6 +84,27 @@ public sealed class AptTests : IDisposable
 		Assert.Contains("tiles ice 1,1\n", Encoding.UTF8.GetString(AptFormat.Write(undefined)), StringComparison.Ordinal);
 	}
 
+	[AvaloniaFact]
+	public void Types_are_found_in_any_case_and_the_last_line_of_a_name_counts()
+	{
+		var rules = Read("APXTILES 1\nimage a.png\ntype mud like=swamp speed=0.5\ntype Mud like=3\ntiles MUD 1,1\ntiles Blocking 2,1\nanimate at=0,4 steps=0\nanimate at=0,5 time=0\nanimate at=0,6 steps=2\n");
+		Assert.Equal([new OwnTileType("Mud", 3)], rules.Types);
+		Assert.Equal(("Mud", 3, "blocking", 6), (rules.TypeName(new PointI(1, 1)), rules.TypeAt(new PointI(1, 1)), rules.TypeName(new PointI(2, 1)), Assert.Single(rules.Animations).Area.Min.Y));
+		Assert.Throws<LevelFormatException>(() => Read("APXTILES 1\nimage a.png\ntype Water like=lava\n"));
+	}
+
+	[AvaloniaFact]
+	public async Task A_layer_whose_tileset_is_missing_uses_the_first_one()
+	{
+		Put("lost.apx", "APXLEVEL 2\ntileset valley.apt\ntileset gone.apt id=2 type=1\nlayer 0:\nend\nlayer 1 tileset=2:\nend\n");
+		await OpenAsync("lost.apx");
+		Assert.Equal(2, Level.Level.Layers[1].Look.Tileset);
+		Assert.Same(Level.RulesAt(0, 1, 1), Level.RulesAt(1, 1, 1));
+		Assert.NotNull(Level.RulesAt(1, 1, 1));
+		Assert.Same(Level.PictureAt(0, 1, 1), Level.PictureAt(1, 1, 1));
+		Assert.Contains("tileset gone.apt id=2 type=1", Encoding.UTF8.GetString(LevelFormat.Encode(Level.Level)), StringComparison.Ordinal);
+	}
+
 	[AvaloniaTheory]
 	[InlineData(null)]
 	[InlineData(0)]
