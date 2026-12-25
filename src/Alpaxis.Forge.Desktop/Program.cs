@@ -58,6 +58,7 @@ internal sealed class DesktopApp : ForgeApplication
 			var editor = new ForgeEditor(host, new FileSystemStorage(RecycleBin.Put), catalog) { Logins = new SavedLogins(SavedLogins.UserFolder) };
 			surface.Screen = editor;
 			editor.StartMcp();
+			editor.UseExtensions();
 			editor.OpenFiles(OpenRequests.FilesIn(desktop.Args ?? []));
 			var closed = new System.Threading.CancellationTokenSource();
 			_ = OpenRequests.ListenAsync(files => Dispatcher.UIThread.Post(() =>
@@ -73,6 +74,7 @@ internal sealed class DesktopApp : ForgeApplication
 				closed.Cancel();
 				editor.SaveSession();
 				editor.StopMcp();
+				editor.EndExtensions();
 			};
 			surface.FilesDropped += editor.DropFiles;
 			surface.FilesOver += editor.HoverFiles;

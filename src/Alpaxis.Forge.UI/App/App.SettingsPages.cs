@@ -19,7 +19,7 @@ public sealed partial class ForgeEditor
 		[
 			"syntaxhighlighting", "autoindenting", "smarthomeend", "showbrackets", "highlightchanges", "showlinenumbers", "scriptdiagnostics", "lsp", "lspcontext", "lspfinders", "lsphover", "lspsignature", "lspclasses", "lsplivetext",
 			"lspreferences", "lspdefinition", "lspusages", "lspusageranking", "lspdetails", "scriptusetabs", "scripttabwidth", "scriptfontfamily", "scriptfontsize", "autocompletesource",
-			"scriptfolding", "minimap", "lspparamhints", "externaleditorscope", "externaleditorcommand", "externaleditorworkspace",
+			"scriptfolding", "minimap", "lspparamhints", "externaleditorscope", "externaleditorcommand", "externaleditorworkspace", "extensionsenabled",
 		],
 		["Script Keys"] = ["scriptkeybinds", "scriptkeymap"],
 		["Format"] = ["formatindentwidth", "formatusetabs", "formattrimtrailing", "removelinecomments", "removeblockcomments", "preserveclientside"],
@@ -96,8 +96,17 @@ public sealed partial class ForgeEditor
 			("lsphover", "Help under the pointer by context"), ("lspsignature", "Parameter help by context"), ("lspdefinition", "Go to definition (F12)"), ("lspusages", "Find uses (Shift+F12)"), ("lspreferences", "Warn about unknown references"),
 			("lspclasses", "Read the server's scripts for this"), ("lsplivetext", "Use the text of open scripts"), ("lspparamhints", "Names of parameters in calls"));
 		rows.Field("autocompletesource", "Function list", ReferenceApi);
-		if (Host.CanChooseFolder)
-			ExternalSettings(rows, _sharedDraft!);
+		if (!Host.CanChooseFolder)
+			return;
+		ExternalSettings(rows, _sharedDraft!);
+		rows.Gap("Extensions");
+		rows.Options(("extensionsenabled", "Run extensions"));
+		rows.Buttons(("extensions", "Manage Extensions...", "Keeps the settings and shows the installed extensions", () =>
+		{
+			KeepSettings();
+			OpenExtensions();
+		}));
+		rows.Note("Programs of yours or others that add buttons to the script editor. They run with your rights, so install only what you trust.");
 	}
 
 	private void ExternalSettings(SettingsRows rows, SharedOptions draft)

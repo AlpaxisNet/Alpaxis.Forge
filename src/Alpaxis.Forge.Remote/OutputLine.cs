@@ -29,6 +29,9 @@ public enum OutputSource
 
 	/// <summary>What the user says in a private conversation.</summary>
 	Own,
+
+	/// <summary>What an extension writes.</summary>
+	Extension,
 }
 
 /// <summary>A line of the output.</summary>

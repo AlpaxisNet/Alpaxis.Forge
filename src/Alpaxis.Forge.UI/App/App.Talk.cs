@@ -200,26 +200,26 @@ public sealed partial class ForgeEditor
 	});
 
 	/// <summary>Opens a window with a long text.</summary>
-	/// <param name="server">The server it is about.</param>
+	/// <param name="server">The server it is about; null for none.</param>
 	/// <param name="id">Names the window; an open one with the same name gets the new text.</param>
 	/// <param name="title">The title.</param>
 	/// <param name="text">The text.</param>
 	/// <param name="headers">Finds the parts that stand out.</param>
 	/// <param name="atEnd">Whether the end is in view first.</param>
-	private void OpenText(ServerConnection server, string id, string title, string text, Regex headers, bool atEnd)
+	private void OpenText(ServerConnection? server, string id, string title, string text, Regex headers, bool atEnd)
 	{
-		id = WindowId(server, id);
+		id = server is null ? id : WindowId(server, id);
 		var view = new TextView(id);
 		view.Text.SetText(text);
 		view.Text.Tokens = [.. headers.Matches(text).Select(match => new SyntaxToken(match.Index, match.Index + match.Length, "header"))];
 		if (atEnd)
 			view.Text.Editor.SetCaret(text.Length, false);
-		_floats.RemoveAll(window => window.Id == id && window.Server == server.Name);
+		_floats.RemoveAll(window => window.Id == id && window.Server == (server?.Name ?? ""));
 		OpenFloat(new FloatWindow
 		{
 			Kind = "text",
 			Id = id,
-			Server = server.Name,
+			Server = server?.Name ?? "",
 			Title = () => title,
 			Size = new PointI(560, 420),
 			Least = new PointI(260, 160),

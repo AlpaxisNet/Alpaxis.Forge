@@ -57,7 +57,9 @@ public sealed partial class ForgeEditor
 		var channel = server.Channels.FirstOrDefault(known => known.Name == OutView.Tab);
 		var pinned = _tab is { } shown ? PinnedOf(shown) : [];
 		var talk = pinned.Find(view => TalkTab + view.Talk.Account == OutView.Tab);
-		if (channel is null && talk is null && !own.Any(tab => tab.Name == OutView.Tab))
+		var extensions = ExtensionTabs();
+		var extension = extensions.Find(known => ExtensionTab + known.Package.Id == OutView.Tab);
+		if (channel is null && talk is null && extension is null && !own.Any(tab => tab.Name == OutView.Tab))
 			OutView.Tab = "";
 		var whole = OutView.Tab == "";
 		var only = own.FirstOrDefault(tab => tab.Name == OutView.Tab).Source;
@@ -70,7 +72,7 @@ public sealed partial class ForgeEditor
 			if (c.Button(Bs("outputMail"), mail, Math.Min(unread, 99).ToString(CultureInfo.InvariantCulture), new ButtonOptions { Kind = ButtonKind.Toolbar, Icon = Assets.Image("icons/players/message-normal.png"), IconSize = 14, Active = Blinks(), Tooltip = "Open the latest new message" }))
 				OpenTalk(server, server.Conversations.Last(talk => talk.Unread > 0));
 		}
-		DrawOutputTabs(c, RectI.From(header.Min.X, header.Min.Y, tabs, header.Max.Y - 1), server, own, pinned);
+		DrawOutputTabs(c, RectI.From(header.Min.X, header.Min.Y, tabs, header.Max.Y - 1), server, own, pinned, extensions);
 		if (OutputFolded || r.Dy <= header.Dy)
 			return;
 		if (talk is not null)
@@ -79,6 +81,14 @@ public sealed partial class ForgeEditor
 			if (c.Button(Bs("outputUnpin"), clear, "", new ButtonOptions { Kind = ButtonKind.Toolbar, Icon = Icon("map-pin", c.Th.Text), IconSize = 12, Active = true, Tooltip = "Unpin and show in its own window" }))
 				UnpinTalk(c, talk, true);
 			DrawTalk(c, RectI.From(r.Min.X, header.Max.Y, r.Max.X, r.Max.Y), talk, null);
+			return;
+		}
+		if (extension is not null)
+		{
+			c.MarkRect("output.clear", clear);
+			if (c.Button(Bs("outputClear"), clear, "", new ButtonOptions { Kind = ButtonKind.Toolbar, Icon = Icon("trash", c.Th.Text), IconSize = 12, Tooltip = "Clear" }))
+				extension.Clear();
+			DrawExtensionLines(c, RectI.From(r.Min.X, header.Max.Y, r.Max.X, r.Max.Y), OutView, extension);
 			return;
 		}
 		if (channel is not null)
@@ -115,29 +125,31 @@ public sealed partial class ForgeEditor
 	}
 
 	/// <summary>Draws the tabs of the output: its own ones, one for each channel and one for each pinned conversation.</summary>
-	private void DrawOutputTabs(UiContext c, RectI r, ServerConnection server, (string Name, string Label, OutputSource? Source)[] own, List<TalkView> pinned)
+	private void DrawOutputTabs(UiContext c, RectI r, ServerConnection server, (string Name, string Label, OutputSource? Source)[] own, List<TalkView> pinned, List<Extension> extensions)
 	{
 		var join = c.Dp(26);
 		static string Label(string name, int unread) => unread > 0 ? name + " " + Math.Min(unread, 999).ToString(CultureInfo.InvariantCulture) : name;
-		List<string> labels = [.. own.Select(tab => tab.Label), .. server.Channels.Select(channel => Label(channel.Name, channel.Unread)), .. pinned.Select(view => Label(view.Talk.Nickname == "" ? view.Talk.Account : view.Talk.Nickname, view.Talk.Unread))];
-		var widths = labels.Select((label, index) => index < own.Length + server.Channels.Count ? c.Measure(label, c.Metrics.BodySize, c.Metrics.FontName, 1 << 20, TextAlign.Start).X + c.Dp(index < own.Length ? 18 : 34)
+		List<string> labels = [.. own.Select(tab => tab.Label), .. server.Channels.Select(channel => Label(channel.Name, channel.Unread)), .. pinned.Select(view => Label(view.Talk.Nickname == "" ? view.Talk.Account : view.Talk.Nickname, view.Talk.Unread)), .. extensions.Select(extension => Label(extension.Package.Name, extension.Unread))];
+		var widths = labels.Select((label, index) => index < own.Length + server.Channels.Count || index >= own.Length + server.Channels.Count + pinned.Count ? c.Measure(label, c.Metrics.BodySize, c.Metrics.FontName, 1 << 20, TextAlign.Start).X + c.Dp(index < own.Length ? 18 : 34)
 			: Math.Min(c.Dp(190), c.Measure(label, c.Metrics.BodySize, c.Metrics.FontName, 1 << 20, TextAlign.Start).X + c.Dp(52))).ToList();
 		var narrow = widths.Sum() > r.Dx - join ? (r.Dx - join) / widths.Count : 1 << 20;
 		var x = r.Min.X;
 		var players = pinned.Count > 0 ? server.Players : [];
 		ChatChannel? left = null;
 		TalkView? closed = null;
+		Extension? ended = null;
 		for (var index = 0; index < labels.Count; index++)
 		{
 			var channel = index < own.Length || index >= own.Length + server.Channels.Count ? null : server.Channels[index - own.Length];
-			var talk = index < own.Length + server.Channels.Count ? null : pinned[index - own.Length - server.Channels.Count];
-			var name = talk is not null ? TalkTab + talk.Talk.Account : channel?.Name ?? own[index].Name;
-			var closes = channel is not null || talk is not null;
-			var news = channel is { Unread: > 0 } || talk is { Talk.Unread: > 0 };
+			var extension = index < labels.Count - extensions.Count ? null : extensions[index - labels.Count + extensions.Count];
+			var talk = index < own.Length + server.Channels.Count || extension is not null ? null : pinned[index - own.Length - server.Channels.Count];
+			var name = talk is not null ? TalkTab + talk.Talk.Account : extension is not null ? ExtensionTab + extension.Package.Id : channel?.Name ?? own[index].Name;
+			var closes = channel is not null || talk is not null || extension is not null;
+			var news = channel is { Unread: > 0 } || talk is { Talk.Unread: > 0 } || extension is { Unread: > 0 };
 			var tab = RectI.From(x, r.Min.Y, x + Math.Min(narrow, widths[index]), r.Max.Y);
 			x = tab.Max.X;
 			var info = Area("outputTab:" + name).Update(c.Frame, tab, PointerCursor.Pointer);
-			var mark = talk is not null ? "PM:" + talk.Talk.Account : channel?.Name ?? labels[index];
+			var mark = talk is not null ? "PM:" + talk.Talk.Account : extension?.Package.Name ?? channel?.Name ?? labels[index];
 			c.MarkRect("output.tab:" + mark, tab);
 			var active = name == OutView.Tab;
 			if (active && labels.Count > 1)
@@ -164,7 +176,7 @@ public sealed partial class ForgeEditor
 			if (closes)
 				c.MarkRect("output.close:" + mark, close);
 			if (closes && c.Button(Bs("output.leave:" + name), close, "", new ButtonOptions { Kind = ButtonKind.Flat, Icon = Icon("times", c.Th.TextDim), IconSize = 9, Tooltip = channel is { IsPublic: true } ? "Leave" : "Close" }))
-				(left, closed) = (channel, talk);
+				(left, closed, ended) = (channel, talk, extension);
 			else if (talk is not null && DragsOut(c, talk, info))
 				UnpinTalk(c, talk, true, c.Frame.Router.Position);
 			else if (info.Clicked)
@@ -176,6 +188,8 @@ public sealed partial class ForgeEditor
 			LeaveChannel(server, left);
 		if (closed is not null)
 			UnpinTalk(c, closed, false);
+		if (ended is not null)
+			Try(() => _extensions!.ShowInTab(ended, false));
 		if (!c.Button(Bs("output.join"), RectI.From(x + 3, r.Min.Y + 2, x + join, r.Max.Y - 2), "", new ButtonOptions { Kind = ButtonKind.Flat, Icon = Icon("plus", c.Th.TextDim), IconSize = 10, Tooltip = "Join a chat channel" }))
 			return;
 		OutputFolded = false;
@@ -284,7 +298,7 @@ public sealed partial class ForgeEditor
 				var color = line.Alert ? alert : line.Source switch
 				{
 					OutputSource.Studio => c.Th.Accent,
-					OutputSource.Nc => line.Text.Contains("error", StringComparison.OrdinalIgnoreCase) || line.Text.Contains("not found", StringComparison.OrdinalIgnoreCase) ? c.Th.Error : c.Th.Text,
+					OutputSource.Nc or OutputSource.Extension => line.Text.Contains("error", StringComparison.OrdinalIgnoreCase) || line.Text.Contains("not found", StringComparison.OrdinalIgnoreCase) ? c.Th.Error : c.Th.Text,
 					OutputSource.Files => c.Th.TextDim,
 					OutputSource.Message => c.Th.Warning,
 					OutputSource.Channel when line.Text.StartsWith("* ", StringComparison.Ordinal) => c.Th.TextDim,

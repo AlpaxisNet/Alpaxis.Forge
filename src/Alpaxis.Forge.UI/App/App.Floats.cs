@@ -22,7 +22,7 @@ public sealed partial class ForgeEditor
 		/// <summary>Names it among all windows.</summary>
 		public required string Id { get; init; }
 
-		/// <summary>The server it belongs to; it closes with the tab of that server.</summary>
+		/// <summary>The server it belongs to; it closes with the tab of that server. Empty when it belongs to none.</summary>
 		public required string Server { get; init; }
 
 		/// <summary>Gives its title.</summary>
@@ -53,10 +53,10 @@ public sealed partial class ForgeEditor
 
 	private FloatWindow? FloatOf(Conversation talk) => _floats.Find(window => window.Talk?.Talk == talk);
 
-	/// <summary>Opens a window, or brings the one with the same name to the front.</summary>
 	/// <summary>Names a window; with several servers the name holds the server.</summary>
 	private string WindowId(ServerConnection server, string id) => _servers.Count > 1 ? id + "@" + server.Name : id;
 
+	/// <summary>Opens a window, or brings the one with the same name to the front.</summary>
 	private void OpenFloat(FloatWindow window)
 	{
 		var open = _floats.Find(known => known.Id == window.Id) ?? window;
@@ -81,7 +81,7 @@ public sealed partial class ForgeEditor
 
 	private void DrawFloats(UiContext c, RectI body)
 	{
-		_floats.RemoveAll(window => window.Doc is { } doc ? !Docs.Contains(doc) : TabNamed(window.Server) is null);
+		_floats.RemoveAll(window => window.Doc is { } doc ? !Docs.Contains(doc) : window.Server != "" && TabNamed(window.Server) is null);
 		var (x, y) = c.Frame.Router.Position;
 		if (c.Frame.Router.PressedThisFrame && _floats.FindLast(window => new PointI((int)x, (int)y).In(window.Rect)) is { } pressed)
 			Raise(pressed);

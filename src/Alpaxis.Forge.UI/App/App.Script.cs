@@ -111,7 +111,16 @@ public sealed partial class ForgeEditor
 		y += tabsH;
 		if (Active < 0 || Active >= Docs.Count || Docs[Active] != doc)
 			return;
-		var area = RectI.From(r.Min.X, y, r.Max.X, r.Max.Y - statusH);
+		var (above, below) = (ExtensionButtons(sd, false), ExtensionButtons(sd, true));
+		var barH = c.Dp(28);
+		if (above.Count > 0)
+		{
+			DrawExtensionButtons(c, RectI.From(r.Min.X, y, r.Max.X, y + barH), doc, sd, above);
+			y += barH;
+		}
+		var area = RectI.From(r.Min.X, y, r.Max.X, r.Max.Y - statusH - (below.Count > 0 ? barH : 0));
+		if (below.Count > 0)
+			DrawExtensionButtons(c, RectI.From(r.Min.X, area.Max.Y, r.Max.X, area.Max.Y + barH), doc, sd, below);
 		c.MarkRect("script.editor", area);
 		c.Fill(area, new Rgba(0x1e, 0x1e, 0x1e));
 		if (LayoutScriptEditor(c, area, sd))

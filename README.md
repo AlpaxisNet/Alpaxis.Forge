@@ -37,6 +37,7 @@ One program with its own title bar and toolkit, built in layers so that the edit
 | Script help | Completion, call help, error marks, go to definition (F12) and uses (Shift+F12) across the scripts of the connected server |
 | Script editing | Find and replace (Ctrl+F, Ctrl+H, F3) with whole words and regular expressions, go to line (Ctrl+G), move, copy, delete, indent and comment lines, several carets (Ctrl+D, Ctrl+Shift+L, Alt+click), names of parameters in calls, folding, a minimap with the mistakes, the keys of VS Code, JetBrains, Sublime Text or Neovim (with its modes, registers, macros and `:` commands) or your own ones |
 | Debug information | The menu of a server tab shows its connection, the session and the program as text to copy; it holds no password |
+| Extensions | Programs in a folder of their own add buttons above or below the script editor and write to a tab of the output (Settings > Script; see [EXTENSIONS.md](EXTENSIONS.md)) |
 | External editor | Open a script or text of a server in another program; what is saved there is saved on the server, and what is saved in the studio is written to its file |
 | Sync and git backups | Keep the scripts, files and settings of a server in a folder, down only or both ways, with a list of conflicts; the folder can be a git repository that commits, pulls and pushes |
 | Code beautifier | Format GameScript code |

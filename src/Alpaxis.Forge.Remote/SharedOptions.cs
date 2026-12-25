@@ -26,6 +26,7 @@ public sealed class SharedOptions
 		["autoreconnectnc"] = "true",
 		["separatenc"] = "false",
 		["syncenabled"] = "false",
+		["extensionsenabled"] = "false",
 		["rctimestamps"] = "true",
 		["logrcchat"] = "false",
 		["chatlogfile"] = "logs/log.txt",

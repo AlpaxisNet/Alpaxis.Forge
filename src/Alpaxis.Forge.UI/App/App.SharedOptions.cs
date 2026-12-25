@@ -97,6 +97,7 @@ public sealed partial class ForgeEditor
 		UseShared();
 		if (changed.Contains("syncenabled"))
 			UseSyncOption(Shared.On("syncenabled"));
+		UseExtensions();
 	}
 
 	/// <summary>Stores one option outside the settings dialog and uses it.</summary>

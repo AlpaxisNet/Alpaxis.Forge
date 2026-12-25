@@ -122,11 +122,14 @@ public sealed partial class ForgeEditor
 		if (FooterButton("settingsCancel", RectI.From(ok.Min.X - c.Dp(96), top, ok.Min.X - c.Dp(8), bottom), "Cancel", button, c.Th.Text))
 			ShowSettings = false;
 		if (FooterButton("settingsOK", ok, "OK", new Rgba(0x44, 0x72, 0xc4), c.Th.TextOn))
-		{
-			KeepShared();
-			ApplySettings();
-			ShowSettings = false;
-		}
+			KeepSettings();
+	}
+
+	private void KeepSettings()
+	{
+		KeepShared();
+		ApplySettings();
+		ShowSettings = false;
 	}
 
 	/// <summary>Draws the list of pages and returns the one that is shown.</summary>
