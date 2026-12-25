@@ -83,11 +83,15 @@ public sealed partial class ServerTests
 		await _studio.ShownAsync("explorer:Guard");
 		_studio.Click("explorer:Guard", MouseButton.Right);
 		_studio.Picture("232-npc-menu");
-		_studio.ClickMenu(1, 6);
+		_studio.ClickMenu(1, 7);
 		await _studio.WaitAsync(() => _studio.Editor.Docs[_studio.Editor.Active].Title == "Guard (10023) - Flags", "the flags");
 		TypeAtTop("post=gate\n");
 		_studio.Press(PhysicalKey.S, RawInputModifiers.Control);
 		await _studio.WaitAsync(() => _nc.NpcFlags[10023] == "mood=calm\nposts=3\npost=gate", "the saved flags");
+		_studio.Click("explorer:Guard", MouseButton.Right);
+		_studio.ClickMenu(2, 7);
+		await _studio.WaitAsync(() => _studio.Editor.Docs[_studio.Editor.Active].Title == "Guard (10023) - Attributes", "the attributes");
+		Assert.StartsWith("Variables dump from npc Guard", Shown, StringComparison.Ordinal);
 		_studio.Click("explorer:NPCs", MouseButton.Right);
 		_studio.ClickMenu(1, 2);
 		_studio.Type("start.nw");

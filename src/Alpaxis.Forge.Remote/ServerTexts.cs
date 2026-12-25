@@ -9,7 +9,7 @@ namespace Alpaxis.Forge.Remote;
 
 /// <summary>
 ///     Texts a server keeps that are not among its files but are opened and saved like them: its options, flags and folder configuration,
-///     the flags of an NPC and the NPCs of a level. They are named like files outside of any folder, where a server has none.
+///     the flags and attributes of an NPC and the NPCs of a level. They are named like files outside of any folder, where a server has none.
 /// </summary>
 public static partial class ServerTexts
 {
@@ -23,6 +23,7 @@ public static partial class ServerTexts
 	public const string Folders = "Folder Config";
 
 	private const string NpcFlags = " - Flags";
+	private const string NpcAttributes = " - Attributes";
 	private const string LevelNpcs = " - NPCs";
 
 	/// <summary>The texts every server has.</summary>
@@ -31,7 +32,12 @@ public static partial class ServerTexts
 	/// <summary>The name of the text with the flags of an NPC.</summary>
 	/// <param name="name">The NPC's name.</param>
 	/// <param name="id">Its id.</param>
-	public static string FlagsOf(string name, int id) => string.Create(CultureInfo.InvariantCulture, $"{name.Replace('/', '-').Replace('\\', '-')} ({id}){NpcFlags}").TrimStart();
+	public static string FlagsOf(string name, int id) => Named(name, id) + NpcFlags;
+
+	/// <summary>The name of the text with the attributes of an NPC.</summary>
+	/// <param name="name">The NPC's name.</param>
+	/// <param name="id">Its id.</param>
+	public static string AttributesOf(string name, int id) => Named(name, id) + NpcAttributes;
 
 	/// <summary>The name of the text that lists the NPCs of a level.</summary>
 	/// <param name="level">The file name of the level.</param>
@@ -39,11 +45,11 @@ public static partial class ServerTexts
 
 	/// <summary>Whether a path of a server names one of these texts.</summary>
 	/// <param name="file">The path without the server.</param>
-	public static bool Is(string file) => Common.Contains(file) || NpcOf(file) is not null || LevelOf(file) is not null;
+	public static bool Is(string file) => Common.Contains(file) || NpcOf(file) is not null || IsFixed(file);
 
 	/// <summary>Whether a text can only be read.</summary>
 	/// <param name="file">Its name.</param>
-	public static bool IsFixed(string file) => LevelOf(file) is not null;
+	public static bool IsFixed(string file) => LevelOf(file) is not null || AttributesNpcOf(file) is not null;
 
 	/// <summary>Whether each line is a flag, which scripts may change at any time.</summary>
 	/// <param name="file">Its name.</param>
@@ -100,11 +106,19 @@ public static partial class ServerTexts
 
 	/// <summary>The id of the NPC whose flags a text holds; null for other texts.</summary>
 	/// <param name="file">The name of the text.</param>
-	internal static int? NpcOf(string file) => NpcFlagsName().Match(file) is { Success: true } match && int.TryParse(match.Groups[1].ValueSpan, NumberStyles.None, CultureInfo.InvariantCulture, out var id) ? id : null;
+	internal static int? NpcOf(string file) => IdOf(file, NpcFlags);
+
+	/// <summary>The id of the NPC whose attributes a text lists; null for other texts.</summary>
+	/// <param name="file">The name of the text.</param>
+	internal static int? AttributesNpcOf(string file) => IdOf(file, NpcAttributes);
 
 	/// <summary>The level whose NPCs a text lists; null for other texts.</summary>
 	/// <param name="file">The name of the text.</param>
 	internal static string? LevelOf(string file) => file.EndsWith(LevelNpcs, StringComparison.Ordinal) && file.Length > LevelNpcs.Length && !file.Contains('/', StringComparison.Ordinal) ? file[..^LevelNpcs.Length] : null;
+
+	private static string Named(string name, int id) => string.Create(CultureInfo.InvariantCulture, $"{name.Replace('/', '-').Replace('\\', '-')} ({id})").TrimStart();
+
+	private static int? IdOf(string file, string ending) => file.EndsWith(ending, StringComparison.Ordinal) && NpcName().Match(file[..^ending.Length]) is { Success: true } match && int.TryParse(match.Groups[1].ValueSpan, NumberStyles.None, CultureInfo.InvariantCulture, out var id) ? id : null;
 
 	private static string Plain(string text) => text.Replace("\r\n", "\n", StringComparison.Ordinal).TrimEnd();
 
@@ -117,6 +131,6 @@ public static partial class ServerTexts
 		return flags;
 	}
 
-	[GeneratedRegex(@"^[^/]*\((\d+)\) - Flags$", RegexOptions.CultureInvariant)]
-	private static partial Regex NpcFlagsName();
+	[GeneratedRegex(@"^[^/]*\((\d+)\)$", RegexOptions.CultureInvariant)]
+	private static partial Regex NpcName();
 }

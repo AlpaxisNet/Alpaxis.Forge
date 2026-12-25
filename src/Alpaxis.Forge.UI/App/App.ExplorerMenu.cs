@@ -151,6 +151,8 @@ public sealed partial class ForgeEditor
 		Add("Convert Files in Here...", () => OpenConvert(folder.Path));
 		if (folder.Id == "files")
 			Add("Back Up All Files...", OpenBackup);
+		if (folder.Id == "files" && Host.CanChooseFolder && Server is { } server)
+			Add("Find Missing Files...", () => OpenMissing(server));
 		line();
 		AddChanges([folder], add);
 		line();
@@ -205,6 +207,7 @@ public sealed partial class ForgeEditor
 		if (script.Kind == ScriptKind.Npc)
 		{
 			add("Flags", () => OpenServerText(ServerTexts.FlagsOf(script.Name, script.Id)), false);
+			add("Attributes", () => OpenServerText(ServerTexts.AttributesOf(script.Name, script.Id)), false);
 			add("Reset", () => Request(session => session.ResetNpcAsync(script.Id), "Reset " + NameOf(script)), false);
 			add("Warp...", () => AskText("Warp " + NameOf(script), "Warp", [("Level", ""), ("X", "30"), ("Y", "30")], texts => Place(texts, (session, x, y) => session.WarpNpcAsync(script.Id, x, y, texts[0]), "Warped " + NameOf(script))), false);
 		}

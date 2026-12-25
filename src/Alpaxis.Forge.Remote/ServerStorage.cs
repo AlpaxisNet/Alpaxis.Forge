@@ -142,10 +142,31 @@ public sealed class ServerStorage : IForgeStorage, IDisposable
 		}
 	}
 
-	private async Task RequireWriteAsync(string file, CancellationToken cancel)
+	/// <summary>Whether the account may write a file.</summary>
+	/// <param name="path">The file.</param>
+	/// <param name="cancel">Ends the wait.</param>
+	public async Task<bool> MayWriteAsync(string path, CancellationToken cancel = default)
+	{
+		await _turn.WaitAsync(cancel).ConfigureAwait(false);
+		try
+		{
+			return await AllowsWriteAsync(Clean(path), cancel).ConfigureAwait(false);
+		}
+		finally
+		{
+			_turn.Release();
+		}
+	}
+
+	private async Task<bool> AllowsWriteAsync(string file, CancellationToken cancel)
 	{
 		var folder = FolderOf(file);
-		if (!(await RightsAsync(cancel).ConfigureAwait(false)).Any(right => right.AllowsWrite && right.Covers(folder, file[folder.Length..])))
+		return (await RightsAsync(cancel).ConfigureAwait(false)).Any(right => right.AllowsWrite && right.Covers(folder, file[folder.Length..]));
+	}
+
+	private async Task RequireWriteAsync(string file, CancellationToken cancel)
+	{
+		if (!await AllowsWriteAsync(file, cancel).ConfigureAwait(false))
 			throw new IOException($"Your account may not write {file} on this server.");
 	}
 
@@ -414,6 +435,7 @@ public sealed class ServerStorage : IForgeStorage, IDisposable
 				ServerTexts.Flags => (await AskAsync<TextEventArgs>(handler => _session.ServerFlagsReceived += handler, handler => _session.ServerFlagsReceived -= handler, _ => true, _session.RequestServerFlagsAsync, file, cancel).ConfigureAwait(false)).Text,
 				ServerTexts.Folders => (await AskAsync<TextEventArgs>(handler => _session.FolderConfigReceived += handler, handler => _session.FolderConfigReceived -= handler, _ => true, _session.RequestFolderConfigAsync, file, cancel).ConfigureAwait(false)).Text,
 				_ when ServerTexts.NpcOf(file) is { } npc => (await AskAsync<NpcTextEventArgs>(handler => _session.NpcFlagsReceived += handler, handler => _session.NpcFlagsReceived -= handler, answer => answer.NpcId == npc, () => _session.RequestNpcFlagsAsync(npc), file, cancel).ConfigureAwait(false)).Text,
+				_ when ServerTexts.AttributesNpcOf(file) is { } npc => (await AskAsync<NpcTextEventArgs>(handler => _session.NpcAttributesReceived += handler, handler => _session.NpcAttributesReceived -= handler, answer => answer.NpcId == npc, () => _session.RequestNpcAttributesAsync(npc), file, cancel).ConfigureAwait(false)).Text,
 				_ => (await AskAsync<LocalNpcsEventArgs>(handler => _session.LocalNpcsReceived += handler, handler => _session.LocalNpcsReceived -= handler, _ => true, () => _session.RequestLocalNpcsAsync(ServerTexts.LevelOf(file)!), file, cancel).ConfigureAwait(false)).Text,
 			};
 			return text.Replace("\r\n", "\n", StringComparison.Ordinal);

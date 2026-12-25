@@ -488,6 +488,43 @@ public sealed partial class ServerConnection : IDisposable
 		}
 	}
 
+	/// <summary>Asks the server which files its scripts, NPCs and weapons name although it does not have them.</summary>
+	/// <param name="progress">Told when the server searches and how much of the answer is there.</param>
+	/// <param name="cancel">Ends the wait.</param>
+	/// <returns>The files. Throws <see cref="IOException"/> with the reason when the server gives none.</returns>
+	public async Task<IReadOnlyList<MissingFile>> FindMissingAsync(Action<string> progress, CancellationToken cancel)
+	{
+		ArgumentNullException.ThrowIfNull(progress);
+		var (first, answer) = (new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously), new TaskCompletionSource<IReadOnlyList<MissingFile>>(TaskCreationOptions.RunContinuationsAsynchronously));
+		void Hears(object? sender, MissingFilesProgressEventArgs e)
+		{
+			first.TrySetResult();
+			progress(e.Searching ? "The server searches..." : FormattableString.Invariant($"Part {e.Part} of {e.Parts} is here"));
+		}
+		void Received(object? sender, MissingFilesEventArgs e) => _ = e.Error is { } error ? answer.TrySetException(new IOException(error)) : answer.TrySetResult(e.Files);
+		void Lost(object? sender, DisconnectedEventArgs e) => answer.TrySetException(new IOException("The connection ended: " + e.Reason));
+		_session.MissingFilesProgress += Hears;
+		_session.MissingFilesReceived += Received;
+		_session.Disconnected += Lost;
+		try
+		{
+			if (!await _session.RequestMissingFilesAsync().ConfigureAwait(false))
+				throw new IOException("The search could not be requested.");
+			await Task.WhenAny(first.Task, answer.Task).WaitAsync(Answer, cancel).ConfigureAwait(false);
+			return await answer.Task.WaitAsync(cancel).ConfigureAwait(false);
+		}
+		catch (TimeoutException)
+		{
+			throw new IOException("The server did not answer; it may be too old for this search.");
+		}
+		finally
+		{
+			_session.MissingFilesProgress -= Hears;
+			_session.MissingFilesReceived -= Received;
+			_session.Disconnected -= Lost;
+		}
+	}
+
 	private async Task<ServerScriptText> FetchAsync(ServerScript script, CancellationToken cancel)
 	{
 		if (!HasScripts)

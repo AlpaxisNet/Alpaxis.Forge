@@ -57,6 +57,9 @@ public sealed class FakeGameServer : LoopbackServer
     /// <summary>Whether the server options, the flags and the folder configuration are asked for and changed in vain, as without the right for them.</summary>
     public bool DenyTexts { get; set; }
 
+    /// <summary>The files that are missing, as rows of name, kind, folder, uses and users parted by tabs; null refuses the search.</summary>
+    public List<string>? MissingFiles { get; set; } = new();
+
     /// <summary>The messages to all players received.</summary>
     public List<string> ToAlls { get; } = new();
 
@@ -94,6 +97,15 @@ public sealed class FakeGameServer : LoopbackServer
                 break;
             case ClientPacketId.SendText:
                 _ = AnswerChatAsync(connection, CommaText.Untokenize(packet.Text).Split('\n'));
+                break;
+            case ClientPacketId.RequestText when CommaText.Untokenize(packet.Text).Split('\n') is [var engine, "missingfiles", ..]:
+                if (MissingFiles is null)
+                {
+                    _ = SendServerTextAsync(connection, engine, "missingfiles", "error", "You have no right for that.");
+                    break;
+                }
+                _ = SendServerTextAsync(connection, engine, "missingfiles", "searching");
+                _ = SendServerTextAsync(connection, new[] { engine, "missingfiles", "part", "1", "1" }.Concat(MissingFiles).ToArray());
                 break;
             case ClientPacketId.ToAll:
             {

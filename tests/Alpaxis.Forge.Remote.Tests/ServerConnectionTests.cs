@@ -59,6 +59,19 @@ public sealed class ServerConnectionTests : IDisposable
 	}
 
 	[Fact]
+	public async Task Asks_for_the_files_the_server_misses()
+	{
+		using var server = await ConnectAsync(Options());
+		_game.MissingFiles = ["tree.png\timage\tlevels/images/\t3\tweapon -Shop; level start.nw"];
+		var notes = new List<string>();
+		var file = Assert.Single(await server.FindMissingAsync(notes.Add, CancellationToken.None));
+		Assert.Equal(("tree.png", "levels/images/", 3), (file.Name, file.Folder, file.Uses));
+		Assert.Equal(["The server searches..."], notes);
+		_game.MissingFiles = null;
+		Assert.Contains("You have no right for that.", (await Assert.ThrowsAsync<IOException>(() => server.FindMissingAsync(notes.Add, CancellationToken.None))).Message, StringComparison.Ordinal);
+	}
+
+	[Fact]
 	public async Task Is_away_after_the_set_time_and_back_with_the_next_input()
 	{
 		using var server = await ConnectAsync(Options(("nickname", "Builder"), ("afkenabled", "true"), ("afktimeout", "5")));
