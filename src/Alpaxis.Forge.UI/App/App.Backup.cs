@@ -134,8 +134,8 @@ public sealed partial class ForgeEditor
 		ModalBlockOnly(c, window);
 		var r = Centered(window, c.Dp(680), c.Dp(520));
 		c.MarkRect("backup", r);
-		c.FillRounded(r, c.Dp(8), c.Th.DialogBg);
-		c.StrokeRounded(r, c.Dp(8), 1, c.Th.BorderHover, c.Th.DialogBg);
+		c.Fill(r, c.Th.DialogBg);
+		c.Stroke(r, 1, c.Th.BorderHover);
 		var (left, right) = (r.Min.X + c.Dp(18), r.Max.X - c.Dp(18));
 		c.TextMid(RectI.From(left, r.Min.Y + c.Dp(12), right, r.Min.Y + c.Dp(36)), "Back up " + _backupServer, 15, c.Th.Text, TextAlign.Start);
 		var y = r.Min.Y + c.Dp(40);
@@ -165,10 +165,10 @@ public sealed partial class ForgeEditor
 			Host.OpenFolder(_backupFolder.Text.Trim());
 		y = folder.Max.Y + c.Dp(14);
 		var bar = RectI.From(left, y, right, y + c.Dp(8));
-		c.FillRounded(bar, c.Dp(4), c.Th.PanelDark);
+		c.Fill(bar, c.Th.PanelDark);
 		var (done, total) = (_backupProgress.FoldersDone, _backupProgress.FoldersTotal);
 		if (total > 0 && done > 0)
-			c.FillRounded(RectI.From(bar.Min.X, bar.Min.Y, bar.Min.X + Math.Max(c.Dp(8), (int)((long)bar.Dx * Math.Min(done, total) / total)), bar.Max.Y), c.Dp(4), c.Th.Accent);
+			c.Fill(RectI.From(bar.Min.X, bar.Min.Y, bar.Min.X + (int)((long)bar.Dx * Math.Min(done, total) / total), bar.Max.Y), c.Th.Accent);
 		y = bar.Max.Y + c.Dp(6);
 		var counts = BackupCounts();
 		var wide = c.Measure(counts, c.Metrics.SmallSize, c.Metrics.FontName, 1 << 20, TextAlign.Start).X;

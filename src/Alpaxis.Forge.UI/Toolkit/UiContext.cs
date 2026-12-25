@@ -211,13 +211,6 @@ public sealed partial class UiContext
 		Painter.FillRounded(rect, radius, Map(color));
 	}
 
-	/// <summary>Paints a rounded rectangle that runs from one colour at its top to another at its bottom.</summary>
-	public void FillRounded(RectI rect, int radius, Rgba top, Rgba bottom)
-	{
-		if (!rect.IsEmpty)
-			Painter.FillRounded(rect, radius, Map(top), Map(bottom));
-	}
-
 	/// <summary>Paints a rounded border inside a rectangle over a background.</summary>
 	public void StrokeRounded(RectI rect, int radius, int width, Rgba color, Rgba background)
 	{

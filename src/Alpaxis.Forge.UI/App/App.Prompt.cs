@@ -74,9 +74,9 @@ public sealed partial class ForgeEditor
 		var yes = RectI.From(right - c.Dp(96), r.Max.Y - c.Dp(42), right, r.Max.Y - c.Dp(14));
 		var no = RectI.From(yes.Min.X - c.Dp(92), yes.Min.Y, yes.Min.X - c.Dp(8), yes.Max.Y);
 		OneLine(c, RectI.From(left, yes.Min.Y, no.Min.X - c.Dp(8), yes.Max.Y), _promptError, c.Metrics.SmallSize, c.Th.Error);
-		if (RoundButton(c, "prompt.cancel", no, "Cancel", null, false, true))
+		if (FormButton(c, "prompt.cancel", no, "Cancel", null, false, true))
 			ShowPrompt = false;
-		else if (RoundButton(c, "prompt.ok", yes, _promptYes, null, true, true) || go)
+		else if (FormButton(c, "prompt.ok", yes, _promptYes, null, true, true) || go)
 			FinishPrompt();
 	}
 
@@ -86,6 +86,6 @@ public sealed partial class ForgeEditor
 		ShowPrompt = false;
 		var wrong = done?.Invoke([.. _promptFields.Select(field => field.Input.Text.Trim())]) ?? "";
 		if (wrong != "")
-			(_promptError, ShowPrompt) = (wrong, true);
+			(_promptError, ShowPrompt, _promptFocus) = (wrong, true, true);
 	}
 }

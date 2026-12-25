@@ -243,8 +243,8 @@ public sealed partial class ForgeEditor
 		ModalBlockOnly(c, window);
 		var r = Centered(window, c.Dp(680), c.Dp(540));
 		c.MarkRect("convert", r);
-		c.FillRounded(r, c.Dp(8), c.Th.DialogBg);
-		c.StrokeRounded(r, c.Dp(8), 1, c.Th.BorderHover, c.Th.DialogBg);
+		c.Fill(r, c.Th.DialogBg);
+		c.Stroke(r, 1, c.Th.BorderHover);
 		var (left, right) = (r.Min.X + c.Dp(18), r.Max.X - c.Dp(18));
 		c.TextMid(RectI.From(left, r.Min.Y + c.Dp(12), right, r.Min.Y + c.Dp(36)), "Convert to the Alpaxis formats", 15, c.Th.Text, TextAlign.Start);
 		var y = r.Min.Y + c.Dp(40);
@@ -299,9 +299,9 @@ public sealed partial class ForgeEditor
 			_convertOptions = o;
 		y += c.Dp(8);
 		var bar = RectI.From(left, y, right, y + c.Dp(8));
-		c.FillRounded(bar, c.Dp(4), c.Th.PanelDark);
+		c.Fill(bar, c.Th.PanelDark);
 		if (_conversion is { Total: > 0, Done: > 0 } state)
-			c.FillRounded(RectI.From(bar.Min.X, bar.Min.Y, bar.Min.X + Math.Max(c.Dp(8), (int)((long)bar.Dx * Math.Min(state.Done, state.Total) / state.Total)), bar.Max.Y), c.Dp(4), c.Th.Accent);
+			c.Fill(RectI.From(bar.Min.X, bar.Min.Y, bar.Min.X + (int)((long)bar.Dx * Math.Min(state.Done, state.Total) / state.Total), bar.Max.Y), c.Th.Accent);
 		y = bar.Max.Y + c.Dp(6);
 		var counts = _conversion is { } now ? string.Create(CultureInfo.InvariantCulture, $"{now.Converted} converted · {now.Skipped} left · {now.Failed} failed") : "";
 		c.TextMid(RectI.From(left, y, right, y + c.Dp(18)), counts, c.Metrics.SmallSize, c.Th.TextDim, TextAlign.End);

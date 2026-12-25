@@ -33,9 +33,6 @@ public sealed class AvaloniaPainter : IPainter
 	public void FillRounded(RectI rect, int radius, Rgba color) => _context.DrawRectangle(_cache.Brush(color), null, ToRect(rect), radius, radius);
 
 	/// <inheritdoc/>
-	public void FillRounded(RectI rect, int radius, Rgba top, Rgba bottom) => _context.DrawRectangle(_cache.Gradient(top, bottom), null, ToRect(rect), radius, radius);
-
-	/// <inheritdoc/>
 	public void FillAll(ReadOnlySpan<RectI> rects, Rgba color)
 	{
 		if (rects.IsEmpty)

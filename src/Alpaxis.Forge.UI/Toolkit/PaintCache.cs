@@ -33,7 +33,6 @@ public sealed class PaintCache
 	private readonly Dictionary<long, WriteableBitmap> _bitmaps = [];
 	private readonly Dictionary<LayoutKey, TextLayout> _layouts = [];
 	private readonly Dictionary<(string Alias, int Pixels, int CodePoint), double> _advances = [];
-	private readonly Dictionary<(Rgba Top, Rgba Bottom), IBrush> _gradients = [];
 	private readonly Dictionary<FontSpec, double> _capOffsets = [];
 	private readonly List<WriteableBitmap> _transient = [];
 
@@ -47,19 +46,6 @@ public sealed class PaintCache
 				_brushes.Clear();
 			brush = new ImmutableSolidColorBrush(Color.FromArgb(color.A, color.R, color.G, color.B));
 			_brushes[key] = brush;
-		}
-		return brush;
-	}
-
-	/// <summary>A brush that runs from one colour at the top to another at the bottom.</summary>
-	public IBrush Gradient(Rgba top, Rgba bottom)
-	{
-		if (!_gradients.TryGetValue((top, bottom), out var brush))
-		{
-			if (_gradients.Count > 1024)
-				_gradients.Clear();
-			brush = new ImmutableLinearGradientBrush([new ImmutableGradientStop(0, Color.FromArgb(top.A, top.R, top.G, top.B)), new ImmutableGradientStop(1, Color.FromArgb(bottom.A, bottom.R, bottom.G, bottom.B))], startPoint: new RelativePoint(0, 0, RelativeUnit.Relative), endPoint: new RelativePoint(0, 1, RelativeUnit.Relative));
-			_gradients[(top, bottom)] = brush;
 		}
 		return brush;
 	}

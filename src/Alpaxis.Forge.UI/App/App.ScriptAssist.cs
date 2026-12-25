@@ -557,7 +557,7 @@ public sealed partial class ForgeEditor
 		var color = KindColor(item.Kind, foreground);
 		var side = line.Dy - c.Dp(6);
 		var badge = RectI.From(line.Min.X + c.Dp(5), line.Min.Y + c.Dp(3), line.Min.X + c.Dp(5) + side, line.Min.Y + c.Dp(3) + side);
-		c.FillRounded(badge, c.Dp(4), color.WithAlpha(0x38));
+		c.Fill(badge, color.WithAlpha(0x38));
 		c.TextMid(badge, KindLetter(item.Kind), 11, color, TextAlign.Center);
 		var type = item.Definition?.Returns is { Length: > 0 } returns ? returns : item.Info.Split('\n').FirstOrDefault(text => text.StartsWith("Type: ", StringComparison.Ordinal)) is { } named ? named[6..] : item.KindLabel;
 		var about = (type + "  " + item.Scope).Trim().ToLowerInvariant();
