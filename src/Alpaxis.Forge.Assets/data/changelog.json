@@ -7,6 +7,7 @@
       "The explorer has a Sync button with an icon of its own; it opens Sync and Git Backups and shows how far a sync is or how many changes wait for you",
       "The files of a synced server work like those of your working folder: images, tilesets, animations and sounds are found by name, also without a connection, and the explorer lists them",
       "The converter for the new formats opens as a tab that shows how far it is, so you can go on working while many files are converted",
+      "The server list can be shown as cards or as a detail list with columns that sort it",
       "Commit, pull and push also work while the server is not connected",
       "The sync window shows how far the current file is and how long it still takes",
       "The tutorial covers what is new: the explorer, servers, sync and git, the player list, tilesets, the .apx, .apm and .apa formats and the script editor; those who saw the earlier one get only the new parts",

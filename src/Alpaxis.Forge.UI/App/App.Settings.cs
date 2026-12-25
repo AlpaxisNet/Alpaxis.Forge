@@ -187,6 +187,10 @@ public sealed class SettingsData
 	[JsonPropertyName("lastServer")]
 	public string? LastServer { get; set; }
 
+	/// <summary>Whether the server list has rows with columns instead of cards.</summary>
+	[JsonPropertyName("serverRows")]
+	public bool? ServerRows { get; set; }
+
 	/// <summary>Whether only the servers the account is staff on are listed.</summary>
 	[JsonPropertyName("staffServersOnly")]
 	public bool? StaffServersOnly { get; set; }
@@ -535,6 +539,7 @@ public sealed partial class ForgeEditor
 		ChatChannels.AddRange((s.ChatChannels ?? []).Except(ChatChannels).ToList());
 		foreach (var (server, accounts) in s.PinnedTalks ?? [])
 			PinnedTalks[server] = accounts;
+		ServerRows = s.ServerRows ?? ServerRows;
 		_staffServersOnly = s.StaffServersOnly ?? _staffServersOnly;
 		OutputFolded = s.OutputFolded ?? OutputFolded;
 		Clock24 = s.Clock24 ?? Clock24;
@@ -620,6 +625,7 @@ public sealed partial class ForgeEditor
 			BackupFolders = new Dictionary<string, string>(BackupFolders),
 			ChatChannels = [.. ChatChannels],
 			PinnedTalks = PinnedTalks.ToDictionary(pinned => pinned.Key, pinned => pinned.Value.ToList()),
+			ServerRows = ServerRows,
 			StaffServersOnly = _staffServersOnly,
 			OutputFolded = OutputFolded,
 			Clock24 = Clock24,

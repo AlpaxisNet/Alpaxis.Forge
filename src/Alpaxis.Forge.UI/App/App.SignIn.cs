@@ -315,6 +315,12 @@ public sealed partial class ForgeEditor
 	}
 
 	/// <summary>Draws the servers as cards and tells whether one was chosen.</summary>
+	/// <summary>Whether the servers are listed in rows with columns instead of cards.</summary>
+	public bool ServerRows { get; private set; }
+
+	private string _signSort = "Players";
+	private bool _signDown = true;
+
 	private bool DrawServers(UiContext c, RectI r)
 	{
 		if (_signFocus)
@@ -322,11 +328,18 @@ public sealed partial class ForgeEditor
 		_signFocus = false;
 		var bar = RectI.From(r.Min.X, r.Min.Y, r.Max.X, r.Min.Y + c.Dp(28));
 		var again = RectI.From(bar.Max.X - c.Dp(30), bar.Min.Y, bar.Max.X, bar.Max.Y);
-		var staff = RectI.From(again.Min.X - c.Dp(196), bar.Min.Y, again.Min.X - c.Dp(10), bar.Max.Y);
+		var look = RectI.From(again.Min.X - c.Dp(34), bar.Min.Y, again.Min.X - c.Dp(4), bar.Max.Y);
+		var staff = RectI.From(look.Min.X - c.Dp(190), bar.Min.Y, look.Min.X - c.Dp(8), bar.Max.Y);
 		var search = RectI.From(bar.Min.X, bar.Min.Y, staff.Min.X - c.Dp(14), bar.Max.Y);
 		c.MarkRect("signin.search", search);
 		var (filter, _) = c.InputSized(_signFilter, search, "", "Search", c.Metrics.BodySize, c.Dp(28));
 		c.DrawIconSmooth(Icon("search", c.Th.TextDim), RectI.From(search.Min.X + c.Dp(9), search.Min.Y + c.Dp(8), search.Min.X + c.Dp(21), search.Min.Y + c.Dp(20)));
+		c.MarkRect("signin.look", look);
+		if (c.Button(Bs("signin.look"), look, "", new ButtonOptions { Kind = ButtonKind.Toolbar, Icon = Icon(ServerRows ? "th" : "list", c.Th.Text), IconSize = 14, Tooltip = ServerRows ? "Show cards" : "Show a detail list" }))
+		{
+			(ServerRows, _signScroll.Offset) = (!ServerRows, 0);
+			SaveSettings();
+		}
 		if (!_signDirect)
 		{
 			var only = c.Checkbox(Bs("signin.staff"), staff, "Only where I am staff", StaffServersOnly);
@@ -351,30 +364,107 @@ public sealed partial class ForgeEditor
 		}
 		var shown = _signServers.Where(server => _signKind == "" || KindOf(server).Label == _signKind).Where(server => filter == "" || server.DisplayName.Contains(filter, StringComparison.OrdinalIgnoreCase) || server.Description.Contains(filter, StringComparison.OrdinalIgnoreCase))
 			.OrderByDescending(server => server.Name == LastServer).ThenByDescending(server => server.Players).ThenBy(server => server.DisplayName, StringComparer.OrdinalIgnoreCase).ToList();
+		if (ServerRows)
+			shown = SortServers(shown);
 		if (_signPicked is null || !shown.Contains(_signPicked))
 			_signPicked = shown.Count > 0 ? shown[0] : null;
+		var columns = ServerColumns(c, r);
+		if (ServerRows)
+			top = DrawServerHead(c, columns, top);
 		var view = RectI.From(r.Min.X, top, r.Max.X, r.Max.Y);
 		c.MarkRect("signin.list", view);
 		_signScroll.Offset += Area("signin.scroll").UpdateScroll(c.Frame, view);
 		var connect = _signFilter.Submitted && _signPicked is not null;
 		_signFilter.Submitted = false;
-		var gap = c.Dp(10);
-		var width = (view.Dx - gap - c.BarWidth - c.Dp(6)) / 2;
-		var height = c.Dp(104);
+		var across = ServerRows ? 1 : 2;
+		var gap = ServerRows ? 0 : c.Dp(10);
+		var width = (view.Dx - gap - c.BarWidth - c.Dp(6)) / across;
+		var height = c.Dp(ServerRows ? 24 : 104);
 		c.WithClip(view, () =>
 		{
 			for (var index = 0; index < shown.Count; index++)
 			{
-				var at = new PointI(view.Min.X + index % 2 * (width + gap), view.Min.Y + index / 2 * (height + gap) - _signScroll.Offset);
+				var at = new PointI(view.Min.X + index % across * (width + gap), view.Min.Y + index / across * (height + gap) - _signScroll.Offset);
 				var card = RectI.From(at.X, at.Y, at.X + width, at.Y + height);
 				if (card.Max.Y > view.Min.Y && card.Min.Y < view.Max.Y)
-					connect |= DrawServerCard(c, card, view, shown[index]);
+					connect |= ServerRows ? DrawServerRow(c, card, view, shown[index], columns) : DrawServerCard(c, card, view, shown[index]);
 			}
 		});
 		if (shown.Count == 0 && _signBusy == "")
 			c.TextMid(view, _signServers.Count > 0 ? "No server matches the search." : StaffServersOnly ? "This account is not staff on a server of this list." : "This list server has no servers.", c.Metrics.BodySize, c.Th.TextDim, TextAlign.Center);
-		ScrollBar(c, "signin.bar", view, _signScroll, (shown.Count + 1) / 2 * (height + gap) - gap);
+		ScrollBar(c, "signin.bar", view, _signScroll, (shown.Count + across - 1) / across * (height + gap) - gap);
 		return connect;
+	}
+
+	/// <summary>The servers in the order of the chosen column; those that are equal stay as they were.</summary>
+	private List<ServerInfo> SortServers(List<ServerInfo> servers)
+	{
+		if (_signSort == "Players")
+			return [.. _signDown ? servers.OrderByDescending(server => server.Players) : servers.OrderBy(server => server.Players)];
+		string Key(ServerInfo server) => _signSort switch { "Name" => server.DisplayName, "Type" => KindOf(server).Label, "Language" => server.Language, _ => OneLineOf(server.Description) };
+		return [.. _signDown ? servers.OrderByDescending(Key, StringComparer.OrdinalIgnoreCase) : servers.OrderBy(Key, StringComparer.OrdinalIgnoreCase)];
+	}
+
+	private static string OneLineOf(string text) => string.Join(' ', text.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+
+	/// <summary>The columns of the detail list with their left and right edges.</summary>
+	private List<(string Name, int Left, int Right)> ServerColumns(UiContext c, RectI r)
+	{
+		var columns = new List<(string Name, int Left, int Right)>();
+		var x = r.Min.X;
+		foreach (var (name, width) in new[] { ("Name", 170), ("Players", 78), ("Type", 70), ("Language", 88), ("Description", 0) })
+		{
+			var end = width == 0 ? r.Max.X - c.BarWidth - c.Dp(6) : x + c.Dp(width);
+			columns.Add((name, x, end));
+			x = end;
+		}
+		return columns;
+	}
+
+	/// <summary>Draws the headings, which sort the list, and returns where the rows begin.</summary>
+	private int DrawServerHead(UiContext c, List<(string Name, int Left, int Right)> columns, int top)
+	{
+		var bottom = top + c.Dp(24);
+		c.Fill(RectI.From(columns[0].Left, top, columns[^1].Right, bottom), c.Th.PanelRaised);
+		foreach (var (name, left, right) in columns)
+		{
+			var place = RectI.From(left, top, right, bottom);
+			var info = Area("signin.sort:" + name).Update(c.Frame, place, PointerCursor.Pointer);
+			c.MarkRect("signin.sort:" + name, place);
+			OneLine(c, RectI.From(left + c.Dp(8), top, right - c.Dp(16), bottom), name, c.Metrics.SmallSize, info.Hover || _signSort == name ? c.Th.Text : c.Th.TextDim);
+			if (_signSort == name)
+				c.DrawIconSmooth(Icon(_signDown ? "chevron-down" : "chevron-up", c.Th.Text), RectI.From(right - c.Dp(15), top + c.Dp(8), right - c.Dp(7), top + c.Dp(16)));
+			if (info.Clicked)
+				(_signDown, _signSort) = (_signSort == name ? !_signDown : name == "Players", name);
+		}
+		return bottom;
+	}
+
+	/// <summary>Draws a server as a row and tells whether it was double-clicked.</summary>
+	private bool DrawServerRow(UiContext c, RectI row, RectI view, ServerInfo server, List<(string Name, int Left, int Right)> columns)
+	{
+		var info = Area("signin.card:" + server.Name).Update(c.Frame, row.Intersect(view), PointerCursor.Pointer);
+		c.MarkRect("signin.server:" + server.DisplayName, row);
+		if (info.Started)
+			_signPicked = server;
+		if (info.RightClick)
+			OpenServerMenu(c, info.Position + row.Intersect(view).Min, _signPicked = server);
+		if (server == _signPicked || info.Hover)
+			c.Fill(row, server == _signPicked ? c.Th.SelectionBg : c.Th.PanelRaised);
+		var (kind, color) = KindOf(server);
+		var connected = ConnectedAs(server);
+		string[] cells = [server.DisplayName, _signDirect ? "" : server.Players.ToString(CultureInfo.InvariantCulture), _signDirect ? "" : kind, server.Language, connected != "" ? connected : _signDirect ? _signPlace.Address : OneLineOf(server.Description)];
+		Rgba[] inks = [c.Th.Text, server.Players > 0 ? c.Th.Success : c.Th.TextFaint, color.Mix(new Rgba(0xff, 0xff, 0xff), 0.35f), c.Th.TextDim, connected != "" ? c.Th.Success : c.Th.TextDim];
+		for (var index = 0; index < cells.Length; index++)
+			OneLine(c, RectI.From(columns[index].Left + c.Dp(8), row.Min.Y, columns[index].Right - c.Dp(6), row.Max.Y), cells[index], index == 0 ? c.Metrics.BodySize : c.Metrics.SmallSize, inks[index]);
+		return info.Double;
+	}
+
+	/// <summary>What to say about an open connection to a server; empty for none.</summary>
+	private string ConnectedAs(ServerInfo server)
+	{
+		var open = _servers.Where(tab => tab.Connection.IsOpen && (tab.Info.DisplayName, tab.Info.Host, tab.Info.Port) == (server.DisplayName, server.Host, server.Port)).ToList();
+		return open.Count == 0 ? "" : open.Exists(tab => tab.Connection.Account.Equals(_account, StringComparison.OrdinalIgnoreCase)) ? "Connected" : "Connected as " + open[0].Connection.Account;
 	}
 
 	/// <summary>Draws a server and tells whether it was double-clicked.</summary>
@@ -409,14 +499,13 @@ public sealed partial class ForgeEditor
 			c.TextMid(RectI.From(pill.Min.X + c.Dp(22), pill.Min.Y, pill.Max.X, pill.Max.Y), players, c.Metrics.SmallSize, ink, TextAlign.Start);
 		}
 		OneLine(c, RectI.From(left, top, end - c.Dp(8), top + c.Dp(20)), server.DisplayName, c.Metrics.BodySize + 2, c.Th.Text);
-		var about = string.Join(' ', server.Description.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+		var about = OneLineOf(server.Description);
 		var lines = c.WrapFast(about == "" ? "No description" : about, c.Metrics.SmallSize, c.Metrics.FontName, right - left);
 		for (var line = 0; line < Math.Min(2, lines.Count); line++)
 			OneLine(c, RectI.From(left, top + c.Dp(24 + line * 15), right, top + c.Dp(39 + line * 15)), line == 1 && lines.Count > 2 ? lines[line].TrimEnd() + "..." : lines[line], c.Metrics.SmallSize, about == "" ? c.Th.TextFaint : c.Th.TextDim);
 		var foot = card.Max.Y - c.Dp(29);
 		var next = left;
-		var open = _servers.Where(tab => tab.Connection.IsOpen && (tab.Info.DisplayName, tab.Info.Host, tab.Info.Port) == (server.DisplayName, server.Host, server.Port)).ToList();
-		var connected = open.Count == 0 ? "" : open.Exists(tab => tab.Connection.Account.Equals(_account, StringComparison.OrdinalIgnoreCase)) ? "Connected" : "Connected as " + open[0].Connection.Account;
+		var connected = ConnectedAs(server);
 		foreach (var (label, tint) in connected != "" ? [(connected, c.Th.Success)] : _signDirect ? [(_signPlace.Address, c.Th.TextDim)] : new[] { (kind, color.Mix(new Rgba(0xff, 0xff, 0xff), 0.35f)), (server.Language, c.Th.TextDim) })
 		{
 			if (label == "" || next >= right - c.Dp(30))
