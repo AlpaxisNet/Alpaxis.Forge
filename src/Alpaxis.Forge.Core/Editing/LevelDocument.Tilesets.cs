@@ -13,6 +13,7 @@ public sealed partial class LevelDocument
 	private readonly Dictionary<(PixelImage Sheet, int X, int Y, int Turn), PixelImage> _turned = [];
 	private PixelImage? _mainTileset;
 	private (int Revision, int Layer, PixelImage? Picture) _layerTileset = (-1, -1, null);
+	private IReadOnlyList<ScriptTileset> _loads = [];
 	private int _turn;
 
 	/// <summary>The picture of the tileset the active layer uses.</summary>
@@ -21,7 +22,7 @@ public sealed partial class LevelDocument
 		get
 		{
 			if (_layerTileset.Revision != _revision || _layerTileset.Layer != Layer)
-				_layerTileset = (_revision, Layer, TilesetPicture(ExtraOf(Layer)?.Name ?? ""));
+				_layerTileset = (_revision, Layer, TilesetPicture(ExtraOf(Layer)?.Name ?? (GMap is null ? RulesFile : GMap.Rules)));
 			return _layerTileset.Picture ?? _mainTileset;
 		}
 		set => _mainTileset = value;
@@ -47,14 +48,107 @@ public sealed partial class LevelDocument
 	/// <param name="x">The tile, horizontally.</param>
 	/// <param name="y">The tile, vertically.</param>
 	/// <returns>The tileset; null for the first one.</returns>
-	public ExtraTileset? ExtraAt(int layer, double x, double y) => ExtraIn(GMap is null ? Level : MemberAt(x, y) is >= 0 and var index ? Members[index].Level : null, layer);
+	public ExtraTileset? ExtraAt(int layer, double x, double y) => ExtraIn(LevelAt(x, y), layer);
 
 	/// <summary>The picture a layer is drawn with at a tile.</summary>
 	/// <param name="layer">The layer.</param>
 	/// <param name="x">The tile, horizontally.</param>
 	/// <param name="y">The tile, vertically.</param>
 	/// <returns>The picture; that of the first tileset when the one of the layer cannot be read.</returns>
-	public PixelImage? PictureAt(int layer, double x, double y) => TilesetPicture(ExtraAt(layer, x, y)?.Name ?? "") ?? _mainTileset;
+	public PixelImage? PictureAt(int layer, double x, double y) => TilesetPicture(ExtraAt(layer, x, y)?.Name ?? (GMap is null && _loads.Count == 0 ? "" : RulesNameAt(x, y))) ?? _mainTileset;
+
+	/// <summary>What the tiles of a layer do at a place; null when no .apt counts there and the built-in tables do.</summary>
+	/// <param name="layer">The layer.</param>
+	/// <param name="x">The column, in tiles.</param>
+	/// <param name="y">The row, in tiles.</param>
+	/// <returns>The tileset.</returns>
+	public TilesetRules? RulesAt(int layer, double x, double y) => LevelAt(x, y) is not { Own: true } level ? null : Assets.Tileset(ExtraIn(level, layer)?.Name ?? RulesNameAt(x, y));
+
+	/// <summary>What the walking speed at a place is multiplied with.</summary>
+	/// <param name="worldX">The place, in level pixels.</param>
+	/// <param name="worldY">The place, in level pixels.</param>
+	/// <returns>The speed of the lowest tile that sets one or is more than walkable; 1 without an .apt.</returns>
+	public double SpeedAt(double worldX, double worldY)
+	{
+		var (x, y) = ((int)Math.Floor(worldX / Level.TileWidth), (int)Math.Floor(worldY / Level.TileWidth));
+		for (var layer = 0; OwnAt(x, y) && x >= 0 && y >= 0 && x < Level.Width && y < Level.Height && layer < Level.Layers.Count; layer++)
+			if (Level.GetTile(layer, x, y) is >= 0 and var tile && RulesAt(layer, x, y) is { } rules && (rules.SpeedAt(PlaceOf(tile)) != 1 || rules.TypeAt(PlaceOf(tile)) != 0))
+				return rules.SpeedAt(PlaceOf(tile));
+		return 1;
+	}
+
+	/// <summary>The place of a tile on a sheet that an .apt describes.</summary>
+	/// <param name="tile">The tile; how it is turned does not count.</param>
+	/// <returns>Its column and row.</returns>
+	public static PointI PlaceOf(int tile) => new(TileTurn.Index(tile) % Level.TilesPerRow, TileTurn.Index(tile) / Level.TilesPerRow);
+
+	/// <summary>The animation a tile of a layer belongs to.</summary>
+	/// <param name="layer">The layer.</param>
+	/// <param name="x">The column, in tiles.</param>
+	/// <param name="y">The row, in tiles.</param>
+	/// <returns>The animation of the .apt that counts there; null when the tile stands still.</returns>
+	public TileAnimation? AnimationAt(int layer, int x, int y) => RulesAt(layer, x, y) is { Animations.Count: > 0 } rules && Level.GetTile(layer, x, y) is >= 0 and var tile ? rules.Animations.FindLast(animation => PlaceOf(tile).In(animation.Area)) : null;
+
+	/// <summary>A tile as it looks at a time of its animation.</summary>
+	/// <param name="tile">The tile of the first step.</param>
+	/// <param name="animation">The animation; null for none.</param>
+	/// <param name="time">The time in milliseconds.</param>
+	/// <returns>The tile to draw.</returns>
+	public static int Moved(int tile, TileAnimation? animation, long time) => animation is null ? tile : (int)(time / animation.Time % animation.Steps) is var step ? tile + step * (animation.Step.Y * Level.TilesPerRow + animation.Step.X) : tile;
+
+	/// <summary>A number for what moves in a level; it changes with the animations of its tilesets.</summary>
+	/// <param name="x">A column in the level, in tiles.</param>
+	/// <param name="y">A row in the level, in tiles.</param>
+	/// <returns>The number; 0 when nothing can move.</returns>
+	public int MovingKey(int x, int y)
+	{
+		var key = new HashCode();
+		var any = false;
+		for (var layer = 0; OwnAt(x, y) && layer < Level.Layers.Count; layer++)
+			foreach (var animation in RulesAt(layer, x, y)?.Animations ?? [])
+			{
+				key.Add(animation);
+				any = true;
+			}
+		return any ? key.ToHashCode() | 1 : 0;
+	}
+
+	/// <summary>The places with a tile that moves.</summary>
+	/// <param name="tiles">Where to look, in tiles; on a map within one level.</param>
+	/// <param name="pass">What is shown, as in <see cref="Bitmap"/>.</param>
+	/// <returns>The places.</returns>
+	public HashSet<PointI> MovingPlaces(RectI tiles, int pass)
+	{
+		var found = new HashSet<PointI>();
+		for (var layer = 0; layer < Level.Layers.Count; layer++)
+			if (Draws(layer, LookAt(layer, tiles.Min.X, tiles.Min.Y), pass) && RulesAt(layer, tiles.Min.X, tiles.Min.Y) is { Animations.Count: > 0 })
+				for (var y = tiles.Min.Y; y < tiles.Max.Y; y++)
+					for (var x = tiles.Min.X; x < tiles.Max.X; x++)
+						if (AnimationAt(layer, x, y) is { Steps: > 1 })
+							found.Add(new PointI(x, y));
+		return found;
+	}
+
+	/// <summary>The .apt a level uses for the layers without a tileset of their own.</summary>
+	/// <param name="x">A column in the level, in tiles.</param>
+	/// <param name="y">A row in the level, in tiles.</param>
+	/// <returns>Its file name; empty when the level uses none.</returns>
+	public string RulesNameAt(double x, double y) => LevelAt(x, y) is { Own: true } level ? RulesName(level, GMap is null ? Name : Members[MemberAt(x, y)].Name) : "";
+
+	/// <summary>The .apt that counts for the whole document: the one of the level, or the one the map names.</summary>
+	public string RulesFile => GMap?.Rules ?? (Level.Own ? RulesName(Level, Name) : "");
+
+	private Level? LevelAt(double x, double y) => GMap is null ? Level : MemberAt(x, y) is >= 0 and var index ? Members[index].Level : null;
+
+	private string RulesName(Level level, string name)
+	{
+		if (_loads.Where(load => name.StartsWith(load.Start, StringComparison.OrdinalIgnoreCase)).MaxBy(load => load.Start.Length) is { } load)
+			return load.File;
+		var own = GMap is null ? TilesetName : level.TilesetName;
+		if (AptFormat.Is(own) && Assets.Tileset(own) is not null)
+			return own;
+		return GMap is { Rules: { Length: > 0 } rules } && (own == "" || AptFormat.Is(own)) && Assets.Tileset(rules) is not null ? rules : "";
+	}
 
 	/// <summary>Gives a layer a tileset; tilesets that no layer uses any more are dropped.</summary>
 	/// <param name="layer">The layer.</param>
@@ -135,6 +229,8 @@ public sealed partial class LevelDocument
 
 	/// <summary>A tile as the level at a place can hold it: only the Alpaxis format has turned ones.</summary>
 	private int Held(int tile, int x, int y) => TileTurn.Of(tile) == 0 || OwnAt(x, y) ? tile : TileTurn.Index(tile);
+
+	private sealed record ScriptTileset(string File, string Start);
 
 	private static ExtraTileset? ExtraIn(Level? level, int layer) => LookIn(level, layer).Tileset is > 0 and var id ? level!.Tilesets.FirstOrDefault(extra => extra.Id == id) : null;
 }

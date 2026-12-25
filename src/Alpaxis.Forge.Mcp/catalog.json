@@ -1477,7 +1477,7 @@
   {
    "name": "level_set_tileset",
    "title": "Change the tileset",
-   "description": "Set which tileset image a level (or a whole map) draws its tiles from, and the collision table used with it. Levels that name none use the default tileset of the settings. Any tileset image in the workspace folder also works.",
+   "description": "Set which tileset a level (or a whole map) draws its tiles from, and the collision table used with it. Levels that name none use the default tileset of the settings. Any tileset image in the workspace folder also works, and so does a tileset file (.apt) for .apx levels and .apm maps: it names its image and says itself what each tile does, so tileset_type does not count with it.",
    "inputSchema": {
     "type": "object",
     "properties": {
@@ -1487,7 +1487,7 @@
      },
      "tileset": {
       "type": "string",
-      "description": "Tileset image name, e.g. \"tiles1.png\""
+      "description": "Tileset image name, e.g. \"tiles1.png\", or tileset file, e.g. \"valley.apt\""
      },
      "tileset_type": {
       "type": "integer",

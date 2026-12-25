@@ -80,6 +80,8 @@ public sealed partial class GMap
 	/// <summary>The bytes the map was read from.</summary>
 	public byte[] Raw { get; set; } = [];
 
+	private (byte[] Raw, string Name) _rules = ([], "");
+
 	/// <summary>Whether the map carries terrain.</summary>
 	public bool HasTerrain { get; set; }
 
@@ -645,9 +647,22 @@ public sealed partial class GMap
 		{
 			var fields = line.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
 			if (fields.Length > 1 && fields[0] == "TILESET")
-				return fields[1];
+				return Own ? line.Trim()["TILESET".Length..].Trim() : fields[1];
 		}
 		return "";
+	}
+
+	/// <summary>The .apt that a map in the Alpaxis format names; empty when it names none.</summary>
+	public string Rules => !Own ? "" : (ReferenceEquals(_rules.Raw, Raw) ? _rules : _rules = (Raw, Tileset() is var name && AptFormat.Is(name) ? name : "")).Name;
+
+	/// <summary>Changes the tileset the map names.</summary>
+	/// <param name="name">The file name; empty for none.</param>
+	public void SetTileset(string name)
+	{
+		var lines = ByteText.Decode(Raw).Split('\n').Where(line => !line.StartsWith("TILESET", StringComparison.Ordinal)).ToList();
+		if (name != "")
+			lines.Insert(Math.Max(1, lines.FindIndex(line => HeightLinePattern().IsMatch(line)) + 1), "TILESET " + name);
+		Raw = ByteText.Encode(string.Join('\n', lines));
 	}
 
 	private static double ParseNumber(string text, double fallback)

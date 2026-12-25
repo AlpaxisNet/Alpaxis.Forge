@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using Alpaxis.Forge.Geometry;
 using Alpaxis.Forge.Levels;
 
 namespace Alpaxis.Forge.Editing;
@@ -30,6 +31,12 @@ public sealed partial class LevelDocument
 		for (var layer = 0; layer < Level.Layers.Count; layer++)
 		{
 			var index = TileTurn.Index(Level.GetTile(layer, tileX, tileY));
+			if (RulesAt(layer, tileX, tileY) is { } rules)
+			{
+				if (index >= 0 && rules.TypeAt(new PointI(index % Level.TilesPerRow, index / Level.TilesPerRow)) is not 0 and var own)
+					return own;
+				continue;
+			}
 			var extra = ExtraAt(layer, tileX, tileY);
 			var type = extra?.Type ?? Level.TilesetType;
 			if (index < 0 || type == 5)

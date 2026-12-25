@@ -37,6 +37,9 @@ public sealed class Doc
 	/// <summary>The view state of the animation: selection, zoom, panels and undo history.</summary>
 	public GaniView? GaniView { get; set; }
 
+	/// <summary>The tileset of a tileset document.</summary>
+	public TilesetTab? Tileset { get; set; }
+
 	/// <summary>The picture of a picture document.</summary>
 	public PixelImage? Picture { get; set; }
 

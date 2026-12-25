@@ -8,6 +8,7 @@ using Alpaxis.Forge.Assets;
 using Alpaxis.Forge.Editing;
 using Alpaxis.Forge.Geometry;
 using Alpaxis.Forge.Imaging;
+using Alpaxis.Forge.Levels;
 using Alpaxis.Forge.Remote;
 using Alpaxis.Forge.Text;
 using Alpaxis.Forge.Theme;
@@ -102,7 +103,7 @@ public sealed partial class ForgeEditor
 		{
 			if (doc.Level is not { } level)
 				continue;
-			foreach (var file in Enumerable.Range(0, level.Level.Layers.Count).Select(layer => level.ExtraOf(layer)?.Name ?? "").Prepend(level.TilesetFile).Where(file => file != "").Distinct(StringComparer.OrdinalIgnoreCase))
+			foreach (var file in Enumerable.Range(0, level.Level.Layers.Count).Select(layer => level.ExtraOf(layer)?.Name ?? "").Prepend(level.TilesetFile).Append(level.RulesFile).SelectMany(file => Assets.Tileset(file) is { } rules ? [file, rules.Image] : new[] { file }).Where(file => file != "").Distinct(StringComparer.OrdinalIgnoreCase))
 			{
 				var path = TilesetPath(file);
 				if (path == "")
@@ -127,7 +128,19 @@ public sealed partial class ForgeEditor
 				_status = name + " is in use by another program";
 				return false;
 			}
-			if (ImageCodec.Decode(content) is null)
+			if (AptFormat.Is(name))
+			{
+				try
+				{
+					AptFormat.Read(content);
+				}
+				catch (LevelFormatException failure)
+				{
+					_status = name + ": " + failure.Message;
+					return false;
+				}
+			}
+			else if (ImageCodec.Decode(content) is null)
 			{
 				_status = name + " could not be read as an image";
 				return false;

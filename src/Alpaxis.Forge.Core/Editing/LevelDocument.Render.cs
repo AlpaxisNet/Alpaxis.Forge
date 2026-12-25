@@ -25,7 +25,7 @@ public sealed partial class LevelDocument
 			if (!Draws(layerIndex, look, pass))
 				continue;
 			sum = unchecked((sum ^ (ulong)(layerIndex + 1)) * 1099511628211UL);
-			if (look.Tileset != 0)
+			if (look.Tileset != 0 || ((GMap is not null || _loads.Count > 0) && RulesNameAt(tiles.Min.X, tiles.Min.Y) != ""))
 				sum = unchecked((sum ^ (ulong)(PictureAt(layerIndex, tiles.Min.X, tiles.Min.Y)?.Id ?? 0)) * 1099511628211UL);
 			if (look.Tints)
 				sum = unchecked((sum ^ (uint)HashCode.Combine(look.Opacity, look.Red, look.Green, look.Blue)) * 1099511628211UL);
@@ -41,8 +41,9 @@ public sealed partial class LevelDocument
 	/// <param name="tiles">The rectangle; on a map within one level.</param>
 	/// <param name="detail">The factor.</param>
 	/// <param name="pass">What is shown: <see cref="EveryLayer"/>, <see cref="BelowPlayers"/> or the number of a layer above them.</param>
+	/// <param name="without">Places that stay empty.</param>
 	/// <returns>The picture.</returns>
-	public PixelImage Bitmap(RectI tiles, int detail, int pass = EveryLayer)
+	public PixelImage Bitmap(RectI tiles, int detail, int pass = EveryLayer, HashSet<PointI>? without = null)
 	{
 		var size = 16 / detail;
 		var image = new PixelImage(tiles.Dx * size, tiles.Dy * size, new byte[tiles.Dx * size * tiles.Dy * size * 4], true);
@@ -59,6 +60,8 @@ public sealed partial class LevelDocument
 				for (var x = tiles.Min.X; x < tiles.Max.X; x++)
 				{
 					var index = layer.Tiles[y * Level.Width + x];
+					if (without?.Contains(new PointI(x, y)) == true)
+						continue;
 					if (index < 0)
 					{
 						if (layerIndex != 0)

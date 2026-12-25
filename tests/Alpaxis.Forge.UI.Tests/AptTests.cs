@@ -1,0 +1,291 @@
+using System.Globalization;
+using System.Text;
+using Alpaxis.Forge.Editing;
+using Alpaxis.Forge.Geometry;
+using Alpaxis.Forge.Imaging;
+using Alpaxis.Forge.Levels;
+using Alpaxis.Forge.Theme;
+using Alpaxis.Forge.UI.App;
+using Avalonia;
+using Avalonia.Headless.XUnit;
+using Avalonia.Input;
+
+namespace Alpaxis.Forge.UI.Tests;
+
+public sealed class AptTests : IDisposable
+{
+	private const string Valley = "APXTILES 1\nimage valley.png\noutside at=0,2\ntype mud like=swamp speed=0.5\ntiles mud at=4,0 size=2,2\ntiles water 6,0\ntiles blocking at=2,26 size=2,2\nanimate at=8,0 steps=3 step=1,0 time=100\nbreak bush at=2,26 size=2,2 left=2,28 by=sword,lift glove=1 carry=261\n";
+	private readonly MemoryStorage _files = new();
+	private readonly Studio _studio;
+
+	public AptTests()
+	{
+		Put("valley.apt", Valley);
+		Put("field.apx", "APXLEVEL 2\ntileset valley.apt\nlayer 0:\nend\n");
+		Put("plain.apx", "APXLEVEL 1\ntileset valley.png\n");
+		Put("old.nw", "GLEVNW01\n");
+		_files.Files["w/valley.png"] = Sheet();
+		_studio = new Studio(_files, "{\"tutorials\":[\"forge\",\"level\",\"play\"]}");
+		_studio.Assets.SetCustomImage("valley.png", Sheet());
+		_studio.Assets.SetCustomImage("valley.apt", _files.Files["w/valley.apt"]);
+		if (_studio.Editor.ShowConfirm)
+			_studio.Click("confirm.no");
+	}
+
+	public void Dispose() => _studio.Dispose();
+
+	private LevelDocument Level => _studio.Editor.ActiveLevel()!;
+
+	private TilesetTab Tab => _studio.Editor.ActiveTileset()!;
+
+	private void Put(string name, string text) => _files.Files["w/" + name] = Encoding.UTF8.GetBytes(text);
+
+	private string Saved(string name) => Encoding.UTF8.GetString(_files.Files["w/" + name]);
+
+	private static byte[] Sheet()
+	{
+		var picture = new PixelImage(2048, 512);
+		for (var y = 0; y < 512; y++)
+			for (var x = 0; x < 2048; x++)
+				picture.Set(x, y, new Rgba((byte)(x / 16 * 20 % 256), (byte)(y / 16 * 8), (byte)((x / 16 + y / 16) % 2 * 120)));
+		return ImageCodec.EncodePng(picture);
+	}
+
+	private async Task OpenAsync(string name)
+	{
+		await _studio.Editor.OpenPathAsync("w/" + name);
+		_studio.Draw();
+	}
+
+	/// <summary>The middle of a tile of the sheet on the screen.</summary>
+	private Point At(int column, int row)
+	{
+		var (view, cell) = (_studio.Rects["sheet.view"], 16 * Tab.Zoom);
+		return new Point(view.Min.X - Tab.ScrollX + (column + 0.5) * cell, view.Min.Y - Tab.ScrollY + (row + 0.5) * cell);
+	}
+
+	private static TilesetRules Read(string text) => AptFormat.Read(Encoding.UTF8.GetBytes(text));
+
+	[AvaloniaFact]
+	public void A_file_is_written_as_it_was_read()
+	{
+		var rules = Read(Valley);
+		Assert.Equal(Valley.Replace(" size=2,2 left", " left", StringComparison.Ordinal).Replace(" glove=1 carry=261", "", StringComparison.Ordinal), Encoding.UTF8.GetString(AptFormat.Write(rules)));
+		var again = AptFormat.Read(AptFormat.Write(rules));
+		Assert.Equal(AptFormat.Write(rules), AptFormat.Write(again));
+		Assert.Equal((6, 11, 22, 0), (rules.TypeAt(new PointI(5, 1)), rules.TypeAt(new PointI(6, 0)), rules.TypeAt(new PointI(3, 27)), rules.TypeAt(new PointI(50, 20))));
+		Assert.Equal((0.5, 1.0), (rules.SpeedAt(new PointI(4, 0)), rules.SpeedAt(new PointI(6, 0))));
+		Assert.Throws<LevelFormatException>(() => Read("APXTILES 1\ntiles water 6,0\n"));
+		Assert.Throws<LevelFormatException>(() => Read("APXTILES 2\nimage a.png\n"));
+		Assert.Throws<LevelFormatException>(() => Read("APXTILES 1\nimage a.png\ntype water like=lava\n"));
+		Assert.Throws<LevelFormatException>(() => Read("APXTILES 1\nimage a.png\ntiles 13 1,1\n"));
+		var undefined = Read("APXTILES 1\nimage a.png\ntiles ice 1,1\n");
+		Assert.Equal("ice 0", string.Join(' ', undefined.UndefinedTypes) + " " + undefined.TypeAt(new PointI(1, 1)).ToString(CultureInfo.InvariantCulture));
+		Assert.Contains("tiles ice 1,1\n", Encoding.UTF8.GetString(AptFormat.Write(undefined)), StringComparison.Ordinal);
+	}
+
+	[AvaloniaTheory]
+	[InlineData(null)]
+	[InlineData(0)]
+	[InlineData(1)]
+	public void Any_painting_reads_back_as_it_was(int? like)
+	{
+		var random = new Random(7);
+		var rules = new TilesetRules { Image = "a.png", Like = like };
+		rules.Types.Add(new OwnTileType("mud", 6, 0.5));
+		foreach (var type in Enumerable.Range(0, 400).Select(turn => new[] { "mud", "blocking", "walkable", "water", null }[turn % 5]))
+		{
+			var (x, y) = (random.Next(128), random.Next(32));
+			rules.Paint(RectI.From(x, y, x + random.Next(1, 14), y + random.Next(1, 9)), type);
+		}
+		var read = AptFormat.Read(AptFormat.Write(rules));
+		for (var cell = 0; cell < 128 * 32; cell++)
+		{
+			var tile = new PointI(cell % 128, cell / 128);
+			Assert.Equal((rules.TypeName(tile), rules.TypeAt(tile), rules.SpeedAt(tile)), (read.TypeName(tile), read.TypeAt(tile), read.SpeedAt(tile)));
+		}
+		Assert.Equal(AptFormat.Write(rules), AptFormat.Write(read));
+	}
+
+	[AvaloniaTheory]
+	[InlineData(0)]
+	[InlineData(1)]
+	public async Task A_file_with_only_a_built_in_type_works_as_that_type(int type)
+	{
+		_studio.Assets.SetCustomImage("bare.apt", Encoding.UTF8.GetBytes($"APXTILES 1\nimage valley.png\nlike type={type}\n"));
+		Put("own.apx", "APXLEVEL 2\ntileset bare.apt\n");
+		Put("plain.apx", $"APXLEVEL 1\ntileset valley.png type={type}\n");
+		int[] Types()
+		{
+			for (var tile = 0; tile < 4096; tile++)
+				Level.Level.SetTile(0, tile % 64, tile / 64, tile);
+			return [.. Enumerable.Range(0, 4096).Select(tile => Level.TileTypeAt(tile % 64 * 16 + 8, tile / 64 * 16 + 8))];
+		}
+		await OpenAsync("own.apx");
+		Assert.NotNull(Level.RulesAt(0, 1, 1));
+		var own = Types();
+		await OpenAsync("plain.apx");
+		Assert.Null(Level.RulesAt(0, 1, 1));
+		Assert.Equal(Types(), own);
+	}
+
+	[AvaloniaFact]
+	public async Task Types_are_painted_and_undone_and_saved()
+	{
+		await OpenAsync("valley.apt");
+		Assert.Equal("valley.apt", _studio.Editor.Docs[_studio.Editor.Active].Title);
+		_studio.Picture("220-tileset");
+		Tab.Type = "water";
+		_studio.Click("sheet.Rectangle");
+		_studio.Drag(At(10, 4), At(13, 6));
+		Assert.Equal((11, 11, 0), (Tab.Rules.TypeAt(new PointI(10, 4)), Tab.Rules.TypeAt(new PointI(13, 6)), Tab.Rules.TypeAt(new PointI(14, 6))));
+		_studio.Click("sheet.Brush");
+		_studio.Drag(At(20, 10), At(24, 10));
+		Assert.All(Enumerable.Range(20, 5), column => Assert.Equal(11, Tab.Rules.TypeAt(new PointI(column, 10))));
+		_studio.Press(PhysicalKey.Z, RawInputModifiers.Control);
+		Assert.Equal((0, 11), (Tab.Rules.TypeAt(new PointI(22, 10)), Tab.Rules.TypeAt(new PointI(10, 4))));
+		_studio.Press(PhysicalKey.Y, RawInputModifiers.Control);
+		Assert.Equal(11, Tab.Rules.TypeAt(new PointI(22, 10)));
+		_studio.Press(PhysicalKey.Z, RawInputModifiers.Control);
+		Tab.Type = "chair";
+		_studio.Click("sheet.Fill");
+		_studio.Drag(At(11, 5), At(11, 5));
+		Assert.Equal((3, 0), (Tab.Rules.TypeAt(new PointI(13, 6)), Tab.Rules.TypeAt(new PointI(9, 4))));
+		_studio.Click("sheet.Outside");
+		_studio.Drag(At(7, 7), At(7, 7));
+		_studio.Click("sheet.Pipette");
+		_studio.Drag(At(4, 1), At(4, 1));
+		Assert.Equal(("mud", TilesetTool.Brush, new PointI(7, 7)), (Tab.Type, Tab.Tool, Tab.Rules.Outside));
+		_studio.Picture("221-painted-tileset");
+		Assert.Equal("*valley.apt", _studio.Editor.Docs[_studio.Editor.Active].Title);
+		_studio.Click("mainToolbar:save");
+		await _studio.WaitAsync(() => !Tab.Dirty, "saving");
+		Assert.Contains("tiles chair at=10,4 size=4,3\n", Saved("valley.apt"), StringComparison.Ordinal);
+		Assert.Contains("outside at=7,7\n", Saved("valley.apt"), StringComparison.Ordinal);
+	}
+
+	[AvaloniaFact]
+	public async Task A_new_type_gets_its_own_speed()
+	{
+		await OpenAsync("valley.apt");
+		Tab.Type = "blocking";
+		_studio.Click("type.new");
+		_studio.Click("prompt.field:Name");
+		_studio.Type("water");
+		_studio.Click("prompt.ok");
+		Assert.True(_studio.Editor.ShowPrompt);
+		_studio.Press(PhysicalKey.A, RawInputModifiers.Control);
+		_studio.Type("hedge");
+		_studio.Click("prompt.ok");
+		Assert.Equal(("hedge", 22), (Tab.Type, Tab.Rules.OwnType("hedge")!.Like));
+		_studio.Click("settings.type.speed");
+		_studio.Press(PhysicalKey.A, RawInputModifiers.Control);
+		_studio.Type("0.25");
+		Assert.Equal(0.25, Tab.Rules.OwnType("hedge")!.Speed);
+		_studio.Click("settings.type.name");
+		_studio.Press(PhysicalKey.A, RawInputModifiers.Control);
+		_studio.Type("bramble");
+		Assert.Equal(("bramble", 0.25), (Tab.Type, Tab.Rules.OwnType("bramble")!.Speed));
+		_studio.Picture("222-own-type");
+		_studio.Click("type.delete");
+		Assert.Null(Tab.Rules.OwnType("bramble"));
+	}
+
+	[AvaloniaFact]
+	public async Task Moving_tiles_and_things_that_break_are_drawn_on_the_sheet()
+	{
+		await OpenAsync("valley.apt");
+		_studio.Click("tiles.part:Moving Tiles");
+		_studio.Drag(At(0, 8), At(1, 8));
+		Assert.Equal(new TileAnimation(RectI.From(0, 8, 2, 9), 4, new PointI(0, 1), 150), Tab.Rules.Animations[1]);
+		_studio.Drag(At(0, 9), At(2, 8));
+		Assert.Equal(new PointI(2, 0), Tab.Rules.Animations[1].Step);
+		_studio.Picture("223-moving-tiles");
+		_studio.Press(PhysicalKey.Z, RawInputModifiers.Control);
+		Assert.Equal(new PointI(0, 1), Tab.Rules.Animations[1].Step);
+		_studio.Click("tiles.part:Breakable");
+		_studio.Drag(At(20, 10), At(21, 12));
+		_studio.Drag(At(24, 10), At(24, 10));
+		var thing = Tab.Rules.Things[1];
+		Assert.Equal((RectI.From(20, 10, 22, 13), new PointI(24, 10), BreakBy.Sword | BreakBy.Bomb | BreakBy.Lift), (thing.Area, thing.Left, thing.By));
+		_studio.Click("thing.Horse");
+		Assert.True(Tab.Rules.Things[1].By.HasFlag(BreakBy.Horse));
+		_studio.Picture("224-things");
+	}
+
+	[AvaloniaFact]
+	public async Task A_level_plays_with_the_open_tileset()
+	{
+		await OpenAsync("field.apx");
+		var level = Level;
+		Assert.Equal("valley.apt", level.RulesFile);
+		foreach (var (x, y, tile) in new[] { (30, 30, 26 * 128 + 2), (31, 30, 26 * 128 + 3), (30, 31, 27 * 128 + 2), (31, 31, 27 * 128 + 3), (10, 10, 6), (11, 10, 8), (12, 10, 40) })
+			level.Level.SetTile(0, x, y, tile);
+		level.Touch();
+		Assert.Equal((22, 11, 0), (level.TileTypeAt(30 * 16, 31 * 16), level.TileTypeAt(10 * 16, 10 * 16), level.TileTypeAt(12 * 16, 10 * 16)));
+		await OpenAsync("valley.apt");
+		Tab.Type = "mud";
+		_studio.Editor.Active = _studio.Editor.Docs.FindIndex(doc => doc.Tileset is not null);
+		_studio.Click("sheet.Brush");
+		_studio.Drag(At(40, 0), At(40, 0));
+		Assert.Equal((6, 0.5), (level.TileTypeAt(12 * 16, 10 * 16), level.SpeedAt(12 * 16, 10 * 16)));
+		_studio.Editor.Active = _studio.Editor.Docs.FindIndex(doc => doc.Level == level);
+		_studio.Draw();
+		_studio.Click("mainToolbar:play");
+		await _studio.WaitAsync(() => _studio.Editor.PlayMode, "play mode");
+		(_studio.Editor.PlayX, _studio.Editor.PlayY) = (31 * 16, 29 * 16);
+		_studio.Draw();
+		_studio.Picture("225-play-tileset");
+		_studio.Press(PhysicalKey.Space);
+		await _studio.WaitAsync(() => level.Level.GetTile(0, 30, 30) == 28 * 128 + 2, "the thing to break");
+		Assert.Equal(29 * 128 + 3, level.Level.GetTile(0, 31, 31));
+		Assert.Equal([new PointI(11, 10)], level.MovingPlaces(RectI.From(0, 0, 64, 64), LevelDocument.EveryLayer));
+		Assert.Equal((8, 9, 10, 8), (LevelDocument.Moved(8, level.AnimationAt(0, 11, 10), 0), LevelDocument.Moved(8, level.AnimationAt(0, 11, 10), 100), LevelDocument.Moved(8, level.AnimationAt(0, 11, 10), 250), LevelDocument.Moved(8, level.AnimationAt(0, 11, 10), 300)));
+		_studio.Press(PhysicalKey.Escape);
+	}
+
+	[AvaloniaFact]
+	public async Task A_picture_becomes_a_tileset_that_the_level_uses()
+	{
+		await OpenAsync("plain.apx");
+		var level = Level;
+		_files.Files.Remove("w/valley.apt");
+		_studio.Assets.SetCustomImage("valley.apt", null);
+		_studio.Click("rtab.Tileset");
+		Assert.True(_studio.Rects["editTileset"].Max.X <= _studio.Rects["tileset.row2"].Max.X);
+		_studio.Picture("229-edit-tileset");
+		_studio.Click("editTileset");
+		await _studio.WaitAsync(() => _studio.Editor.ActiveTileset() is not null, "the tileset");
+		Assert.Equal(("valley.png", 0, true), (Tab.Rules.Image, Tab.Rules.Like, Tab.Dirty));
+		await _studio.WaitAsync(() => level.RulesFile == "valley.apt", "the level to use it");
+		Assert.StartsWith("APXLEVEL 2\n", Encoding.UTF8.GetString(LevelFormat.Encode(level.Level)), StringComparison.Ordinal);
+		await OpenAsync("old.nw");
+		_studio.Click("rtab.Tileset");
+		Assert.DoesNotContain("editTileset", _studio.Rects.Keys);
+	}
+
+	[AvaloniaFact]
+	public async Task New_file_makes_a_tileset_of_a_picked_picture()
+	{
+		_studio.Host.PickedOne = new PickedFile("own.png", "w/own.png", Sheet());
+		_studio.Editor.ShowNewFile = true;
+		_studio.Click("newTileset");
+		await _studio.WaitAsync(() => _studio.Editor.Menu != "", "the question");
+		_studio.Picture("227-new-tileset");
+		_studio.ClickMenu(1, 3);
+		await _studio.WaitAsync(() => _studio.Editor.ActiveTileset() is not null, "the tileset");
+		Assert.Equal(("own.png", 0, "w/own.apt", true), (Tab.Rules.Image, Tab.Rules.Like, Tab.Path, Tab.Dirty));
+		Assert.NotNull(_studio.Assets.TilesetPicture("own.png"));
+		_studio.Picture("228-new-tileset");
+	}
+
+	[AvaloniaFact]
+	public async Task Checks_name_what_does_not_work()
+	{
+		Put("broken.apt", "APXTILES 1\nimage gone.png\ntiles ice 1,1\nbreak pot at=4,4 left=4,4 by=sword\n");
+		await OpenAsync("broken.apt");
+		_studio.Click("tiles.check");
+		await _studio.ShownAsync("float:tilesetChecks");
+		_studio.Picture("226-tileset-checks");
+	}
+}

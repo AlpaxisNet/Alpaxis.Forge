@@ -27,6 +27,7 @@ public sealed partial class ForgeEditor
 		DocKind.Level => doc.Level is { Dirty: true },
 		DocKind.Gani => doc.GaniDirty,
 		DocKind.Script => doc.Script is { Dirty: true },
+		DocKind.Tileset => doc.Tileset is { Dirty: true },
 		_ => false,
 	};
 

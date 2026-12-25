@@ -46,6 +46,9 @@ public sealed class RenderOptions
 	/// <summary>The colour around the level; alpha 0 means the palette's.</summary>
 	public Rgba Void { get; set; }
 
+	/// <summary>The time of the moving tiles of an .apt in milliseconds; null shows their first step.</summary>
+	public long? TileTime { get; set; }
+
 	/// <summary>Whether the flowers are animated.</summary>
 	public bool PlayFlowers { get; set; }
 

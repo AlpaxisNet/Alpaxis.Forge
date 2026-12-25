@@ -24,7 +24,7 @@ public static class ApxFormat
 	/// <returns>The bytes of the file.</returns>
 	public static byte[] Encode(Level level)
 	{
-		var text = ApxText.Begin(ApxText.LevelHeader, level.HasOwnSize || level.Tilesets.Count > 0 || level.HasTurns ? ApxText.Second : ApxText.First);
+		var text = ApxText.Begin(ApxText.LevelHeader, level.HasOwnSize || level.Tilesets.Count > 0 || level.HasTurns || AptFormat.Is(level.TilesetName) ? ApxText.Second : ApxText.First);
 		level.About.Write(text);
 		if (level.HasOwnSize)
 			text.Append(CultureInfo.InvariantCulture, $"size {level.Width} {level.Height}\n");

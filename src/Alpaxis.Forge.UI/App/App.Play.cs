@@ -207,6 +207,7 @@ public sealed partial class ForgeEditor
 			ShowNpcs = true,
 			Selection = default,
 			Void = VoidColor,
+			TileTime = (c.Frame.Now - DateTime.UnixEpoch).Ticks / TimeSpan.TicksPerMillisecond,
 			PlayFlowers = PlayFlowers,
 			FlowerTime = _playFlowersTime,
 			GifAnimations = GifAnimations,

@@ -111,6 +111,8 @@ public sealed partial class ForgeEditor
 			Add(FileTypes.IsMap(older[0].Label) ? "Convert Map and Levels..." : "Convert to " + GoPath.Ext(FormatConversion.NewName(older[0].Label)), () => ConvertFile(older[0].Path));
 		else if (older.Count > 1)
 			Add(string.Create(CultureInfo.InvariantCulture, $"Convert {older.Count} Files..."), () => OpenConvert(older[0].Path, [.. older.Select(file => file.Path)]));
+		if (!many && SetshapeImageExtensions.Contains(GoPath.Ext(files[0].Label).ToLowerInvariant()))
+			Add("Make a Tileset...", () => _tilesetPicture = files[0].Path);
 		line();
 		AddChanges(files, add);
 		line();

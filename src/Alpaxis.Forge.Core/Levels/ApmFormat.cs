@@ -22,7 +22,7 @@ public static class ApmFormat
 	/// <returns>The bytes of the file.</returns>
 	public static byte[] Write(IReadOnlyList<IReadOnlyList<string>> levels, string tileset)
 	{
-		var text = ApxText.Begin(ApxText.MapHeader).Append(CultureInfo.InvariantCulture, $"size {levels[0].Count} {levels.Count}\n");
+		var text = ApxText.Begin(ApxText.MapHeader, AptFormat.Is(tileset) ? ApxText.Second : ApxText.First).Append(CultureInfo.InvariantCulture, $"size {levels[0].Count} {levels.Count}\n");
 		if (tileset != "")
 			text.Append("tileset").Value(tileset).Append('\n');
 		return ByteText.Encode(text.Append("levels").Block(levels.Select(row => row.Aggregate(new StringBuilder(), (line, name) => name == "" ? line.Append(" -") : line.Value(name)).ToString().Trim())).ToString());
@@ -80,9 +80,9 @@ public static class ApmFormat
 	/// <returns>The bytes of the file.</returns>
 	public static byte[] FromOld(ReadOnlySpan<byte> data, string own = "", string floors = "")
 	{
-		var text = ApxText.Begin(ApxText.MapHeader, floors == "" ? ApxText.First : ApxText.Second);
 		var lines = ByteText.Decode(data).Split('\n').Select(line => line.Trim()).ToArray();
 		string One(string key) => Array.Find(lines, line => Key(line) == key) is { } line ? line[key.Length..].Trim() : "";
+		var text = ApxText.Begin(ApxText.MapHeader, floors == "" && !AptFormat.Is(One("TILESET")) ? ApxText.First : ApxText.Second);
 		var (width, height) = Size(One("WIDTH"), One("HEIGHT"));
 		text.Append(CultureInfo.InvariantCulture, $"size {width} {height}\n");
 		var terrain = false;

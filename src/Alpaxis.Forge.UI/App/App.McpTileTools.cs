@@ -128,12 +128,18 @@ public sealed partial class ForgeEditor
 		return column / 16 * 512 + column % 16 + tile / columns * 16;
 	}
 
-	private static SortedDictionary<string, object?> McpDescribeTile(int tile, int table, int columns)
+	private static SortedDictionary<string, object?> McpDescribeTile(int tile, int table, int columns, TilesetRules? rules = null)
 	{
 		var id = McpTileId(tile, columns);
 		LevelDocument.TileTypeNames.TryGetValue(LevelDocument.TileType(id, table), out var name);
 		if (string.IsNullOrEmpty(name))
 			name = "normal";
+		if (rules is not null)
+		{
+			var place = LevelDocument.PlaceOf(tile);
+			name = rules.TypeName(place) is var own && own == TilesetRules.BuiltIn[0] ? "normal" : own;
+			id = TilesetRules.FileNumber(place);
+		}
 		return Map(("tile", tile), ("column", tile % columns), ("row", tile / columns), ("tile_id", id), ("type", name));
 	}
 
@@ -308,12 +314,13 @@ public sealed partial class ForgeEditor
 					throw new McpToolError("Give either tiles, or x and y, not both.");
 				var tiles = McpIntList(args.Json["tiles"]) ?? throw new McpToolError("tiles must be a list of tile indices.");
 				int table = 0, columns = Level.TilesPerRow;
+				TilesetRules? rules = null;
 				if (McpLevels().Count > 0)
 				{
 					var found = McpResolve(args.Str("level"));
-					(table, columns) = (found.Ed.Level.TilesetType, McpTilesPerRow(found.Ed));
+					(table, columns, rules) = (found.Ed.Level.TilesetType, McpTilesPerRow(found.Ed), Assets.Tileset(found.Ed.RulesFile));
 				}
-				return Map(("tiles", tiles.Select(tile => (object?)McpDescribeTile(tile, table, columns)).ToList()));
+				return Map(("tiles", tiles.Select(tile => (object?)McpDescribeTile(tile, table, columns, rules)).ToList()));
 			}
 			if (!args.Has("x") || !args.Has("y"))
 				throw new McpToolError("Give tiles, or x and y.");
@@ -325,7 +332,7 @@ public sealed partial class ForgeEditor
 			{
 				var info = Map(("tile", -1));
 				if (t.Tile(layer, x, y) is var tile && tile >= 0)
-					info = McpDescribeTile(tile, t.Ed.ExtraAt(layer, t.Ox + x, t.Oy + y)?.Type ?? t.Ed.TilesetType, t.Ed.TileColumns(t.Ed.PictureAt(layer, t.Ox + x, t.Oy + y)));
+					info = McpDescribeTile(tile, t.Ed.ExtraAt(layer, t.Ox + x, t.Oy + y)?.Type ?? t.Ed.TilesetType, t.Ed.TileColumns(t.Ed.PictureAt(layer, t.Ox + x, t.Oy + y)), t.Ed.RulesAt(layer, t.Ox + x, t.Oy + y));
 				if (TileTurn.Of(t.Turned(layer, x, y)) is var turn && turn != 0)
 					info["turn"] = turn;
 				info["layer"] = layer;

@@ -141,6 +141,7 @@ public sealed partial class ForgeEditor
 		_playMoving = true;
 		var (dx, dy) = PlaySteps[side];
 		var speed = _playHidden ? HiddenWalkSpeed : _scriptWorld is { Self.ShieldPower: >= 3 } ? WalkSpeed * 1.2 : WalkSpeed;
+		speed *= level.SpeedAt(PlayX, PlayY + 7);
 		var x = PlayTileX + dx * speed;
 		var y = PlayTileY + dy * speed;
 		if (_playNoclip)

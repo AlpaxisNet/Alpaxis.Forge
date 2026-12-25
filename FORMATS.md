@@ -1,15 +1,15 @@
-Alpaxis has three text formats of its own: `.apx` for levels, `.apa` for animations and `.apm` for maps made of levels. `.nw`, `.gani` and `.gmap` files stay readable and are saved in the format they have; Save As with another extension converts.
+Alpaxis has four text formats of its own: `.apx` for levels, `.apa` for animations, `.apm` for maps made of levels and `.apt` for what the tiles of a tileset do. `.nw`, `.gani` and `.gmap` files stay readable and are saved in the format they have; Save As with another extension converts.
 
-## Text rules for all three
+## Text rules for all
 
 - UTF-8. Lines end with LF when written; CRLF and a byte order mark are accepted when read.
-- The first line is the format's word and its version: `APXLEVEL 1`, `APXANI 1` or `APXMAP 1`. Levels and maps also have a [version 2](#version-2). A reader refuses a version higher than its own. A new element or a new named value does not raise the version: readers skip what they do not know, together with its block.
+- The first line is the format's word and its version: `APXLEVEL 1`, `APXANI 1`, `APXMAP 1` or `APXTILES 1`. Levels and maps also have a [version 2](#version-2). A reader refuses a version higher than its own. A new element or a new named value does not raise the version: readers skip what they do not know, together with its block.
 - Every other line that is not empty is an element: a name, then values divided by blanks or tabs, then named values as `key=value`. The order of named values does not matter. The first of two equal keys counts.
 - A value needs double quotes when it is empty or holds anything besides ASCII letters, digits and `_ - . , / + * # $ @`. Inside quotes `\"` is a quote, `\\` a backslash and `\n` a line break.
 - An element whose line ends with `:` has a block: all lines up to a line that is exactly `end`. Each line of the block begins with one tab that does not belong to its content; a line without the tab is taken as it is. Empty lines belong to the block. An indented `end` is content. A block without its `end` is an error.
 - There are no comments. Names and keys are case sensitive.
 - Whole numbers and decimals use a dot and no thousands marks. A value left out has the default given below.
-- Every file can say who made it and what it is: `about author=Mara text="Harbour, winter version"`. Both values can be left out. The game skips the line.
+- Every level, animation and map can say who made it and what it is: `about author=Mara text="Harbour, winter version"`. Both values can be left out. The game skips the line.
 
 ## Level (.apx)
 
@@ -54,7 +54,7 @@ end
 
 | Element | Meaning |
 | --- | --- |
-| `tileset <image>` | The tileset. `type` is its tile type table, default 0 |
+| `tileset <image>` | The tileset: a picture, or an `.apt` ([Tileset](#tileset-apt)). `type` is the tile type table of a picture, default 0 |
 | `settings` | What the level sets itself; see below |
 | `layer <number>:` | Rows `x y tiles`: the first tile's position and then two characters for each tile, the same base64 tile numbers as in `.nw` (`A`-`Z`, `a`-`z`, `0`-`9`, `+`, `/`; first character times 64 plus the second). Layer 0 is the ground. Above layer 0 the pair `//` is no tile, and rows and row ends without tiles are left out |
 | `link` | `x`, `y`, `width` (1), `height` (1), `to` (file name with extension), `at` (name of a spot of that level, none), `newx`, `newy` (a number, `playerx` or `playery`; 0), `newlayer` (0), `layer` (0). With `at` the player arrives at the spot. `newx` and `newy` count when the level has no such spot or is not an `.apx` |
@@ -196,7 +196,7 @@ This map is three levels wide and two high, and it has a hole in the second row:
 | --- | --- |
 | `size <width> <height>` | Size in levels, each at least 1. Writers put it first; readers take it from any place and refuse a map without it |
 | `image <file>`, `minimap <file>` | Pictures of the map |
-| `tileset <image>` | Tileset of the whole map |
+| `tileset <image>` | Tileset of the whole map: a picture or an `.apt` |
 | `generated <name>` | Name pattern of the levels, as `GENERATED` in a `.gmap` |
 | `tilemap <file> [<file>]` | Tile map, as `TILEMAP` in a `.gmap` |
 | `defaults` | What every level of the map takes over that neither it nor its zone sets; the values of `settings` |
@@ -254,6 +254,72 @@ end
 | Element of a map | Meaning |
 | --- | --- |
 | `levels floor=<number>:` | A floor above (1, 2 and so on) or below (-1, -2 and so on) the usual one, with rows and gaps as in `levels:` and the same width and height. Without `floor` it is floor 0. The same place on two floors lies one above the other. Generated ground belongs to floor 0 |
+
+## Tileset (.apt)
+
+```
+APXTILES 1
+image valley.png
+like type=1
+outside at=0,2
+type mud like=swamp speed=0.6
+type hedge like=blocking
+tiles blocking at=32,20 size=32,12
+tiles mud at=16,16 size=4,2
+tiles hedge at=2,26 size=2,2
+animate at=0,4 size=8,1 steps=4 step=0,1 time=150
+break bush at=2,26 size=2,2 left=2,28 by=sword,bomb,lift glove=1 carry=261
+```
+
+A sheet with every tile defined by hand, without a built-in type to start from:
+
+```
+APXTILES 1
+image town.png
+tiles 22 1,4 2,4 7,9
+tiles 3 33,12 34,12
+tiles water at=0,16 size=16,8
+```
+
+Tiles 1,4 and 2,4 and 7,9 are blocking, 33,12 and 34,12 are chairs, a block of 16 by 8 tiles is water, and all others are walkable.
+
+`at`, `size`, `step` and `left` are columns and rows of the sheet in tiles of 16 pixels, counted from 0 at the upper left. A sheet has 128 columns and 32 rows (2048 x 512 pixels). Tile number `n` lies in column `n / 512 * 16 + n % 16` and row `n / 16 % 32`, with whole number division.
+
+| Element | Meaning |
+| --- | --- |
+| `image <file>` | The picture. A file without it is refused |
+| `like` | Optional. `type=0`, `1` or `2`: start with everything the built-in type has, which is what its tiles do, what is animated, what breaks and the outside tile. The other lines change that. Without `like` every tile is walkable, nothing moves and nothing breaks |
+| `outside` | `at`: the tile shown where there is no level (0,0) |
+| `type <name>` | A type of its own. `like` is the built-in type it works as (`walkable`), `speed` multiplies the walking speed on it (1), `color=red,green,blue` is its color in the editor. The name has letters, digits, `_` and `-`; the name of a built-in type is refused |
+| `tiles <type> [<tile> ...]` | These tiles have that type: a name from `type`, or the name or number of a built-in one. Either single tiles after the type, each as `column,row` or as a tile number, or a block with `at` and `size` (1,1). Both may stand on one line. The last line for a tile counts. The order of `type` and `tiles` lines does not matter |
+| `animate` | `at` and `size` (1,1): the tiles of the first step. `steps` (4), `step` (0,1): how far the next step is from the one before, `time` (150): milliseconds for each step. Levels hold the tiles of the first step. `steps=1` makes tiles stand still that the built-in type animates |
+| `break <name>` | A thing at `at` with `size` (2,2). It counts only when all its tiles are in place. `left` is the upper left tile of what is left of it, in the same size. `by` lists what works on it: `sword`, `bomb`, `lift`, `horse`, or `none` for a thing the built-in type breaks. For `lift`, `glove` (1) is the strength it needs and `carry` (261) the sprite that is carried. `leaps` (0) is the effect, as in `putleaps` |
+
+The built-in types, which are all the numbers the two built-in tables use. A number may stand in place of a name, and other numbers are refused:
+
+| Number | Name | What it does |
+| --- | --- | --- |
+| 0 | `walkable` | Nothing |
+| 2 | `hurt` | Takes half a heart from a player who stays on it |
+| 3 | `chair` | The player sits. Horses cannot go there |
+| 4 | `bed_top` | Upper half of a bed: blocks, the player sleeps in front of it |
+| 5 | `bed` | Lower half of a bed. Horses cannot go there |
+| 6 | `swamp` | Swamp is drawn over the feet |
+| 7 | `lava_swamp` | Lava swamp is drawn over the feet. It does not hurt |
+| 8 | `near_water` | Shallow water is drawn over the feet |
+| 9 | `near_lava` | Shallow lava is drawn over the feet, and it hurts like 2 |
+| 10 | `type10` | Nothing. It is in the table of type 1, but the client has no rule for it |
+| 11 | `water` | The player swims |
+| 12 | `lava` | The player swims with the `lava` animation, and it hurts like 2 |
+| 20 | `throw_through` | Blocks, but thrown things fly over it |
+| 21 | `jump_stone` | Blocks, but the player can jump over it |
+| 22 | `blocking` | Blocks |
+
+A file is refused when it names no image, when `type` defines the name of a built-in type again, when `tiles` has a number that is not in the table, or when its version is higher than 1. Everything else that cannot be used is left out with one line in the log: `tiles` with a name that nobody defined (the tiles keep the type they had), an animation with a step outside the sheet, and a thing whose tiles or leftovers are outside it. A `type` with an unknown `like` works as `walkable`. Single tiles outside the sheet are left out, and a block is cut off at its edge.
+
+A level or a map uses the file through its `tileset` line, which then stands for the picture, the types, the moving tiles and the things that break; `type` on that line does not count. Such a level or map is written as version 2. On a map it counts for every `.apx` level without a `tileset` line of its own, and each level is drawn with its own. `.nw` levels never use one. The script function `loadtiledef(file, levelstart)` loads one for all `.apx` levels whose names begin with `levelstart`; the longest one that fits counts, and it goes before the lines of the level and the map.
+
+The walking speed at a place is that of the lowest layer whose tile has a speed other than 1 or a type other than `walkable`. A moving tile shows step `time since the start / time` in turn, the same one everywhere.
 
 ## Only in these formats
 

@@ -38,7 +38,7 @@ public sealed class LevelRenderer(AssetCatalog assets, LevelArt art, GaniDrawer 
 
 	private const int ChunkTiles = 64;
 
-	private readonly ConditionalWeakTable<LevelDocument, Dictionary<(PointI At, int Pass), Chunk>> _chunks = [];
+	private readonly ConditionalWeakTable<LevelDocument, Dictionary<(PointI At, int Pass, bool Moving), Chunk>> _chunks = [];
 	private readonly Dictionary<string, PixelImage?> _characterAnimations = [];
 
 	/// <summary>Draws the viewport of a level into a rectangle; the caller handles the input.</summary>
@@ -63,12 +63,12 @@ public sealed class LevelRenderer(AssetCatalog assets, LevelArt art, GaniDrawer 
 			{
 				DrawTerrain(c, r, doc, terrain, zoom, option.Smooth);
 				for (var layer = 1; layer < doc.Level.Layers.Count; layer++)
-					DrawLayer(c, r, doc, layer, minX, minY, maxX, maxY, zoom, pass);
+					DrawLayer(c, r, doc, layer, minX, minY, maxX, maxY, zoom, pass, option.TileTime);
 			}
 			else
 			{
 				c.Fill(levelRect, new Rgba(0, 0x64, 0));
-				DrawTiles(c, doc, r, levelRect.Min, zoom, !option.Smooth, pass);
+				DrawTiles(c, doc, r, levelRect.Min, zoom, !option.Smooth, pass, option.TileTime);
 			}
 			if (option.PlayFlowers)
 				DrawPlayFlowers(c, r, doc, option.FlowerTime, zoom, option.Smooth);
@@ -82,9 +82,9 @@ public sealed class LevelRenderer(AssetCatalog assets, LevelArt art, GaniDrawer 
 					c.WithOpacity(opacity, () =>
 					{
 						if (terrain is null)
-							DrawTiles(c, doc, r, levelRect.Min, zoom, !option.Smooth, above);
+							DrawTiles(c, doc, r, levelRect.Min, zoom, !option.Smooth, above, option.TileTime);
 						else
-							DrawLayer(c, r, doc, above, minX, minY, maxX, maxY, zoom, above);
+							DrawLayer(c, r, doc, above, minX, minY, maxX, maxY, zoom, above, option.TileTime);
 					});
 			}
 			if (option.ShowHover)
@@ -271,7 +271,7 @@ public sealed class LevelRenderer(AssetCatalog assets, LevelArt art, GaniDrawer 
 			c.DrawSubImage(look.Tints ? doc.TileSheet(1, look, picture) : picture, doc.TileRect(tile, picture), to, nearest);
 	}
 
-	private void DrawTiles(UiContext c, LevelDocument doc, RectI view, PointI origin, double zoom, bool nearest, int pass)
+	private void DrawTiles(UiContext c, LevelDocument doc, RectI view, PointI origin, double zoom, bool nearest, int pass, long? time = null)
 	{
 		var area = view.Sub(origin).Intersect(RectI.From(0, 0, LevelDocument.Scaled(doc.Level.Width * 16, zoom), LevelDocument.Scaled(doc.Level.Height * 16, zoom)));
 		if (doc.MainTileset is null || area.IsEmpty)
@@ -290,26 +290,47 @@ public sealed class LevelRenderer(AssetCatalog assets, LevelArt art, GaniDrawer 
 				var at = new PointI(cx, cy);
 				if (pass > LevelDocument.BelowPlayers && !doc.LookAt(pass, cx * ChunkTiles, cy * ChunkTiles).Above)
 					continue;
-				var found = chunks.TryGetValue((at, pass), out var chunk);
+				var moving = time is null ? 0 : doc.MovingKey(cx * ChunkTiles, cy * ChunkTiles);
+				var found = chunks.TryGetValue((at, pass, moving != 0), out var chunk) && chunk.Moving == moving;
 				if (!found || chunk!.Revision != doc.Revision || chunk.Detail != detail)
 				{
 					var tiles = RectI.From(cx * ChunkTiles, cy * ChunkTiles, (cx + 1) * ChunkTiles, (cy + 1) * ChunkTiles).Intersect(RectI.From(0, 0, doc.Level.Width, doc.Level.Height));
 					var sum = doc.TileSum(tiles, pass);
 					if (!found || chunk!.Sum != sum || chunk.Detail != detail || !ReferenceEquals(chunk.Tileset, doc.MainTileset))
 					{
-						var image = doc.Bitmap(tiles, detail, pass);
+						var places = moving == 0 ? null : doc.MovingPlaces(tiles, pass);
+						var image = doc.Bitmap(tiles, detail, pass, places);
 						image.Retained = true;
-						chunk = new Chunk(doc.Revision, detail, sum, doc.MainTileset, image);
+						chunk = new Chunk(doc.Revision, detail, sum, doc.MainTileset, image, moving, places);
 					}
 					else
 					{
 						chunk = chunk with { Revision = doc.Revision };
 					}
-					chunks[(at, pass)] = chunk;
+					chunks[(at, pass, moving != 0)] = chunk;
 				}
 				var bounds = chunk!.Image.Bounds;
 				c.DrawImageRect(chunk.Image, bounds, LevelDocument.ScaledRect(bounds, detail * zoom).Add(origin).Add(new PointI(at.X * size, at.Y * size)), nearest);
+				foreach (var place in chunk.Places ?? [])
+					if (LevelDocument.ScaledRect(RectI.From(place.X * 16, place.Y * 16, (place.X + 1) * 16, (place.Y + 1) * 16), zoom) is var cell && cell.Overlaps(area))
+						DrawMovingPlace(c, doc, place, cell.Add(origin), nearest, pass, time ?? 0);
 			}
+		}
+	}
+
+	/// <summary>Draws all layers at a place where a tile moves.</summary>
+	private static void DrawMovingPlace(UiContext c, LevelDocument doc, PointI place, RectI to, bool nearest, int pass, long time)
+	{
+		for (var layer = 0; layer < doc.Level.Layers.Count; layer++)
+		{
+			var look = doc.LookAt(layer, place.X, place.Y);
+			var tile = doc.Level.GetTile(layer, place.X, place.Y);
+			if (!doc.Draws(layer, look, pass) || (tile < 0 && layer != 0) || doc.PictureAt(layer, place.X, place.Y) is not { } picture)
+				continue;
+			tile = LevelDocument.Moved(Math.Max(0, tile), doc.AnimationAt(layer, place.X, place.Y), time);
+			var source = doc.TileRect(tile, picture);
+			if (source.Max.X <= picture.Width && source.Max.Y <= picture.Height)
+				DrawTile(c, doc, tile, picture, look, to, nearest);
 		}
 	}
 
@@ -334,7 +355,7 @@ public sealed class LevelRenderer(AssetCatalog assets, LevelArt art, GaniDrawer 
 		}
 	}
 
-	private void DrawLayer(UiContext c, RectI r, LevelDocument doc, int layer, int minX, int minY, int maxX, int maxY, double zoom, int pass)
+	private void DrawLayer(UiContext c, RectI r, LevelDocument doc, int layer, int minX, int minY, int maxX, int maxY, double zoom, int pass, long? time = null)
 	{
 		if (layer < 0 || layer >= doc.Level.Layers.Count || doc.MainTileset is null)
 			return;
@@ -359,6 +380,8 @@ public sealed class LevelRenderer(AssetCatalog assets, LevelArt art, GaniDrawer 
 						continue;
 					index = 0;
 				}
+				if (time is { } now)
+					index = LevelDocument.Moved(index, doc.AnimationAt(layer, tx, ty), now);
 				var source = doc.TileRect(index, picture);
 				if (source.Max.X > picture.Bounds.Max.X || source.Max.Y > picture.Bounds.Max.Y)
 				{
@@ -398,17 +421,19 @@ public sealed class LevelRenderer(AssetCatalog assets, LevelArt art, GaniDrawer 
 					if (TileTurn.Index(index) is not (128 or 453 or 454 or 455))
 						continue;
 					var look = doc.LookAt(layerIndex, tx, ty);
-					if ((look.Above && layerIndex > 0) || look.Tileset != 0)
+					var rules = doc.RulesAt(layerIndex, tx, ty);
+					if ((look.Above && layerIndex > 0) || (look.Tileset != 0 && rules is null) || rules is { Like: null } || rules?.Animations.Exists(animation => LevelDocument.PlaceOf(index).In(animation.Area)) == true)
 						continue;
+					var sheet = rules is null ? tileset : doc.PictureAt(layerIndex, tx, ty) ?? tileset;
 					var frameTime = 0.14 + (tx * 17 + ty * 31) % 7 * 0.018;
 					var offset = (tx * 43 + ty * 19) % 23 * 0.037;
 					var frame = TileTurn.With(frames[(int)((time + offset) / frameTime) % 4], TileTurn.Of(index));
-					var source = doc.TileRect(frame, tileset);
-					if (source.Max.X > tileset.Bounds.Max.X || source.Max.Y > tileset.Bounds.Max.Y)
+					var source = doc.TileRect(frame, sheet);
+					if (source.Max.X > sheet.Bounds.Max.X || source.Max.Y > sheet.Bounds.Max.Y)
 						continue;
 					var sx = r.Min.X + doc.PanX + tx * step;
 					var sy = r.Min.Y + doc.PanY + ty * step;
-					DrawTile(c, doc, frame, tileset, look, RectI.From(sx, sy, sx + step, sy + step), !smooth);
+					DrawTile(c, doc, frame, sheet, look, RectI.From(sx, sy, sx + step, sy + step), !smooth);
 				}
 			}
 		}
@@ -560,5 +585,5 @@ public sealed class LevelRenderer(AssetCatalog assets, LevelArt art, GaniDrawer 
 
 	private static RectI Inset(RectI rect, int n) => n >= 0 ? rect.Inset(n) : RectI.From(rect.Min.X + n, rect.Min.Y + n, rect.Max.X - n, rect.Max.Y - n);
 
-	private sealed record Chunk(int Revision, int Detail, ulong Sum, PixelImage? Tileset, PixelImage Image);
+	private sealed record Chunk(int Revision, int Detail, ulong Sum, PixelImage? Tileset, PixelImage Image, int Moving, HashSet<PointI>? Places);
 }

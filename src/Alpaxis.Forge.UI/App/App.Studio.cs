@@ -116,7 +116,7 @@ public sealed partial class ForgeEditor
 		SaveSettings();
 	}
 
-	private static string PathOf(Doc doc) => doc.Script?.Path ?? doc.Level?.Path ?? doc.GaniPath;
+	private static string PathOf(Doc doc) => doc.Script?.Path ?? doc.Level?.Path ?? doc.Tileset?.Path ?? doc.GaniPath;
 
 	/// <summary>The name of a document without the mark of unsaved changes; the names of weapons may start with that character too.</summary>
 	private static string NameOf(Doc doc) => doc.Script?.Remote is { } script ? NameOf(script) : doc.Title.TrimStart('*');
@@ -124,7 +124,7 @@ public sealed partial class ForgeEditor
 	private static string NameOf(ServerScript script) => script.Name != "" ? script.Name : "NPC " + script.Id.ToString(CultureInfo.InvariantCulture);
 
 	/// <summary>Whether closing a document loses work that is stored nowhere.</summary>
-	private static bool Unsaved(Doc doc) => doc.Script is { Dirty: true, Owner: null } || (OnServer(doc) && (doc.Level is { Dirty: true } || doc.GaniDirty));
+	private static bool Unsaved(Doc doc) => doc.Script is { Dirty: true, Owner: null } || doc.Tileset is { Dirty: true } || (OnServer(doc) && (doc.Level is { Dirty: true } || doc.GaniDirty));
 
 	/// <summary>Does something at once when no document would lose work, else after the user agreed.</summary>
 	private void AskBeforeLosing(IReadOnlyList<Doc> docs, string what, Action act) => AskAbout([.. docs.Where(Unsaved)], what, act);
@@ -292,5 +292,11 @@ public sealed partial class ForgeEditor
 		c.Checkerboard(rect, new Rgba(0x3a, 0x3a, 0x3a), new Rgba(0x48, 0x48, 0x48), 8);
 		c.DrawImage(picture, rect, zoom >= 1);
 		c.TextMid(RectI.From(status.Min.X + 8, status.Min.Y, status.Max.X - 8, status.Max.Y), $"{picture.Width} x {picture.Height}", c.Metrics.SmallSize, c.Th.Text, TextAlign.Start);
+		if (!IsSheet(picture))
+			return;
+		var make = RectI.From(status.Max.X - LabelWidth(c, "Make a Tileset") - c.Dp(8), status.Min.Y + 2, status.Max.X - c.Dp(8), status.Max.Y - 2);
+		c.MarkRect("picture.tileset", make);
+		if (c.Button(Bs("picture.tileset"), make, "Make a Tileset", new ButtonOptions { Kind = ButtonKind.Small, Tooltip = "Say what each tile of this picture does" }))
+			_tilesetPicture = doc.PicturePath;
 	}
 }

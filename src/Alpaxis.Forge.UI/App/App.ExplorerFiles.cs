@@ -348,6 +348,8 @@ public sealed partial class ForgeEditor
 				(level.Path, level.Name, moved) = (file, GoPath.Base(file), true);
 			else if (Now(doc.GaniPath) is { } animation)
 				(doc.GaniPath, doc.Title, moved) = (animation, (doc.GaniDirty ? "*" : "") + GoPath.Base(animation), true);
+			else if (doc.Tileset is { } tileset && Now(tileset.Path) is { } sheet)
+				(tileset.Path, doc.Title, moved) = (sheet, (tileset.Dirty ? "*" : "") + GoPath.Base(sheet), true);
 			else if (Now(doc.PicturePath) is { } picture)
 				(doc.PicturePath, doc.Title) = (picture, GoPath.Base(picture));
 			else if (doc.Script is { } script && Now(script.Path) is { } text)

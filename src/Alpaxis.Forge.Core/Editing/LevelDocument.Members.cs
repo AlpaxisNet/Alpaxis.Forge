@@ -35,7 +35,7 @@ public sealed partial class LevelDocument
 		level.EnsureLayer(2);
 		if (map.HasTerrain && floor == 0)
 			level.TilesetType = 5;
-		if (map.Tileset() is { Length: > 0 } tileset)
+		if (map.Tileset() is { Length: > 0 } tileset && !AptFormat.Is(tileset))
 			level.TilesetName = tileset;
 		return (level, cells);
 	}
@@ -70,7 +70,7 @@ public sealed partial class LevelDocument
 			}
 		}
 		OnEveryFloor(() => Merge(member => contents.GetValueOrDefault(member.Name)));
-		var firstLoaded = Members.FindIndex(member => member.Level is not null);
+		var firstLoaded = Members.FindIndex(member => member.Level is not null && !AptFormat.Is(member.Level.TilesetName));
 		if (fresh && firstLoaded >= 0 && GMap.Tileset() == "" && !GMap.HasTerrain && Members[firstLoaded].Level is { } sub && sub.TilesetName != TilesetName)
 		{
 			TilesetName = sub.TilesetName;
@@ -94,7 +94,8 @@ public sealed partial class LevelDocument
 		var sub = member.Level!.ShallowCopy();
 		sub.Width = MemberSize;
 		sub.Height = MemberSize;
-		sub.TilesetName = Level.TilesetName;
+		if (!sub.Own || !(AptFormat.Is(sub.TilesetName) || GMap is { Rules: not "" }))
+			sub.TilesetName = Level.TilesetName;
 		sub.Layers = [];
 		sub.Objects = [];
 		var originX = member.X * MemberSize;

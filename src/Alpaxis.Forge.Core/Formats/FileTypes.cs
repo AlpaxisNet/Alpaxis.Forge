@@ -28,7 +28,7 @@ public static class FileTypes
 	public static string[] Levels { get; } = [ApxFormat.Extension, OldLevel, LegacyFormat.ClassicExtension, ".zelda"];
 
 	/// <summary>Every extension the editors open.</summary>
-	public static string[] All { get; } = [.. Levels, Map, OldMap, Animation, OldAnimation];
+	public static string[] All { get; } = [.. Levels, Map, OldMap, Animation, OldAnimation, AptFormat.Extension];
 
 	/// <summary>Tells whether a file is a level.</summary>
 	/// <param name="name">Its name or path.</param>

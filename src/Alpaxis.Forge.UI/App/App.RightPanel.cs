@@ -123,7 +123,7 @@ public sealed partial class ForgeEditor
 		var combo = RectI.From(bx + size + 4, top.Min.Y + 8, top.Max.X - 8, top.Min.Y + 8 + size);
 		var names = TilesetNames();
 		var extra = level.ExtraOf(level.Layer);
-		var file = extra?.Name ?? level.TilesetFile;
+		var file = extra?.Name ?? (level.RulesFile != "" ? level.RulesFile : level.TilesetFile);
 		var selected = Math.Max(0, names.IndexOf(file));
 		DropdownButton(c, "tilesetCombo", combo, file, names, selected, index =>
 		{
@@ -136,11 +136,17 @@ public sealed partial class ForgeEditor
 		c.MarkRect("tileset.row2", row2);
 		c.Fill(row2, c.Th.PanelHeader);
 		c.Fill(RectI.From(row2.Min.X, row2.Max.Y - 1, row2.Max.X, row2.Max.Y), c.Th.Border);
-		var typeCombo = RectI.From(row2.Min.X + 8, row2.Min.Y + 8, row2.Min.X + 149, row2.Min.Y + 8 + size);
+		List<(string Id, string Icon, string Tip)> buttons = [("refreshTileset", "sync", "Refresh Tileset"), ("loadTileset", "folder-open", "Load Tileset"), ("deleteTileset", "trash", "Delete Tileset")];
+		if (level.AnyOwn)
+			buttons.Add(("editTileset", "edit", "Edit Tileset - what each tile does"));
+		var typeCombo = RectI.From(row2.Min.X + 8, row2.Min.Y + 8, Math.Min(row2.Min.X + 149, row2.Max.X - buttons.Count * (size + 4) - 8), row2.Min.Y + 8 + size);
 		string[] typeNames = ["Type 0", "Type 1", "Type 5 (Terrain)"];
 		int[] typeValues = [0, 1, 5];
 		var typeSelected = Math.Max(0, Array.IndexOf(typeValues, extra?.Type ?? level.TilesetType));
-		DropdownButton(c, "tilesetType", typeCombo, typeNames[typeSelected], typeNames, typeSelected, index =>
+		if (AptFormat.Is(file))
+			OneLine(c, RectI.From(typeCombo.Min.X, typeCombo.Min.Y + (typeCombo.Dy - c.Dp(18)) / 2, typeCombo.Max.X, typeCombo.Max.Y), "Types of its own", c.Metrics.BodySize, c.Th.TextDim);
+		else
+			DropdownButton(c, "tilesetType", typeCombo, typeNames[typeSelected], typeNames, typeSelected, index =>
 		{
 			if (extra is not null)
 			{
@@ -150,14 +156,16 @@ public sealed partial class ForgeEditor
 			level.TilesetType = typeValues[index];
 			level.Level.TilesetType = level.TilesetType;
 		});
-		var ax = row2.Min.X + 153;
-		foreach (var (id, icon, tip) in new[] { ("refreshTileset", "sync", "Refresh Tileset"), ("loadTileset", "folder-open", "Load Tileset"), ("deleteTileset", "trash", "Delete Tileset") })
+		var ax = typeCombo.Max.X + 4;
+		foreach (var (id, icon, tip) in buttons)
 		{
 			var place = RectI.From(ax, row2.Min.Y + 8, ax + size, row2.Min.Y + 8 + size);
 			c.MarkRect(id, place);
 			if (c.Button(Bs(id), place, "", new ButtonOptions { Kind = ButtonKind.Toolbar, Icon = Assets.IconTinted(icon, 32, c.Th.Text), IconSize = 16, Tooltip = tip }))
 			{
-				if (id == "refreshTileset")
+				if (id == "editTileset")
+					EditLevelTileset(level);
+				else if (id == "refreshTileset")
 					RefreshTileset(level, file);
 				else if (id == "loadTileset")
 					Fire(async () =>

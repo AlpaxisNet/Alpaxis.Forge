@@ -363,15 +363,28 @@ public sealed partial class LevelDocument
 	{
 		if (name == "")
 		{
+			if (GMap is { Rules: not "" } own)
+				own.SetTileset("");
 			TilesetName = Level.TilesetName = "";
 			Dirty = true;
 			LoadTileset();
 			Touch();
 			return true;
 		}
-		var picture = Assets.Image(GoPath.Join("images", name));
+		var picture = TilesetPicture(name);
 		if (picture is null)
 			return false;
+		if (GMap is { Own: true } map && (AptFormat.Is(name) || map.Rules != ""))
+		{
+			map.SetTileset(AptFormat.Is(name) ? name : "");
+			Dirty = true;
+			_layerTileset = (-1, -1, null);
+			if (AptFormat.Is(name))
+			{
+				Touch();
+				return true;
+			}
+		}
 		TilesetName = name;
 		_ownTileset = null;
 		Tileset = picture;
@@ -679,7 +692,7 @@ public sealed partial class LevelDocument
 		return document;
 	}
 
-	private PixelImage? TilesetPicture(string name) => name == "" ? null : Assets.Image(GoPath.Join("images", name));
+	private PixelImage? TilesetPicture(string name) => AptFormat.Is(name) && !AnyOwn ? null : Assets.TilesetPicture(name);
 
 	private void LoadTileset()
 	{

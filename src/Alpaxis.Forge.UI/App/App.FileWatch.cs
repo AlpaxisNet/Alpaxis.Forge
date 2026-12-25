@@ -120,7 +120,7 @@ public sealed partial class ForgeEditor
 		return levels.Prepend(path).Where(Path.IsPathRooted);
 	}
 
-	private static bool IsUnsaved(Doc doc) => doc.Level?.Dirty ?? doc.Script?.Dirty ?? doc.GaniDirty;
+	private static bool IsUnsaved(Doc doc) => doc.Level?.Dirty ?? doc.Script?.Dirty ?? doc.Tileset?.Dirty ?? doc.GaniDirty;
 
 	/// <summary>Takes the files of a document as they are now for known, after it was read or saved.</summary>
 	private static void Remember(Doc? doc)
@@ -240,6 +240,13 @@ public sealed partial class ForgeEditor
 			view.Frame = Math.Clamp(view.Frame, 0, Math.Max(0, animation.Frames.Count - 1));
 			view.Selected = animation.Sprites.ContainsKey(view.Selected) ? view.Selected : FirstSprite(animation);
 			(doc.GaniDirty, doc.Title) = (false, GoPath.Base(doc.GaniPath));
+		}
+		else if (doc.Tileset is { } tileset)
+		{
+			if (!tileset.Dirty && data.AsSpan().SequenceEqual(AptFormat.Write(tileset.Saved)))
+				return;
+			tileset.Reload(AptFormat.Read(data));
+			ShowTileset(tileset);
 		}
 		else if (doc.Script is { } script)
 		{

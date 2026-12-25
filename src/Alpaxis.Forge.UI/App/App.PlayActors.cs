@@ -167,13 +167,13 @@ public sealed partial class ForgeEditor
 	/// <summary>Breaks the bush or sign at a point of the level, to grow back later.</summary>
 	private bool BreakPlayLift(double x, double y)
 	{
-		var (found, type) = FindPlayLift(x, y, false);
-		if (found is null || type is not ("bush" or "sign"))
+		var (found, type) = FindPlayLift(x, y, BreakBy.Bomb);
+		if (found is null || (type is not ("bush" or "sign") && !IsOwnThing(type)))
 			return false;
 		var lift = found with { At = _playNow.AddSeconds(12) };
 		ApplyPlayLift(lift, lift.Replacement);
 		_playLifts.Add(lift);
-		SpawnPlayLeaps(lift.X * 16 + 16, lift.Y * 16 + 16, type);
+		SpawnPlayLeaps(lift.X * 16 + lift.Tiles.Length / lift.Rows * 8, lift.Y * 16 + lift.Rows * 8, type);
 		PlaySoundNamed("crush.wav", 1);
 		return true;
 	}

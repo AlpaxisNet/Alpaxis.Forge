@@ -7,6 +7,7 @@ using System.Threading;
 using Alpaxis.Forge.Formats;
 using Alpaxis.Forge.Gani;
 using Alpaxis.Forge.Imaging;
+using Alpaxis.Forge.Levels;
 using Alpaxis.Forge.Text;
 using Alpaxis.Forge.Theme;
 
@@ -23,6 +24,10 @@ public sealed class AssetCatalog(IAssetSource data)
 	private readonly object _lock = new();
 	private readonly Dictionary<string, PixelImage> _images = [];
 	private readonly Dictionary<string, (string Error, DateTime At)> _missing = [];
+
+	private readonly Dictionary<string, TilesetRules> _tilesets = new(StringComparer.OrdinalIgnoreCase);
+
+	private readonly Dictionary<string, (TilesetRules Rules, string Image)> _open = new(StringComparer.OrdinalIgnoreCase);
 	private readonly Dictionary<string, GifAnimation?> _gifs = [];
 	private readonly Dictionary<(string Name, int Size, Rgba Color, bool Tinted), PixelImage?> _icons = [];
 	private readonly Dictionary<string, byte[]> _customImages = [];
@@ -281,12 +286,78 @@ public sealed class AssetCatalog(IAssetSource data)
 		}
 	}
 
+	/// <summary>Reads and keeps what the tiles of a sheet do; null when the file is missing or cannot be read.</summary>
+	/// <param name="name">The file name of an .apt.</param>
+	/// <returns>The tileset.</returns>
+	public TilesetRules? Tileset(string name)
+	{
+		if (!AptFormat.Is(name))
+			return null;
+		lock (_lock)
+			if (_open.TryGetValue(name, out var open))
+				return open.Rules;
+			else if (_tilesets.TryGetValue(name, out var known))
+				return known;
+		var path = "images/" + name;
+		lock (_lock)
+			if (_missing.TryGetValue(path, out var miss) && Clock() - miss.At < MissingMemory)
+				return null;
+		var error = $"tileset \"{name}\" not found";
+		if (Read(path) is { } content)
+			try
+			{
+				var rules = AptFormat.Read(content);
+				lock (_lock)
+					_tilesets[name] = rules;
+				return rules;
+			}
+			catch (LevelFormatException failure)
+			{
+				error = failure.Message;
+			}
+		lock (_lock)
+			_missing[path] = (error, Clock());
+		return null;
+	}
+
+	/// <summary>Why a tileset could not be read.</summary>
+	/// <param name="name">The file name of an .apt.</param>
+	/// <returns>The reason; empty when it was read.</returns>
+	public string TilesetError(string name)
+	{
+		if (Tileset(name) is not null)
+			return "";
+		lock (_lock)
+			return _missing.TryGetValue("images/" + name, out var miss) ? miss.Error : "";
+	}
+
+	/// <summary>Uses the tilesets that are open in an editor in place of their files.</summary>
+	/// <param name="open">Their file names and what is open; files that are not named are used again.</param>
+	/// <returns>Whether a level may look different now.</returns>
+	public bool UseTilesets(IEnumerable<(string Name, TilesetRules Rules)> open)
+	{
+		lock (_lock)
+		{
+			var before = _open.Select(item => (item.Key, item.Value.Image)).ToHashSet();
+			_open.Clear();
+			foreach (var (name, rules) in open)
+				_open[name] = (rules, rules.Image);
+			return !before.SetEquals(_open.Select(item => (item.Key, item.Value.Image)));
+		}
+	}
+
+	/// <summary>The picture of a tileset.</summary>
+	/// <param name="name">The file name of a picture or of an .apt.</param>
+	/// <returns>The picture; null when there is none.</returns>
+	public PixelImage? TilesetPicture(string name) => name == "" ? null : !AptFormat.Is(name) ? Image(GoPath.Join("images", name)) : Tileset(name) is { } rules ? Image(GoPath.Join("images", rules.Image)) : null;
+
 	/// <summary>Drops the decoded pictures with a file name so they load again; an empty name drops only the memory of misses.</summary>
 	public void ForgetImages(string name)
 	{
 		lock (_lock)
 		{
 			_missing.Clear();
+			_tilesets.Remove(name);
 			foreach (var key in _images.Keys.ToList())
 				if (name != "" && string.Equals(Path.GetFileName(key), name, StringComparison.OrdinalIgnoreCase))
 					_images.Remove(key);

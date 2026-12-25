@@ -21,7 +21,7 @@ public sealed partial class ForgeEditor
 	/// <summary>Opens a level or animation from a path as a new tab, or switches to its tab when it is open.</summary>
 	public async Task OpenPathAsync(string path)
 	{
-		var open = Docs.FindIndex(doc => doc.GaniPath == path || (doc.Level is not null && doc.Level.Path == path));
+		var open = Docs.FindIndex(doc => doc.GaniPath == path || doc.Tileset?.Path == path || (doc.Level is not null && doc.Level.Path == path));
 		if (path != "" && open >= 0)
 		{
 			Active = open;
@@ -32,6 +32,11 @@ public sealed partial class ForgeEditor
 		{
 			var data = await Storage.ReadAsync(path).ConfigureAwait(true) ?? throw new System.IO.FileNotFoundException(path);
 			OpenGani(GoPath.Base(path), data, path);
+			return;
+		}
+		if (AptFormat.Is(path))
+		{
+			OpenTileset(GoPath.Base(path), path, AptFormat.Read(await Storage.ReadAsync(path).ConfigureAwait(true) ?? throw new System.IO.FileNotFoundException(path)));
 			return;
 		}
 		var level = await LevelDocument.OpenAsync(Assets, Art, Storage, path).ConfigureAwait(true) ?? throw new System.IO.FileNotFoundException(path);
@@ -81,6 +86,12 @@ public sealed partial class ForgeEditor
 		}
 		try
 		{
+			if (AptFormat.Is(name))
+			{
+				OpenTileset(name, "", AptFormat.Read(data));
+				_status = "Opened " + name;
+				return;
+			}
 			var level = LevelDocument.Load(Assets, Art, data, name);
 			level.Zoom = 2;
 			level.CenterPending = true;
@@ -133,6 +144,7 @@ public sealed partial class ForgeEditor
 		Func<string, Task<byte[]?>> data;
 		LevelDocument? level = null;
 		Doc? gani = null;
+		var tileset = ActiveTileset();
 		if (ActiveGaniDoc() is { Gani: { } animation } doc)
 		{
 			gani = doc;
@@ -159,6 +171,11 @@ public sealed partial class ForgeEditor
 				return active.Data();
 			};
 		}
+		else if (tileset is not null)
+		{
+			name = NameOf(Docs[Active]);
+			data = _ => Task.FromResult<byte[]?>(AptFormat.Write(tileset.Rules));
+		}
 		else
 		{
 			return;
@@ -182,7 +199,13 @@ public sealed partial class ForgeEditor
 			gani.GaniDirty = saved.Path == "";
 			gani.Gani!.Raw = saved.Content;
 		}
-		Remember(Docs.Find(doc => doc == gani || (level is not null && doc.Level == level)));
+		if (tileset is not null && Docs.Find(doc => doc.Tileset == tileset) is { } open)
+		{
+			(tileset.Path, tileset.Saved, tileset.Dirty, open.Title) = (saved.Path, tileset.Rules.Clone(), false, baseName);
+			Assets.ForgetImages(baseName);
+			ShowTileset(tileset);
+		}
+		Remember(Docs.Find(doc => doc == gani || (tileset is not null && doc.Tileset == tileset) || (level is not null && doc.Level == level)));
 		_status = "Saved " + baseName;
 	});
 
@@ -212,6 +235,19 @@ public sealed partial class ForgeEditor
 				await SaveGaniDocAsync(gani).ConfigureAwait(true);
 				_status = "Saved " + GoPath.Base(gani.GaniPath);
 			});
+			return;
+		}
+		if (ActiveTileset() is { } tileset)
+		{
+			var tab = Docs[Active];
+			if (tileset.Path == "")
+				SaveAsActive();
+			else
+				SaveTo(tileset.Path, async () =>
+				{
+					await SaveTilesetAsync(tab, tileset).ConfigureAwait(true);
+					_status = "Saved " + NameOf(tab);
+				});
 			return;
 		}
 		var level = ActiveLevel();
@@ -252,6 +288,8 @@ public sealed partial class ForgeEditor
 				}
 				else if (doc.Gani is not null && doc.GaniPath != "")
 					await SaveGaniDocAsync(doc).ConfigureAwait(true);
+				else if (doc.Tileset is { Path: not "" } tileset)
+					await SaveTilesetAsync(doc, tileset).ConfigureAwait(true);
 			}
 			catch (Exception failure) when (failure is System.IO.IOException or UnauthorizedAccessException)
 			{

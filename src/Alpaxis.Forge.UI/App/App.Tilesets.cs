@@ -4,6 +4,8 @@ using System.Linq;
 using System.Text.Json;
 using Alpaxis.Forge.Editing;
 using Alpaxis.Forge.Geometry;
+using Alpaxis.Forge.Levels;
+using Alpaxis.Forge.Text;
 using Alpaxis.Forge.Theme;
 using Alpaxis.Forge.UI.Toolkit;
 
@@ -46,7 +48,7 @@ public sealed partial class ForgeEditor
 	/// <summary>The names of all tilesets: the defaults, those of the open levels and the ones the user added, in the chosen order.</summary>
 	public List<string> TilesetNames()
 	{
-		var names = new[] { Assets.DefaultTileset, Assets.TerrainTileset }.Concat(Docs.Select(doc => doc.Level?.TilesetName ?? "")).Concat(CustomTilesetNames()).Where(name => name != "").Distinct(StringComparer.OrdinalIgnoreCase);
+		var names = new[] { Assets.DefaultTileset, Assets.TerrainTileset }.Concat(Docs.Select(doc => doc.Level?.TilesetName ?? "")).Concat(CustomTilesetNames()).Concat(ActiveLevel()?.AnyOwn == true ? Docs.Where(doc => doc.Tileset is not null).Select(NameOf).Concat(Assets.WorkspaceFiles().Where(AptFormat.Is).Select(GoPath.Base)) : []).Where(name => name != "").Distinct(StringComparer.OrdinalIgnoreCase);
 		int Rank(string name)
 		{
 			var index = TilesetOrder.IndexOf(name);

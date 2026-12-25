@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using Alpaxis.Forge.Editing;
+using Alpaxis.Forge.Engine.Level;
 using Alpaxis.Forge.Geometry;
 using Alpaxis.Forge.UI.Toolkit;
 
@@ -59,6 +61,8 @@ public sealed partial class ForgeEditor
 
 	private void SpawnPlayLeaps(double x, double y, string type)
 	{
+		if (IsOwnThing(type))
+			type = type[(type.IndexOf(':', StringComparison.Ordinal) + 1)..] switch { "0" => "bush", "2" => "stone", _ => "vase" };
 		if (!PlayLeapRects.TryGetValue(type, out var rects) || rects.Length == 0)
 			return;
 		if (type != "bush")
@@ -168,7 +172,12 @@ public sealed partial class ForgeEditor
 	{
 		if (PlayLiftCrops.TryGetValue(type, out var at))
 			DrawPlaySprite(c, r, level, RectI.From(at.X, at.Y, at.X + 32, at.Y + 32), wx, wy, zoom);
+		else if (IsOwnThing(type) && StateSprites.Source(int.Parse(type[..type.IndexOf(':', StringComparison.Ordinal)], CultureInfo.InvariantCulture)) is { Width: > 0 } own)
+			DrawPlaySprite(c, r, level, RectI.From(own.X, own.Y, own.X + own.Width, own.Y + own.Height), wx, wy, zoom);
 	}
+
+	/// <summary>Whether a carried or broken thing is one of an .apt: its sprite and its effect with a colon between.</summary>
+	private static bool IsOwnThing(string type) => type.Contains(':', StringComparison.Ordinal);
 
 	/// <summary>Where the carried object is drawn, moving up from the ground while it is being lifted.</summary>
 	private (double X, double Y) CarriedPosition()

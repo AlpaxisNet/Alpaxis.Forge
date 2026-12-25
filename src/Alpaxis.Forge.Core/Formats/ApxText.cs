@@ -22,6 +22,9 @@ public static class ApxText
 	/// <summary>The first word of an animation file.</summary>
 	public const string AnimationHeader = "APXANI";
 
+	/// <summary>The first word of a tileset file.</summary>
+	public const string TilesetHeader = "APXTILES";
+
 	/// <summary>The first word of a map file.</summary>
 	public const string MapHeader = "APXMAP";
 
@@ -52,7 +55,7 @@ public static class ApxText
 		var lines = ByteText.Decode(data).TrimStart('\ufeff').Split('\n');
 		if (!int.TryParse(lines[0][(header.Length + 1)..].Trim(), NumberStyles.None, CultureInfo.InvariantCulture, out var version) || version < 1)
 			throw new LevelFormatException(header + " has no version");
-		if (version > (header == AnimationHeader ? First : Second))
+		if (version > (header is AnimationHeader or TilesetHeader ? First : Second))
 			throw new LevelFormatException(string.Create(CultureInfo.InvariantCulture, $"{header} {version} was made by a newer version of the program"));
 		var elements = new List<ApxElement>();
 		for (var index = 1; index < lines.Length; index++)

@@ -181,7 +181,7 @@ internal sealed partial class BrowserHost(ForgeSurface surface) : IForgeHost
 
 	public async Task<string?> PickFolderAsync(Action<string>? report = null)
 	{
-		var count = await PickFolder(".png .gif .jpg .jpeg .bmp .apa .apx .apm .gani .nw .\x67\x72\x61\x61\x6c .zelda .gmap .npc .txt .wav .mp3 .ogg .ttf .otf").ConfigureAwait(true);
+		var count = await PickFolder(".png .gif .jpg .jpeg .bmp .apa .apx .apm .apt .gani .nw .\x67\x72\x61\x61\x6c .zelda .gmap .npc .txt .wav .mp3 .ogg .ttf .otf").ConfigureAwait(true);
 		if (count < 0)
 			return null;
 		if (count == 0)

@@ -19,6 +19,7 @@ public sealed partial class ForgeEditor
 		[DocKind.Setshape] = "setshape",
 		[DocKind.Beautify] = "beautify",
 		[DocKind.Script] = "script",
+		[DocKind.Tileset] = "tileset",
 		[DocKind.Motion] = "motion",
 	};
 

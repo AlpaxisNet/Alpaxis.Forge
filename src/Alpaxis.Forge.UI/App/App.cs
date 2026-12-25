@@ -138,7 +138,10 @@ public sealed partial class ForgeEditor : IThemedScreen
 		if (index < 0 || index >= Docs.Count)
 			return;
 		var active = Active >= 0 && Active < Docs.Count ? Docs[Active] : null;
+		var tileset = Docs[index].Tileset is not null;
 		Docs.RemoveAt(index);
+		if (tileset)
+			UseOpenTilesets();
 		if (Docs.Count == 0)
 		{
 			Active = -1;
@@ -227,7 +230,7 @@ public sealed partial class ForgeEditor : IThemedScreen
 	}
 
 	/// <summary>Where a file or script is from, for the title of the window: its server or this computer; empty for tools.</summary>
-	private static string PlaceOf(Doc doc) => doc.Kind is DocKind.Level or DocKind.Gani or DocKind.Script or DocKind.Picture ? $" ({(ServerNameOf(doc) is { Length: > 0 } server ? server : "local")})" : "";
+	private static string PlaceOf(Doc doc) => doc.Kind is DocKind.Level or DocKind.Gani or DocKind.Script or DocKind.Picture or DocKind.Tileset ? $" ({(ServerNameOf(doc) is { Length: > 0 } server ? server : "local")})" : "";
 
 	/// <summary>Names the window after the active document and the place it is from.</summary>
 	private void SyncTitle()
@@ -279,6 +282,10 @@ public sealed partial class ForgeEditor : IThemedScreen
 		else if (doc.Kind == DocKind.Picture)
 		{
 			DrawPicture(c, body, doc);
+		}
+		else if (doc.Tileset is { } tileset)
+		{
+			DrawTileset(c, body, tileset);
 		}
 		else
 		{

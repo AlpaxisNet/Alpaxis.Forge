@@ -121,6 +121,7 @@ public sealed partial class ForgeEditor
 		DrawToolQuestion(c, body);
 		if (_colorDlg is not null)
 			DrawColorDialog(c, body);
+		AskTilesetStart(c);
 		if (Menu != "")
 			DrawMenu(c, body);
 		DrawDropdownOverlay(c, body);
@@ -133,7 +134,7 @@ public sealed partial class ForgeEditor
 
 	private void DrawNewFile(UiContext c, RectI window)
 	{
-		var r = Centered(window, 223, 174);
+		var r = Centered(window, 223, 208);
 		c.Fill(r, c.Th.DialogBg);
 		c.Stroke(r, 2, new Rgba(0x40, 0x40, 0x40));
 		c.Text(RectI.From(r.Min.X + 30, r.Min.Y + 26, r.Max.X - 30, r.Min.Y + 46), "New File", 13, c.Th.Text, TextAlign.Start);
@@ -141,6 +142,7 @@ public sealed partial class ForgeEditor
 		[
 			("newLevel", "Level (" + ApxFormat.Extension + ")", ApxFormat.Extension),
 			("newAnimation", "Animation (" + FileTypes.Animation + ")", FileTypes.Animation),
+			("newTileset", "Tileset (" + AptFormat.Extension + ")", AptFormat.Extension),
 		];
 		var y = r.Min.Y + 49;
 		foreach (var item in items)
@@ -150,7 +152,11 @@ public sealed partial class ForgeEditor
 			if (c.Button(Bs(item.Id), br, item.Label, new ButtonOptions { Kind = ButtonKind.Small, AlignLeft = true, PadX = 5 }))
 			{
 				ShowNewFile = false;
-				if (item.Format == FileTypes.Animation)
+				if (item.Format == AptFormat.Extension)
+				{
+					NewTileset();
+				}
+				else if (item.Format == FileTypes.Animation)
 				{
 					OpenDocument(new Doc { Kind = DocKind.Gani, Title = string.Create(CultureInfo.InvariantCulture, $"new {NewCounter}{FileTypes.Animation}"), Gani = NewAnimation() });
 					NewCounter++;
@@ -167,7 +173,7 @@ public sealed partial class ForgeEditor
 			}
 			y += 34;
 		}
-		if (c.Button(Bs("newCancel"), RectI.From(r.Min.X + 130, r.Min.Y + 124, r.Min.X + 193, r.Min.Y + 150), "Cancel", new ButtonOptions { Kind = ButtonKind.Small }))
+		if (c.Button(Bs("newCancel"), RectI.From(r.Min.X + 130, r.Min.Y + 158, r.Min.X + 193, r.Min.Y + 184), "Cancel", new ButtonOptions { Kind = ButtonKind.Small }))
 			ShowNewFile = false;
 	}
 

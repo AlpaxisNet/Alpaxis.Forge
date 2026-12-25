@@ -186,6 +186,10 @@ public sealed partial class ForgeEditor
 				tab.Dirty = doc.GaniDirty;
 				tab.Data = animation.Encode();
 			}
+			else if (doc.Tileset is { } tileset)
+			{
+				(tab.Path, tab.Dirty, tab.Data) = (tileset.Path == "" ? null : tileset.Path, tileset.Dirty, AptFormat.Write(tileset.Rules));
+			}
 			else if (doc.Kind == DocKind.Motion)
 			{
 				tab.Data = MotionSetup();
@@ -379,6 +383,16 @@ public sealed partial class ForgeEditor
 				}
 				Docs[^1].Title = tab.Title;
 				Docs[^1].GaniDirty = tab.Dirty;
+				return true;
+			case DocKind.Tileset:
+				try
+				{
+					OpenTileset(tab.Title, tab.Path ?? "", AptFormat.Read(tab.Data ?? []), tab.Dirty);
+				}
+				catch (LevelFormatException)
+				{
+					return false;
+				}
 				return true;
 			case DocKind.Particle or DocKind.LevelGen or DocKind.MapGen or DocKind.Setshape or DocKind.Beautify:
 				OpenDocument(new Doc { Kind = tab.Kind, Title = tab.Title });
