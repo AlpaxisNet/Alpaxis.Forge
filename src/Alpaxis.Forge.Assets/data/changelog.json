@@ -1,7 +1,7 @@
 [
   {
     "version": "1.0.48",
-    "date": "2026-12-24",
+    "date": "2026-12-25",
     "tag": "Forge",
     "changes": [
       "Forge is now a studio: connect to your servers and edit their files and scripts in the same tabs as the files on your computer; without a server everything works as before",
@@ -24,6 +24,11 @@
       "Levels, maps and zones of a map set music, light, weather, PK, sparring and zoom (.apx and .apm)",
       "Layers have a name, opacity and tint, can lie above players and fade out over them (.apx)",
       "Maps have marks for shops, quests and warps on the map screen (.apm)",
+      "Tiles can be mirrored and turned, a layer can have its own tileset, and a level can have another size than 64x64 (.apx)",
+      "Maps can have floors above and below the usual one (.apm)",
+      "Levels, animations and maps say who made them and what they are; the explorer shows it (.apx, .apa and .apm)",
+      "Check Level lists links that lead nowhere, missing pictures and places nobody can reach, and shows each one",
+      "Show Changes puts a tab beside its saved file, a backup or another file",
       "Animations share sprites, and frames have hit boxes, points, events and any length; Smooth slides sprites from one frame to the next (.apa)",
       "The Layer field of an animation moves the selected sprites up and down",
       "Animations with many frames play smoothly: frame pictures are kept, and the window is drawn again only when the next frame is due",
@@ -31,7 +36,10 @@
       "Scripts have new default colors; the earlier ones are the scheme Monokai",
       "Scrollbars are wider, and the wheel works over whole lists and in text fields with several lines",
       "The color scheme also colors the canvas and the guide lines of the animation editor, and its menu shows Custom CSS again",
-      "New icons for animations, Map Gen and particles"
+      "The settings window can be moved by its title bar and has a shadow",
+      "The timeline limits the width of long frames and shows their length",
+      "New icons for animations, Map Gen and particles",
+      "A picture in the working directory no longer takes the place of a toolbar icon with the same name, such as the sign button"
     ]
   },
   {
