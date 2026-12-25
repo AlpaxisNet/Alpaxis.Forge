@@ -218,6 +218,17 @@ public sealed class FormatTests
 	}
 
 	[Fact]
+	public void Saving_offers_the_format_of_the_file_first()
+	{
+		static string[] Offered(string name) => [.. FileTypes.SaveChoices(name).Select(choice => choice.Extension)];
+		Assert.Equal([".apa", ".gani"], Offered("jump_motion.apa"));
+		Assert.Equal([".gani", ".apa"], Offered("walk.gani"));
+		Assert.Equal([".apx", ".nw"], Offered("town.apx"));
+		Assert.Equal([".apm", ".gmap"], Offered("world.apm"));
+		Assert.Empty(Offered("jump.motion"));
+	}
+
+	[Fact]
 	public void Scripts_name_animations_without_their_extension()
 	{
 		Assert.Equal(["walk.apa", "walk.gani"], FileTypes.AnimationFiles("walk"));

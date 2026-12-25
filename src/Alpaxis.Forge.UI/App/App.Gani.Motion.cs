@@ -309,7 +309,7 @@ public sealed partial class ForgeEditor
 			if (FileTypes.IsAnimation(path))
 			{
 				var gani = Assets.ParseAnimation(data);
-				var shown = MotionCharacter(gani, 0, 2) ?? throw new InvalidOperationException("This gani shows no character.");
+				var shown = MotionCharacter(gani, 0, 2) ?? throw new InvalidOperationException("This animation shows no character.");
 				KeepMotion();
 				UseMotionGani(gani, shown);
 				_motionName = GoPath.Base(path);

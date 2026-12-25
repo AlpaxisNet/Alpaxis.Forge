@@ -22,7 +22,7 @@ public sealed class DesktopHost(Window window, ForgeSurface surface) : IForgeHos
 
 	public async System.Threading.Tasks.Task<string?> PickMotionFileAsync()
 	{
-		var options = new Avalonia.Platform.Storage.FilePickerOpenOptions { AllowMultiple = false, FileTypeFilter = [new Avalonia.Platform.Storage.FilePickerFileType("Videos, ganis, images and motion setups") { Patterns = ["*.motion", "*.rig", "*.apa", "*.gani", "*.mp4", "*.mov", "*.m4v", "*.webm", "*.mkv", "*.avi", "*.png", "*.gif", "*.jpg", "*.jpeg", "*.bmp"] }] };
+		var options = new Avalonia.Platform.Storage.FilePickerOpenOptions { AllowMultiple = false, FileTypeFilter = [new Avalonia.Platform.Storage.FilePickerFileType("Videos, animations, images and motion setups") { Patterns = ["*.motion", "*.rig", "*.apa", "*.gani", "*.mp4", "*.mov", "*.m4v", "*.webm", "*.mkv", "*.avi", "*.png", "*.gif", "*.jpg", "*.jpeg", "*.bmp"] }] };
 		var files = await window.StorageProvider.OpenFilePickerAsync(options).ConfigureAwait(true);
 		return files.Count == 0 ? null : files[0].TryGetLocalPath();
 	}
@@ -114,7 +114,12 @@ public sealed class DesktopHost(Window window, ForgeSurface surface) : IForgeHos
 
 	public async System.Threading.Tasks.Task<PickedFile?> SaveFileAsync(string suggestedName, Func<string, System.Threading.Tasks.Task<byte[]?>> content)
 	{
-		var file = await window.StorageProvider.SaveFilePickerAsync(new Avalonia.Platform.Storage.FilePickerSaveOptions { SuggestedFileName = suggestedName }).ConfigureAwait(true);
+		var file = await window.StorageProvider.SaveFilePickerAsync(new Avalonia.Platform.Storage.FilePickerSaveOptions
+		{
+			SuggestedFileName = suggestedName,
+			DefaultExtension = System.IO.Path.GetExtension(suggestedName).TrimStart('.'),
+			FileTypeChoices = Alpaxis.Forge.Formats.FileTypes.SaveChoices(suggestedName) is { Count: > 0 } choices ? [.. System.Linq.Enumerable.Select(choices, choice => new Avalonia.Platform.Storage.FilePickerFileType(choice.Label) { Patterns = ["*" + choice.Extension] })] : null,
+		}).ConfigureAwait(true);
 		if (file is null)
 			return null;
 		if (await content(file.Name).ConfigureAwait(true) is not { } data)

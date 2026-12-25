@@ -311,11 +311,11 @@ public sealed partial class ForgeEditor
 		[
 			("gsAdd", "plus", "Add New Sprite - select a region from an image"),
 			("gsEdit", "pencil", "Edit Sprite - modify the selected sprite's image region"),
-			("gsImport", "file-import", "Import Sprites - import sprite definitions from another .gani file"),
+			("gsImport", "file-import", "Import Sprites - import sprite definitions from another animation"),
 			("gsCopy", "copy", "Copy Sprite - copy to clipboard for pasting into another tab"),
 			("gsPaste", "paste", "Paste Sprite - paste a copied sprite definition"),
 			("gsDelete", "trash", "Delete Sprite - remove the selected sprite definition"),
-			("gsBrowse", "folder-open", "Browse Workspace - browse images and ganis from the loaded workspace"),
+			("gsBrowse", "folder-open", "Browse Workspace - browse images and animations from the loaded workspace"),
 		];
 		foreach (var (id, icon, tip) in icons)
 		{
