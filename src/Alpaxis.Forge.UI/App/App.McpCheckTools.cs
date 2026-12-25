@@ -147,7 +147,7 @@ public sealed partial class ForgeEditor
 
 	private static string McpPlural(int n) => n == 1 ? "" : "s";
 
-	private static string McpObjectKey(LevelObject o) => string.Join("\u0001", o.X.ToString("R", CultureInfo.InvariantCulture), o.Y.ToString("R", CultureInfo.InvariantCulture), (int)o.Type, o.LayerIndex, o.NextLevel, o.Width, o.Height, o.NextX, o.NextY, o.NextLayer, o.ItemName, o.SignIndex, o.BaddyType, string.Join("\u0002", o.Verses), o.Image, o.Code, o.Text, o.Spot, o.Direction);
+	private static string McpObjectKey(LevelObject o) => string.Join("\u0001", o.X.ToString("R", CultureInfo.InvariantCulture), o.Y.ToString("R", CultureInfo.InvariantCulture), (int)o.Type, o.LayerIndex, o.NextLevel, o.Width, o.Height, o.NextX, o.NextY, o.NextLayer, o.ItemName, o.SignIndex, o.BaddyType, string.Join("\u0002", o.Verses), o.Image, o.Code, o.Text, o.Spot, o.Direction, o.Name, o.Class);
 
 	private async Task<SortedDictionary<string, object?>> McpCheckLevel(McpLevelTarget t)
 	{
@@ -226,11 +226,13 @@ public sealed partial class ForgeEditor
 				case LevelObjectKind.Npc:
 					if (o.Image != "" && !Assets.ImageExists("images/" + o.Image) && !await McpFileKnown(ed, o.Image).ConfigureAwait(true))
 						Report("error", "npc", o.X, o.Y, "NPC image \"" + o.Image + "\" is not bundled with Forge and not in the workspace folder, so the NPC will be invisible.", "Use an image that exists (app_list_bundled_files, workspace_find_files) or copy the file into the world folder (fs_copy_file) and rescan with workspace_set_directory.");
-					if (o.Image == "" && o.Code.Trim() == "")
+					if (o.Image == "" && o.Code.Trim() == "" && o.Class == "")
 						Report("warning", "npc", o.X, o.Y, "This NPC has no image and no script, so it does nothing.", "Give it a script or image with level_update_object, or delete it.");
+					if (o.Name != "" && (!LevelSpots.IsName(o.Name) || LevelSpots.IsTaken(ed.ObjectsBeside(o.X, o.Y), o, o.Name)))
+						Report("error", "npc", o.X, o.Y, LevelSpots.IsName(o.Name) ? "Another NPC of this level is named " + o.Name + " too; only the first one is found by it." : "\"" + o.Name + "\" cannot name an NPC.", "Give it another name of letters, digits, _ and - with level_update_object.");
 					var errors = ScriptLinter.Lint(o.Code).Where(p => !p.Warning).ToList();
 					if (errors.Count > 0)
-						Report("error", "script", o.X, o.Y, "The NPC's script has " + N(errors.Count) + " syntax error" + McpPlural(errors.Count) + ": line " + N(errors[0].Line) + ": " + errors[0].Message + ".", "Fix the script (level_get_object id " + o.Id + ", then level_update_object) and run script_check on it.");
+						Report("error", "script", o.X, o.Y, "The script of the NPC " + (o.Name == "" ? "" : o.Name + " ") + "has " + N(errors.Count) + " syntax error" + McpPlural(errors.Count) + ": line " + N(errors[0].Line) + ": " + errors[0].Message + ".", "Fix the script (level_get_object id " + o.Id + ", then level_update_object) and run script_check on it.");
 					break;
 				case LevelObjectKind.Chest:
 					if (signs > 0 && o.SignIndex >= signs)
@@ -247,6 +249,12 @@ public sealed partial class ForgeEditor
 						Report("error", "spot", o.X, o.Y, "Another spot of this level is named " + o.Spot + " too; only the first one counts.", "Rename one with level_update_object.");
 					if (McpBodyBlocked(walk, o.X + 0.5, o.Y + 1))
 						Report("error", "spot", o.X, o.Y, "A player who arrives at the spot " + o.Spot + " stands inside something solid.", "Move it with level_update_object: for the free 2x2 block whose top-left tile is (c, r) the spot is at (c - 0.5, r - 1).");
+					break;
+				case LevelObjectKind.Area:
+					if (!LevelSpots.IsName(o.Name) || LevelSpots.IsTaken(ed.ObjectsBeside(o.X, o.Y), o, o.Name))
+						Report("error", "area", o.X, o.Y, LevelSpots.IsName(o.Name) ? "Another area of this level is named " + o.Name + " too." : "\"" + o.Name + "\" cannot name an area.", "Give it another name of letters, digits, _ and - with level_update_object.");
+					if (o.X + o.Width > ed.LevelEdges(o.X, o.Y).Max.X || o.Y + o.Height > ed.LevelEdges(o.X, o.Y).Max.Y)
+						Report("warning", "area", o.X, o.Y, "The area " + o.Name + " reaches over the edge of its level; it counts only inside.", "Make it smaller with level_update_object, and give the next level its own area.");
 					break;
 				case LevelObjectKind.Link:
 					links++;

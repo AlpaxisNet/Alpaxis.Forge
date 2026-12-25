@@ -182,6 +182,8 @@ public sealed partial class LevelArt(AssetCatalog assets)
 		{
 			case LevelObjectKind.Link:
 				return RectI.From(0, 0, Tiles(item.Width, 2), Tiles(item.Height, 2));
+			case LevelObjectKind.Area:
+				return RectI.From(0, 0, Tiles(item.Width, 1), Tiles(item.Height, 1));
 			case LevelObjectKind.Sign:
 				return RectI.From(0, 0, 32, 16);
 			case LevelObjectKind.Spot:

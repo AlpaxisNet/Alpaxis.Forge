@@ -371,16 +371,15 @@ public sealed partial class ForgeEditor
 				if (LevelSpots.NeedsOwn(placed) && !level.OwnAt(placed.X, placed.Y))
 				{
 					left++;
-					if (placed.Type != LevelObjectKind.Link)
+					if (!LevelSpots.Reduce(placed))
 						continue;
-					placed.Spot = "";
 				}
 				level.AddObject(placed);
 				var index = level.Level.Objects.Count - 1;
 				SelectedObjects.Add(index);
 				SelectedObject = index;
 			}
-			_status = left == 0 ? "Pasted objects" : "Pasted without spots and notes: they need " + ApxFormat.Extension;
+			_status = left == 0 ? "Pasted objects" : "Pasted in part. " + LevelSpots.OwnThings + " need " + ApxFormat.Extension;
 			return;
 		}
 		if (_clipboard is null)

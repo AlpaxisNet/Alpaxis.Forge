@@ -216,7 +216,7 @@ public sealed class SpotTests : IDisposable
 		Assert.Equal(("well", 3.5, "up"), (well.Spot, well.X, well.Direction));
 		var twice = await CallAsync("level_add_spot", new JsonObject { ["level"] = "town.apx", ["x"] = 9, ["y"] = 4, ["name"] = "well" });
 		Assert.True(twice.Failed);
-		Assert.Contains("already has a spot well", twice.Text, StringComparison.Ordinal);
+		Assert.Contains("already has another spot well", twice.Text, StringComparison.Ordinal);
 		foreach (var (tool, extra) in new[] { ("level_add_spot", new JsonObject { ["name"] = "a" }), ("level_add_note", new JsonObject { ["text"] = "a" }), ("level_add_link", new JsonObject { ["target_level"] = "house.apx", ["target_spot"] = "door" }) })
 		{
 			(extra["level"], extra["x"], extra["y"]) = ("old.nw", 5, 5);

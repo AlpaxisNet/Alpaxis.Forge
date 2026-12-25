@@ -86,7 +86,8 @@ public sealed partial class ForgeEditor
 		LevelObjectKind.Chest => 2,
 		LevelObjectKind.Sign or LevelObjectKind.Note => 3,
 		LevelObjectKind.Link => 4,
-		_ => 5,
+		LevelObjectKind.Spot => 5,
+		_ => 6,
 	};
 
 	/// <summary>Whether an object covers a tile.</summary>
@@ -190,6 +191,9 @@ public sealed partial class ForgeEditor
 			case "placeNote":
 				item.Type = LevelObjectKind.Note;
 				break;
+			case "placeArea":
+				(item.Type, item.Name, item.Width, item.Height) = (LevelObjectKind.Area, "area1", 8, 8);
+				break;
 			case "placeCharacter":
 				item.Type = LevelObjectKind.Npc;
 				item.Code = CharacterScript.Text;
@@ -210,14 +214,14 @@ public sealed partial class ForgeEditor
 			return;
 		if (LevelSpots.NeedsOwn(item) && !level.OwnAt(x, y))
 		{
-			_status = "Spots, notes and links to spots need " + ApxFormat.Extension;
+			_status = LevelSpots.OwnThings + " need " + ApxFormat.Extension;
 			return;
 		}
 		level.Snapshot();
 		for (var index = level.Level.Objects.Count - 1; index >= 0; index--)
 		{
 			var at = level.Placed(level.Level.Objects[index]);
-			if (new PointI(x * 16, y * 16).In(Art.ObjectBounds(at).Add(new PointI((int)(at.X * 16), (int)(at.Y * 16)))))
+			if (item.Type != LevelObjectKind.Area && at.Type != LevelObjectKind.Area && new PointI(x * 16, y * 16).In(Art.ObjectBounds(at).Add(new PointI((int)(at.X * 16), (int)(at.Y * 16)))))
 			{
 				level.Level.Objects.RemoveAt(index);
 				break;
@@ -260,8 +264,15 @@ public sealed partial class ForgeEditor
 		var item = PendingObject(id, x1, y1);
 		if (item is null)
 			return;
-		if (item.Type == LevelObjectKind.Link)
+		if (LevelSpots.NeedsOwn(item) && !level.OwnAt(x1, y1))
+		{
+			_status = LevelSpots.OwnThings + " need " + ApxFormat.Extension;
+			return;
+		}
+		if (item.Type is LevelObjectKind.Link or LevelObjectKind.Area)
 			(item.Width, item.Height) = (x2 - x1 + 1, y2 - y1 + 1);
+		if (item.Type == LevelObjectKind.Area)
+			(item.Width, item.Height) = (Math.Min(item.Width, level.LevelEdges(x1, y1).Max.X - x1), Math.Min(item.Height, level.LevelEdges(x1, y1).Max.Y - y1));
 		level.Snapshot();
 		level.AddObject(item);
 		SelectedObject = level.Level.Objects.Count - 1;

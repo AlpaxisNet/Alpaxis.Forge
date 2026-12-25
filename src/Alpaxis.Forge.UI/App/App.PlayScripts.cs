@@ -6,6 +6,7 @@ using Alpaxis.Forge.Engine.Level;
 using Alpaxis.Forge.Formats;
 using Alpaxis.Forge.Geometry;
 using Alpaxis.Forge.Levels;
+using Alpaxis.Forge.Text;
 using Alpaxis.Forge.Theme;
 using Alpaxis.Forge.UI.Toolkit;
 using LevelObject = Alpaxis.Forge.Levels.LevelObject;
@@ -14,6 +15,7 @@ namespace Alpaxis.Forge.UI.App;
 
 public sealed partial class ForgeEditor
 {
+	private const int PlayFeet = 7;
 	private OfflineScripts? _scripts;
 	private OnlineWorld? _scriptWorld;
 	private List<NwLevel> _scriptSections = [];
@@ -47,7 +49,7 @@ public sealed partial class ForgeEditor
 					if (x < 0 || y < 0 || x >= Board.Size || y >= Board.Size)
 						continue;
 					if (item.Type == LevelObjectKind.Npc)
-						nw.Npcs.Add(new NwNpc(item.Image == "" ? "-" : item.Image, x, y, item.Code));
+						nw.Npcs.Add(new NwNpc(item.Image == "" ? "-" : item.Image, x, y, PlayScriptOf(item)));
 					else if (item.Type == LevelObjectKind.Baddy)
 						nw.Baddies.Add(new NwBaddy((int)x, (int)y, item.BaddyType, item.Verses));
 					else if (item.Type == LevelObjectKind.Sign)
@@ -67,6 +69,14 @@ public sealed partial class ForgeEditor
 		_scripts.AnimationScript = AnimationScriptOf;
 		_playNpcView = null;
 	}
+
+	/// <summary>The script of an NPC with that of its class behind it, when the working folder has the class.</summary>
+	private string PlayScriptOf(LevelObject npc) => npc.Class != "" && Assets.ReadWorkspace(npc.Class + ".txt") is { } shared ? npc.Code + "\n" + ByteText.Decode(shared) : npc.Code;
+
+	/// <summary>The names of the areas the player stands in while playing.</summary>
+	/// <param name="level">The level.</param>
+	/// <returns>The names.</returns>
+	public IEnumerable<string> PlayAreas(LevelDocument level) => level.Level.Objects.Where(item => item.Type == LevelObjectKind.Area && level.OwnAt(item.X, item.Y) && PlayX / 16 >= item.X && PlayX / 16 < item.X + item.Width && (PlayY + PlayFeet) / 16 >= item.Y && (PlayY + PlayFeet) / 16 < item.Y + item.Height).Select(item => item.Name);
 
 	private string AnimationScriptOf(string name)
 	{

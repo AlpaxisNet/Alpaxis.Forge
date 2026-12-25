@@ -22,7 +22,7 @@ public sealed partial class ForgeEditor
 	private Doc? _targetSpotsFor;
 
 	/// <summary>Whether a placement button makes something that no level of the document can hold.</summary>
-	private static bool NeedsOwn(LevelDocument level, string id) => id is "placeSpot" or "placeNote" && !level.AnyOwn;
+	private static bool NeedsOwn(LevelDocument level, string id) => id is "placeSpot" or "placeNote" or "placeArea" && !level.AnyOwn;
 
 	/// <summary>Says that a field needs an Alpaxis format and offers the conversion beside it.</summary>
 	private void DrawNeedsOwn(UiContext c, string id, RectI r, string extension)
@@ -174,27 +174,39 @@ public sealed partial class ForgeEditor
 		return note.Dy;
 	}
 
-	/// <summary>Says what is wrong with the name or place typed for a spot; empty when nothing is.</summary>
+	/// <summary>Says what is wrong with a name typed for a spot, an area or an NPC; empty when nothing is.</summary>
+	private static string WrongName(LevelDocument level, LevelObject item, string name, double x, double y) => !LevelSpots.IsName(name) ? "Letters, digits, _ and - only" : LevelSpots.IsTaken(level.ObjectsBeside(x, y), item, name) ? "The name is taken" : "";
+
+	/// <summary>Says what is wrong with the name or place typed for a spot or an area; empty when nothing is.</summary>
 	private string WrongSpot(LevelDocument level, LevelObject spot)
 	{
 		if (!LevelSpots.IsName(_spotDraft[0]))
-			return "Letters, digits, _ and - only";
+			return WrongName(level, spot, _spotDraft[0], spot.X, spot.Y);
 		if (!double.TryParse(_spotDraft[1], NumberStyles.Float, CultureInfo.InvariantCulture, out var x) || !double.TryParse(_spotDraft[2], NumberStyles.Float, CultureInfo.InvariantCulture, out var y) || x < 0 || y < 0 || x >= level.Level.Width || y >= level.Level.Height)
 			return "X and Y are outside the level";
 		if (!level.OwnAt(x, y))
 			return "The level there needs " + ApxFormat.Extension;
-		return level.ObjectsBeside(x, y).Any(other => other != spot && other.Type == LevelObjectKind.Spot && other.Spot == _spotDraft[0]) ? "The name is taken" : "";
+		if (spot.Type == LevelObjectKind.Area)
+		{
+			if (!int.TryParse(_spotDraft[3], NumberStyles.None, CultureInfo.InvariantCulture, out var width) || !int.TryParse(_spotDraft[4], NumberStyles.None, CultureInfo.InvariantCulture, out var height) || width < 1 || height < 1)
+				return "Width and height are whole tiles";
+			if (x + width > level.LevelEdges(x, y).Max.X || y + height > level.LevelEdges(x, y).Max.Y)
+				return "It reaches out of its level";
+		}
+		return WrongName(level, spot, _spotDraft[0], x, y);
 	}
 
-	/// <summary>Puts objects back that were dragged into a level that cannot hold them.</summary>
+	/// <summary>Puts objects back that were dragged into a level that cannot hold them, and areas back inside their level.</summary>
 	private void ReturnMisplaced(LevelDocument level)
 	{
+		if (_objDragStart.Keys.Where(index => index < level.Level.Objects.Count).Count(index => level.KeepInside(level.Level.Objects[index])) > 0)
+			level.Touch();
 		var back = _objDragStart.Where(entry => entry.Key < level.Level.Objects.Count && level.Level.Objects[entry.Key] is var item && LevelSpots.NeedsOwn(item) && !level.OwnAt(item.X, item.Y)).ToList();
 		if (level.GMap is null || back.Count == 0)
 			return;
 		foreach (var (index, start) in back)
 			(level.Level.Objects[index].X, level.Level.Objects[index].Y) = (start.X, start.Y);
 		level.Touch();
-		_status = "The level there is in an older format. Spots, notes and links to spots need " + ApxFormat.Extension;
+		_status = "The level there is in an older format. " + LevelSpots.OwnThings + " need " + ApxFormat.Extension;
 	}
 }

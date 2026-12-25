@@ -23,4 +23,7 @@ public enum LevelObjectKind
 
 	/// <summary>A note for the people who build the level; players never see it.</summary>
 	Note,
+
+	/// <summary>A named rectangle; scripts hear when a player enters or leaves it.</summary>
+	Area,
 }

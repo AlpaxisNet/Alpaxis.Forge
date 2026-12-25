@@ -259,6 +259,7 @@ public sealed partial class ForgeEditor
 		LevelObjectKind.Baddy => "baddy",
 		LevelObjectKind.Spot => "spot",
 		LevelObjectKind.Note => "note",
+		LevelObjectKind.Area => "area",
 		_ => kind.ToString().ToLowerInvariant(),
 	};
 

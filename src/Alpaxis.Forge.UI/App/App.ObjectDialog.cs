@@ -25,7 +25,7 @@ public sealed partial class ForgeEditor
 	private Dictionary<string, InputState> _objInputs = [];
 	private bool _objSignInit;
 	private CodeEditorState? _objSign;
-	private string[] _spotDraft = ["", "", ""];
+	private string[] _spotDraft = ["", "", "", "", ""];
 	private int _objMore;
 
 	/// <summary>Whether the dialog of a link, sign, chest or baddy is open.</summary>
@@ -49,7 +49,7 @@ public sealed partial class ForgeEditor
 		var item = level.Level.Objects[index];
 		if (item.Type == LevelObjectKind.Chest && item.ItemName == "")
 			item.ItemName = "greenrupee";
-		(_spotDraft, _objMore) = ([item.Spot, GoNumber.FormatPlain(item.X), GoNumber.FormatPlain(item.Y)], 0);
+		(_spotDraft, _objMore) = ([LevelSpots.NameOf(item), GoNumber.FormatPlain(item.X), GoNumber.FormatPlain(item.Y), item.Width.ToString(CultureInfo.InvariantCulture), item.Height.ToString(CultureInfo.InvariantCulture)], 0);
 		_targetSpots.Clear();
 		level.Snapshot();
 		ShowObject = true;
@@ -77,6 +77,9 @@ public sealed partial class ForgeEditor
 			case LevelObjectKind.Spot:
 				(w, h, footerH) = (c.Dp(380), c.Dp(190), c.Dp(38));
 				break;
+			case LevelObjectKind.Area:
+				(w, h, footerH) = (c.Dp(380), c.Dp(216), c.Dp(38));
+				break;
 			case LevelObjectKind.Chest:
 				(w, h, footerH) = (c.Dp(380), c.Dp(134), c.Dp(38));
 				break;
@@ -99,6 +102,7 @@ public sealed partial class ForgeEditor
 			LevelObjectKind.Baddy => "Edit Baddy",
 			LevelObjectKind.Spot => "Spot",
 			LevelObjectKind.Note => "Note",
+			LevelObjectKind.Area => "Area",
 			_ => "",
 		};
 		var iconX = title.Min.X + 12;
@@ -120,6 +124,9 @@ public sealed partial class ForgeEditor
 				break;
 			case LevelObjectKind.Note:
 				icon = Icon("note", LevelRenderer.NoteColor);
+				break;
+			case LevelObjectKind.Area:
+				icon = Icon("object-group", LevelRenderer.AreaColor);
 				break;
 			case LevelObjectKind.Chest:
 				icon = Assets.Image("chest.png") ?? Assets.Image("images/chest.png");
@@ -188,6 +195,13 @@ public sealed partial class ForgeEditor
 					y += c.Dp(30);
 					_spotDraft[1] = Field("spotX", "X (tiles)", _spotDraft[1], c.Dp(28), c.Dp(20), false);
 					_spotDraft[2] = Field("spotY", "Y (tiles)", _spotDraft[2], c.Dp(28), c.Dp(20), false);
+					break;
+				}
+			case LevelObjectKind.Area:
+				{
+					string[] labels = ["Name", "X (tiles)", "Y (tiles)", "Width (tiles)", "Height (tiles)"];
+					for (var index = 0; index < labels.Length; index++)
+						_spotDraft[index] = Field("area" + index.ToString(CultureInfo.InvariantCulture), labels[index], _spotDraft[index], c.Dp(28), c.Dp(20), true).Trim();
 					break;
 				}
 			case LevelObjectKind.Sign or LevelObjectKind.Note:
@@ -319,7 +333,7 @@ public sealed partial class ForgeEditor
 				return;
 			}
 		}
-		var wrong = item.Type == LevelObjectKind.Spot ? WrongSpot(level, item) : "";
+		var wrong = item.Type is LevelObjectKind.Spot or LevelObjectKind.Area ? WrongSpot(level, item) : "";
 		if (wrong != "")
 		{
 			var note = RectI.From(r.Min.X + 2 + 12, saveR.Min.Y, cancelR.Min.X - 8, saveR.Max.Y);
@@ -330,6 +344,8 @@ public sealed partial class ForgeEditor
 		{
 			if (item.Type is LevelObjectKind.Sign or LevelObjectKind.Note && _objSign is not null)
 				item.Text = _objSign.Text.TrimEnd('\n');
+			if (item.Type == LevelObjectKind.Area)
+				(item.Name, item.X, item.Y, item.Width, item.Height) = (_spotDraft[0], GoNumber.ParseFloat(_spotDraft[1]), GoNumber.ParseFloat(_spotDraft[2]), GoNumber.Atoi(_spotDraft[3]), GoNumber.Atoi(_spotDraft[4]));
 			if (item.Type == LevelObjectKind.Spot)
 				(item.Spot, item.X, item.Y) = (_spotDraft[0], GoNumber.ParseFloat(_spotDraft[1]), GoNumber.ParseFloat(_spotDraft[2]));
 			level.Dirty = true;

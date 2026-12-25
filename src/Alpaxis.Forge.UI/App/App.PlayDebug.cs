@@ -92,6 +92,9 @@ public sealed partial class ForgeEditor
 						case LevelObjectKind.Link:
 							Box(At(ox, oy, ox + Math.Max(item.Width, 1) * 16, oy + Math.Max(item.Height, 1) * 16), 0xffdc00, 38, 230);
 							break;
+						case LevelObjectKind.Area:
+							Box(At(ox, oy, ox + item.Width * 16, oy + item.Height * 16), 0x7de08a, 26, 230);
+							break;
 					}
 				}
 				c.Stroke(At(PlayX - 16, PlayY - 9, PlayX + 16, PlayY + 23), 1, new Rgba(0, 255, 0, 230));
@@ -104,6 +107,8 @@ public sealed partial class ForgeEditor
 					break;
 				}
 			}
+			if (string.Join(", ", PlayAreas(level)) is { Length: > 0 } areas)
+				extra += "  AREA:" + areas;
 			if (_playMouseTile && hover)
 			{
 				var wx = (mouseLocal.X - level.PanX) / zoom;

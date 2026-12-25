@@ -104,7 +104,7 @@ public sealed partial class ForgeEditor
 	{
 		var step = Math.Clamp((c.Frame.Now - _layerFadesAt).TotalSeconds, 0, 0.1) / FadeSeconds;
 		_layerFadesAt = c.Frame.Now;
-		var (x, y) = ((int)Math.Floor(PlayX / 16), (int)Math.Floor(PlayY / 16));
+		var (x, y) = ((int)Math.Floor(PlayX / 16), (int)Math.Floor((PlayY + PlayFeet) / 16));
 		for (var layer = 1; layer < level.Level.Layers.Count; layer++)
 		{
 			var hides = level.LookAt(layer, x, y) is { Above: true, Fade: true } && level.Level.GetTile(layer, x, y) >= 0;

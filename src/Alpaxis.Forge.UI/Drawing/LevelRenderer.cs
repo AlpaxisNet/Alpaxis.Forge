@@ -33,6 +33,9 @@ public sealed class LevelRenderer(AssetCatalog assets, LevelArt art, GaniDrawer 
 	/// <summary>The colour of notes.</summary>
 	public static Rgba NoteColor { get; } = new(0xff, 0xe0, 0x6e);
 
+	/// <summary>The colour of areas.</summary>
+	public static Rgba AreaColor { get; } = new(0x7d, 0xe0, 0x8a);
+
 	private const int ChunkTiles = 64;
 
 	private readonly ConditionalWeakTable<LevelDocument, Dictionary<(PointI At, int Pass), Chunk>> _chunks = [];
@@ -119,10 +122,22 @@ public sealed class LevelRenderer(AssetCatalog assets, LevelArt art, GaniDrawer 
 		var icon = RectI.From(0, 0, size, size).Add(new PointI(r.Min.X + (r.Dx - size) / 2, r.Min.Y + (r.Dy - size) / 2));
 		if (assets.IconTinted(item.Direction == "" ? "map-pin" : "arrow-" + item.Direction, 64, SpotColor) is { } picture)
 			c.DrawIcon(picture, icon);
-		var width = c.Measure(item.Spot, LabelSize, c.Metrics.FontName, 1 << 20, TextAlign.Start).X + 8;
-		var label = RectI.From(0, 0, width, 16).Add(new PointI(r.Min.X + (r.Dx - width) / 2, r.Max.Y + 2));
+		DrawLabel(c, r.Min.X + r.Dx / 2, r.Max.Y + 2, item.Spot, SpotColor);
+	}
+
+	private static void DrawArea(UiContext c, RectI r, LevelObject item)
+	{
+		c.Fill(r, AreaColor.WithAlpha(26));
+		c.Stroke(r, 2, AreaColor);
+		DrawLabel(c, r.Min.X + r.Dx / 2, r.Min.Y + 4, item.Name, AreaColor);
+	}
+
+	private static void DrawLabel(UiContext c, int middle, int top, string text, Rgba color)
+	{
+		var width = c.Measure(text, LabelSize, c.Metrics.FontName, 1 << 20, TextAlign.Start).X + 8;
+		var label = RectI.From(0, 0, width, 16).Add(new PointI(middle - width / 2, top));
 		c.Fill(label, LabelBack);
-		c.TextMid(label, item.Spot, LabelSize, SpotColor, TextAlign.Center);
+		c.TextMid(label, text, LabelSize, color, TextAlign.Center);
 	}
 
 	private void DrawNote(UiContext c, RectI r, LevelObject item)
@@ -168,6 +183,10 @@ public sealed class LevelRenderer(AssetCatalog assets, LevelArt art, GaniDrawer 
 				if (option.ShowSpots)
 					DrawSpot(c, Box(art.ObjectBounds(item)), item);
 				break;
+			case LevelObjectKind.Area:
+				if (option.ShowSpots)
+					DrawArea(c, Box(art.ObjectBounds(item)), item);
+				break;
 			case LevelObjectKind.Note:
 				if (option.ShowSpots)
 					DrawNote(c, Box(art.ObjectBounds(item)), item);
@@ -203,6 +222,8 @@ public sealed class LevelRenderer(AssetCatalog assets, LevelArt art, GaniDrawer 
 				{
 					c.DrawImage(placeholder, Box(RectI.From(0, 0, 48, 48)), !option.Smooth);
 				}
+				if (option.ShowSpots && item.Name != "")
+					DrawLabel(c, Box(art.ObjectBounds(item)) is var body ? body.Min.X + body.Dx / 2 : 0, body.Min.Y - 18, item.Name, new Rgba(0xff, 0xff, 0xff));
 				break;
 		}
 	}

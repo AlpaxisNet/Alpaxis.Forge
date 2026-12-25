@@ -55,7 +55,7 @@ public sealed partial class ForgeEditor
 	private void DrawBuiltInPanel(UiContext c, RectI r, LevelDocument level)
 	{
 		var needsOwn = !level.AnyOwn;
-		var group = RectI.From(r.Min.X + 16, r.Min.Y + 16, r.Min.X + 16 + 233, r.Min.Y + 16 + 358 + (needsOwn ? 28 : 0));
+		var group = RectI.From(r.Min.X + 16, r.Min.Y + 16, r.Min.X + 16 + 233, r.Min.Y + 16 + 408 + (needsOwn ? 28 : 0));
 		c.Fill(group, c.Th.Panel);
 		c.Stroke(group, 1, c.Th.Border);
 		c.Text(RectI.From(group.Min.X + 9, group.Min.Y + 9, group.Max.X - 8, group.Min.Y + 27), "Built-In Objects", c.Metrics.BodySize, c.Th.Text, TextAlign.Start);
@@ -63,19 +63,24 @@ public sealed partial class ForgeEditor
 		const int Width = 106;
 		const int Height = 79;
 		const int Gap = 4;
-		(string Id, string Label, string Image)[] objects = [("placeBaddy", "Baddy", "baddy.png"), ("placeNPC", "NPC", "npc.png"), ("placeCharacter", "Character", "no.png"), ("placeChest", "Chest", "chest.png"), ("placeSign", "Sign", "sign.png"), ("placeLink", "Link", ""), ("placeSpot", "Spot", ""), ("placeNote", "Note", "")];
+		(string Id, string Label, string Image)[] objects = [("placeBaddy", "Baddy", "baddy.png"), ("placeNPC", "NPC", "npc.png"), ("placeCharacter", "Character", "no.png"), ("placeChest", "Chest", "chest.png"), ("placeSign", "Sign", "sign.png"), ("placeLink", "Link", ""), ("placeSpot", "Spot", ""), ("placeArea", "Area", ""), ("placeNote", "Note", "")];
 		for (var index = 0; index < objects.Length; index++)
 		{
 			var (id, label, imageName) = objects[index];
 			var column = index % 2;
 			var row = index / 2;
 			var height = row > 0 ? 68 : Height;
-			var rect = RectI.From(group.Min.X + 9 + column * (Width + Gap), y + row * (Height + Gap), group.Min.X + 9 + column * (Width + Gap) + Width, y + row * (Height + Gap) + height);
+			var rect = RectI.From(0, 0, Width, height).Add(new PointI(group.Min.X + 9 + column * (Width + Gap), y + (row > 0 ? Height + Gap + (row - 1) * (height + Gap) : 0)));
 			var active = PendingBuiltin == id;
 			var blocked = ZeldaBlocked(level, id) || NeedsOwn(level, id);
 			var dimmed = blocked && id != "placeCharacter" ? 0.35 : 1.0;
 			if (c.Button(Bs(id), rect, "", new ButtonOptions { Kind = ButtonKind.Toolbar, Active = active, ActiveFill = new Rgba(0x2a, 0x4a, 0x6a), Disabled = blocked }) && !blocked)
-				DropOrArm(level, id, Bs(id).Area.LastPos, label);
+			{
+				if (id == "placeArea" && Selection.Active && !Bs(id).Area.LastPos.In(CanvasRect))
+					AddAtSelection(level, id, label);
+				else
+					DropOrArm(level, id, Bs(id).Area.LastPos, label);
+			}
 			var image = imageName == "" ? null : Assets.Image("images/" + imageName);
 			var size = new PointI(32, 32);
 			if (id == "placeLink")
@@ -83,9 +88,9 @@ public sealed partial class ForgeEditor
 				image = Icon("arrow-right", IconWhite);
 				size = new PointI(24, 24);
 			}
-			else if (id is "placeSpot" or "placeNote")
+			else if (id is "placeSpot" or "placeNote" or "placeArea")
 			{
-				image = id == "placeSpot" ? Icon("map-pin", LevelRenderer.SpotColor) : Icon("note", LevelRenderer.NoteColor);
+				image = id switch { "placeSpot" => Icon("map-pin", LevelRenderer.SpotColor), "placeNote" => Icon("note", LevelRenderer.NoteColor), _ => Icon("object-group", LevelRenderer.AreaColor) };
 				size = new PointI(24, 24);
 			}
 			var top = rect.Min.Y + (rect.Dy - size.Y - 4 - 16) / 2;
@@ -128,7 +133,7 @@ public sealed partial class ForgeEditor
 		c.Fill(table, c.Th.PanelHeader);
 		c.Stroke(table, 1, c.Th.Border);
 		int[] xs = [table.Min.X + 6, table.Min.X + 59, table.Min.X + 111];
-		string[] heads = ["X", "Y", "Image"];
+		string[] heads = ["X", "Y", npcs.Exists(index => level.Level.Objects[index].Name != "") ? "Name or image" : "Image"];
 		for (var index = 0; index < 3; index++)
 			c.TextMid(RectI.From(xs[index], table.Min.Y, table.Max.X - 3, table.Max.Y), heads[index], c.Metrics.SmallSize, c.Th.TextDim, TextAlign.Start);
 		var list = RectI.From(table.Min.X, table.Max.Y, table.Max.X, table.Max.Y + listHeight);
@@ -151,12 +156,13 @@ public sealed partial class ForgeEditor
 				var row = RectI.From(list.Min.X, list.Min.Y + n * rowHeight - NpcScroll, list.Max.X, list.Min.Y + (n + 1) * rowHeight - NpcScroll);
 				if (row.Max.Y <= list.Min.Y || row.Min.Y >= list.Max.Y)
 					continue;
+				c.MarkRect("npcRow:" + index.ToString(CultureInfo.InvariantCulture), row.Intersect(list));
 				var info = Area("npcRow" + index.ToString(CultureInfo.InvariantCulture)).Update(c.Frame, row.Intersect(list), PointerCursor.Pointer);
 				if (SelectedObject == index)
 					c.Fill(row, new Rgba(0x2a, 0x4a, 0x6a));
 				c.TextMid(RectI.From(xs[0], row.Min.Y, xs[1] - 3, row.Max.Y), GoNumber.FormatG(item.X), c.Metrics.SmallSize, c.Th.Text, TextAlign.Start);
 				c.TextMid(RectI.From(xs[1], row.Min.Y, xs[2] - 3, row.Max.Y), GoNumber.FormatG(item.Y), c.Metrics.SmallSize, c.Th.Text, TextAlign.Start);
-				c.WithClip(RectI.From(xs[2], row.Min.Y, list.Max.X - (maxScroll > 0 ? c.BarWidth : 3), row.Max.Y), () => c.TextMid(RectI.From(xs[2], row.Min.Y, xs[2] + 2000, row.Max.Y), item.Image, c.Metrics.SmallSize, c.Th.Text, TextAlign.Start));
+				c.WithClip(RectI.From(xs[2], row.Min.Y, list.Max.X - (maxScroll > 0 ? c.BarWidth : 3), row.Max.Y), () => c.TextMid(RectI.From(xs[2], row.Min.Y, xs[2] + 2000, row.Max.Y), item.Name == "" ? item.Image : item.Name, c.Metrics.SmallSize, c.Th.Text, TextAlign.Start));
 				if (info.Clicked)
 				{
 					var zoom = level.Scale;

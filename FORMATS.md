@@ -42,6 +42,10 @@ npc x=10.5 y=20 image=door.png:
 		this.x = 5;
 	}
 end
+npc door_guard x=10 y=24 image=guard.png class=npc_guard:
+	this.guardrange = 5;
+end
+area shop x=20 y=10 width=12 height=8
 heights:
 	0 0 0 0 0 0 0 0 0
 end
@@ -58,7 +62,8 @@ end
 | `sign` | `x`, `y`, `layer` (0); the block is the text |
 | `chest` | `x`, `y`, `item` (`greenrupee`), `sign` (number of the sign that is shown, -1 for none), `layer` (0) |
 | `baddy` | `x`, `y`, `type` (0), `layer` (0); the block has up to three verses: on sight, when hurt, on attack. An empty line is a verse without text |
-| `npc` | `x`, `y`, `image` (none), `layer` (0); the block is the script |
+| `npc` or `npc <name>` | `x`, `y`, `image` (none), `class` (none), `layer` (0); the block is the script. The name has letters, digits, `_` and `-`; scripts find the NPC by it, and of two equal ones in a level the first counts. With `class` the NPC takes part in that shared script as with `join`, after its own script, which then holds only what differs |
+| `area <name>` | A rectangle: `x`, `y`, `width` (1), `height` (1). Scripts hear when a player enters or leaves it. A player is inside while the middle of the body, at `x + 1.5` and `y + 2`, is. The name follows the rules of a spot, and belongs to one area of the level. Areas may lie over each other. What reaches over the edge of the level does not count |
 | `heights:` | Nine rows of nine heights, divided by blanks |
 
 Positions are in tiles and may have a fraction. The order of signs in the file is the number a chest uses.
@@ -71,7 +76,7 @@ Positions are in tiles and may have a fraction. The order of signs in the file i
 | `opacity` | How solid the layer is, from 0 (not to be seen) to 1 (1) |
 | `color` | `red,green,blue` from 0 to 1. Every pixel of the layer is multiplied with it: `1,1,1` changes nothing, `0.5,0.5,0.8` looks like night (1,1,1) |
 | `above` | `yes`: the layer is drawn over players, NPCs and everything else in the level (`no`). Layer 0 is the ground and never lies above |
-| `fade` | `yes`: a layer above players fades out in a quarter of a second while the player's middle is under one of its tiles, and comes back after that (`no`). Each player sees this for themselves |
+| `fade` | `yes`: a layer above players fades out in a quarter of a second while the middle of the player's body, at `x + 1.5` and `y + 2`, is under one of its tiles, and comes back after that (`no`). Each player sees this for themselves |
 
 A layer with one of these is written even when it has no tiles. These are the values a level starts with; scripts may change them.
 
@@ -190,7 +195,7 @@ This map is three levels wide and two high, and it has a hole in the second row:
 
 ## Only in these formats
 
-Spots, notes, `settings`, the looks of layers and links with `at` exist only in `.apx` files, `defaults` and `zone` only in `.apm` files, and shared sprites (`use`) only in `.apa` files. The first line of a file decides, not its name. In an `.nw` such a line is an unknown line and nothing reads it. The editor greys these things out in older files, and it lists what would be lost before it saves a file as one of them. An `.apa` saved as `.gani` gets copies of the sprites it shares.
+Spots, areas, notes, `settings`, the looks of layers, links with `at` and the names and classes of NPCs exist only in `.apx` files, `defaults` and `zone` only in `.apm` files, and shared sprites (`use`) only in `.apa` files. The first line of a file decides, not its name. In an `.nw` such a line is an unknown line and nothing reads it. The editor greys these things out in older files, and it lists what would be lost before it saves a file as one of them. An `.apa` saved as `.gani` gets copies of the sprites it shares.
 
 ## Names
 

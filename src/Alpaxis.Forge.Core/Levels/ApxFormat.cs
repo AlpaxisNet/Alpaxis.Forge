@@ -127,10 +127,13 @@ public static class ApxFormat
 				Place(text, "baddy", item).Named("type", item.BaddyType).Named("layer", item.LayerIndex, 0).Block(item.Verses.Take(3));
 				break;
 			case LevelObjectKind.Npc:
-				Place(text, "npc", item).Named("image", item.Image, "").Named("layer", item.LayerIndex, 0).Block(ApxText.Lines(item.Code.TrimEnd('\n')));
+				Place(item.Name == "" ? text.Append("npc") : text.Append("npc").Value(item.Name), "", item).Named("image", item.Image, "").Named("class", item.Class, "").Named("layer", item.LayerIndex, 0).Block(ApxText.Lines(item.Code.TrimEnd('\n')));
 				break;
 			case LevelObjectKind.Spot:
 				Place(text.Append("spot").Value(item.Spot), "", item).Named("dir", item.Direction, "").Named("layer", item.LayerIndex, 0).Append('\n');
+				break;
+			case LevelObjectKind.Area:
+				Place(text.Append("area").Value(item.Name), "", item).Named("width", item.Width).Named("height", item.Height).Append('\n');
 				break;
 			case LevelObjectKind.Note:
 				Place(text.Append("note").Value(item.Text), "", item).Named("layer", item.LayerIndex, 0).Append('\n');
@@ -164,10 +167,13 @@ public static class ApxFormat
 				return item;
 			case "npc":
 				item.Type = LevelObjectKind.Npc;
-				(item.Image, item.Code) = (element.Text("image"), string.Join('\n', block).TrimEnd('\n'));
+				(item.Name, item.Image, item.Class, item.Code) = (element.Value(0), element.Text("image"), element.Text("class"), string.Join('\n', block).TrimEnd('\n'));
 				return item;
 			case "spot":
 				(item.Type, item.Spot, item.Direction) = (LevelObjectKind.Spot, element.Value(0), LevelSpots.Directions.Contains(element.Text("dir")) ? element.Text("dir") : "");
+				return item;
+			case "area":
+				(item.Type, item.Name, item.Width, item.Height) = (LevelObjectKind.Area, element.Value(0), Math.Max(1, element.Whole("width", 1)), Math.Max(1, element.Whole("height", 1)));
 				return item;
 			case "note":
 				(item.Type, item.Text) = (LevelObjectKind.Note, element.Value(0));

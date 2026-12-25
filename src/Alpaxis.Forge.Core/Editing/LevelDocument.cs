@@ -593,9 +593,32 @@ public sealed partial class LevelDocument
 	{
 		if (item.Type == LevelObjectKind.Spot)
 			item.Spot = LevelSpots.FreeName(ObjectsBeside(item.X, item.Y), item.Spot);
+		else if (item.Type == LevelObjectKind.Area || item.Name != "")
+			item.Name = LevelSpots.FreeName(ObjectsBeside(item.X, item.Y), item.Name, item.Type);
+		KeepInside(item);
 		Level.AddObject(item);
 		Dirty = true;
 		Touch();
+	}
+
+	/// <summary>The edges in tiles of the level at a place: the document's own, or on a map those of the level there.</summary>
+	/// <param name="x">The place, horizontally.</param>
+	/// <param name="y">The place, vertically.</param>
+	/// <returns>The edges.</returns>
+	public RectI LevelEdges(double x, double y) => GMap is null ? RectI.From(0, 0, Level.Width, Level.Height) : RectI.From(0, 0, MemberSize, MemberSize).Add(new PointI((int)(x / MemberSize) * MemberSize, (int)(y / MemberSize) * MemberSize));
+
+	/// <summary>Moves an area back so that it does not reach over the edge of its level.</summary>
+	/// <param name="item">The object; only areas are moved.</param>
+	/// <returns>True when it was moved.</returns>
+	public bool KeepInside(LevelObject item)
+	{
+		if (item.Type != LevelObjectKind.Area)
+			return false;
+		var edges = LevelEdges(item.X, item.Y);
+		var before = (item.X, item.Y, item.Width, item.Height);
+		(item.Width, item.Height) = (Math.Clamp(item.Width, 1, edges.Dx), Math.Clamp(item.Height, 1, edges.Dy));
+		(item.X, item.Y) = (Math.Clamp(item.X, edges.Min.X, edges.Max.X - item.Width), Math.Clamp(item.Y, edges.Min.Y, edges.Max.Y - item.Height));
+		return before != (item.X, item.Y, item.Width, item.Height);
 	}
 
 	/// <summary>How many layers hold tiles; at least 1.</summary>
