@@ -201,7 +201,7 @@ public sealed partial class ForgeEditor
 				tab.Dirty = script.Dirty;
 				tab.Script = new SessionScript
 				{
-					Text = text, Server = script.Server, Kind = script.Remote?.Kind, Name = script.Remote?.Name ?? "", Id = script.Remote?.Id ?? 0, Opened = script.Opened?.Text == text ? null : script.Opened?.Text,
+					Text = text, Server = script.Server, Kind = script.Remote?.Kind, Name = script.Remote?.Name ?? "", Id = script.Remote?.Id ?? 0, Opened = (script.Opened?.Text ?? (IsServerText(script.Path) ? script.Original : null)) is { } opened && opened != text ? opened : null,
 					Image = script.Opened?.Image ?? "", Plain = script.Plain, Returns = script.Returns, Owner = script.Owner is null ? null : Docs.IndexOf(script.Owner), Npc = script.Npc,
 				};
 			}
@@ -317,6 +317,8 @@ public sealed partial class ForgeEditor
 		}
 	}
 
+	private static bool IsServerText(string path) => ServerPath.TryParse(path, out _, out var file) && ServerTexts.Is(file);
+
 	private bool RestoreScript(SessionTab tab, SessionScript script, Doc?[] restored)
 	{
 		Doc? owner = null;
@@ -328,7 +330,8 @@ public sealed partial class ForgeEditor
 		}
 		var editor = NewScriptEditor(script.Text);
 		if (script.Plain)
-			editor.Tokens = [];
+			editor.Tokens = TextColors(tab.Path ?? "", editor.Text);
+		editor.ReadOnly = ServerPath.TryParse(tab.Path ?? "", out _, out var file) && ServerTexts.IsFixed(file);
 		OpenDocument(new Doc
 		{
 			Kind = DocKind.Script,
@@ -336,7 +339,7 @@ public sealed partial class ForgeEditor
 			Script = new ScriptDoc
 			{
 				Owner = owner!, Npc = script.Npc, Server = script.Server, Remote = script.Kind is { } kind ? new ServerScript(kind, script.Name, script.Id) : null, Path = tab.Path ?? "", Plain = script.Plain, Returns = script.Returns,
-				Opened = script.Kind is null ? null : new ServerScriptText(script.Opened ?? script.Text, script.Image), Editor = editor, Dirty = tab.Dirty,
+				Original = IsServerText(tab.Path ?? "") ? script.Opened ?? script.Text : null, Opened = script.Kind is null ? null : new ServerScriptText(script.Opened ?? script.Text, script.Image), Editor = editor, Dirty = tab.Dirty,
 			},
 		});
 		return true;

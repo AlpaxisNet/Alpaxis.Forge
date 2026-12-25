@@ -7,6 +7,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Alpaxis.Forge.Protocol.Session;
 using Alpaxis.Forge.Storage;
+using Alpaxis.Forge.Text;
 
 namespace Alpaxis.Forge.Remote;
 
@@ -18,6 +19,8 @@ public sealed class ServerStorage : IForgeStorage, IDisposable
 	private readonly IRcFileBrowser _files;
 	private readonly SemaphoreSlim _turn = new(1, 1);
 	private readonly ConcurrentDictionary<string, FileBrowserEntry> _opened = new(StringComparer.OrdinalIgnoreCase);
+	private readonly SemaphoreSlim _textTurn = new(1, 1);
+	private readonly ConcurrentDictionary<string, string?> _texts = new(StringComparer.Ordinal);
 
 	/// <summary>Makes the storage of a session.</summary>
 	/// <param name="session">The connected session.</param>
@@ -37,6 +40,8 @@ public sealed class ServerStorage : IForgeStorage, IDisposable
 	public async Task<byte[]?> ReadAsync(string path, CancellationToken cancel = default)
 	{
 		var file = Clean(path);
+		if (ServerTexts.Is(file))
+			return ByteText.Encode(await ReadTextAsync(file, cancel).ConfigureAwait(false));
 		await _turn.WaitAsync(cancel).ConfigureAwait(false);
 		try
 		{
@@ -148,6 +153,11 @@ public sealed class ServerStorage : IForgeStorage, IDisposable
 	{
 		var file = Clean(path);
 		var folder = FolderOf(file);
+		if (ServerTexts.Is(file))
+		{
+			await WriteTextAsync(file, ByteText.Decode(content), overwrite, cancel).ConfigureAwait(false);
+			return;
+		}
 		await _turn.WaitAsync(cancel).ConfigureAwait(false);
 		try
 		{
@@ -228,15 +238,28 @@ public sealed class ServerStorage : IForgeStorage, IDisposable
 	{
 		foreach (var (file, opened) in earlier._opened)
 			_opened.TryAdd(file, opened);
+		foreach (var (file, opened) in earlier._texts)
+			_texts.TryAdd(file, opened);
 	}
 
 	/// <summary>Counts a file as changed by someone else unless it was read here, for one that was opened in an earlier run.</summary>
 	/// <param name="path">The file.</param>
-	public void Distrust(string path) => _opened.TryAdd(Clean(path), Unknown);
+	/// <param name="held">What one of the <see cref="ServerTexts"/> held when it was opened, when that is known.</param>
+	public void Distrust(string path, string? held = null)
+	{
+		if (ServerTexts.Is(Clean(path)))
+			_texts.TryAdd(Clean(path), held);
+		else
+			_opened.TryAdd(Clean(path), Unknown);
+	}
 
 	/// <summary>Forgets when a file was first read: the next read counts as the first, and a write before it replaces any change.</summary>
 	/// <param name="path">The file.</param>
-	public void Forget(string path) => _opened.TryRemove(Clean(path), out _);
+	public void Forget(string path)
+	{
+		_opened.TryRemove(Clean(path), out _);
+		_texts.TryRemove(Clean(path), out _);
+	}
 
 	/// <inheritdoc/>
 	public async Task<bool> IsFolderAsync(string path, CancellationToken cancel = default)
@@ -255,6 +278,8 @@ public sealed class ServerStorage : IForgeStorage, IDisposable
 	/// <inheritdoc/>
 	public async Task<bool> ExistsAsync(string path, CancellationToken cancel = default)
 	{
+		if (ServerTexts.Is(Clean(path)))
+			return true;
 		await _turn.WaitAsync(cancel).ConfigureAwait(false);
 		try
 		{
@@ -267,7 +292,11 @@ public sealed class ServerStorage : IForgeStorage, IDisposable
 	}
 
 	/// <summary>Ends the use of the storage; the session stays connected.</summary>
-	public void Dispose() => _turn.Dispose();
+	public void Dispose()
+	{
+		_turn.Dispose();
+		_textTurn.Dispose();
+	}
 
 	private static string Clean(string path) => path.Replace('\\', '/').Trim('/');
 
@@ -319,6 +348,80 @@ public sealed class ServerStorage : IForgeStorage, IDisposable
 		}
 		if (UploadAnswer.Read(folder, name, answer.Text) is { Accepted: false } refused)
 			throw new IOException(refused.Message);
+	}
+
+	private async Task<string> ReadTextAsync(string file, CancellationToken cancel)
+	{
+		await _textTurn.WaitAsync(cancel).ConfigureAwait(false);
+		try
+		{
+			var text = await FetchTextAsync(file, cancel).ConfigureAwait(false);
+			_texts.TryAdd(file, text);
+			return text;
+		}
+		finally
+		{
+			_textTurn.Release();
+		}
+	}
+
+	/// <summary>Sends a text and reads it back. Of flags only those the user changed are sent, because scripts change the others all the time.</summary>
+	private async Task WriteTextAsync(string file, string text, bool overwrite, CancellationToken cancel)
+	{
+		if (ServerTexts.IsFixed(file))
+			throw new IOException($"{file} can only be read.");
+		await _textTurn.WaitAsync(cancel).ConfigureAwait(false);
+		try
+		{
+			var before = await FetchTextAsync(file, cancel).ConfigureAwait(false);
+			var known = _texts.TryGetValue(file, out var opened);
+			var flags = ServerTexts.HoldsFlags(file);
+			var sent = flags && opened is not null ? ServerTexts.Merge(opened, text, before, overwrite) : overwrite || !known || (opened is not null && ServerTexts.Same(before, opened)) ? text : null;
+			if (sent is null)
+				throw new ServerFileChangedException(file, false, opened is not null);
+			if (!ServerTexts.Same(sent, before))
+			{
+				if (!await SendTextAsync(file, sent).ConfigureAwait(false))
+					throw new IOException($"{file} could not be sent{Reason()}.");
+				var after = await FetchTextAsync(file, cancel).ConfigureAwait(false);
+				if (flags && opened is not null ? !ServerTexts.Same(ServerTexts.Merge(opened, text, after, true)!, after) : ServerTexts.Same(after, before))
+					throw new IOException($"The server did not keep the change to {file}. Look at the output for its reason.");
+				before = after;
+			}
+			_texts[file] = flags ? text : before;
+		}
+		finally
+		{
+			_textTurn.Release();
+		}
+	}
+
+	private Task<bool> SendTextAsync(string file, string text) => file switch
+	{
+		ServerTexts.Options => _session.UploadServerOptionsAsync(text),
+		ServerTexts.Flags => _session.UploadServerFlagsAsync(text),
+		ServerTexts.Folders => _session.UploadFolderConfigAsync(text),
+		_ => _session.SetNpcFlagsAsync(ServerTexts.NpcOf(file)!.Value, text),
+	};
+
+	private async Task<string> FetchTextAsync(string file, CancellationToken cancel)
+	{
+		try
+		{
+			var text = file switch
+			{
+				ServerTexts.Options => (await AskAsync<TextEventArgs>(handler => _session.ServerOptionsReceived += handler, handler => _session.ServerOptionsReceived -= handler, _ => true, _session.RequestServerOptionsAsync, file, cancel).ConfigureAwait(false)).Text,
+				ServerTexts.Flags => (await AskAsync<TextEventArgs>(handler => _session.ServerFlagsReceived += handler, handler => _session.ServerFlagsReceived -= handler, _ => true, _session.RequestServerFlagsAsync, file, cancel).ConfigureAwait(false)).Text,
+				ServerTexts.Folders => (await AskAsync<TextEventArgs>(handler => _session.FolderConfigReceived += handler, handler => _session.FolderConfigReceived -= handler, _ => true, _session.RequestFolderConfigAsync, file, cancel).ConfigureAwait(false)).Text,
+				_ when ServerTexts.NpcOf(file) is { } npc => (await AskAsync<NpcTextEventArgs>(handler => _session.NpcFlagsReceived += handler, handler => _session.NpcFlagsReceived -= handler, answer => answer.NpcId == npc, () => _session.RequestNpcFlagsAsync(npc), file, cancel).ConfigureAwait(false)).Text,
+				_ => (await AskAsync<LocalNpcsEventArgs>(handler => _session.LocalNpcsReceived += handler, handler => _session.LocalNpcsReceived -= handler, _ => true, () => _session.RequestLocalNpcsAsync(ServerTexts.LevelOf(file)!), file, cancel).ConfigureAwait(false)).Text,
+			};
+			return text.Replace("\r\n", "\n", StringComparison.Ordinal);
+		}
+		catch (TimeoutException)
+		{
+			throw new IOException($"The server did not send {file}. The output may say why; your account needs the right for it.");
+		}
 	}
 
 	private async Task<T> AskAsync<T>(Action<EventHandler<T>> subscribe, Action<EventHandler<T>> unsubscribe, Func<T, bool> matches, Func<Task<bool>> request, string what, CancellationToken cancel)

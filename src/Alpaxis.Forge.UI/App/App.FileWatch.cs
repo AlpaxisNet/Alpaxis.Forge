@@ -279,7 +279,7 @@ public sealed partial class ForgeEditor
 			model.Replace(0, model.Text.Length, text, false);
 			model.SetCaret(model.IndexOf(Math.Min(line, model.LineCount - 1), column), false);
 			editor.Followed = (model.Caret, model.Version);
-			editor.Tokens = script.Plain ? [] : ScriptHighlighter.Highlight(text);
+			editor.Tokens = script.Plain ? TextColors(script.Path, text) : ScriptHighlighter.Highlight(text);
 		}
 		(script.Original, script.Dirty) = (text, false);
 		doc.Title = doc.Title.TrimStart('*');

@@ -303,6 +303,8 @@ public sealed partial class ForgeEditor
 			if (sd.Scroll.Offset != state.ScrollY)
 				state.ScrollY = sd.Scroll.Offset;
 		}
+		if (sd.Plain && changed)
+			state.Tokens = TextColors(sd.Path, editor.Text);
 		if (sd.Plain)
 			return changed;
 		if (moved)

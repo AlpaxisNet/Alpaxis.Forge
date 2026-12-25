@@ -10,6 +10,7 @@ using Alpaxis.Forge.Imaging;
 using Alpaxis.Forge.Protocol.ListServer;
 using Alpaxis.Forge.Protocol.Session;
 using Alpaxis.Forge.Remote;
+using Alpaxis.Forge.Scripts;
 using Alpaxis.Forge.Text;
 using Alpaxis.Forge.Theme;
 using Alpaxis.Forge.UI.Toolkit;
@@ -208,9 +209,13 @@ public sealed partial class ForgeEditor
 		var text = ByteText.Decode(data);
 		var editor = NewScriptEditor(text);
 		if (Array.IndexOf(ScriptFiles, extension) < 0)
-			editor.Tokens = [];
+			editor.Tokens = TextColors(path, editor.Text);
+		editor.ReadOnly = ServerPath.TryParse(path, out _, out var file) && ServerTexts.IsFixed(file);
 		OpenDocument(new Doc { Kind = DocKind.Script, Title = name, Script = new ScriptDoc { Path = path, Plain = Array.IndexOf(ScriptFiles, extension) < 0, Returns = text.Contains("\r\n", StringComparison.Ordinal), Original = text, Editor = editor } });
 	}
+
+	/// <summary>The colored parts of a text that is not a script; only the texts a server keeps beside its files have some.</summary>
+	private static List<SyntaxToken> TextColors(string path, string text) => ServerPath.TryParse(path, out _, out var file) ? ServerTexts.Tokens(file, text) : [];
 
 	/// <summary>Saves a text file or a script of the server.</summary>
 	private void SaveText(Doc doc, ScriptDoc sd, bool overwrite) => Fire(async () =>
@@ -231,6 +236,8 @@ public sealed partial class ForgeEditor
 		var text = sd.Editor.Text;
 		if (sd.Remote is { } script)
 			sd.Opened = await OpenServer(sd.Server).WriteScriptAsync(script, sd.Opened!, text, overwrite).ConfigureAwait(true);
+		else if (overwrite && IsServerText(sd.Path) && ServerPath.TryParse(sd.Path, out var server, out var file))
+			await OpenServer(server).Files.WriteAsync(file, ByteText.Encode(text), true).ConfigureAwait(true);
 		else
 			await Storage.WriteAsync(sd.Path, ByteText.Encode(sd.Returns ? text.Replace("\n", "\r\n", StringComparison.Ordinal) : text)).ConfigureAwait(true);
 		if (sd.Remote is null)
@@ -263,7 +270,8 @@ public sealed partial class ForgeEditor
 		server?.Report(change.Message);
 		AskConfirm($"{GoPath.Base(change.Path)}{change.What} Replace it with yours?", false, () =>
 		{
-			server?.Files.Forget(change.Path);
+			if (!ServerTexts.Is(change.Path))
+				server?.Files.Forget(change.Path);
 			replace();
 		});
 	}

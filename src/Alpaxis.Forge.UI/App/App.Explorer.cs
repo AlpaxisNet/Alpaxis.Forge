@@ -25,6 +25,7 @@ public sealed partial class ForgeEditor
 		Script,
 		Player,
 		Channel,
+		Text,
 		Action,
 	}
 
@@ -57,7 +58,7 @@ public sealed partial class ForgeEditor
 			{
 				var files = new ExplorerNode { Kind = NodeKind.Folder, Label = "Server Files", Id = "files", Path = ServerPath.Of(connected.Name, "") };
 				Tree.Roots.Add(files);
-				foreach (var name in new[] { "Weapons", "Classes", "NPCs", "Staff", "Players", "Channels" })
+				foreach (var name in new[] { "Weapons", "Classes", "NPCs", "Staff", "Players", "Channels", "Configuration" })
 					Tree.Roots.Add(Tree.Groups[name] = new ExplorerNode { Kind = NodeKind.Group, Label = name, Id = name, Children = [], Open = Tree.Groups.TryGetValue(name, out var before) && before.Open });
 			}
 			var own = Tree.Folder == ""
@@ -77,7 +78,8 @@ public sealed partial class ForgeEditor
 		Tree.Groups["Staff"].Children = Keep(Tree.Groups["Staff"], players[true]);
 		Tree.Groups["Players"].Children = Keep(Tree.Groups["Players"], players[false]);
 		Tree.Groups["Channels"].Children = Keep(Tree.Groups["Channels"], server.NamedChannels.Select(channel => new ExplorerNode { Kind = NodeKind.Channel, Label = channel.Name, Id = "channel:" + channel.Name, Note = channel.Players }));
-		foreach (var group in Tree.Groups.Values)
+		Tree.Groups["Configuration"].Children = Keep(Tree.Groups["Configuration"], ServerTexts.Common.Select(text => new ExplorerNode { Kind = NodeKind.Text, Label = text, Id = "text:" + text, Path = ServerPath.Of(server.Name, text) }));
+		foreach (var group in Tree.Groups.Values.Where(group => group.Id != "Configuration"))
 			group.Note = group.Children!.Count.ToString(CultureInfo.InvariantCulture);
 	}
 
@@ -278,10 +280,11 @@ public sealed partial class ForgeEditor
 		{
 			NodeKind.Folder => Icon(node.Open ? "folder-open" : "folder", folder),
 			NodeKind.Group when node is { Id: "Players" or "Staff", Open: false } && node.Children?.Find(child => child.Talk is { Unread: > 0 }) is { } waits && Blinks() => PlayerIcon(waits.Player, waits.Talk),
-			NodeKind.Group => Icon(node.Id switch { "Weapons" => "magic", "Classes" => "layer-group", "NPCs" => "box", "Channels" => "list", _ => "user" }, new Rgba(0x6f, 0xa8, 0xdc)),
+			NodeKind.Group => Icon(node.Id switch { "Weapons" => "magic", "Classes" => "layer-group", "NPCs" => "box", "Channels" => "list", "Configuration" => "gear", _ => "user" }, new Rgba(0x6f, 0xa8, 0xdc)),
 			NodeKind.Script => Icon("code", new Rgba(0x9c, 0xcc, 0x65)),
 			NodeKind.Player => PlayerIcon(node.Player, node.Talk),
 			NodeKind.Channel => Icon("list", theme.TextDim),
+			NodeKind.Text => Icon("file", theme.TextDim),
 			NodeKind.Action => Icon("folder-plus", theme.Accent),
 			_ => GoPath.Ext(node.Label).ToLowerInvariant() switch
 			{
@@ -355,7 +358,7 @@ public sealed partial class ForgeEditor
 	{
 		if (node.Script is { } script)
 			OpenServerScript(script);
-		else if (node.Kind == NodeKind.File)
+		else if (node.Kind is NodeKind.File or NodeKind.Text)
 			OpenStudioFile(node.Path);
 		else if (node.Kind == NodeKind.Channel)
 			JoinChannel(node.Label);

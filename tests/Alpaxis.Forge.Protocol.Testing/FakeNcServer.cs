@@ -111,6 +111,13 @@ public sealed class FakeNcServer : LoopbackServer
                 if (added) _ = connection.SendTextAsync(ServerPacketId.NcClassAdd, name);
                 break;
             }
+            case ClientPacketId.NcNpcFlagsGet:
+                if (packet.Reader().TryReadGInt3(out int asked))
+                    _ = connection.SendAsync(ServerPacketId.NcNpcFlags, new PacketWriter().WriteGInt3(asked).WriteText(CommaText.Tokenize(NpcFlags.GetValueOrDefault(asked, ""))));
+                break;
+            case ClientPacketId.NcLocalNpcsGet:
+                _ = connection.SendAsync(ServerPacketId.NcLevelDump, RcText.GetBytes(CommaText.Tokenize("Variables dump from level " + packet.Text + "\n\nLocalNpc (in level " + packet.Text + " at pos (30, 30))")));
+                break;
             case ClientPacketId.NcNpcFlagsSet:
             {
                 var reader = packet.Reader();

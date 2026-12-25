@@ -45,6 +45,21 @@ public sealed class FakeGameServer : LoopbackServer
     /// <summary>The files of the file browser, by <c>folder/name</c>.</summary>
     public ConcurrentDictionary<string, byte[]> Files { get; } = new(StringComparer.Ordinal);
 
+    /// <summary>The server options, as \n lines.</summary>
+    public string ServerOptions { get; set; } = "";
+
+    /// <summary>The server flags, as \n lines.</summary>
+    public string ServerFlags { get; set; } = "";
+
+    /// <summary>The folder configuration, as \n lines.</summary>
+    public string FolderConfig { get; set; } = "";
+
+    /// <summary>Whether the server options, the flags and the folder configuration are asked for and changed in vain, as without the right for them.</summary>
+    public bool DenyTexts { get; set; }
+
+    /// <summary>The messages to all players received.</summary>
+    public List<string> ToAlls { get; } = new();
+
     /// <summary>The network chat texts received, each on one line.</summary>
     public List<string> ChatTexts { get; } = new();
 
@@ -80,6 +95,43 @@ public sealed class FakeGameServer : LoopbackServer
             case ClientPacketId.SendText:
                 _ = AnswerChatAsync(connection, CommaText.Untokenize(packet.Text).Split('\n'));
                 break;
+            case ClientPacketId.ToAll:
+            {
+                packet.Reader().TryReadGString(out string message);
+                lock (ToAlls) ToAlls.Add(message);
+                break;
+            }
+            case ClientPacketId.ServerOptionsGet or ClientPacketId.ServerOptionsSet or ClientPacketId.FolderConfigGet or ClientPacketId.FolderConfigSet or ClientPacketId.ServerFlagsGet or ClientPacketId.ServerFlagsSet when DenyTexts:
+                break;
+            case ClientPacketId.ServerOptionsGet:
+                _ = connection.SendAsync(ServerPacketId.ServerOptions, RcText.GetBytes(CommaText.Tokenize(ServerOptions)));
+                break;
+            case ClientPacketId.ServerOptionsSet:
+                ServerOptions = CommaText.Untokenize(packet.Text);
+                break;
+            case ClientPacketId.FolderConfigGet:
+                _ = connection.SendAsync(ServerPacketId.FolderConfig, RcText.GetBytes(CommaText.Tokenize(FolderConfig)));
+                break;
+            case ClientPacketId.FolderConfigSet:
+                FolderConfig = CommaText.Untokenize(packet.Text);
+                break;
+            case ClientPacketId.ServerFlagsGet:
+            {
+                string[] flags = ServerFlags.Split('\n', StringSplitOptions.RemoveEmptyEntries);
+                var writer = new PacketWriter().WriteGShort(flags.Length);
+                foreach (string flag in flags) writer.WriteGString(flag);
+                _ = connection.SendAsync(ServerPacketId.ServerFlags, writer);
+                break;
+            }
+            case ClientPacketId.ServerFlagsSet:
+            {
+                var reader = packet.Reader();
+                reader.TryReadGShort(out int count);
+                var flags = new List<string>();
+                while (flags.Count < count && reader.TryReadGString(out string flag)) flags.Add(flag);
+                ServerFlags = string.Join('\n', flags);
+                break;
+            }
             case ClientPacketId.FileBrowserStart when EmulateFileBrowser:
                 _ = SendFolderListAsync(connection);
                 break;

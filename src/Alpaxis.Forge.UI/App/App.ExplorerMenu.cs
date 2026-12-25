@@ -54,6 +54,9 @@ public sealed partial class ForgeEditor
 				Add("Join", () => OpenNode(node));
 				Add("Copy Name", () => CopyOut(node.Label));
 				break;
+			case NodeKind.Text:
+				Add("Open", () => OpenNode(node));
+				break;
 		}
 		ShowItems(c, at);
 	}
@@ -104,6 +107,8 @@ public sealed partial class ForgeEditor
 		else if (_menuServer is { IsOpen: true })
 			Add("Upload" + these + "...", () => AskUpload(files));
 		var levels = files.Where(file => FileTypes.IsLevel(file.Label)).Select(file => file.Label).ToList();
+		if (remote && !many && levels.Count == 1 && _menuServer is { HasScripts: true })
+			Add("List Its NPCs", () => OpenServerText(ServerTexts.NpcsOf(levels[0])));
 		if (remote && levels.Count > 0)
 			Add(levels.Count == 1 ? "Update Level for Players" : string.Create(CultureInfo.InvariantCulture, $"Update {levels.Count} Levels for Players"), () => UpdateLevels(_menuServer, levels));
 		var older = files.Where(file => FormatConversion.CanConvert(file.Label)).ToList();
@@ -164,11 +169,21 @@ public sealed partial class ForgeEditor
 		else if (group.Id == "Classes" && scripts)
 			add("New Class...", () => AskNewScript(ScriptKind.Class), false);
 		else if (group.Id == "NPCs" && scripts)
+		{
 			add("New NPC...", AskNewNpc, false);
+			add("NPCs of a Level...", () => AskText("NPCs of a level", "List", [("Level", "")], texts =>
+			{
+				if (WrongName(texts[0]) is { Length: > 0 } wrong)
+					return wrong;
+				OpenServerText(ServerTexts.NpcsOf(texts[0]));
+				return "";
+			}), false);
+		}
 		else if (group.Id is "Players" or "Staff")
 		{
 			add("Player List...", () => OpenPlayers(_menuServer!), false);
 			add("Admin Message to Everyone...", () => AdminMessageToAll(_menuServer!), false);
+			add("Toall...", () => OpenMessage(_menuServer!, "Toall", "Send", session => session.SendToAllAsync), false);
 			add("Accounts...", () => OpenAccounts(_menuServer!), false);
 		}
 		else if (group.Id == "Channels")
@@ -181,11 +196,15 @@ public sealed partial class ForgeEditor
 			}), false);
 	}
 
+	/// <summary>Opens a text the server of the menu keeps beside its files.</summary>
+	private void OpenServerText(string text) => OpenStudioFile(ServerPath.Of(_menuServer!.Name, text));
+
 	private void AddScriptItems(ServerScript script, Action<string, Action, bool> add, Action line)
 	{
 		add("Open", () => OpenServerScript(script, null, _menuServer), false);
 		if (script.Kind == ScriptKind.Npc)
 		{
+			add("Flags", () => OpenServerText(ServerTexts.FlagsOf(script.Name, script.Id)), false);
 			add("Reset", () => Request(session => session.ResetNpcAsync(script.Id), "Reset " + NameOf(script)), false);
 			add("Warp...", () => AskText("Warp " + NameOf(script), "Warp", [("Level", ""), ("X", "30"), ("Y", "30")], texts => Place(texts, (session, x, y) => session.WarpNpcAsync(script.Id, x, y, texts[0]), "Warped " + NameOf(script))), false);
 		}

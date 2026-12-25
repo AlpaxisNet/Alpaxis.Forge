@@ -266,8 +266,7 @@ public sealed partial class ForgeEditor
 			if (text == state.Text)
 				return Task.FromResult(McpActionResult.Ok);
 			state.Editor.Replace(0, state.Text.Length, text, false);
-			if (!doc.Script.Plain)
-				state.Tokens = ScriptHighlighter.Highlight(text);
+			state.Tokens = doc.Script.Plain ? TextColors(doc.Script.Path, text) : ScriptHighlighter.Highlight(text);
 			doc.Script.Dirty = true;
 			doc.Title = "*" + NameOf(doc);
 			app.Host.RequestFrame();
@@ -278,6 +277,8 @@ public sealed partial class ForgeEditor
 		{
 			if (app.ScriptDocOf(editor) is not { } doc)
 				return McpActionResult.Fail("Script editor is not open: " + editor);
+			if (ServerPath.TryParse(doc.Script!.Path, out _, out var file) && ServerTexts.Is(file))
+				return McpActionResult.Fail(file + " is saved by the user, or written with rc_write_server_text or rc_npc_action.");
 			try
 			{
 				if (doc.Script!.Owner is not null)

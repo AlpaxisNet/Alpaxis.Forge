@@ -59,6 +59,7 @@ public sealed partial class ServerConnection : IDisposable
 		session.RcChatReceived += (_, e) => Add(OutputSource.Rc, e.Text);
 		session.NcChatReceived += (_, e) => Add(OutputSource.Nc, e.Text);
 		session.AdminMessageReceived += (_, e) => Add(OutputSource.Message, e.Text);
+		session.ToAllReceived += (_, e) => Add(OutputSource.Message, "Toall from " + e.Text);
 		session.PrivateMessageReceived += (_, e) => Receive(e);
 		session.PmServerPlayersReceived += (_, e) => Receive(e);
 		session.PmServersUpdated += (_, _) => Changed?.Invoke();

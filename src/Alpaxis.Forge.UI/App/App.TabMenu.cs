@@ -36,7 +36,7 @@ public sealed partial class ForgeEditor
 		if (Docs.Count > 1)
 			AddItem("Close All", () => CloseDocs([.. Docs]));
 		AddLine();
-		if (remote || own)
+		if (own || (remote && !ServerTexts.Is(PlaceOf(path))))
 			AddItem("Rename...", () => AskRename(path, false));
 		else if (doc.Level is not null || doc.Gani is not null)
 			AddItem("Rename...", () => AskTitle(doc));

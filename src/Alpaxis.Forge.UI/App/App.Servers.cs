@@ -117,7 +117,7 @@ public sealed partial class ForgeEditor
 		_journals[server.Name] = server.Tools.Journal;
 		foreach (var doc in Docs)
 			if (ServerPath.TryParse(PathOf(doc), out var place, out var file) && place == server.Name)
-				server.Files.Distrust(file);
+				server.Files.Distrust(file, doc.Script?.Original);
 		var tab = new ServerTab(server, info, password, new ServerArt(server.Files, (name, content) => UseServerFile(server.Name, name, content)));
 		foreach (var (account, view) in before?.View.Talks ?? [])
 			tab.View.Talks[account] = view;

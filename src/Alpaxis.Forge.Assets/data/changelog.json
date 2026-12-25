@@ -18,6 +18,8 @@
       "Script tabs and the script windows of levels and animations complete, explain and check scripts, and know the classes, weapons and NPCs of the server",
       "Agents can work on the connected server, with permissions, approvals and backups",
       "A server's files can be backed up",
+      "Configuration in the explorer opens the server options, server flags and folder config in tabs; saving flags sends only those you changed, so scripts keep theirs",
+      "NPCs have their flags in a tab, the NPCs of a level can be listed, and a toall is sent from the menu of the players",
       "New text formats for levels (.apx), animations (.apa) and maps (.apm); .nw, .gani and .gmap files still open and keep their format when saved",
       "Convert turns the open file, files and folders in the explorer or any folder into the new formats, and shows what an older format cannot hold before saving as one",
       "Levels: named spots that links lead to, named areas, notes for builders, and names and classes for NPCs (.apx)",
@@ -40,6 +42,7 @@
       "Scrollbars are wider, and the wheel works over whole lists and in text fields with several lines",
       "The color scheme also colors the canvas and the guide lines of the animation editor, and its menu shows Custom CSS again",
       "The settings window can be moved by its title bar and has a shadow",
+      "The connection, backup, conversion and question windows have square corners like the rest",
       "The timeline limits the width of long frames and shows their length",
       "New icons for animations, Map Gen and particles",
       "A picture in the working directory no longer takes the place of a toolbar icon with the same name, such as the sign button"

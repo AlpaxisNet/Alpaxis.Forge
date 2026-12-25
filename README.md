@@ -25,7 +25,7 @@ One program with its own title bar and toolkit, built in layers so that the edit
 | Explorer | Browse the working folder and, once signed in, a server's files, weapons, classes, NPCs and players; double-click to open one, drop files on a folder to upload them, drag them between folders, right-click to rename, copy, move or delete them; drag its tab to put it at the other side of the window |
 | Live files | A level, map, animation, script or picture that another program changes is loaded again in its open tab, in place; a tab with unsaved changes asks first |
 | Servers | Stay connected to several servers at once; each has a tab with its own files, scripts, players, chat and script help, and files are copied between servers by dragging them over a tab |
-| Server connection | Edit levels, animations, scripts and text files on a server in the same tabs as local ones, with staff and NPC server chat in the Output and a tab for each chat channel; saving asks first when someone else changed the file or script |
+| Server connection | Edit levels, animations, scripts, text files, options, flags and the folder config of a server in the same tabs as local ones, with staff and NPC server chat in the Output and a tab for each chat channel; saving asks first when someone else changed the file or script |
 | Gani editor | Edit `.apa` and `.gani` animations, sprites, effects, sounds and Movie Mode scenes, and export GIF or video previews |
 | Level editor | Build `.apx`, `.nw` and binary levels with layers, NPC scripts, tiles and objects, and try them in play mode |
 | Tileset editor | Draw on a tileset picture what each tile does, and save it as an `.apt`: own tile types with their speed, moving tiles, and things that break or can be lifted |

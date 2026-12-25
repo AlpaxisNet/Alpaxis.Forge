@@ -1,3 +1,4 @@
+using System.Text;
 using Alpaxis.Forge.Protocol.Session;
 using Alpaxis.Forge.Protocol.Testing;
 
@@ -28,6 +29,27 @@ public sealed class ServerStorageTests : IAsyncLifetime
 		_session.Dispose();
 		_server.Dispose();
 		return Task.CompletedTask;
+	}
+
+	[Fact]
+	public async Task Reads_and_writes_the_options_like_a_file()
+	{
+		_server.ServerOptions = "name=Test\nmaxplayers=64";
+		Assert.Equal("name=Test\nmaxplayers=64", Encoding.UTF8.GetString((await _storage.ReadAsync("Server Options"))!));
+		await _storage.WriteAsync("Server Options", "name=Test\nmaxplayers=32"u8.ToArray());
+		Assert.Equal("name=Test\nmaxplayers=32", _server.ServerOptions);
+		_server.ServerOptions = "name=Other";
+		await Assert.ThrowsAsync<ServerFileChangedException>(() => _storage.WriteAsync("Server Options", "name=Mine"u8.ToArray()));
+		await _storage.WriteAsync("Server Options", "name=Mine"u8.ToArray(), true);
+		Assert.Equal("name=Mine", _server.ServerOptions);
+	}
+
+	[Fact]
+	public async Task Says_when_the_server_does_not_send_a_text()
+	{
+		_server.DenyTexts = true;
+		Assert.Contains("did not send Server Flags", (await Assert.ThrowsAsync<IOException>(() => _storage.ReadAsync("Server Flags"))).Message, StringComparison.Ordinal);
+		Assert.Contains("can only be read", (await Assert.ThrowsAsync<IOException>(() => _storage.WriteAsync("start.nw - NPCs", []))).Message, StringComparison.Ordinal);
 	}
 
 	[Fact]
