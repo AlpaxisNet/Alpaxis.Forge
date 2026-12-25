@@ -13,7 +13,7 @@ public sealed partial class ForgeEditor
 {
 	private static readonly Dictionary<string, string[]> PageOptions = new()
 	{
-		["Server"] = ["afkenabled", "afktimeout", "nomassmessages", "nomassifclienton", "globalpms", "buddytracking", "newpmalerts", "notificationsounds", "autoreconnectnc", "separatenc", "rctimestamps", "logrcchat", "chatlogfile"],
+		["Server"] = ["afkenabled", "afktimeout", "nomassmessages", "nomassifclienton", "globalpms", "buddytracking", "nohtmlinpms", "nohtmlimages", "newpmalerts", "notificationsounds", "autoreconnectnc", "separatenc", "rctimestamps", "logrcchat", "chatlogfile"],
 		["Script"] =
 		[
 			"syntaxhighlighting", "autoindenting", "smarthomeend", "showbrackets", "highlightchanges", "showlinenumbers", "scriptdiagnostics", "lsp", "lspcontext", "lspfinders", "lsphover", "lspsignature", "lspclasses", "lsplivetext",
@@ -64,7 +64,8 @@ public sealed partial class ForgeEditor
 		rows.Number("afktimeout", "Away after", "minutes", 1, 1440);
 		rows.Gap("Messages");
 		rows.Options(("newpmalerts", "Alert for new messages"), ("notificationsounds", "Play a sound for alerts"), ("nomassmessages", "Ignore mass messages"), ("nomassifclienton", "Ignore them if my client is on"),
-			("globalpms", "Allow messages from other servers"), ("buddytracking", "Show me on other buddy lists"));
+			("globalpms", "Allow messages from other servers"), ("buddytracking", "Show me on other buddy lists"),
+			("nohtmlinpms", "Show HTML in messages as typed"), ("nohtmlimages", "Leave out images in messages"));
 		rows.Gap("Connection");
 		rows.Options(("autoreconnectnc", "Reconnect to the NPC server"));
 		rows.Check("staffserversonly", "List only servers I am staff on", StaffServersOnly, on => StaffServersOnly = on);

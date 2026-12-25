@@ -48,7 +48,12 @@ public sealed partial class ForgeEditor
 				AddScriptItems(node.Script!, AddItem, AddLine);
 				break;
 			case NodeKind.Player:
-				AddPlayerItems(node.Player!, AddItem, AddLine);
+				Add("Private Message", () => OpenNode(node));
+				Add("Message History", () => OpenHistory(_menuServer!, node.Label));
+				if (node.Player is { } player)
+					AddPlayerItems(player, AddItem, AddLine);
+				else
+					Add("Copy Account", () => CopyOut(node.Label));
 				break;
 			case NodeKind.Channel:
 				Add("Join", () => OpenNode(node));
@@ -163,7 +168,7 @@ public sealed partial class ForgeEditor
 			add("New Class...", () => AskNewScript(ScriptKind.Class), false);
 		else if (group.Id == "NPCs" && scripts)
 			add("New NPC...", AskNewNpc, false);
-		else if (group.Id == "Players")
+		else if (group.Id is "Players" or "Staff")
 			add("Admin Message to Everyone...", () => AskText("Admin message to everyone", "Send", [("Message", "")], texts => Tell(texts[0], session => session.SendAdminMessageToAllAsync(texts[0]), "Sent the message to everyone")), false);
 		else if (group.Id == "Channels")
 			add("Join a Channel...", () => AskText("Join a channel", "Join", [("Channel", "#")], texts =>
@@ -199,7 +204,6 @@ public sealed partial class ForgeEditor
 	{
 		void Add(string label, Action run) => add(label, run, false);
 		var name = player.Account;
-		Add("Private Message...", () => AskText("Private message to " + name, "Send", [("Message", "")], texts => Tell(texts[0], session => session.SendPrivateMessageAsync(player.Id, texts[0]), "Sent the message to " + name)));
 		Add("Admin Message...", () => AskText("Admin message to " + name, "Send", [("Message", "")], texts => Tell(texts[0], session => session.SendAdminMessageAsync(player.Id, texts[0]), "Sent the message to " + name)));
 		line();
 		Add("Warp...", () => AskText("Warp " + name, "Warp", [("Level", player.Level), ("X", "30"), ("Y", "30")], texts => Place(texts, (session, x, y) => session.WarpPlayerAsync(player.Id, texts[0], x, y), "Warped " + name)));

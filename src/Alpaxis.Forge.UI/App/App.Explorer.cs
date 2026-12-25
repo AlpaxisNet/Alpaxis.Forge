@@ -39,6 +39,7 @@ public sealed partial class ForgeEditor
 		public Action? Act { get; init; }
 		public ExplorerNode? Parent { get; init; }
 		public RcPlayer? Player { get; set; }
+		public Conversation? Talk { get; set; }
 		public bool Open { get; set; }
 		public bool Loading { get; set; }
 		public bool Again { get; set; }
@@ -56,7 +57,7 @@ public sealed partial class ForgeEditor
 			{
 				var files = new ExplorerNode { Kind = NodeKind.Folder, Label = "Server Files", Id = "files", Path = ServerPath.Of(connected.Name, "") };
 				Tree.Roots.Add(files);
-				foreach (var name in new[] { "Weapons", "Classes", "NPCs", "Players", "Channels" })
+				foreach (var name in new[] { "Weapons", "Classes", "NPCs", "Staff", "Players", "Channels" })
 					Tree.Roots.Add(Tree.Groups[name] = new ExplorerNode { Kind = NodeKind.Group, Label = name, Id = name, Children = [], Open = Tree.Groups.TryGetValue(name, out var before) && before.Open });
 			}
 			var own = Tree.Folder == ""
@@ -72,7 +73,9 @@ public sealed partial class ForgeEditor
 		Tree.Stale = false;
 		foreach (var (name, kind) in new[] { ("Weapons", ScriptKind.Weapon), ("Classes", ScriptKind.Class), ("NPCs", ScriptKind.Npc) })
 			Tree.Groups[name].Children = Keep(Tree.Groups[name], server.Scripts(kind).Select(script => new ExplorerNode { Kind = NodeKind.Script, Label = NameOf(script), Id = name + ":" + script.Id.ToString(CultureInfo.InvariantCulture) + ":" + script.Name, Script = script }));
-		Tree.Groups["Players"].Children = Keep(Tree.Groups["Players"], server.Players.Select(player => new ExplorerNode { Kind = NodeKind.Player, Label = player.Account, Id = "player:" + player.Id.ToString(CultureInfo.InvariantCulture), Note = player.Level, Player = player }));
+		var players = PlayerNodes(server).ToLookup(node => node.Player is { Level: "" });
+		Tree.Groups["Staff"].Children = Keep(Tree.Groups["Staff"], players[true]);
+		Tree.Groups["Players"].Children = Keep(Tree.Groups["Players"], players[false]);
 		Tree.Groups["Channels"].Children = Keep(Tree.Groups["Channels"], server.NamedChannels.Select(channel => new ExplorerNode { Kind = NodeKind.Channel, Label = channel.Name, Id = "channel:" + channel.Name, Note = channel.Players }));
 		foreach (var group in Tree.Groups.Values)
 			group.Note = group.Children!.Count.ToString(CultureInfo.InvariantCulture);
@@ -88,7 +91,7 @@ public sealed partial class ForgeEditor
 		{
 			if (!before.Remove(node.Id + "\n" + node.Label, out var known))
 				return node;
-			(known.Note, known.Player) = (node.Note, node.Player);
+			(known.Note, known.Player, known.Talk) = (node.Note, node.Player, node.Talk);
 			return known;
 		}).ToList();
 		Tree.Marked.ExceptWith(before.Values);
@@ -203,7 +206,7 @@ public sealed partial class ForgeEditor
 				var noteWidth = note == "" ? 0 : Math.Min(row.Dx / 2, c.Measure(note, c.Metrics.SmallSize, c.Metrics.FontName, 1 << 20, TextAlign.Start).X + 4);
 				c.WithClip(RectI.From(x, row.Min.Y, right - noteWidth, row.Max.Y), () => c.TextMid(RectI.From(x, row.Min.Y, x + 4000, row.Max.Y), node.Label, c.Metrics.BodySize, node.Kind == NodeKind.Action ? c.Th.Accent : c.Th.Text, TextAlign.Start));
 				if (note != "")
-					c.TextMid(RectI.From(right - noteWidth, row.Min.Y, right, row.Max.Y), note, c.Metrics.SmallSize, c.Th.TextFaint, TextAlign.End);
+					c.TextMid(RectI.From(right - noteWidth, row.Min.Y, right, row.Max.Y), note, c.Metrics.SmallSize, Tree.Marked.Contains(node) ? c.Th.Text : c.Th.TextDim, TextAlign.End);
 				var several = info.Ctrl || info.Shift;
 				if (info.Started && (several || !Tree.Marked.Contains(node)))
 					MarkNode(node, info.Ctrl, info.Shift, rows);
@@ -263,9 +266,10 @@ public sealed partial class ForgeEditor
 		return node.Kind switch
 		{
 			NodeKind.Folder => Icon(node.Open ? "folder-open" : "folder", folder),
+			NodeKind.Group when node is { Id: "Players" or "Staff", Open: false } && node.Children?.Find(child => child.Talk is { Unread: > 0 }) is { } waits && Blinks() => PlayerIcon(waits.Player, waits.Talk),
 			NodeKind.Group => Icon(node.Id switch { "Weapons" => "magic", "Classes" => "layer-group", "NPCs" => "box", "Channels" => "list", _ => "user" }, new Rgba(0x6f, 0xa8, 0xdc)),
 			NodeKind.Script => Icon("code", new Rgba(0x9c, 0xcc, 0x65)),
-			NodeKind.Player => Icon("user", theme.TextDim),
+			NodeKind.Player => PlayerIcon(node.Player, node.Talk),
 			NodeKind.Channel => Icon("list", theme.TextDim),
 			NodeKind.Action => Icon("folder-plus", theme.Accent),
 			_ => GoPath.Ext(node.Label).ToLowerInvariant() switch
@@ -344,5 +348,7 @@ public sealed partial class ForgeEditor
 			OpenStudioFile(node.Path);
 		else if (node.Kind == NodeKind.Channel)
 			JoinChannel(node.Label);
+		else if (node.Kind == NodeKind.Player && Server is { } server)
+			OpenTalk(server, node.Player is { } player ? server.TalkTo(player) : node.Talk!);
 	}
 }

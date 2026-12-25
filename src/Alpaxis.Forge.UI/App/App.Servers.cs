@@ -41,12 +41,10 @@ public sealed partial class ForgeEditor
 	}
 
 	/// <summary>What the output shows of a server.</summary>
-	private sealed class OutputView
+	private sealed class OutputView() : ChatPane("output")
 	{
-		public ScrollState Scroll { get; } = new();
 		public string Tab { get; set; } = "";
 		public string Wanted { get; set; } = "";
-		public bool Held { get; set; }
 		public bool ToNc { get; set; }
 	}
 
@@ -73,6 +71,9 @@ public sealed partial class ForgeEditor
 
 	/// <summary>The names of the servers that have a tab, in the order of the tabs.</summary>
 	public IReadOnlyList<string> ServerNames => [.. _servers.Select(tab => tab.Name)];
+
+	/// <summary>The servers that have a tab, in the order of the tabs.</summary>
+	public IReadOnlyList<ServerConnection> Connections => [.. _servers.Select(tab => tab.Connection)];
 
 	private ServerConnection? Server => _tab?.Connection;
 
@@ -101,7 +102,10 @@ public sealed partial class ForgeEditor
 		var at = _servers.FindIndex(tab => tab.Name == server.Name);
 		var before = at < 0 ? null : _servers[at];
 		if (before is not null)
+		{
+			server.Continue(before.Connection);
 			EndServer(before);
+		}
 		if (_serverFiles.TryGetValue(server.Name, out var earlier))
 			server.Files.Continue(earlier);
 		_serverFiles[server.Name] = server.Files;
@@ -132,6 +136,13 @@ public sealed partial class ForgeEditor
 			Host.RequestFrame();
 		};
 		server.Alerted += PlayAlert;
+		server.IsWatched = talk => FloatOf(talk) is not null;
+		server.Messaged += talk =>
+		{
+			tab.News |= tab != _tab;
+			if (FloatOf(talk) is { } window)
+				Raise(window);
+		};
 		server.Ended += reason => _status = "Disconnected from " + server.Name + ": " + reason;
 		foreach (var channel in ChatChannels)
 			Fire(() => server.JoinAsync(channel));

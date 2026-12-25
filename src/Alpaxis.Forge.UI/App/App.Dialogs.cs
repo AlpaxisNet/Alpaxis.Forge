@@ -73,6 +73,7 @@ public sealed partial class ForgeEditor
 		_openLater.Clear();
 		var titleHeight = Host.DrawsTitleBar ? c.Dp(_metrics.TitleBarHeight) : 0;
 		var body = RectI.From(window.Min.X, window.Min.Y + titleHeight, window.Max.X, window.Max.Y);
+		DrawFloats(c, body);
 		if (ShowAbout)
 			DrawAbout(c, body);
 		if (McpOpen)

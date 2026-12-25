@@ -23,6 +23,12 @@ public enum OutputSource
 
 	/// <summary>A channel of the network chat.</summary>
 	Channel,
+
+	/// <summary>What the other one says in a private conversation.</summary>
+	Talk,
+
+	/// <summary>What the user says in a private conversation.</summary>
+	Own,
 }
 
 /// <summary>A line of the output.</summary>
@@ -32,11 +38,16 @@ public enum OutputSource
 /// <param name="Alert">Whether the server marked the line as an alert.</param>
 public sealed partial record OutputLine(DateTime At, OutputSource Source, string Text, bool Alert = false)
 {
+	/// <summary>The length of the name at the start when it is known; null when it has to be read from the text.</summary>
+	internal int? Named { get; init; }
+
 	/// <summary>The length of the part up to and including the first colon, which names who or what the line is about; 0 when there is none.</summary>
 	public int NameLength
 	{
 		get
 		{
+			if (Named is { } named)
+				return named;
 			var colon = Text.IndexOf(':', StringComparison.Ordinal);
 			return Alert || colon <= 0 || Text.AsSpan(colon).StartsWith("://", StringComparison.Ordinal) ? 0 : colon + 1;
 		}

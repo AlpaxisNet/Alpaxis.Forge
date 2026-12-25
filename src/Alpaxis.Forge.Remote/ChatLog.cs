@@ -6,13 +6,23 @@ using System.Threading.Tasks;
 
 namespace Alpaxis.Forge.Remote;
 
-/// <summary>Writes the lines of the staff chat to a file, one after the other and away from the interface.</summary>
+/// <summary>Writes the lines of a chat to files, one after the other and away from the interface.</summary>
 /// <param name="report">Gets the reason once when a file cannot be written.</param>
 internal sealed class ChatLog(Action<string> report)
 {
 	private readonly Lock _gate = new();
 	private Task _last = Task.CompletedTask;
 	private string _failed = "";
+
+	/// <summary>Ends once all lines so far are written.</summary>
+	public Task Written
+	{
+		get
+		{
+			lock (_gate)
+				return _last;
+		}
+	}
 
 	/// <summary>Adds a line.</summary>
 	/// <param name="path">The file.</param>
@@ -35,7 +45,7 @@ internal sealed class ChatLog(Action<string> report)
 		catch (Exception failure) when (failure is IOException or UnauthorizedAccessException or NotSupportedException or ArgumentException)
 		{
 			if (_failed != path)
-				report("The chat log cannot be written: " + failure.Message);
+				report("The chat cannot be logged: " + failure.Message);
 			_failed = path;
 		}
 	}

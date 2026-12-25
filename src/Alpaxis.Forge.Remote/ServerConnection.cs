@@ -14,7 +14,7 @@ using Alpaxis.Forge.Remote.Tools;
 namespace Alpaxis.Forge.Remote;
 
 /// <summary>A game server the user is signed in to: its files, scripts, players and messages. Events come on the context it was made for.</summary>
-public sealed class ServerConnection : IDisposable
+public sealed partial class ServerConnection : IDisposable
 {
 	private const int KeptLines = 5000;
 	private static readonly TimeSpan Answer = TimeSpan.FromSeconds(30);
@@ -49,6 +49,7 @@ public sealed class ServerConnection : IDisposable
 			else
 				context.Post(_ => Report(text), null);
 		});
+		_history = new MessageHistory(_log);
 		Use(options, folder);
 		Files = new ServerStorage(session, session.FileBrowser);
 		Names = new SessionGameNames(() => session);
@@ -59,6 +60,11 @@ public sealed class ServerConnection : IDisposable
 		session.NcChatReceived += (_, e) => Add(OutputSource.Nc, e.Text);
 		session.AdminMessageReceived += (_, e) => Add(OutputSource.Message, e.Text);
 		session.PrivateMessageReceived += (_, e) => Receive(e);
+		session.ServerDataReceived += (_, e) =>
+		{
+			if (e.Kind == "statuslist")
+				_statuses = [.. e.Content.Split(',').Select(status => status.Trim().ToLowerInvariant()).Where(status => status != "")];
+		};
 		session.PlayerPropertiesChanged += (_, e) => Follow(e);
 		session.IrcMessageReceived += (_, e) => Hear(e.Channel, e.Line);
 		session.ChannelsChanged += (_, _) => Changed?.Invoke();
@@ -206,6 +212,7 @@ public sealed class ServerConnection : IDisposable
 	{
 		var changed = options.Differences(_options);
 		_options = options;
+		_history.Folder = folder;
 		_logFile = folder != "" && options.On("logrcchat") && options["chatlogfile"].Trim() is { Length: > 0 } file ? Path.Combine(folder, file) : "";
 		if (options["nickname"].Trim() is { Length: > 0 } nickname)
 			_nickname = nickname;
@@ -401,21 +408,6 @@ public sealed class ServerConnection : IDisposable
 			at += property is '#' or 'l' ? 4 : property is ' ' or 'R' or 'T' or 'r' || (property is >= 'V' and <= 'k') ? 2 + Math.Max(0, next - 32) : 2;
 		}
 		return playing;
-	}
-
-	private void Receive(PrivateMessageEventArgs e)
-	{
-		if (e.Kind == PrivateMessageKind.Mass && _options.On("nomassmessages"))
-			return;
-		var who = e.Nickname == "" || e.Nickname == e.Account ? e.Account : $"{e.Nickname} ({e.Account})";
-		if (who == "")
-			who = "the server";
-		var what = e.Kind == PrivateMessageKind.Normal ? "message" : e.Kind.ToString().ToLowerInvariant() + " message";
-		if (_options.On("newpmalerts"))
-			Add(OutputSource.Message, "#ALERT New " + what + " from " + who);
-		Add(OutputSource.Message, _options.On("newpmalerts") ? e.Text : who + ": " + e.Text);
-		if (!_options.On("newpmalerts") && _options.On("notificationsounds"))
-			Alerted?.Invoke();
 	}
 
 	private void Add(OutputSource source, string text)

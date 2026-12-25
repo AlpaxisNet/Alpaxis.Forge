@@ -200,13 +200,12 @@ public sealed partial class ServerTests
 		await _studio.ShownAsync("explorer:Ann");
 		_studio.Click("explorer:Ann", MouseButton.Right);
 		_studio.Picture("58-player-menu");
-		_studio.Click("menu:Private Message...");
+		_studio.Click("menu:Admin Message...");
 		_studio.Press(PhysicalKey.Enter);
 		Assert.True(_studio.Editor.ShowPrompt);
 		_studio.Type("hello Ann");
-		_studio.Picture("59-message");
 		_studio.Press(PhysicalKey.Enter);
 		await _studio.WaitAsync(() => _studio.Editor.Status == "Sent the message to Ann", "the message");
-		await _game.Connections[^1].WaitForPacketAsync(ClientPacketId.PrivateMessage);
+		await _game.Connections[^1].WaitForPacketAsync(ClientPacketId.PrivateAdminMessage);
 	}
 }

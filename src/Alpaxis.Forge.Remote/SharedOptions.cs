@@ -18,6 +18,8 @@ public sealed class SharedOptions
 		["globalpms"] = "true",
 		["buddytracking"] = "true",
 		["showbuddies"] = "false",
+		["nohtmlinpms"] = "false",
+		["nohtmlimages"] = "false",
 		["newpmalerts"] = "true",
 		["notificationsounds"] = "true",
 		["autoreconnectnc"] = "true",

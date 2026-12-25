@@ -84,16 +84,55 @@ public sealed class ServerConnectionTests : IDisposable
 		var client = await _game.WaitForConnectionAsync();
 		await WaitAsync(() => server.Players.Any(player => player.Account == "Ann"));
 		await FakeGameServer.SendPrivateMessageAsync(client, 3, "are you there?");
-		await WaitAsync(() => server.Output.Any(line => line.Text.Contains("are you there?", StringComparison.Ordinal)));
+		await WaitAsync(() => server.Conversations.Any(talk => talk.Unread == 1));
 		Assert.Contains(server.Output, line => line.Alert && line.Text.Contains("New message from Annie (Ann)", StringComparison.Ordinal));
 		Assert.Equal(1, alerts);
 		var file = Path.Combine(_folder, "logs", "chat.txt");
-		await WaitAsync(() => File.Exists(file) && File.ReadAllText(file).Contains("are you there?", StringComparison.Ordinal));
+		await WaitAsync(() => File.Exists(file) && File.ReadAllText(file).Contains("New message from Annie (Ann)", StringComparison.Ordinal));
 		server.Use(Options(("newpmalerts", "false"), ("notificationsounds", "false")), _folder);
 		await FakeGameServer.SendPrivateMessageAsync(client, 3, "second");
-		await WaitAsync(() => server.Output.Any(line => line.Text.Contains("second", StringComparison.Ordinal)));
+		await WaitAsync(() => server.Conversations[0].Unread == 2);
 		Assert.Equal(1, alerts);
-		Assert.DoesNotContain("second", File.ReadAllText(file), StringComparison.Ordinal);
+		Assert.Single(server.Output, line => line.Text.Contains("New message", StringComparison.Ordinal));
+		Assert.Equal(["Annie: are you there?", "Annie: second"], server.Conversations[0].Lines.Select(line => line.Text));
+	}
+
+	[Fact]
+	public async Task A_conversation_goes_on_after_the_player_or_this_account_was_away_and_is_kept_in_a_file()
+	{
+		_game.OnLoggedIn = connection => FakeGameServer.SendAddPlayerAsync(connection, 3, "Ann 1", "Annie");
+		using var server = await ConnectAsync(new SharedOptions());
+		var client = await _game.WaitForConnectionAsync();
+		await WaitAsync(() => server.Players.Any(player => player.Account == "Ann 1"));
+		var talk = server.TalkTo(server.Players[0]);
+		await server.SendMessageAsync(talk, "hello\nhow are you?");
+		await client.WaitForPacketAsync(ClientPacketId.PrivateMessage);
+		server.IsWatched = known => known == talk;
+		await FakeGameServer.SendPrivateMessageAsync(client, 3, "<b>fine</b>, look:<br><img src=\"http://x/cat.png\">");
+		await WaitAsync(() => talk.Lines.Count == 4);
+		Assert.Equal(["Staff: hello", "how are you?", "Annie: fine, look:", "[image: cat.png]"], talk.Lines.Select(line => line.Text));
+		Assert.Equal([6, 0, 6, 0], talk.Lines.Select(line => line.NameLength));
+		Assert.Equal((0, OutputSource.Own, OutputSource.Talk), (talk.Unread, talk.Lines[0].Source, talk.Lines[2].Source));
+		Assert.DoesNotContain(server.Output, line => line.Alert);
+		await FakeGameServer.SendDeletePlayerAsync(client, 3);
+		await WaitAsync(() => server.Players.Count == 0);
+		await FakeGameServer.SendAddPlayerAsync(client, 3, "Bob", "Bob");
+		await WaitAsync(() => server.Players.Any(player => player.Account == "Bob"));
+		Assert.Contains("is not online", (await Assert.ThrowsAsync<IOException>(() => server.SendMessageAsync(talk, "still there?"))).Message, StringComparison.Ordinal);
+		await FakeGameServer.SendAddPlayerAsync(client, 9, "Ann 1", "Annie B");
+		await WaitAsync(() => server.Players.Count == 2);
+		await server.SendMessageAsync(talk, "back?");
+		Assert.Equal((9, "Annie B (Ann 1)"), (talk.PlayerId, talk.Name));
+		using var again = await ConnectAsync(new SharedOptions());
+		again.Continue(server);
+		Assert.Same(talk, Assert.Single(again.Conversations));
+		await WaitAsync(() => again.Players.Count == 1);
+		Assert.Same(talk, again.TalkTo(again.Players[0]));
+		var kept = await server.ReadHistoryAsync("Ann 1");
+		Assert.Matches(@"^Staff \(\w{3} \w{3} \d\d \d\d:\d\d:\d\d \d{4}\):\nhello\nhow are you\?\n\nAnnie \(", kept);
+		Assert.Contains("<b>fine</b>", kept, StringComparison.Ordinal);
+		Assert.True(File.Exists(Path.Combine(_folder, "PMs", "Ann%0321.txt")));
+		Assert.Equal("", await server.ReadHistoryAsync("Nobody"));
 	}
 
 	[Fact]
