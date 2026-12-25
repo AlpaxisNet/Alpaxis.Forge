@@ -26,17 +26,18 @@ public sealed partial class ForgeEditor
 	}
 
 	/// <summary>Lets a tab of the explorer's heading be dragged to the other side of the window and gives it a menu; true when a drag ended, which is no click on the tab.</summary>
-	private bool HoldColumn(UiContext c, string tab, ClickInfo info, PointI corner, Action? disconnect = null)
+	private bool HoldColumn(UiContext c, string tab, ClickInfo info, PointI corner, ServerTab? server = null)
 	{
 		if (info.RightClick)
 		{
 			_explorerItems.Clear();
 			AddItem(ExplorerRight ? "Move to the Left Side" : "Move to the Right Side", () => DockExplorer(!ExplorerRight));
 			AddItem("Hide Explorer", ToggleExplorer);
-			if (disconnect is not null)
+			if (server is not null)
 			{
 				AddLine();
-				AddItem("Disconnect", disconnect);
+				AddItem("Debug Information", () => OpenDebugInfo(server));
+				AddItem("Disconnect", () => AskToClose(server));
 			}
 			ShowItems(c, info.Position + corner);
 		}

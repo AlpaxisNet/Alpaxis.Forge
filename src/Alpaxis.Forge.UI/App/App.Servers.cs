@@ -57,6 +57,7 @@ public sealed partial class ForgeEditor
 		public ServerConnection Connection { get; } = connection;
 		public ServerInfo Info { get; } = info;
 		public string Password { get; } = password;
+		public DateTime Since { get; } = DateTime.UtcNow;
 		public ServerArt Art { get; } = art;
 		public ExplorerTree Tree { get; } = new();
 		public OutputView View { get; } = new();
@@ -333,7 +334,7 @@ public sealed partial class ForgeEditor
 				c.Tooltip(!server.IsOpen ? "Not connected" : server.NamesScripts ? "Connecting to NC..." : "No NPC server", info.Position + rect.Min);
 			if (c.Button(Bs("server.close:" + tab.Name), close, "", new ButtonOptions { Kind = ButtonKind.Flat, Icon = Icon("times", c.Th.TextDim), IconSize = 9, Tooltip = "Disconnect from " + tab.Name }))
 				closed = tab;
-			else if (!HoldColumn(c, "server.tab:" + tab.Name, info, rect.Min, () => AskToClose(tab)) && info.Clicked)
+			else if (!HoldColumn(c, "server.tab:" + tab.Name, info, rect.Min, tab) && info.Clicked)
 				shown = tab;
 			if (_dropAt is not { } carried || !carried.In(rect) || tab == _tab)
 				_tabOver = _tabOver.Tab == tab ? default : _tabOver;
