@@ -38,7 +38,7 @@ public sealed class ForgePlugin : IRcPlugin
 		var surface = new ForgeSurface();
 		var catalog = new AssetCatalog(new EmbeddedAssets());
 		var window = new Window { Title = "Alpaxis Forge", Width = 1280, Height = 800, MinWidth = 900, MinHeight = 600, Content = surface, SystemDecorations = SystemDecorations.None, Icon = catalog.Read("favicon.png") is { } icon ? new WindowIcon(new System.IO.MemoryStream(icon)) : null };
-		var editor = new ForgeEditor(new DesktopHost(window, surface), new FileSystemStorage(), catalog) { Logins = new SavedLogins(SavedLogins.UserFolder) };
+		var editor = new ForgeEditor(new DesktopHost(window, surface), new FileSystemStorage(RecycleBin.Put), catalog) { Logins = new SavedLogins(SavedLogins.UserFolder) };
 		surface.Screen = editor;
 		window.Opened += (_, _) => WindowFrame.Round(window);
 		window.Closed += (_, _) => _window = null;

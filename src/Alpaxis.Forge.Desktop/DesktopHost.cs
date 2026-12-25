@@ -91,33 +91,9 @@ public sealed class DesktopHost(Window window, ForgeSurface surface) : IForgeHos
 		Close();
 	}
 
-	public async System.Threading.Tasks.Task<string> RegisterFileAssociationsAsync()
-	{
-		if (!OperatingSystem.IsWindows())
-			throw new NotSupportedException("file associations are only supported on Windows");
-		var program = Environment.ProcessPath ?? throw new InvalidOperationException("the program's path is not known");
-		var failed = new System.Collections.Generic.List<string>();
-		async System.Threading.Tasks.Task<bool> Add(string key, string value)
-		{
-			var info = new System.Diagnostics.ProcessStartInfo("reg") { CreateNoWindow = true, UseShellExecute = false };
-			foreach (var argument in new[] { "add", key, "/ve", "/d", value, "/f" })
-				info.ArgumentList.Add(argument);
-			using var process = System.Diagnostics.Process.Start(info) ?? throw new InvalidOperationException("reg could not be started");
-			await process.WaitForExitAsync().ConfigureAwait(true);
-			return process.ExitCode == 0;
-		}
-		foreach (var (extension, name) in new[] { ("apx", "Level"), ("apm", "Map"), ("apa", "Animation"), ("nw", "Level"), ("gmap", "Map"), ("gani", "Animation"), ("zelda", "Level (Zelda)"), (Alpaxis.Forge.Levels.LegacyFormat.Classic, "Level") })
-		{
-			var progId = "AlpaxisForge." + extension;
-			if (!await Add(@"HKCU\Software\Classes\." + extension, progId).ConfigureAwait(true)
-				|| !await Add(@"HKCU\Software\Classes\" + progId, name).ConfigureAwait(true)
-				|| !await Add(@"HKCU\Software\Classes\" + progId + @"\shell\open\command", "\"" + program + "\" \"%1\"").ConfigureAwait(true))
-				failed.Add(extension);
-		}
-		if (failed.Count != 0)
-			throw new InvalidOperationException("failed: " + string.Join(", ", failed));
-		return "Registered .apx .apm .apa and the older level and animation files";
-	}
+	public System.Threading.Tasks.Task<string> RegisterFileAssociationsAsync() => System.Threading.Tasks.Task.Run(() => OperatingSystem.IsWindows()
+		? FileAssociations.Register(Environment.ProcessPath ?? throw new InvalidOperationException("the program's path is not known"), Microsoft.Win32.Registry.CurrentUser)
+		: throw new NotSupportedException("file associations are only supported on Windows"));
 
 	public string CurrentFolder => Environment.CurrentDirectory;
 

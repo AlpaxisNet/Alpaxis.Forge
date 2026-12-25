@@ -23,6 +23,8 @@ internal static class Program
 	{
 		if (args.Contains("--mcp-stdio"))
 			return RunMcpStdio();
+		if (!OpenRequests.TryClaim() && OpenRequests.FilesIn(args) is { Length: > 0 } files && OpenRequests.TryHandOver(files))
+			return 0;
 		return AppBuilder.Configure<DesktopApp>().UsePlatformDetect().UseForgeFonts().StartWithClassicDesktopLifetime(Updater.FinishPrevious(args));
 	}
 
@@ -53,12 +55,22 @@ internal sealed class DesktopApp : ForgeApplication
 			var catalog = new AssetCatalog(new EmbeddedAssets());
 			var window = new Window { Title = "Alpaxis Forge", Width = 1280, Height = 800, MinWidth = 900, MinHeight = 600, Content = surface, SystemDecorations = SystemDecorations.None, Icon = catalog.Read("favicon.png") is { } icon ? new WindowIcon(new System.IO.MemoryStream(icon)) : null };
 			var host = new DesktopHost(window, surface);
-			var editor = new ForgeEditor(host, new FileSystemStorage(), catalog) { Logins = new SavedLogins(SavedLogins.UserFolder) };
+			var editor = new ForgeEditor(host, new FileSystemStorage(RecycleBin.Put), catalog) { Logins = new SavedLogins(SavedLogins.UserFolder) };
 			surface.Screen = editor;
 			editor.StartMcp();
+			editor.OpenFiles(OpenRequests.FilesIn(desktop.Args ?? []));
+			var closed = new System.Threading.CancellationTokenSource();
+			_ = OpenRequests.ListenAsync(files => Dispatcher.UIThread.Post(() =>
+			{
+				editor.OpenFiles(files);
+				if (window.WindowState == WindowState.Minimized)
+					window.WindowState = WindowState.Normal;
+				window.Activate();
+			}), closed.Token);
 			window.Opened += (_, _) => WindowFrame.Round(window);
 			window.Closed += (_, _) =>
 			{
+				closed.Cancel();
 				editor.SaveSession();
 				editor.StopMcp();
 			};
