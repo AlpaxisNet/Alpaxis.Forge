@@ -40,7 +40,7 @@ One program with its own title bar and toolkit, built in layers so that the edit
 | Debug information | The menu of a server tab shows its connection, the session and the program as text to copy; it holds no password |
 | Extensions | Programs in a folder of their own add buttons above or below the script editor and write to a tab of the output (Settings > Script; see [EXTENSIONS.md](EXTENSIONS.md)) |
 | External editor | Open a script or text of a server in another program; what is saved there is saved on the server, and what is saved in the studio is written to its file |
-| Sync and git backups | Keep the scripts, files and settings of a server in a folder, down only or both ways, with a list of conflicts; the folder can be a git repository that commits, pulls and pushes |
+| Sync and git backups | Keep the scripts, files and settings of a server in a folder, down only or both ways, with a list of conflicts; its images, tilesets, animations and sounds are used like those of the working folder, also offline; the folder can be a git repository that commits, pulls and pushes |
 | Code beautifier | Format GameScript code |
 | Tray icon | While a server is connected, an icon beside the clock shows its players, blinks for unread messages and opens the latest one; its menu changes and ends connections |
 | Global hotkey | A key combination shows and hides the window from any program (Settings > Server); not on Wayland or macOS |

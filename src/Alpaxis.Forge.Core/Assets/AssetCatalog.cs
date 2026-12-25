@@ -17,7 +17,6 @@ namespace Alpaxis.Forge.Assets;
 /// <param name="data">The program's own data files.</param>
 public sealed class AssetCatalog(IAssetSource data)
 {
-	private const int WorkspaceLimit = 50000;
 	private const string OwnIcons = "icons/";
 	private static readonly TimeSpan MissingMemory = TimeSpan.FromSeconds(5);
 
@@ -35,8 +34,24 @@ public sealed class AssetCatalog(IAssetSource data)
 	private string _workspace = "";
 	private Dictionary<string, string>? _workspaceIndex;
 	private List<string> _workspaceFiles = [];
+	private readonly Dictionary<string, FolderFiles> _folders = new(StringComparer.Ordinal);
+	private List<FolderFiles> _before = [];
+	private List<FolderFiles> _after = [];
 	private bool _cacheRead;
 	private bool _refreshing;
+
+	/// <summary>Grows whenever <see cref="WorkspaceFiles"/> may have changed.</summary>
+	public int ListVersion { get; private set; }
+
+	/// <summary>Whether there is a folder in which files are found by name.</summary>
+	public bool HasFolders
+	{
+		get
+		{
+			lock (_lock)
+				return _workspace != "" || _before.Count + _after.Count > 0;
+		}
+	}
 
 	/// <summary>The folder whose files are searched by name when the program's data has none; empty for none.</summary>
 	public string Workspace
@@ -125,6 +140,7 @@ public sealed class AssetCatalog(IAssetSource data)
 			_workspace = folder;
 			_workspaceIndex = null;
 			_workspaceFiles = [];
+			ListVersion++;
 			_watched.Clear();
 			_images.Clear();
 			_gifs.Clear();
@@ -162,24 +178,30 @@ public sealed class AssetCatalog(IAssetSource data)
 			}
 			foreach (var (name, content) in coming)
 				_customImages[name.ToLowerInvariant()] = content;
-			foreach (var key in _gifs.Keys.Where(key => changed.Contains(Path.GetFileName(key))).ToList())
-				_gifs.Remove(key);
-			foreach (var key in _images.Keys.Where(key => changed.Contains(Path.GetFileName(key))).ToList())
-				_images.Remove(key);
-			_missing.Clear();
+			Forget(changed);
 		}
 	}
 
-	/// <summary>The path of the workspace file with the file name of the given path, if there is one.</summary>
+	/// <summary>The path of the file of the workspace or of another folder in use that has the file name of the given path, if there is one.</summary>
 	public bool TryFindWorkspaceFile(string name, out string found)
 	{
+		var wanted = Path.GetFileName(Normalize(name)).ToLowerInvariant();
 		lock (_lock)
 		{
+			foreach (var folder in _before)
+				if (folder.TryFind(wanted, out found))
+					return true;
+			if (_workspace != "")
+			{
+				EnsureWorkspaceIndex();
+				if (_workspaceIndex!.TryGetValue(wanted, out found!))
+					return true;
+			}
+			foreach (var folder in _after)
+				if (folder.TryFind(wanted, out found))
+					return true;
 			found = "";
-			if (_workspace == "")
-				return false;
-			EnsureWorkspaceIndex();
-			return _workspaceIndex!.TryGetValue(Path.GetFileName(Normalize(name)).ToLowerInvariant(), out found!);
+			return false;
 		}
 	}
 
@@ -242,15 +264,82 @@ public sealed class AssetCatalog(IAssetSource data)
 		return changed;
 	}
 
-	/// <summary>Every file below the workspace folder.</summary>
+	/// <summary>Every file below the workspace folder and the other folders in use, in the order in which names are looked up.</summary>
 	public List<string> WorkspaceFiles()
 	{
 		lock (_lock)
 		{
-			if (_workspace == "")
-				return [];
-			EnsureWorkspaceIndex();
-			return [.. _workspaceFiles];
+			if (_workspace != "")
+				EnsureWorkspaceIndex();
+			if (_before.Count + _after.Count == 0)
+				return [.. _workspaceFiles];
+			var own = _workspace == "" ? "" : Path.TrimEndingDirectorySeparator(Path.GetFullPath(_workspace)) + Path.DirectorySeparatorChar;
+			IEnumerable<string> Others(List<FolderFiles> folders) => folders.SelectMany(folder => folder.Files).Where(file => own == "" || !file.StartsWith(own, StringComparison.OrdinalIgnoreCase));
+			return [.. Others(_before), .. _workspaceFiles, .. Others(_after)];
+		}
+	}
+
+	/// <summary>Finds files by name in more folders than the workspace; those that are new are read in the background until <see cref="PollFolders"/> tells that they are there.</summary>
+	/// <param name="known">Every folder that may be used again soon; the others are given up.</param>
+	/// <param name="before">The folders searched before the workspace.</param>
+	/// <param name="after">The folders searched after it.</param>
+	/// <returns>Whether names may lead to other files now.</returns>
+	public bool UseFolders(IReadOnlyCollection<string> known, IReadOnlyList<string> before, IReadOnlyList<string> after)
+	{
+		lock (_lock)
+		{
+			foreach (var (folder, files) in _folders.Where(entry => !known.Contains(entry.Key)).ToList())
+			{
+				files.Dispose();
+				_folders.Remove(folder);
+			}
+			if (_before.Select(files => files.Folder).SequenceEqual(before) && _after.Select(files => files.Folder).SequenceEqual(after))
+				return false;
+			List<FolderFiles> Those(IReadOnlyList<string> folders) => [.. folders.Select(folder => _folders.TryGetValue(folder, out var files) ? files : _folders[folder] = new FolderFiles(folder))];
+			(_before, _after) = (Those(before), Those(after));
+			ForgetAll();
+			ListVersion++;
+			return true;
+		}
+	}
+
+	/// <summary>Finds a file by name in one folder of <see cref="UseFolders"/>, whether it is in use now or not.</summary>
+	/// <param name="folder">The folder.</param>
+	/// <param name="name">The file name.</param>
+	/// <param name="found">Its path.</param>
+	/// <returns>Whether there is one.</returns>
+	public bool TryFindIn(string folder, string name, out string found)
+	{
+		lock (_lock)
+		{
+			found = "";
+			return _folders.TryGetValue(folder, out var files) && files.TryFind(name.ToLowerInvariant(), out found);
+		}
+	}
+
+	/// <summary>Takes files that came to or went from the folders of <see cref="UseFolders"/> into their lists.</summary>
+	/// <param name="changed">Gets the paths of the files.</param>
+	/// <param name="whole">Whether a folder was read as a whole, so that any of its files may be another one.</param>
+	/// <returns>True when there were any or a folder was read.</returns>
+	public bool PollFolders(List<string> changed, out bool whole)
+	{
+		lock (_lock)
+		{
+			var any = false;
+			whole = false;
+			foreach (var folder in _folders.Values)
+			{
+				any |= folder.Poll(changed, out var all);
+				whole |= all;
+			}
+			if (!any)
+				return false;
+			ListVersion++;
+			if (whole)
+				ForgetAll();
+			else
+				Forget(changed.Select(path => Path.GetFileName(path)).ToHashSet(StringComparer.OrdinalIgnoreCase));
+			return true;
 		}
 	}
 
@@ -259,12 +348,7 @@ public sealed class AssetCatalog(IAssetSource data)
 	/// <returns>True when the list is up to date.</returns>
 	public bool UpdateWorkspace(IReadOnlyDictionary<string, bool>? changes)
 	{
-		var came = new List<string>();
-		foreach (var (path, there) in changes ?? new Dictionary<string, bool>())
-			if (there && Directory.Exists(path))
-				came.AddRange(ScanFolder(path));
-			else if (there && File.Exists(path))
-				came.Add(path);
+		var came = FolderFiles.Arrived(changes ?? new Dictionary<string, bool>());
 		lock (_lock)
 		{
 			if (_refreshing)
@@ -277,11 +361,7 @@ public sealed class AssetCatalog(IAssetSource data)
 				_workspaceIndex = null;
 				return true;
 			}
-			var known = _workspaceFiles.ToHashSet(StringComparer.Ordinal);
-			var gone = changes.Where(change => !change.Value && !known.Remove(change.Key)).Select(change => change.Key + Path.DirectorySeparatorChar).ToList();
-			var kept = _workspaceFiles.Where(file => known.Contains(file) && !gone.Exists(folder => file.StartsWith(folder, StringComparison.Ordinal))).ToList();
-			kept.AddRange(came.Where(file => !known.Contains(file)).Distinct(StringComparer.Ordinal).Take(Math.Max(0, WorkspaceLimit - kept.Count)));
-			UseWorkspaceFiles(kept);
+			UseWorkspaceFiles(FolderFiles.Merge(_workspaceFiles, changes, came));
 			return true;
 		}
 	}
@@ -520,7 +600,7 @@ public sealed class AssetCatalog(IAssetSource data)
 			return;
 		var kept = _cacheRead ? null : Cache?.Load(_workspace);
 		_cacheRead = true;
-		UseWorkspaceFiles(kept is { Count: > 0 } ? [.. kept.Select(entry => entry.File)] : ScanFolder(_workspace));
+		UseWorkspaceFiles(kept is { Count: > 0 } ? [.. kept.Select(entry => entry.File)] : FolderFiles.Scan(_workspace));
 		if (Cache is not { } cache || !Directory.Exists(_workspace))
 			return;
 		var (folder, files) = (_workspace, _workspaceFiles);
@@ -541,10 +621,8 @@ public sealed class AssetCatalog(IAssetSource data)
 
 	private void UseWorkspaceFiles(List<string> files)
 	{
-		_workspaceFiles = files;
-		_workspaceIndex = [];
-		foreach (var file in files)
-			_workspaceIndex.TryAdd(Path.GetFileName(file).ToLowerInvariant(), file);
+		(_workspaceFiles, _workspaceIndex) = (files, FolderFiles.ByName(files));
+		ListVersion++;
 	}
 
 	/// <summary>Looks at the folder again when its list came from the cache, then writes the cache.</summary>
@@ -559,7 +637,7 @@ public sealed class AssetCatalog(IAssetSource data)
 		{
 			if (scan)
 			{
-				var found = ScanFolder(folder);
+				var found = FolderFiles.Scan(folder);
 				lock (_lock)
 				{
 					if (_workspaceFiles != files)
@@ -578,29 +656,23 @@ public sealed class AssetCatalog(IAssetSource data)
 		}
 	}
 
-	private static List<string> ScanFolder(string root)
+	/// <summary>Drops what was decoded from files with some names, so that it is read again.</summary>
+	private void Forget(HashSet<string> names)
 	{
-		var files = new List<string>();
-		if (!Directory.Exists(root))
-			return files;
-		var pending = new Stack<string>();
-		pending.Push(root);
-		while (pending.Count > 0 && files.Count < WorkspaceLimit)
-		{
-			var folder = pending.Pop();
-			foreach (var entry in Directory.EnumerateFileSystemEntries(folder).Order(StringComparer.Ordinal))
-			{
-				if (Directory.Exists(entry))
-				{
-					if (!Path.GetFileName(entry).StartsWith('.'))
-						pending.Push(entry);
-					continue;
-				}
-				if (files.Count >= WorkspaceLimit)
-					break;
-				files.Add(entry);
-			}
-		}
-		return files;
+		foreach (var key in _gifs.Keys.Where(key => names.Contains(Path.GetFileName(key))).ToList())
+			_gifs.Remove(key);
+		foreach (var key in _images.Keys.Where(key => names.Contains(Path.GetFileName(key))).ToList())
+			_images.Remove(key);
+		foreach (var name in names)
+			_tilesets.Remove(name);
+		_missing.Clear();
+	}
+
+	private void ForgetAll()
+	{
+		_images.Clear();
+		_gifs.Clear();
+		_tilesets.Clear();
+		_missing.Clear();
 	}
 }

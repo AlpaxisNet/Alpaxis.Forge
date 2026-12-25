@@ -241,7 +241,7 @@ public sealed partial class ForgeEditor
 		var content = RectI.From(r.Min.X + 2, r.Min.Y + 80, r.Max.X - 2, r.Max.Y - 47);
 		c.Fill(content, c.Th.Panel);
 		if (valid.Count == 0)
-			c.TextMid(content, filter != "" ? "Nothing matches the filter" : Assets.Workspace == "" ? "Choose a working directory first" : DefaultTab == 0 ? "No ganis in the working directory" : "No levels in the working directory", c.Metrics.SmallSize, c.Th.TextDim, TextAlign.Center);
+			c.TextMid(content, filter != "" ? "Nothing matches the filter" : !Assets.HasFolders ? "Choose a working directory first" : DefaultTab == 0 ? "No ganis in the working directory" : "No levels in the working directory", c.Metrics.SmallSize, c.Th.TextDim, TextAlign.Center);
 		var maxScroll = Math.Max(0, valid.Count * 43 - content.Dy);
 		var list = Area("defaultList").Update(c.Frame, content, PointerCursor.Default);
 		if (list.Scroll.Y != 0)

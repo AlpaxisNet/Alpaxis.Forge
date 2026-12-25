@@ -177,6 +177,10 @@ public sealed partial class ForgeEditor
 			directories["home"] = home;
 			directories["documents"] = documents;
 			directories["workspace"] = Assets.Workspace;
+			var synced = McpAppMap();
+			foreach (var folder in _synced)
+				synced[folder.Server] = folder.Place;
+			directories["synced_servers"] = synced;
 			var state = McpAppMap();
 			state["version"] = AppVersion();
 			state["platform"] = OperatingSystem.IsWindows() ? "windows" : OperatingSystem.IsMacOS() ? "darwin" : "linux";

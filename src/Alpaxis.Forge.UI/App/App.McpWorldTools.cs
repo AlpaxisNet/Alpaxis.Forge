@@ -578,7 +578,7 @@ public sealed partial class ForgeEditor
 				throw McpToolError.Failf("{0} is not a folder. Create it with fs_make_directory first.", target);
 			Assets.SetWorkspace(target);
 			var counts = new Dictionary<string, int>();
-			foreach (var file in Assets.WorkspaceFiles())
+			foreach (var file in Assets.WorkspaceFiles().Where(file => Slash(file).StartsWith(Slash(target), StringComparison.OrdinalIgnoreCase)))
 			{
 				if (FileKind(file) is { Length: > 0 } kind)
 					counts[kind] = counts.GetValueOrDefault(kind) + 1;
@@ -593,7 +593,7 @@ public sealed partial class ForgeEditor
 		r.Tool("workspace_find_files", args =>
 		{
 			var workspace = Assets.Workspace;
-			if (workspace == "")
+			if (!Assets.HasFolders)
 				throw new McpToolError("No workspace folder is set. Use workspace_set_directory.");
 			var query = args.Str("query").ToLowerInvariant();
 			var kind = Default(args.Str("kind"), "any");

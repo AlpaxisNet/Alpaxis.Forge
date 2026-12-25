@@ -9,6 +9,7 @@ using Alpaxis.Forge.Imaging;
 using Alpaxis.Forge.Levels;
 using Alpaxis.Forge.Protocol.Session;
 using Alpaxis.Forge.Remote;
+using Alpaxis.Forge.Remote.Sync;
 using Alpaxis.Forge.Text;
 using Alpaxis.Forge.Theme;
 using Alpaxis.Forge.UI.Toolkit;
@@ -68,8 +69,9 @@ public sealed partial class ForgeEditor
 			Tree.Roots.Add(own);
 			if (own.Kind == NodeKind.Folder && Server is null)
 				ToggleNode(own);
-			Tree.Stale = true;
+			(Tree.Stale, Tree.Synced) = (true, null);
 		}
+		ListSynced();
 		if (!Tree.Stale || Server is not { } server)
 			return;
 		Tree.Stale = false;
@@ -390,7 +392,7 @@ public sealed partial class ForgeEditor
 	private async Task<IReadOnlyList<ServerEntry>> BrowseOwnAsync(string folder)
 	{
 		var entries = new List<ServerEntry>();
-		foreach (var name in await Storage.ListAsync(folder).ConfigureAwait(false))
+		foreach (var name in (await Storage.ListAsync(folder).ConfigureAwait(false)).Where(name => name is not (SyncNames.MetadataFolder or ".git")))
 			entries.Add(new ServerEntry(name, await Storage.IsFolderAsync(GoPath.Join(folder, name)).ConfigureAwait(false), 0));
 		return [.. entries.OrderByDescending(entry => entry.IsFolder).ThenBy(entry => entry.Name, StringComparer.OrdinalIgnoreCase)];
 	}

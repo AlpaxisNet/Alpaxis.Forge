@@ -40,6 +40,9 @@ internal sealed class Studio : IDisposable
 	/// <summary>The files of the machine as the editor sees them.</summary>
 	public Dictionary<string, byte[]> Files => _memory.Files;
 
+	/// <summary>A real folder that the editor sees besides <see cref="Files"/>.</summary>
+	public string RealFolder { get => _memory.Real; set => _memory.Real = value; }
+
 	public AssetCatalog Assets { get; }
 
 	public ForgeEditor Editor { get; }
@@ -289,5 +292,6 @@ internal sealed class Studio : IDisposable
 	{
 		Editor.Disconnect();
 		_window.Close();
+		Assets.UseFolders([], [], []);
 	}
 }

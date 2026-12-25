@@ -139,16 +139,17 @@ public sealed partial class ForgeEditor
 	}
 
 	private string[] _particleChoices = ParticleImageNames;
-	private string _particleChoicesFor = "";
+	private int _particleChoicesFor = -1;
 
 	/// <summary>The bundled particle pictures followed by the pictures of the workspace folder.</summary>
 	private string[] ParticleImageChoices()
 	{
-		if (_particleChoicesFor == Assets.Workspace)
+		if (_particleChoicesFor == Assets.ListVersion)
 			return _particleChoices;
-		_particleChoicesFor = Assets.Workspace;
+		var files = Assets.WorkspaceFiles();
+		_particleChoicesFor = Assets.ListVersion;
 		var extra = new List<string>();
-		foreach (var file in Assets.WorkspaceFiles())
+		foreach (var file in files)
 		{
 			var name = System.IO.Path.GetFileName(file);
 			if (name.EndsWith(".png", StringComparison.OrdinalIgnoreCase) || name.EndsWith(".gif", StringComparison.OrdinalIgnoreCase) || name.EndsWith(".jpg", StringComparison.OrdinalIgnoreCase))
