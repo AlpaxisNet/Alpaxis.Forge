@@ -223,6 +223,36 @@ internal sealed class Studio : IDisposable
 		Draw();
 	}
 
+	/// <summary>Types keys as a keyboard does, a key and its text for every letter; all of them before the next repaint, or each with its own.</summary>
+	public void Keys(string keys, bool apart = false)
+	{
+		foreach (var key in keys)
+		{
+			var (name, modifiers) = key switch
+			{
+				'\u001b' => (PhysicalKey.Escape, RawInputModifiers.None),
+				'\r' => (PhysicalKey.Enter, RawInputModifiers.None),
+				'\b' => (PhysicalKey.Backspace, RawInputModifiers.None),
+				'\u0016' => (PhysicalKey.V, RawInputModifiers.Control),
+				_ when char.IsAsciiLetter(key) => (Enum.Parse<PhysicalKey>(char.ToUpperInvariant(key).ToString()), char.IsAsciiLetterUpper(key) ? RawInputModifiers.Shift : RawInputModifiers.None),
+				_ when char.IsAsciiDigit(key) => (Enum.Parse<PhysicalKey>("Digit" + key), RawInputModifiers.None),
+				_ => (PhysicalKey.None, RawInputModifiers.None),
+			};
+			if (name != PhysicalKey.None)
+			{
+				_window.KeyPressQwerty(name, modifiers);
+				_window.KeyReleaseQwerty(name, modifiers);
+			}
+			if (!char.IsControl(key))
+				_window.KeyTextInput(key.ToString());
+			if (apart)
+				Draw();
+		}
+		Draw();
+	}
+
+	public Task SetClipboardAsync(string text) => Avalonia.Input.Platform.ClipboardExtensions.SetTextAsync(_window.Clipboard!, text);
+
 	public Task<string?> ClipboardAsync() => Avalonia.Input.Platform.ClipboardExtensions.TryGetTextAsync(_window.Clipboard!);
 
 	public void Picture(string name)

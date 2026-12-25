@@ -70,7 +70,7 @@ public sealed partial class ForgeEditor
 		var found = backwards ? TextSearch.FindPrevious(editor.Text, query, editor.SelectionStart, _find.Options) : TextSearch.FindNext(editor.Text, query, editor.SelectionEnd, _find.Options);
 		_find.Note = "";
 		if (found is { } range)
-			editor.Select(range.Start, range.End);
+			ShowPart(sd, range.Start, range.End);
 	}
 
 	private void ReplaceNext(ScriptDoc sd)
@@ -84,7 +84,7 @@ public sealed partial class ForgeEditor
 		if (result.Replaced is { } replaced)
 			editor.Replace(replaced.Start, replaced.End + before.Length - result.Text.Length, result.Text[replaced.Start..replaced.End], false);
 		if (result.NextMatch is { } next)
-			editor.Select(next.Start, next.End);
+			ShowPart(sd, next.Start, next.End);
 	}
 
 	private void ReplaceAll(ScriptDoc sd)
@@ -218,7 +218,7 @@ public sealed partial class ForgeEditor
 		var editor = sd.Editor.Editor;
 		(_find.Asked, _find.Note) = ((_find.Query.Text, _find.Options), "");
 		if (TextSearch.FindNext(editor.Text, _find.Query.Text, editor.SelectionStart, _find.Options) is { } range)
-			editor.Select(range.Start, range.End);
+			ShowPart(sd, range.Start, range.End);
 	}
 
 	private void MarkFound(ScriptDoc sd)

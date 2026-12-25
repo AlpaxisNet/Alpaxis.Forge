@@ -66,7 +66,7 @@ public sealed partial class ForgeEditor
 		{
 			var bases = ProfileEditing.Bases;
 			rows.Choice("keybase", "Starts from", ProfileEditing.TitleOf(profile.Base), [.. bases.Select(item => item.Title)], bases.ToList().FindIndex(item => item.Id == profile.Base), index => ChangeProfile(options, profile with { Base = bases[index].Id }, ""));
-			rows.Choice("keysfrom", "Add keys of", "Choose an editor", [.. bases.Skip(1).Select(item => item.Title)], -1, index =>
+			rows.Choice("keysfrom", "Add keys of", "Choose an editor", [.. bases.Skip(1).Where(item => item.Id != Keymap.Neovim).Select(item => item.Title)], -1, index =>
 			{
 				var (next, added) = ProfileEditing.AddFrom(profile, bases[index + 1].Id);
 				ChangeProfile(options, next, added == 0 ? "Every key of " + bases[index + 1].Title + " is used already." : added.ToString(System.Globalization.CultureInfo.InvariantCulture) + (added == 1 ? " key" : " keys") + " of " + bases[index + 1].Title + " added.");
@@ -74,6 +74,8 @@ public sealed partial class ForgeEditor
 			if (profile.Keys.Count > 0)
 				rows.Buttons(("reset", "Undo my changes", "", () => AskConfirm(profile.Base == "" ? "Remove every key of \"" + profile.Name + "\"?" : "Undo every change in \"" + profile.Name + "\"? It then has the keys of " + ProfileEditing.TitleOf(profile.Base) + ".", false, () => ChangeProfile(options, profile with { Keys = new Dictionary<string, string>() }, ""))));
 		}
+		if (map.HasModes)
+			rows.Note("Scripts have normal, insert and visual mode as in Neovim, with registers, macros, marks and the commands after \":\". The keys below work besides them.");
 		var search = rows.Text("keysearch", "Find", "A command or a key").Trim();
 		if (_keysNote != "")
 			rows.Note(_keysNote);

@@ -11,7 +11,7 @@ namespace Alpaxis.Forge.UI.Keys;
 internal static class ProfileEditing
 {
 	/// <summary>The built-in editors a profile can inherit from; the first inherits nothing.</summary>
-	public static IReadOnlyList<(string Id, string Title)> Bases { get; } = [("", "Nothing"), ("vscode", "VS Code"), ("jetbrains", "JetBrains"), ("sublime", "Sublime Text")];
+	public static IReadOnlyList<(string Id, string Title)> Bases { get; } = [("", "Nothing"), ("vscode", "VS Code"), ("jetbrains", "JetBrains"), ("sublime", "Sublime Text"), (Keymap.Neovim, "Neovim")];
 
 	/// <summary>The name of a built-in editor.</summary>
 	/// <param name="id">The id.</param>

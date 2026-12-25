@@ -64,6 +64,7 @@ public sealed class KeyInput
 	private readonly List<KeyEventData> _keys = [];
 	private readonly List<string> _typed = [];
 	private readonly List<string> _pasted = [];
+	private readonly List<int> _typedAfter = [];
 	private List<KeyEventData> _frameKeys = [];
 	private List<string> _frameTyped = [];
 	private List<string> _framePasted = [];
@@ -74,11 +75,21 @@ public sealed class KeyInput
 	/// <summary>Text to put on the clipboard after the frame.</summary>
 	public string? ClipboardOut { get; set; }
 
+	/// <summary>Whether the text of the clipboard is asked for; it comes as pasted text.</summary>
+	public bool PasteWanted { get; set; }
+
+	/// <summary>How many key events came before each typed text of the frame.</summary>
+	public IReadOnlyList<int> TypedAfter { get; private set; } = [];
+
 	/// <summary>Queues a key event.</summary>
 	public void PostKey(KeyEventData data) => _keys.Add(data);
 
 	/// <summary>Queues typed text.</summary>
-	public void PostText(string text) => _typed.Add(text);
+	public void PostText(string text)
+	{
+		_typed.Add(text);
+		_typedAfter.Add(_keys.Count);
+	}
 
 	/// <summary>Queues text pasted from the clipboard.</summary>
 	public void PostPaste(string text) => _pasted.Add(text);
@@ -92,10 +103,12 @@ public sealed class KeyInput
 		_frameKeys = [.. _keys];
 		_frameTyped = [.. _typed];
 		_framePasted = [.. _pasted];
+		TypedAfter = [.. _typedAfter];
 		_keys.Clear();
 		_typed.Clear();
 		_pasted.Clear();
-		ClipboardOut = null;
+		_typedAfter.Clear();
+		(ClipboardOut, PasteWanted) = (null, false);
 	}
 
 	/// <summary>Takes the key events of the frame if the tag has the focus.</summary>

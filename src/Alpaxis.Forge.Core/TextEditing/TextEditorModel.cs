@@ -4,6 +4,12 @@ using System.Text;
 
 namespace Alpaxis.Forge.TextEditing;
 
+/// <summary>One change of a text.</summary>
+/// <param name="Start">Where it is.</param>
+/// <param name="Removed">How many characters were taken away there.</param>
+/// <param name="Added">How many characters were put there.</param>
+public readonly record struct TextChange(int Start, int Removed, int Added);
+
 /// <summary>The text of an editor with its caret, selection and undo history; it knows nothing of how the text is drawn.</summary>
 public sealed class TextEditorModel
 {
@@ -11,6 +17,8 @@ public sealed class TextEditorModel
 	private readonly List<Edit> _redo = [];
 	private List<int>? _lineStarts;
 	private int _groups;
+	private int _lowest;
+	private bool _whole;
 	private int _group;
 	private string _text = "";
 
@@ -37,6 +45,15 @@ public sealed class TextEditorModel
 
 	/// <summary>A number that changes whenever the text changes.</summary>
 	public int Version { get; private set; }
+
+	/// <summary>Whether there is a change to undo.</summary>
+	public bool CanUndo => _undo.Count > 0;
+
+	/// <summary>Whether there is an undone change to redo.</summary>
+	public bool CanRedo => _redo.Count > 0;
+
+	/// <summary>Is told of every change of the text; null stands for another text in its place.</summary>
+	public Action<TextChange?>? Edited { get; set; }
 
 	/// <summary>Whether some text is selected.</summary>
 	public bool HasSelection => Caret != Anchor;
@@ -77,6 +94,7 @@ public sealed class TextEditorModel
 		_undo.Clear();
 		_redo.Clear();
 		Changed();
+		Edited?.Invoke(null);
 	}
 
 	/// <summary>Moves the caret and, unless extending, drops the selection.</summary>
@@ -303,10 +321,12 @@ public sealed class TextEditorModel
 			return false;
 		var edit = _undo[^1];
 		_undo.RemoveAt(_undo.Count - 1);
+		_lowest = Math.Min(_lowest, _undo.Count);
 		_text = _text[..edit.Start] + edit.Removed + _text[(edit.Start + edit.Added.Length)..];
 		Caret = Anchor = edit.CaretBefore;
 		_redo.Add(edit);
 		Changed();
+		Edited?.Invoke(new TextChange(edit.Start, edit.Added.Length, edit.Removed.Length));
 		return edit.Group == 0 || _undo.Count == 0 || _undo[^1].Group != edit.Group || Undo();
 	}
 
@@ -321,7 +341,48 @@ public sealed class TextEditorModel
 		Caret = Anchor = edit.Start + edit.Added.Length;
 		_undo.Add(edit);
 		Changed();
+		Edited?.Invoke(new TextChange(edit.Start, edit.Removed.Length, edit.Added.Length));
 		return edit.Group == 0 || _redo.Count == 0 || _redo[^1].Group != edit.Group || Redo();
+	}
+
+	/// <summary>Ends the step that typing goes on with, so that what is typed next is undone on its own.</summary>
+	public void EndStep()
+	{
+		if (_undo.Count > 0 && _undo[^1].Joinable)
+			_undo[^1] = _undo[^1] with { Joinable = false };
+	}
+
+	/// <summary>Makes all that an action does one undo step, also when it undoes and redoes steps of its own; one that undoes more than that leaves the steps as they are.</summary>
+	/// <param name="action">The action.</param>
+	public void AsOneStep(Action action)
+	{
+		ArgumentNullException.ThrowIfNull(action);
+		if (_whole || _group != 0)
+		{
+			action();
+			return;
+		}
+		EndStep();
+		var (before, caret, depth) = (_text, Caret, _undo.Count);
+		(_whole, _lowest) = (true, depth);
+		try
+		{
+			action();
+		}
+		finally
+		{
+			_whole = false;
+			if (_lowest == depth && _undo.Count > depth)
+			{
+				_undo.RemoveRange(depth, _undo.Count - depth);
+				var start = before.AsSpan().CommonPrefixLength(_text);
+				var end = 0;
+				while (end < Math.Min(before.Length, _text.Length) - start && before[^(end + 1)] == _text[^(end + 1)])
+					end++;
+				if (before != _text)
+					_undo.Add(new Edit(start, before[start..^end], _text[start..^end], caret, false, 0));
+			}
+		}
 	}
 
 	/// <summary>Makes every change of an action one undo step.</summary>
@@ -355,14 +416,15 @@ public sealed class TextEditorModel
 			_undo[^1] = last with { Added = last.Added + text };
 		else
 			_undo.Add(edit);
-		while (_undo.Count > 1000 && _undo[0].Group != _undo[^1].Group)
+		while (!_whole && _undo.Count > 1000 && _undo[0].Group != _undo[^1].Group)
 			_undo.RemoveAt(0);
-		if (_undo.Count > 1000 && _group == 0)
+		if (!_whole && _undo.Count > 1000 && _group == 0)
 			_undo.RemoveAt(0);
 		_redo.Clear();
 		_text = _text[..start] + text + _text[end..];
 		Caret = Anchor = start + text.Length;
 		Changed();
+		Edited?.Invoke(new TextChange(start, removed.Length, text.Length));
 	}
 
 	private void IndentLines(bool backwards)

@@ -69,9 +69,13 @@ internal sealed class Keymap
 	private readonly Dictionary<KeyStroke, EditorCommand> _single = [];
 	private readonly Dictionary<KeyStroke, Dictionary<KeyStroke, EditorCommand>> _chords = [];
 
-	private Keymap(string id, params (string Keys, EditorCommand Command)[] bindings)
+	private Keymap(string id, params (string Keys, EditorCommand Command)[] bindings) : this(id, id == Neovim, bindings)
 	{
-		Id = id;
+	}
+
+	private Keymap(string id, bool hasModes, (string Keys, EditorCommand Command)[] bindings)
+	{
+		(Id, HasModes) = (id, hasModes);
 		foreach (var (keys, command) in bindings)
 		{
 			var strokes = keys.Split(' ');
@@ -87,6 +91,12 @@ internal sealed class Keymap
 		}
 	}
 
+	/// <summary>The id of the keys of Neovim, which has modes besides bindings (<see cref="VimMode"/>).</summary>
+	public const string Neovim = "nvim";
+
+	/// <summary>Whether keys that no binding uses go to the modes of Neovim.</summary>
+	public bool HasModes { get; }
+
 	/// <summary>The built-in keymaps by their id.</summary>
 	public static IReadOnlyDictionary<string, Keymap> All { get; } = BuiltIn();
 
@@ -99,7 +109,7 @@ internal sealed class Keymap
 		var code = VsCode();
 		var usual = code.Bindings.Where(binding => binding.Command is EditorCommand.Find or EditorCommand.Replace or EditorCommand.FindNext or EditorCommand.FindPrevious or EditorCommand.GoToLine or EditorCommand.GoToDefinition or EditorCommand.ShowUsages or EditorCommand.Format or EditorCommand.Fold or EditorCommand.Unfold).ToList();
 		Keymap Complete(Keymap map) => new(map.Id, [.. map.Bindings, .. usual.Where(binding => !map.Bindings.Any(own => ProfileEditing.Collide(own.Keys, binding.Keys)))]);
-		return new[] { code, Complete(JetBrains()), Complete(Sublime()) }.ToDictionary(map => map.Id, StringComparer.Ordinal);
+		return new[] { code, Complete(JetBrains()), Complete(Sublime()), new Keymap(Neovim, [.. usual.Where(binding => binding.Keys != "Ctrl+F")]) }.ToDictionary(map => map.Id, StringComparer.Ordinal);
 	}
 
 	/// <summary>The keymap the options choose: a built-in one or a profile of the user; that of VS Code when they are off or choose one that is not there.</summary>
@@ -136,7 +146,7 @@ internal sealed class Keymap
 				bindings.Add((keys, command));
 			}
 		}
-		return new Keymap(profile.OptionValue, [.. bindings]);
+		return new Keymap(profile.OptionValue, profile.Base == Neovim, [.. bindings]);
 	}
 
 	/// <summary>The bindings: the keys as text, with their command.</summary>

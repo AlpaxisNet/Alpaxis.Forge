@@ -26,7 +26,7 @@
       "Several carets at once: Ctrl+D adds the next match, Ctrl+Shift+L all of them, Alt+click, Ctrl+Alt+Up and Ctrl+Alt+Down one more",
       "Calls in scripts show the names of the parameters, and blocks can be folded (Settings, Scripts)",
       "A minimap beside scripts shows the whole text and where its mistakes are; click or drag it to scroll (Settings, Scripts)",
-      "Scripts can be edited with the keys of VS Code, JetBrains or Sublime Text, or with your own ones, which can be shared as text (Settings, Script Keys)",
+      "Scripts can be edited with the keys of VS Code, JetBrains, Sublime Text or Neovim (with normal, insert and visual mode, registers, macros, marks and commands such as :w and :s), or with your own ones, which can be shared as text (Settings, Script Keys)",
       "Check Level warns of a file with a name the game gives to a large level or to a floor of a map, such as hall.apm beside a large hall.apx",
       "Scripts and texts have find and replace (Ctrl+F, Ctrl+H, F3), go to line (Ctrl+G) and keys to move, copy, delete, indent and comment lines",
       "Show Changes compares a script or text of a server with what the server holds and with how you opened it; copies of both are kept, also of comments, profiles and attributes",

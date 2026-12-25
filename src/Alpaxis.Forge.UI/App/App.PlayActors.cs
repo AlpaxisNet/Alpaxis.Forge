@@ -170,7 +170,7 @@ public sealed partial class ForgeEditor
 		var (found, type) = FindPlayLift(x, y, BreakBy.Bomb, from);
 		if (found is null || (type is not ("bush" or "sign") && !IsOwnThing(type)))
 			return false;
-		if (PlayingLevel!.RulesAt(found.Layer, x / 16, y / 16) is not null)
+		if (PlayingLevel!.HasRulesAt(x / 16, y / 16))
 			BreakPlayLift(x, y, found.Layer + 1);
 		var lift = found with { At = _playNow.AddSeconds(12) };
 		ApplyPlayLift(lift, lift.Replacement);

@@ -53,6 +53,12 @@ internal sealed class ScriptAssist
 	/// <summary>The first of two keys that belong together, while the second is waited for.</summary>
 	public KeyStroke? Chord { get; set; }
 
+	/// <summary>The modes of the Neovim keys; null with other keys.</summary>
+	public VimMode? Vim { get; set; }
+
+	/// <summary>Whether the script is closed as soon as it is saved.</summary>
+	public bool Closing { get; set; }
+
 	/// <summary>Whether the text of the key pressed last is not written, because the key ended a pair of keys.</summary>
 	public bool DropsText { get; set; }
 
@@ -263,6 +269,7 @@ public sealed partial class ForgeEditor
 			}
 			text.Append(')');
 		}
+		assist.Vim?.OnCompleted();
 		editor.Replace(found.ReplaceStart, end, text.ToString(), false);
 		assist.Stops = stops;
 		assist.Stop = 0;
@@ -281,7 +288,10 @@ public sealed partial class ForgeEditor
 		var state = sd.Editor;
 		var editor = state.Editor;
 		state.KeyHook = key => ScriptKey(sd, key);
-		state.TypeHook = _ => assist.DropsText;
+		state.TypeHook = text => assist.DropsText || VimOf(sd)?.OnText(text) == true;
+		state.PasteHook = text => assist.DropsText || VimOf(sd)?.OnPaste(text) == true;
+		if (VimOf(sd) is { } vim)
+			vim.Editor.Keys = c.Frame.Keys;
 		var before = editor.Version;
 		var caretBefore = editor.Caret;
 		var lengthBefore = editor.Text.Length;

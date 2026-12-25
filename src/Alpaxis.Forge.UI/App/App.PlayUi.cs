@@ -420,6 +420,7 @@ public sealed partial class ForgeEditor
 			return (null, "");
 		var tx = (int)(wx / 16);
 		var ty = (int)(wy / 16);
+		var deeper = by == BreakBy.Bomb && level.HasRulesAt(tx, ty);
 		for (var layer = from; layer < level.Level.Layers.Count; layer++)
 		{
 			var rules = level.RulesAt(layer, tx, ty);
@@ -442,7 +443,7 @@ public sealed partial class ForgeEditor
 					int[] tiles = [level.Level.GetTile(layer, x, y), level.Level.GetTile(layer, x, y + 1), level.Level.GetTile(layer, x + 1, y), level.Level.GetTile(layer, x + 1, y + 1)];
 					foreach (var pattern in PlayPatterns)
 					{
-						if ((by == BreakBy.Sword && pattern.Type != "bush") || (by == BreakBy.Bomb && rules is not null && pattern.Type is not ("bush" or "sign")))
+						if ((by == BreakBy.Sword && pattern.Type != "bush") || (deeper && pattern.Type is not ("bush" or "sign")))
 							continue;
 						if (tiles.SequenceEqual(pattern.Pattern))
 							return (new PlayLiftRecord(layer, x, y, tiles, pattern.Replacement, default), pattern.Type);

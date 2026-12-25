@@ -25,6 +25,9 @@ public sealed class KeyProfileTests
 		var partly = ProfileSharing.Import("{\"name\":\"X\",\"base\":\"\",\"keys\":{\"Ctrl+D\":\"FlyAway\",\"a\":\"Undo\",\"Ctrl+E\":\"Undo\"}}");
 		Assert.Equal(("Undo", "Left out, because this version does not know them: Ctrl+D (FlyAway), a (Undo)."), (Assert.Single(partly.Profile!.Keys).Value, partly.Message));
 		Assert.Null(ProfileSharing.Import("hello").Profile);
+		var modes = new KeybindProfile("Modes", Keymap.Neovim, new Dictionary<string, string> { ["Ctrl+K"] = "DeleteLines" });
+		Assert.Equal((true, null, EditorCommand.DeleteLines), (Keymap.FromProfile(modes).HasModes, Keymap.FromProfile(modes).Find(KeyStroke.Parse("Ctrl+F")), Keymap.FromProfile(modes).Find(KeyStroke.Parse("Ctrl+K"))));
+		Assert.False(Keymap.FromProfile(profile).HasModes);
 		Assert.Equal("Mine 2", ProfileSharing.FreeName("Mine", [profile]));
 		Assert.Equal("Ctrl+Shift++", KeyStroke.From(new KeyEventData("=", true, KeyModifiers.Ctrl | KeyModifiers.Shift)).ToString());
 	}

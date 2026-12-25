@@ -71,6 +71,18 @@ public sealed partial class LevelDocument
 	/// <returns>The tileset.</returns>
 	public TilesetRules? RulesAt(int layer, double x, double y) => LevelAt(x, y) is not { Own: true } level ? null : Assets.Tileset(Usable(ExtraIn(level, layer))?.Name ?? RulesNameAt(x, y));
 
+	/// <summary>Whether an .apt describes the tiles of any layer at a place.</summary>
+	/// <param name="x">The column, in tiles.</param>
+	/// <param name="y">The row, in tiles.</param>
+	/// <returns>Whether one does.</returns>
+	public bool HasRulesAt(double x, double y)
+	{
+		for (var layer = 0; layer < Level.Layers.Count; layer++)
+			if (RulesAt(layer, x, y) is not null)
+				return true;
+		return false;
+	}
+
 	/// <summary>What the walking speed at a place is multiplied with.</summary>
 	/// <param name="worldX">The place, in level pixels.</param>
 	/// <param name="worldY">The place, in level pixels.</param>

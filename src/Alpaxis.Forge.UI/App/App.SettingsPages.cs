@@ -139,6 +139,7 @@ public sealed partial class ForgeEditor
 				c.TextMid(RectI.From(area.Min.X, Y, area.Max.X, Y + c.Dp(18)), line, 12, c.Th.TextDim, TextAlign.Start);
 				Y += c.Dp(18);
 			}
+			Y += c.Dp(6);
 		}
 
 		/// <summary>Draws a box to tick, two in a row.</summary>

@@ -133,7 +133,7 @@ public sealed partial class ForgeEditor
 			});
 			areaBottom = outR.Min.Y;
 		}
-		var wrong = "";
+		m.Wrong = "";
 		var names = title.Max.Y;
 		if (m.Gani is null && m.Owner?.Level is { } holder && holder.Level.Objects[m.Index] is var npc)
 		{
@@ -157,12 +157,12 @@ public sealed partial class ForgeEditor
 			{
 				m.NameText = Field("npc.name", "Name:", m.Name, m.NameText, "none").Trim();
 				m.ClassText = Field("npc.class", "Class:", m.Class, m.ClassText, "none").Trim();
-				wrong = m.NameText == "" ? "" : WrongName(holder, npc, m.NameText, npc.X, npc.Y);
-				if (wrong != "")
+				m.Wrong = m.NameText == "" ? "" : WrongName(holder, npc, m.NameText, npc.X, npc.Y);
+				if (m.Wrong != "")
 				{
 					var note = RectI.From(left, row.Min.Y, row.Max.X - c.Dp(12), row.Max.Y);
 					c.MarkRect("npc.wrong", note);
-					OneLine(c, note, wrong, c.Metrics.SmallSize, Warning);
+					OneLine(c, note, m.Wrong, c.Metrics.SmallSize, Warning);
 				}
 			}
 			else
@@ -200,11 +200,11 @@ public sealed partial class ForgeEditor
 		var saveR = RectI.From(rightEdge - c.Dp(60), by, rightEdge, by + bh);
 		var cancelR = RectI.From(saveR.Min.X - 8 - c.Dp(67), by, saveR.Min.X - 8, by + bh);
 		var line = m.Editor.Editor.LineOf(m.Editor.Editor.Caret);
-		var place = string.Create(CultureInfo.InvariantCulture, $"Line {line + 1}, Col {m.Editor.Editor.Caret - m.Editor.Editor.LineStarts[line] + 1}");
+		var place = string.Create(CultureInfo.InvariantCulture, $"{KeyState(m.Script)}Line {line + 1}, Col {m.Editor.Editor.Caret - m.Editor.Editor.LineStarts[line] + 1}");
 		var placeR = RectI.From(testR.Max.X + c.Dp(12), by, testR.Max.X + c.Dp(12) + c.Measure(place, c.Metrics.SmallSize, c.Metrics.FontName, 1 << 20, TextAlign.Start).X, by + bh);
 		c.TextMid(placeR, place, c.Metrics.SmallSize, c.Th.TextDim, TextAlign.Start);
 		DrawProblems(c, RectI.From(placeR.Min.X, by, cancelR.Min.X + c.Dp(68), by + bh), m.Script, placeR.Max.X + c.Dp(14));
-		if (Button("npcSave", "Save", saveR, wrong == "" ? new Rgba(0x44, 0x72, 0xc4) : new Rgba(0x44, 0x44, 0x44), IconWhite, wrong == "" ? new Rgba(0x30, 0x60, 0xa0) : border) && wrong == "")
+		if (Button("npcSave", "Save", saveR, m.Wrong == "" ? new Rgba(0x44, 0x72, 0xc4) : new Rgba(0x44, 0x44, 0x44), IconWhite, m.Wrong == "" ? new Rgba(0x30, 0x60, 0xa0) : border))
 			SaveNpcEditor(m);
 		if (Button("npcCancel", "Cancel", cancelR, new Rgba(0x44, 0x44, 0x44), ink, border))
 			NpcModal = null;
@@ -300,7 +300,7 @@ public sealed partial class ForgeEditor
 			NpcModal = null;
 			return;
 		}
-		if (m.Owner?.Level is not { } level || m.Index < 0 || m.Index >= level.Level.Objects.Count)
+		if (m.Wrong != "" || m.Owner?.Level is not { } level || m.Index < 0 || m.Index >= level.Level.Objects.Count)
 			return;
 		var item = level.Level.Objects[m.Index];
 		level.Snapshot();
@@ -315,6 +315,7 @@ public sealed partial class ForgeEditor
 	private sealed class NpcModalState
 	{
 		public Doc? Owner;
+		public string Wrong = "";
 		public int Index;
 		public required ScriptDoc Script;
 		public InputState? Image;

@@ -20,12 +20,17 @@ public sealed partial class ForgeEditor
 	private bool MappedKey(ScriptDoc sd, KeyEventData key, bool inBar)
 	{
 		var (assist, map, stroke) = (sd.Assist, Keymap.For(Shared), KeyStroke.From(key));
-		assist.DropsText = false;
+		(assist.DropsText, assist.Closing) = (false, false);
+		var vim = inBar || (assist.UsesOpen && key.Name is KeyNames.UpArrow or KeyNames.DownArrow or KeyNames.Return or KeyNames.Enter or KeyNames.Escape) ? null : VimOf(sd);
+		vim?.Record(key);
+		if (vim is { IsPrompting: true })
+			return vim.OnKey(key);
 		if (!inBar && assist.Chord is { } first)
 		{
 			(assist.Chord, assist.DropsText) = (null, true);
 			if (map.Find(first, stroke) is { } chosen)
 				RunCommand(sd, chosen);
+			vim?.OnCommand();
 			return true;
 		}
 		if (!inBar && map.StartsChord(stroke))
@@ -34,10 +39,50 @@ public sealed partial class ForgeEditor
 			return true;
 		}
 		if (map.Find(stroke) is not { } command || (inBar && command is not (EditorCommand.Find or EditorCommand.Replace or EditorCommand.FindNext or EditorCommand.FindPrevious or EditorCommand.GoToLine or EditorCommand.Save)))
-			return false;
+			return vim?.OnKey(key) == true;
 		assist.DropsText = !inBar && stroke == new KeyStroke(KeyModifiers.Ctrl, "V");
 		RunCommand(sd, command, !inBar);
+		vim?.OnCommand();
 		return true;
+	}
+
+	/// <summary>The modes of a script while the chosen keys have some; null with other keys.</summary>
+	private VimMode? VimOf(ScriptDoc sd)
+	{
+		var assist = sd.Assist;
+		if (Keymap.For(Shared).HasModes == assist.Vim is not null)
+			return assist.Vim;
+		assist.Vim?.Leave();
+		return assist.Vim = assist.Vim is not null ? null : new VimMode(new VimEditor(sd.Editor)
+		{
+			Comment = sd.Plain ? "#" : "//",
+			Run = command => RunCommand(sd, command),
+			Close = save => CloseScript(sd, save),
+			HidePopups = () => (assist.Found, assist.Hover, assist.Call, assist.Calling) = (null, null, null, false),
+		});
+	}
+
+	/// <summary>Selects a part of a script to show it; with the Neovim keys that does not start visual mode.</summary>
+	private static void ShowPart(ScriptDoc sd, int start, int end)
+	{
+		sd.Editor.Editor.Select(start, end);
+		sd.Assist.Vim?.OnShown();
+	}
+
+	/// <summary>Closes a script, after saving it when asked to; what is not saved is asked about.</summary>
+	private void CloseScript(ScriptDoc sd, bool save)
+	{
+		var window = NpcModal?.Script == sd;
+		if (save)
+			SaveScript(sd);
+		else if (window)
+			NpcModal = null;
+		if (window)
+			return;
+		if (save && sd.Dirty)
+			sd.Assist.Closing = true;
+		else if (Docs.Find(doc => doc.Script == sd) is { } open)
+			CloseDocs([open]);
 	}
 
 	/// <summary>Runs a command at the carets of a script or text.</summary>

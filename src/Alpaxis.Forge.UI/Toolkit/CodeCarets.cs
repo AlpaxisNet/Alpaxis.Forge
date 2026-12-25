@@ -9,6 +9,43 @@ public sealed partial class CodeEditorState
 	private List<(int Anchor, int Caret)> _more = [];
 	private (int Version, int Anchor, int Caret) _moreFor = (-1, 0, 0);
 
+	private (int At, (int Version, int Anchor, int Caret) For) _shownAt = (0, (-1, 0, 0));
+
+	/// <summary>Whether the caret is drawn as a block over a character instead of a line before it.</summary>
+	public bool BlockCaret { get; set; }
+
+	/// <summary>Whether typed text goes over the text behind the caret instead of before it.</summary>
+	public bool Overwrite { get; set; }
+
+	/// <summary>The character the caret is drawn at.</summary>
+	public int CaretShown => _shownAt.For == Main ? _shownAt.At : Editor.Caret;
+
+	/// <summary>The height of a row in the latest frame, in pixels.</summary>
+	internal int RowHeight { get; set; }
+
+	/// <summary>The height of the view in the latest frame, in pixels.</summary>
+	internal int ViewHeight { get; set; }
+
+	/// <summary>Draws the caret at another place than the end of the selection, until the selection changes.</summary>
+	/// <param name="at">The character.</param>
+	public void ShowCaretAt(int at) => _shownAt = (Math.Clamp(at, 0, Editor.Text.Length), Main);
+
+	/// <summary>Moves the view to the caret in the next frame, when it is out of it.</summary>
+	public void FollowCaret() => Followed = (-1, -1);
+
+	/// <summary>The row a character is in.</summary>
+	/// <param name="index">The character.</param>
+	/// <returns>The row, as of the latest frame.</returns>
+	internal int RowOf(int index)
+	{
+		var line = Editor.LineOf(index);
+		var column = index - Editor.LineStarts[line];
+		var row = line < LineFirstRow.Count ? LineFirstRow[line] : Math.Max(0, Rows.Count - 1);
+		while (row + 1 < Rows.Count && Rows[row + 1].Line == line && column >= Rows[row].To)
+			row++;
+		return row;
+	}
+
 	private (int Version, int Anchor, int Caret) Main => (Editor.Version, Editor.Anchor, Editor.Caret);
 
 	/// <summary>The carets besides the one of the text itself; they are gone as soon as that one is moved alone.</summary>
@@ -24,6 +61,7 @@ public sealed partial class CodeEditorState
 		ArgumentNullException.ThrowIfNull(all);
 		if (all.Count == 0)
 			return;
+		_shownAt = (0, (-1, 0, 0));
 		Editor.Select(all[0].Anchor, all[0].Caret);
 		var kept = new List<(int Anchor, int Caret)> { (Editor.Anchor, Editor.Caret) };
 		var last = (Start: -1, End: -1, Main: false);

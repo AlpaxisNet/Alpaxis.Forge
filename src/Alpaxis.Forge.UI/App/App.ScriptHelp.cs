@@ -109,7 +109,7 @@ public sealed partial class ForgeEditor
 			return;
 		if (c.Frame.Now < assist.Due)
 		{
-			c.Invalidate();
+			c.InvalidateIn(assist.Due - c.Frame.Now);
 			return;
 		}
 		assist.Waiting = false;
@@ -216,7 +216,7 @@ public sealed partial class ForgeEditor
 			return;
 		var caret = sd.Editor.Editor.SelectionStart;
 		var next = problems.OrderBy(problem => problem.Start).FirstOrDefault(problem => problem.Start > caret) ?? problems.MinBy(problem => problem.Start)!;
-		sd.Editor.Editor.Select(next.Start, next.End);
+		ShowPart(sd, next.Start, next.End);
 		sd.Assist.Note = next.HoverText;
 	}
 
@@ -282,7 +282,7 @@ public sealed partial class ForgeEditor
 	{
 		if (target.Kind == DefinitionKind.ScriptSymbol && target.ScriptName == "" || (target.Kind, target.ScriptName) == IdentityOf(sd))
 		{
-			sd.Editor.Editor.Select(target.Offset, target.Offset + target.Length);
+			ShowPart(sd, target.Offset, target.Offset + target.Length);
 			return;
 		}
 		var kind = target.Kind switch
@@ -295,7 +295,7 @@ public sealed partial class ForgeEditor
 		if (server?.Scripts(kind).FirstOrDefault(script => script.Name.Equals(target.ScriptName, StringComparison.OrdinalIgnoreCase)) is { } found)
 			OpenServerScript(found, opened =>
 			{
-				opened.Editor.Editor.Select(target.Offset, target.Offset + target.Length);
+				ShowPart(opened, target.Offset, target.Offset + target.Length);
 				if (sd.Window != "")
 					sd.Assist.Note = target.ScriptName + " is open in a tab behind this window.";
 			}, server);

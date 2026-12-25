@@ -129,7 +129,7 @@ public sealed partial class ForgeEditor
 		if (s.Due != default)
 		{
 			if (c.Frame.Now < s.Due)
-				c.Invalidate();
+				c.InvalidateIn(s.Due - c.Frame.Now);
 			else
 				RunReferenceSearch();
 		}

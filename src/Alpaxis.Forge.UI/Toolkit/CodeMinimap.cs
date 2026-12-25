@@ -60,7 +60,7 @@ public sealed partial class UiContext
 			DrawImage(state.MapPicture!.Value.Picture, RectI.From(rect.Min.X, rect.Min.Y, rect.Max.X - strip, rect.Max.Y), true);
 			foreach (var mark in state.Marks.OrderBy(mark => mark.Weight))
 			{
-				var y = rect.Min.Y + RowOfIndex(state, Math.Min(mark.Start, state.Editor.Text.Length)) * row - top;
+				var y = rect.Min.Y + state.RowOf(Math.Min(mark.Start, state.Editor.Text.Length)) * row - top;
 				Fill(RectI.From(rect.Min.X, y, rect.Max.X - strip, y + row), mark.Color.WithAlpha(0x2e));
 				Fill(RectI.From(rect.Min.X, y, rect.Min.X + Dp(5), y + row), mark.Color);
 			}
@@ -86,7 +86,7 @@ public sealed partial class UiContext
 	{
 		var line = (double)height / Math.Max(1, state.Rows.Count);
 		var bucket = Math.Clamp(line, Dp(4), Dp(8));
-		return [.. state.Marks.Select(mark => (Mark: mark, Place: RowOfIndex(state, Math.Min(mark.Start, state.Editor.Text.Length)) * line)).GroupBy(mark => (int)(mark.Place / bucket)).OrderBy(group => group.Key).Select(group =>
+		return [.. state.Marks.Select(mark => (Mark: mark, Place: state.RowOf(Math.Min(mark.Start, state.Editor.Text.Length)) * line)).GroupBy(mark => (int)(mark.Place / bucket)).OrderBy(group => group.Key).Select(group =>
 		{
 			var (mark, place) = group.OrderByDescending(entry => entry.Mark.Weight).ThenBy(entry => entry.Mark.Start).First();
 			var tall = (int)Math.Clamp(line, Dp(2 + Math.Clamp(mark.Weight, 0, 2)), Dp(8));

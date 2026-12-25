@@ -151,7 +151,7 @@ public sealed partial class ForgeEditor
 			return;
 		if (c.Frame.Now < assist.CompareDue)
 		{
-			c.Invalidate();
+			c.InvalidateIn(assist.CompareDue - c.Frame.Now);
 			return;
 		}
 		assist.Compared = (editor.Version, original);

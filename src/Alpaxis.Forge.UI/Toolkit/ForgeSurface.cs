@@ -109,6 +109,8 @@ public class ForgeSurface : Control
 				if (clipboard is not null)
 					_ = Avalonia.Input.Platform.ClipboardExtensions.SetTextAsync(clipboard, outgoing);
 			}
+			if (_keys.PasteWanted)
+				_ = PasteAsync();
 			if (_router.HasPending || _keys.HasPending)
 				RequestFrame();
 			else if (frame.InvalidateRequested)

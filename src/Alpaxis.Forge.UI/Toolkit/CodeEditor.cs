@@ -109,8 +109,17 @@ public sealed partial class CodeEditorState
 	/// <summary>Looks at each key press before the editor does; returning true keeps the editor from acting on it.</summary>
 	public Func<KeyEventData, bool>? KeyHook { get; set; }
 
-	/// <summary>Looks at typed or pasted text before the editor writes it; returning true keeps it out of the text.</summary>
+	/// <summary>Looks at typed text before the editor writes it; returning true keeps it out of the text.</summary>
 	public Func<string, bool>? TypeHook { get; set; }
+
+	/// <summary>Looks at pasted text before the editor writes it; returning true keeps it out of the text.</summary>
+	public Func<string, bool>? PasteHook { get; set; }
+
+	/// <summary>Does what pressing a key does, once the editor has had the focus.</summary>
+	internal Action<KeyEventData>? Press { get; set; }
+
+	/// <summary>Does what typing text does, once the editor has had the focus.</summary>
+	internal Action<string>? Type { get; set; }
 
 	/// <summary>The text typed during the latest frame; empty when none.</summary>
 	public string Typed { get; private set; } = "";
@@ -224,17 +233,6 @@ public sealed partial class UiContext
 		return font with { Pixels = Math.Max(1, (int)(font.Pixels * 0.85)) };
 	}
 
-	private static int RowOfIndex(CodeEditorState state, int index)
-	{
-		var editor = state.Editor;
-		var line = editor.LineOf(index);
-		var column = index - editor.LineStarts[line];
-		var row = state.LineFirstRow[line];
-		while (row + 1 < state.Rows.Count && state.Rows[row + 1].Line == line && column >= state.Rows[row].To)
-			row++;
-		return row;
-	}
-
 	/// <summary>Draws a code editor in a rectangle and reads its input.</summary>
 	public void CodeEditor(CodeEditorState state, RectI rect)
 	{
@@ -249,6 +247,7 @@ public sealed partial class UiContext
 		var gutter = (state.LineNumbers ? (int)Math.Ceiling(digits * Painter.Advance('0', font)) + Dp(state.GutterGap) * 2 : Dp(state.GutterGap)) + arrows;
 		var content = RectI.From(rect.Min.X + gutter, rect.Min.Y, rect.Max.X, rect.Max.Y);
 		var focused = Frame.IsFocused(state);
+		(state.RowHeight, state.ViewHeight) = (lineHeight, rect.Dy);
 		state.ScrollY += info.Scroll.Y;
 		state.ScrollX += info.Scroll.X;
 		if (state.Wrap)
@@ -332,16 +331,17 @@ public sealed partial class UiContext
 			if (onText)
 				pointer = at;
 		}
-		var caretRow = RowOfIndex(state, editor.Caret);
+		var shown = state.CaretShown;
+		var caretRow = state.RowOf(shown);
 		var caretText = editor.Line(rows[caretRow].Line)[rows[caretRow].From..rows[caretRow].To];
-		var caretColumn = editor.Caret - editor.LineStarts[rows[caretRow].Line] - rows[caretRow].From;
+		var caretColumn = shown - editor.LineStarts[rows[caretRow].Line] - rows[caretRow].From;
 		var caretX = ColumnX(caretText, editor.LineStarts[rows[caretRow].Line] + rows[caretRow].From, caretColumn);
 		var contentHeight = rows.Count * lineHeight + (rows.Count * lineHeight <= rect.Dy ? 0 : lineHeight);
 		var maxScrollY = Math.Max(0, contentHeight - rect.Dy);
 		state.SetScrollRoom(maxScrollY);
-		if (state.Followed != (editor.Caret, editor.Version))
+		if (state.Followed != (shown, editor.Version))
 		{
-			state.Followed = (editor.Caret, editor.Version);
+			state.Followed = (shown, editor.Version);
 			if (caretRow * lineHeight < state.ScrollY)
 				state.ScrollY = caretRow * lineHeight;
 			if ((caretRow + 1) * lineHeight > state.ScrollY + rect.Dy)
@@ -358,6 +358,7 @@ public sealed partial class UiContext
 		state.ScrollX = Math.Max(0, state.ScrollX);
 		var caretLeft = content.Min.X - state.ScrollX + caretX;
 		var caretTop = rect.Min.Y + caretRow * lineHeight - state.ScrollY;
+		int BlockWidth(string text, int start, int column) => Math.Max(Dp(4), column < text.Length ? ColumnX(text, start, column + 1, true) - ColumnX(text, start, column) : (int)space);
 		state.Publish(typed, RectI.From(caretLeft, caretTop, caretLeft + 1, caretTop + lineHeight), pointer, linked, contentHeight);
 		Frame.WithClip(rect, () =>
 		{
@@ -437,11 +438,11 @@ public sealed partial class UiContext
 				}
 			}
 			if (focused)
-				Painter.Fill(state.CaretRect, Map(colors.Foreground));
-			foreach (var (_, caret) in state.More)
+				Painter.Fill(state.BlockCaret ? RectI.From(caretLeft, caretTop, caretLeft + BlockWidth(caretText, editor.LineStarts[rows[caretRow].Line] + rows[caretRow].From, caretColumn), caretTop + lineHeight) : state.CaretRect, Map(state.BlockCaret ? colors.Foreground.WithAlpha(0x90) : colors.Foreground));
+			foreach (var (anchor, caret) in state.More)
 			{
-				var at = RowOfIndex(state, caret);
-				if (!focused || at < first || at > last)
+				var at = state.RowOf(caret);
+				if (!focused || at < first || at > last || (state.BlockCaret && anchor != caret))
 					continue;
 				var start = editor.LineStarts[rows[at].Line] + rows[at].From;
 				var x = content.Min.X - state.ScrollX + ColumnX(editor.Line(rows[at].Line)[rows[at].From..rows[at].To], start, caret - start);
@@ -530,67 +531,90 @@ public sealed partial class UiContext
 
 	private string ReadEditorKeys(CodeEditorState state, int pageLines, int lineHeight)
 	{
-		var editor = state.Editor;
 		var typedText = new System.Text.StringBuilder();
-		var readOnly = state.ReadOnly;
-		foreach (var key in Frame.Keys.TakeKeys(state))
+		(state.Press, state.Type) = (key => PressKey(state, key, pageLines), text => TypeText(state, text));
+		var (keys, texts, after) = (Frame.Keys.TakeKeys(state), Frame.Keys.TakeTyped(state), Frame.Keys.TypedAfter);
+		var next = 0;
+		void TypeUntil(int pressed)
 		{
-			if (!key.Pressed)
-				continue;
-			if (state.KeyHook?.Invoke(key) == true)
-				continue;
-			var ctrl = (key.Modifiers & KeyModifiers.Ctrl) != 0;
-			var shift = (key.Modifiers & KeyModifiers.Shift) != 0;
-			switch (key.Name)
-			{
-				case "A" when ctrl:
-					editor.SelectAll();
-					break;
-				case "C" when ctrl:
-					if (editor.HasSelection)
-						Frame.Keys.ClipboardOut = Chosen(state);
-					break;
-				case "X" when ctrl && !readOnly:
-					if (editor.HasSelection)
-					{
-						Frame.Keys.ClipboardOut = Chosen(state);
-						state.AtCarets(_ => editor.Cut());
-					}
-					break;
-				case "Z" when ctrl && !readOnly:
-					if (shift)
-						editor.Redo();
-					else
-						editor.Undo();
-					break;
-				case "Y" when ctrl && !readOnly:
-					editor.Redo();
-					break;
-				case KeyNames.Escape when state.More.Count > 0:
-					editor.SetCaret(editor.Caret, false);
-					state.SetCarets([(editor.Caret, editor.Caret)]);
-					break;
-				default:
-					state.AtCarets(_ => MoveOrErase(state, key, pageLines));
-					break;
-			}
+			for (; next < texts.Count && (next >= after.Count || after[next] <= pressed); next++)
+				if (TypeText(state, texts[next]))
+					typedText.Append(texts[next]);
 		}
-		foreach (var typed in Frame.Keys.TakeTyped(state))
+		for (var pressed = 0; pressed < keys.Count; pressed++)
 		{
-			if (typed == "\t" || state.TypeHook?.Invoke(typed) == true || readOnly)
-				continue;
-			state.AtCarets(_ => editor.Insert(typed));
-			typedText.Append(typed);
+			TypeUntil(pressed);
+			if (keys[pressed].Pressed)
+				PressKey(state, keys[pressed], pageLines);
 		}
+		TypeUntil(int.MaxValue);
 		foreach (var pasted in Frame.Keys.TakePasted(state))
 		{
-			if (state.TypeHook?.Invoke(pasted) == true || readOnly)
+			if (state.PasteHook?.Invoke(pasted) == true || state.ReadOnly)
 				continue;
 			var lines = pasted.ReplaceLineEndings("\n").Split('\n');
 			var apart = state.More.Count > 0 && lines.Length == state.More.Count + 1;
-			state.AtCarets(number => editor.Insert(apart ? lines[number] : pasted));
+			state.AtCarets(number => state.Editor.Insert(apart ? lines[number] : pasted));
 		}
 		return typedText.ToString();
+	}
+
+	/// <summary>Does what a key press does at the carets.</summary>
+	private void PressKey(CodeEditorState state, KeyEventData key, int pageLines)
+	{
+		if (state.KeyHook?.Invoke(key) == true)
+			return;
+		var (editor, readOnly) = (state.Editor, state.ReadOnly);
+		var ctrl = (key.Modifiers & KeyModifiers.Ctrl) != 0;
+		switch (key.Name)
+		{
+			case "A" when ctrl:
+				editor.SelectAll();
+				break;
+			case "C" when ctrl:
+				if (editor.HasSelection)
+					Frame.Keys.ClipboardOut = Chosen(state);
+				break;
+			case "X" when ctrl && !readOnly:
+				if (editor.HasSelection)
+				{
+					Frame.Keys.ClipboardOut = Chosen(state);
+					state.AtCarets(_ => editor.Cut());
+				}
+				break;
+			case "Z" when ctrl && !readOnly:
+				if ((key.Modifiers & KeyModifiers.Shift) != 0)
+					editor.Redo();
+				else
+					editor.Undo();
+				break;
+			case "Y" when ctrl && !readOnly:
+				editor.Redo();
+				break;
+			case KeyNames.Escape when state.More.Count > 0:
+				editor.SetCaret(editor.Caret, false);
+				state.SetCarets([(editor.Caret, editor.Caret)]);
+				break;
+			default:
+				state.AtCarets(_ => MoveOrErase(state, key, pageLines));
+				break;
+		}
+	}
+
+	/// <summary>Writes typed text at the carets, over the text that is there when the editor is set to it; false when it was not written.</summary>
+	private static bool TypeText(CodeEditorState state, string text)
+	{
+		if (text == "\t" || state.TypeHook?.Invoke(text) == true || state.ReadOnly)
+			return false;
+		state.AtCarets(_ =>
+		{
+			var editor = state.Editor;
+			if (state.Overwrite && !editor.HasSelection)
+				editor.Replace(editor.Caret, Math.Min(editor.Caret + text.Length, editor.LineStarts[editor.LineOf(editor.Caret)] + editor.Line(editor.LineOf(editor.Caret)).Length), text, false);
+			else
+				editor.Insert(text);
+		});
+		return true;
 	}
 
 	/// <summary>What is selected at every caret, one below the other.</summary>

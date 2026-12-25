@@ -206,6 +206,21 @@ public sealed class AptTests : IDisposable
 		_studio.Press(PhysicalKey.Escape);
 		await _studio.WaitAsync(() => !_studio.Editor.PlayMode, "the end of play mode");
 		Assert.Equal((2, 258, (10 * 128) + 20), (Tiles(40)[0], Tiles(50)[0], Tiles(40)[2]));
+		Put("mixed.apx", "APXLEVEL 2\ntileset bare.apt id=2\nlayer 1 tileset=2:\nend\n");
+		await OpenAsync("mixed.apx");
+		foreach (var (cell, tile) in new[] { (0, 2), (1, 3), (2, 130), (3, 131) })
+			Level.Level.SetTile(0, 40 + cell % 2, 40 + cell / 2, tile);
+		foreach (var (cell, tile) in new[] { (0, 258), (1, 259), (2, 386), (3, 387) })
+			Level.Level.SetTile(0, 50 + cell % 2, 40 + cell / 2, tile);
+		Level.Level.SetTile(1, 40, 40, (10 * 128) + 20);
+		Level.Level.SetTile(1, 50, 40, (10 * 128) + 20);
+		_studio.Click("mainToolbar:play");
+		await _studio.WaitAsync(() => _studio.Editor.PlayMode, "play mode");
+		Assert.True(_studio.Editor.BreakPlayLift((40 * 16) + 8, (40 * 16) + 8));
+		Assert.True(_studio.Editor.BreakPlayLift((50 * 16) + 8, (40 * 16) + 8));
+		Assert.Equal((1301, (12 * 128) + 30, 258, (12 * 128) + 30), (Level.Level.GetTile(0, 40, 40), Level.Level.GetTile(1, 40, 40), Level.Level.GetTile(0, 50, 40), Level.Level.GetTile(1, 50, 40)));
+		_studio.Press(PhysicalKey.Escape);
+		await _studio.WaitAsync(() => !_studio.Editor.PlayMode, "the end of play mode");
 	}
 
 	[AvaloniaFact]

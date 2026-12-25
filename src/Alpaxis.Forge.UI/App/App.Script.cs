@@ -116,16 +116,24 @@ public sealed partial class ForgeEditor
 			sd.Dirty = true;
 			doc.Title = "*" + NameOf(doc);
 		}
+		if (sd.Assist.Closing && !sd.Dirty)
+		{
+			sd.Assist.Closing = false;
+			CloseDocs([doc]);
+		}
 		var status = RectI.From(r.Min.X, r.Max.Y - statusH, r.Max.X, r.Max.Y);
 		c.Fill(status, c.Th.PanelHeader);
-		var caretLine = editor.Editor.LineOf(editor.Editor.Caret);
-		var caretColumn = editor.Editor.Caret - editor.Editor.LineStarts[caretLine];
-		c.TextMid(RectI.From(status.Min.X + 8, status.Min.Y, status.Max.X - 8, status.Max.Y), string.Create(CultureInfo.InvariantCulture, $"Line {caretLine + 1}, Col {caretColumn + 1}{(editor.More.Count > 0 ? string.Create(CultureInfo.InvariantCulture, $" ({editor.More.Count + 1} carets)") : "")}   {(sd.Assist.Chord is { } chord ? chord + " ...   " : "")}{(sd.Plain ? "Text" : "GS2")}   {ScriptPlace(sd, doc)}"), c.Metrics.SmallSize, c.Th.Text, TextAlign.Start);
+		var caretLine = editor.Editor.LineOf(editor.CaretShown);
+		var caretColumn = editor.CaretShown - editor.Editor.LineStarts[caretLine];
+		c.TextMid(RectI.From(status.Min.X + 8, status.Min.Y, status.Max.X - 8, status.Max.Y), string.Create(CultureInfo.InvariantCulture, $"Line {caretLine + 1}, Col {caretColumn + 1}{(editor.More.Count > 0 ? string.Create(CultureInfo.InvariantCulture, $" ({editor.More.Count + 1} carets)") : "")}   {KeyState(sd)}{(sd.Plain ? "Text" : "GS2")}   {ScriptPlace(sd, doc)}"), c.Metrics.SmallSize, c.Th.Text, TextAlign.Start);
 		DrawProblems(c, status, sd);
 		if (sd.Dirty)
 			c.TextMid(RectI.From(status.Min.X, status.Min.Y, status.Max.X - 8, status.Max.Y), "modified", c.Metrics.SmallSize, c.Th.Warning, TextAlign.End);
 		DrawScriptPopups(c, area, sd);
 	}
+
+	/// <summary>The first of two keys, or the mode with what the last command says, for the line under a script.</summary>
+	private static string KeyState(ScriptDoc sd) => sd.Assist.Chord is { } chord ? chord + " ...   " : sd.Assist.Vim is { } vim ? vim.Status + "   " + (vim.Message != "" ? vim.Message + "   " : "") : "";
 
 	/// <summary>Stores the text of a script document in its NPC.</summary>
 	public void SaveScriptDoc(Doc doc, ScriptDoc sd)
