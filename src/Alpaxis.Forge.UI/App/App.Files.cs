@@ -180,6 +180,7 @@ public sealed partial class ForgeEditor
 			gani.GaniDirty = saved.Path == "";
 			gani.Gani!.Raw = saved.Content;
 		}
+		Remember(Docs.Find(doc => doc == gani || (level is not null && doc.Level == level)));
 		_status = "Saved " + baseName;
 	});
 
@@ -224,6 +225,7 @@ public sealed partial class ForgeEditor
 			if (!await KeepSavingAsync(level.Path, level.Lost(level.Path)).ConfigureAwait(true))
 				return;
 			await level.SaveAsync(Storage).ConfigureAwait(true);
+			Remember(Docs.Find(doc => doc.Level == level));
 			_targetSpots.Clear();
 			_status = "Saved " + level.Name;
 			SyncDocTitles();
@@ -242,7 +244,10 @@ public sealed partial class ForgeEditor
 				if (doc.Script is { Owner: null } text)
 					await SaveTextAsync(doc, text, false).ConfigureAwait(true);
 				else if (doc.Level is { Path: not "" } level && await KeepSavingAsync(level.Path, level.Lost(level.Path)).ConfigureAwait(true))
+				{
 					await level.SaveAsync(Storage).ConfigureAwait(true);
+					Remember(doc);
+				}
 				else if (doc.Gani is not null && doc.GaniPath != "")
 					await SaveGaniDocAsync(doc).ConfigureAwait(true);
 			}
@@ -263,8 +268,10 @@ public sealed partial class ForgeEditor
 			throw new InvalidOperationException("gani has no path");
 		var data = !doc.GaniDirty && doc.Gani.Raw.Length > 0 ? doc.Gani.Raw : doc.Gani.Encode();
 		await Storage.WriteAsync(doc.GaniPath, data).ConfigureAwait(true);
+		doc.Gani.Raw = data;
 		doc.GaniDirty = false;
 		doc.Title = GoPath.Base(doc.GaniPath);
+		Remember(doc);
 		return data;
 	}
 

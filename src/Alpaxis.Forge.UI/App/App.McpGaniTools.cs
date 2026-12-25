@@ -561,6 +561,7 @@ public sealed partial class ForgeEditor
 			doc.GaniPath = target;
 			doc.GaniDirty = false;
 			doc.Title = Path.GetFileName(target);
+			Remember(doc);
 			var saved = McpAppMap();
 			saved["saved"] = doc.Title;
 			saved["path"] = McpAppSlash(target);

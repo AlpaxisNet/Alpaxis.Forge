@@ -29,6 +29,7 @@ public sealed class AssetCatalog(IAssetSource data)
 	private Dictionary<string, string>? _workspaceIndex;
 	private List<string> _workspaceFiles = [];
 	private bool _cacheRead;
+	private bool _refreshing;
 
 	/// <summary>The folder whose files are searched by name when the program's data has none; empty for none.</summary>
 	public string Workspace
@@ -231,6 +232,38 @@ public sealed class AssetCatalog(IAssetSource data)
 		}
 	}
 
+	/// <summary>Takes files that appeared or went below the workspace folder into the list; false when the list is being read just now and the caller has to try again.</summary>
+	/// <param name="changes">Each path with whether it is there now; null to read the whole folder again.</param>
+	/// <returns>True when the list is up to date.</returns>
+	public bool UpdateWorkspace(IReadOnlyDictionary<string, bool>? changes)
+	{
+		var came = new List<string>();
+		foreach (var (path, there) in changes ?? new Dictionary<string, bool>())
+			if (there && Directory.Exists(path))
+				came.AddRange(ScanFolder(path));
+			else if (there && File.Exists(path))
+				came.Add(path);
+		lock (_lock)
+		{
+			if (_refreshing)
+				return false;
+			_missing.Clear();
+			if (_workspaceIndex is null)
+				return true;
+			if (changes is null)
+			{
+				_workspaceIndex = null;
+				return true;
+			}
+			var known = _workspaceFiles.ToHashSet(StringComparer.Ordinal);
+			var gone = changes.Where(change => !change.Value && !known.Remove(change.Key)).Select(change => change.Key + Path.DirectorySeparatorChar).ToList();
+			var kept = _workspaceFiles.Where(file => known.Contains(file) && !gone.Exists(folder => file.StartsWith(folder, StringComparison.Ordinal))).ToList();
+			kept.AddRange(came.Where(file => !known.Contains(file)).Distinct(StringComparer.Ordinal).Take(Math.Max(0, WorkspaceLimit - kept.Count)));
+			UseWorkspaceFiles(kept);
+			return true;
+		}
+	}
+
 	/// <summary>Drops the decoded pictures with a file name so they load again; an empty name drops only the memory of misses.</summary>
 	public void ForgetImages(string name)
 	{
@@ -400,8 +433,22 @@ public sealed class AssetCatalog(IAssetSource data)
 		var kept = _cacheRead ? null : Cache?.Load(_workspace);
 		_cacheRead = true;
 		UseWorkspaceFiles(kept is { Count: > 0 } ? [.. kept.Select(entry => entry.File)] : ScanFolder(_workspace));
-		if (Cache is { } cache && Directory.Exists(_workspace))
-			new Thread(() => RefreshCache(cache, _workspace, _workspaceFiles, kept is { Count: > 0 })) { IsBackground = true }.Start();
+		if (Cache is not { } cache || !Directory.Exists(_workspace))
+			return;
+		var (folder, files) = (_workspace, _workspaceFiles);
+		_refreshing = true;
+		new Thread(() =>
+		{
+			try
+			{
+				RefreshCache(cache, folder, files, kept is { Count: > 0 });
+			}
+			finally
+			{
+				lock (_lock)
+					_refreshing = false;
+			}
+		}) { IsBackground = true }.Start();
 	}
 
 	private void UseWorkspaceFiles(List<string> files)

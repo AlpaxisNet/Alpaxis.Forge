@@ -39,10 +39,10 @@ public sealed class ScriptDoc
 	public bool Plain { get; init; }
 
 	/// <summary>Whether the lines of the text file end with a carriage return too.</summary>
-	public bool Returns { get; init; }
+	public bool Returns { get; set; }
 
-	/// <summary>The index of the NPC among the objects of the level.</summary>
-	public int Npc { get; init; }
+	/// <summary>The index of the NPC among the objects of the level; -1 when it is not there any more.</summary>
+	public int Npc { get; set; }
 
 	/// <summary>The editor.</summary>
 	public CodeEditorState Editor { get; init; } = null!;
@@ -138,7 +138,10 @@ public sealed partial class ForgeEditor
 		if (sd.Owner.Level is not { } level)
 			return;
 		if (sd.Npc < 0 || sd.Npc >= level.Level.Objects.Count)
+		{
+			_status = "The NPC of this script is not in " + level.Name + " any more";
 			return;
+		}
 		level.Snapshot();
 		level.Level.Objects[sd.Npc].Code = sd.Editor.Text;
 		sd.Original = sd.Editor.Text;

@@ -92,18 +92,12 @@ public sealed partial class ForgeEditor
 	private readonly Dictionary<string, string> _tilesetSources = [];
 
 	private readonly Dictionary<string, DateTime> _tilesetStamps = [];
-	private DateTime _filePollAt;
 
 	private string TilesetPath(string name) => _tilesetSources.TryGetValue(name.ToLowerInvariant(), out var source) && System.IO.File.Exists(source) ? source : Assets.TryFindWorkspaceFile(name, out var found) ? found : "";
 
-	/// <summary>Once a second, reloads the files in use whose modified time changed.</summary>
-	private void PollFileChanges()
+	/// <summary>Loads the tilesets in use again whose file changed.</summary>
+	private void PollTilesets(List<string> changed)
 	{
-		var now = DateTime.UtcNow;
-		if (!AutoReload || now - _filePollAt < TimeSpan.FromSeconds(1))
-			return;
-		_filePollAt = now;
-		var changed = Assets.PollChanges();
 		foreach (var doc in Docs)
 		{
 			if (doc.Level is not { } level || level.TilesetFile == "")
@@ -117,8 +111,6 @@ public sealed partial class ForgeEditor
 				stamp = default;
 			_tilesetStamps[path] = stamp;
 		}
-		if (changed.Count > 0)
-			_status = "Reloaded " + string.Join(", ", changed);
 	}
 
 	/// <summary>Reloads the picture of the level's tileset; false when its file could not be read.</summary>

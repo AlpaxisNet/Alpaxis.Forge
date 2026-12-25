@@ -20,38 +20,47 @@ public sealed partial class ForgeEditor
 	private ServerConnection? _menuServer;
 	private string[] _newNpc = ["", "OBJECT", "onlinestartlocal.nw", "30.5", "30"];
 
+	private void AddItem(string label, Action run, bool danger = false) => _explorerItems.Add((label, run, danger));
+
+	private void AddLine()
+	{
+		if (_explorerItems.Count > 0 && _explorerItems[^1].Run is not null)
+			_explorerItems.Add(("", null, false));
+	}
+
 	private void OpenExplorerMenu(UiContext c, ExplorerNode node, PointI at)
 	{
 		_explorerItems.Clear();
 		_menuServer = Server;
-		void Add(string label, Action run, bool danger = false) => _explorerItems.Add((label, run, danger));
-		void Line()
-		{
-			if (_explorerItems.Count > 0 && _explorerItems[^1].Run is not null)
-				_explorerItems.Add(("", null, false));
-		}
+		void Add(string label, Action run) => AddItem(label, run);
 		switch (node.Kind)
 		{
 			case NodeKind.File:
-				AddFileItems(FilesWith(node), Add, Line);
+				AddFileItems(FilesWith(node), AddItem, AddLine);
 				break;
 			case NodeKind.Folder:
-				AddFolderItems(node, Add, Line);
+				AddFolderItems(node, AddItem, AddLine);
 				break;
 			case NodeKind.Group:
-				AddGroupItems(node, Add);
+				AddGroupItems(node, AddItem);
 				break;
 			case NodeKind.Script:
-				AddScriptItems(node.Script!, Add, Line);
+				AddScriptItems(node.Script!, AddItem, AddLine);
 				break;
 			case NodeKind.Player:
-				AddPlayerItems(node.Player!, Add, Line);
+				AddPlayerItems(node.Player!, AddItem, AddLine);
 				break;
 			case NodeKind.Channel:
 				Add("Join", () => OpenNode(node));
 				Add("Copy Name", () => CopyOut(node.Label));
 				break;
 		}
+		ShowItems(c, at);
+	}
+
+	/// <summary>Opens the menu with the entries that were added.</summary>
+	private void ShowItems(UiContext c, PointI at)
+	{
 		if (_explorerItems.Count == 0)
 			return;
 		var lines = _explorerItems.Count(item => item.Run is null);
@@ -102,14 +111,8 @@ public sealed partial class ForgeEditor
 			Add(FileTypes.IsMap(older[0].Label) ? "Convert Map and Levels..." : "Convert to " + GoPath.Ext(FormatConversion.NewName(older[0].Label)), () => ConvertFile(older[0].Path));
 		else if (older.Count > 1)
 			Add(string.Create(CultureInfo.InvariantCulture, $"Convert {older.Count} Files..."), () => OpenConvert(older[0].Path, [.. older.Select(file => file.Path)]));
-		if (remote)
-		{
-			line();
-			if (!many)
-				Add("Rename...", () => AskRename(files[0]));
-			Add("Move" + these + "...", () => AskMove(files));
-			add("Delete" + these + "...", () => DeleteFiles(files), true);
-		}
+		line();
+		AddChanges(files, add);
 		line();
 		Add(many ? "Copy Names" : "Copy Name", () => CopyOut(string.Join('\n', files.Select(file => file.Label))));
 		Add(many ? "Copy Paths" : "Copy Path", () => CopyOut(string.Join('\n', files.Select(file => PlaceOf(file.Path)))));
@@ -129,6 +132,8 @@ public sealed partial class ForgeEditor
 			if (remote)
 				Add("Upload Files...", () => UploadInto(folder));
 			Add("New File...", () => AskNewFile(folder));
+			if (!remote && _own is not null)
+				Add("New Folder...", () => AskNewFolder(folder));
 			line();
 		}
 		Add("Refresh", () =>
@@ -139,6 +144,8 @@ public sealed partial class ForgeEditor
 		Add("Convert Files in Here...", () => OpenConvert(folder.Path));
 		if (folder.Id == "files")
 			Add("Back Up All Files...", OpenBackup);
+		line();
+		AddChanges([folder], add);
 		line();
 		Add("Copy Name", () => CopyOut(folder.Label));
 		if (HoldsFiles(folder))

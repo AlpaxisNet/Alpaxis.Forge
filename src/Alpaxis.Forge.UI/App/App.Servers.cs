@@ -313,7 +313,7 @@ public sealed partial class ForgeEditor
 				c.Tooltip(!server.IsOpen ? "Not connected" : server.NamesScripts ? "Connecting to NC..." : "No NPC server", info.Position + rect.Min);
 			if (c.Button(Bs("server.close:" + tab.Name), close, "", new ButtonOptions { Kind = ButtonKind.Flat, Icon = Icon("times", c.Th.TextDim), IconSize = 9, Tooltip = "Disconnect from " + tab.Name }))
 				closed = tab;
-			else if (info.Clicked)
+			else if (!HoldColumn(c, "server.tab:" + tab.Name, info, rect.Min, () => AskToClose(tab)) && info.Clicked)
 				shown = tab;
 			if (_dropAt is not { } carried || !carried.In(rect) || tab == _tab)
 				_tabOver = _tabOver.Tab == tab ? default : _tabOver;
@@ -333,7 +333,7 @@ public sealed partial class ForgeEditor
 			c.MarkRect("column:objects", places[^1]);
 			DrawTabBack(c, places[^1], _columnShowsObjects, info.Hover);
 			c.TextMid(places[^1], "Saved Objects", c.Metrics.BodySize, _columnShowsObjects ? c.Th.TabActiveText : c.Th.TabText, TextAlign.Center);
-			if (info.Clicked)
+			if (!HoldColumn(c, "column:objects", info, places[^1].Min) && info.Clicked)
 				_columnShowsObjects = true;
 		}
 		if (shown is not null)

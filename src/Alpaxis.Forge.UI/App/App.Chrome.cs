@@ -223,6 +223,8 @@ public sealed partial class ForgeEditor
 		foreach (var doc in Docs)
 			items.Add(new TabItem(TabTitle(doc), DocIcon(doc), true));
 		var action = c.TabBar(_tabBar, r, items, Active, Icon("times", c.Th.TextDim));
+		if (_tabBar.Asked >= 0)
+			OpenTabMenu(c, Docs[_tabBar.Asked], _tabBar.AskedAt);
 		if (action == -1)
 			return;
 		if (action >= 0)
@@ -239,10 +241,7 @@ public sealed partial class ForgeEditor
 		{
 			var index = -2 - action;
 			if (index < Docs.Count)
-			{
-				var closing = Docs[index];
-				AskBeforeLosing([closing], "Close the tab", () => CloseDoc(Docs.IndexOf(closing)));
-			}
+				CloseDocs([Docs[index]]);
 		}
 	}
 
@@ -256,7 +255,9 @@ public sealed partial class ForgeEditor
 			case DocKind.Level:
 				return Assets.Image("icons/rcfiles_nw.png");
 			case DocKind.Gani:
-				return Assets.Image("icons/actor_glyph.png") ?? Assets.IconTinted("user", 32, new Rgba(0xe0, 0xe0, 0xe0));
+				return Assets.Image("icons/animation.png");
+			case DocKind.MapGen:
+				return Assets.Image("icons/mapgen.png");
 			case DocKind.Setshape:
 				return Assets.Image("icons/setshape.png");
 			case DocKind.LevelGen:

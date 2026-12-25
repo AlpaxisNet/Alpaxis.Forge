@@ -155,6 +155,10 @@ public sealed class SettingsData
 	[JsonPropertyName("showExplorer")]
 	public bool? ShowExplorer { get; set; }
 
+	/// <summary>Whether the explorer is at the right side.</summary>
+	[JsonPropertyName("explorerRight")]
+	public bool? ExplorerRight { get; set; }
+
 	/// <summary>The width of the explorer.</summary>
 	[JsonPropertyName("explorerWidth")]
 	public int? ExplorerWidth { get; set; }
@@ -496,6 +500,7 @@ public sealed partial class ForgeEditor
 		ShowMinimap = s.ShowMinimap ?? ShowMinimap;
 		SetDefaultTilesets(s.DefaultTileset ?? Assets.DefaultTileset, s.TerrainTileset ?? Assets.TerrainTileset);
 		ShowExplorer = s.ShowExplorer ?? ShowExplorer;
+		ExplorerRight = s.ExplorerRight ?? ExplorerRight;
 		ExplorerWidth = s.ExplorerWidth ?? ExplorerWidth;
 		OutputHeight = s.OutputHeight ?? OutputHeight;
 		LastServer = s.LastServer ?? LastServer;
@@ -579,6 +584,7 @@ public sealed partial class ForgeEditor
 			DefaultTileset = Assets.DefaultTileset,
 			TerrainTileset = Assets.TerrainTileset,
 			ShowExplorer = ShowExplorer,
+			ExplorerRight = ExplorerRight,
 			ExplorerWidth = ExplorerWidth,
 			OutputHeight = OutputHeight,
 			LastServer = LastServer,

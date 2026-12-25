@@ -68,6 +68,9 @@ public sealed partial class ForgeEditor
 			if (Host.CanCheckForUpdates)
 				CheckUpdate(false, TimeSpan.FromSeconds(3));
 		}
+		foreach (var path in _openLater)
+			OpenStudioFile(path);
+		_openLater.Clear();
 		var titleHeight = Host.DrawsTitleBar ? c.Dp(_metrics.TitleBarHeight) : 0;
 		var body = RectI.From(window.Min.X, window.Min.Y + titleHeight, window.Max.X, window.Max.Y);
 		if (ShowAbout)

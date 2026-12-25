@@ -271,7 +271,7 @@ public sealed partial class ForgeEditor
 			_ => GoPath.Ext(node.Label).ToLowerInvariant() switch
 			{
 				_ when FileTypes.IsLevel(node.Label) || FileTypes.IsMap(node.Label) => Assets.Image("icons/rcfiles_nw.png"),
-				_ when FileTypes.IsAnimation(node.Label) => Assets.Image("icons/actor_glyph.png"),
+				_ when FileTypes.IsAnimation(node.Label) => Assets.Image("icons/animation.png"),
 				".png" or ".gif" or ".jpg" or ".bmp" or ".mng" => Icon("palette", new Rgba(0xce, 0x93, 0xd8)),
 				".wav" or ".mp3" or ".ogg" or ".mid" => Icon("volume-high", theme.TextDim),
 				_ => Icon("file", theme.TextDim),

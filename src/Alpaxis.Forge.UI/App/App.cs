@@ -37,6 +37,7 @@ public sealed partial class ForgeEditor : IThemedScreen
 	public ForgeEditor(IForgeHost host, IForgeStorage storage, AssetCatalog assets)
 	{
 		Host = host;
+		_own = storage as IOwnFiles;
 		Storage = new RoutedStorage(storage, name => ServerNamed(name)?.Files);
 		Assets = assets;
 		if (host.SettingsFolder != "")
@@ -55,6 +56,7 @@ public sealed partial class ForgeEditor : IThemedScreen
 	}
 
 	private readonly System.Threading.Timer _reloadTimer;
+	private readonly IOwnFiles? _own;
 
 	/// <summary>The host program.</summary>
 	public IForgeHost Host { get; }
@@ -180,7 +182,7 @@ public sealed partial class ForgeEditor : IThemedScreen
 		_frameNo++;
 		_lastInput = c.Frame.LastInput;
 		var frameStart = DateTime.UtcNow;
-		PollFileChanges();
+		PollFileChanges(c);
 		var window = c.Frame.Window;
 		_winW = window.Dx;
 		_winH = window.Dy;
@@ -207,6 +209,7 @@ public sealed partial class ForgeEditor : IThemedScreen
 		HandleResize(c, window);
 		DrawPaletteGhost(c, window);
 		DrawDraggedFiles(c);
+		DrawColumnDrag(c);
 		if (PlayMode)
 			DrawPlayOverlays(c, window);
 		if (PlayMode)

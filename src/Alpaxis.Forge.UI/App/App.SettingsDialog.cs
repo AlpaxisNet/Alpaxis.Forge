@@ -261,7 +261,7 @@ public sealed partial class ForgeEditor
 						_assocStatus = await Host.RegisterFileAssociationsAsync().ConfigureAwait(true);
 						_assocFailed = false;
 					}
-					catch (Exception failure) when (failure is NotSupportedException or System.IO.IOException or InvalidOperationException or System.ComponentModel.Win32Exception)
+					catch (Exception failure) when (failure is NotSupportedException or System.IO.IOException or InvalidOperationException or UnauthorizedAccessException or System.Security.SecurityException)
 					{
 						_assocStatus = failure.Message;
 						_assocFailed = true;

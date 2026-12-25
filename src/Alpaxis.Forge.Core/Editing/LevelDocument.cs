@@ -217,6 +217,34 @@ public sealed partial class LevelDocument
 		return document;
 	}
 
+	/// <summary>Whether another document has the same content in the same format.</summary>
+	/// <param name="other">The other document.</param>
+	/// <returns>True when both would be saved the same.</returns>
+	public bool SameAs(LevelDocument other) => Data().AsSpan().SequenceEqual(other.Data()) && SameMembers(other) && Enumerable.Range(0, Members.Count).All(index => (Member(index), other.Member(index)) switch
+	{
+		(null, null) => true,
+		({ } here, { } there) => LevelFormat.Encode(here).AsSpan().SequenceEqual(LevelFormat.Encode(there)),
+		_ => false,
+	});
+
+	/// <summary>Takes the content of a document that was read again from the same file; undo brings the former content back.</summary>
+	/// <param name="fresh">The document, which must not be used afterwards.</param>
+	public void Adopt(LevelDocument fresh)
+	{
+		if (SameMembers(fresh))
+			Snapshot();
+		else
+			ClearHistory();
+		(Level, GMap, Members, Holes, _source) = (fresh.Level, fresh.GMap, fresh.Members, fresh.Holes, fresh._source);
+		(TilesetName, TilesetType) = (fresh.TilesetName, fresh.TilesetType);
+		Layer = Math.Min(Layer, Math.Max(0, Level.Layers.Count - 1));
+		LoadTileset();
+		Dirty = false;
+		Touch();
+	}
+
+	private bool SameMembers(LevelDocument other) => Members.Select(member => (member.Name, member.X, member.Y, member.Level is null)).SequenceEqual(other.Members.Select(member => (member.Name, member.X, member.Y, member.Level is null)));
+
 	/// <summary>Writes the level to its path and returns the bytes written.</summary>
 	public async Task<byte[]> SaveAsync(IForgeStorage storage, CancellationToken cancel = default)
 	{

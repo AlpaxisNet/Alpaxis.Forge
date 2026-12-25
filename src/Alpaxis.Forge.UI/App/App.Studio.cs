@@ -50,13 +50,16 @@ public sealed partial class ForgeEditor
 		SyncArt();
 		var split = c.Dp(4);
 		var main = body;
+		_studioBody = body;
 		if (ShowExplorer)
 		{
-			var width = Math.Max(245, Math.Min(ExplorerWidth, body.Dx - 600));
-			var column = RectI.From(body.Min.X, body.Min.Y, body.Min.X + width, body.Max.Y);
+			var right = ExplorerRight;
+			var column = ColumnAt(body, right);
 			DrawColumn(c, column);
-			ExplorerWidth = Math.Max(245, ExplorerWidth + c.Splitter(_explorerSplitter, RectI.From(column.Max.X, body.Min.Y, column.Max.X + split, body.Max.Y), true));
-			main = RectI.From(column.Max.X + split, body.Min.Y, body.Max.X, body.Max.Y);
+			var edge = right ? column.Min.X - split : column.Max.X;
+			var moved = c.Splitter(_explorerSplitter, RectI.From(edge, body.Min.Y, edge + split, body.Max.Y), true);
+			ExplorerWidth = Math.Max(245, ExplorerWidth + (right ? -moved : moved));
+			main = right ? RectI.From(body.Min.X, body.Min.Y, edge, body.Max.Y) : RectI.From(edge + split, body.Min.Y, body.Max.X, body.Max.Y);
 		}
 		if (Server is { } server)
 		{
@@ -98,7 +101,7 @@ public sealed partial class ForgeEditor
 			if (objects)
 				DrawTabBack(c, rect, active, info.Hover);
 			c.TextMid(rect, label, c.Metrics.BodySize, active ? c.Th.TabActiveText : c.Th.TabText, TextAlign.Center);
-			return info.Clicked;
+			return !HoldColumn(c, id, info, rect.Min) && info.Clicked;
 		}
 		if (Tab("column:explorer", "Explorer", 0, !_columnShowsObjects))
 			_columnShowsObjects = false;
@@ -232,6 +235,7 @@ public sealed partial class ForgeEditor
 			await Storage.WriteAsync(sd.Path, ByteText.Encode(sd.Returns ? text.Replace("\n", "\r\n", StringComparison.Ordinal) : text)).ConfigureAwait(true);
 		if (sd.Remote is null)
 			sd.Original = text;
+		Remember(doc);
 		if (sd.Editor.Text != text)
 			return;
 		sd.Dirty = false;

@@ -42,6 +42,12 @@ public sealed class TabBarState
 
 	/// <summary>Where the press happened.</summary>
 	public PointI PressAt { get; set; }
+
+	/// <summary>The tab clicked with the right button in this frame, or -1.</summary>
+	public int Asked { get; set; } = -1;
+
+	/// <summary>Where that click happened.</summary>
+	public PointI AskedAt { get; set; }
 }
 
 public sealed partial class UiContext
@@ -69,6 +75,7 @@ public sealed partial class UiContext
 		for (var index = 0; index < rects.Length; index++)
 			MarkRect("tab:" + index.ToString(CultureInfo.InvariantCulture), rects[index]);
 		var action = -1;
+		state.Asked = -1;
 		var released = false;
 		var moved = false;
 		for (var index = 0; index < tabs.Count; index++)
@@ -79,6 +86,8 @@ public sealed partial class UiContext
 			var tabRect = rects[index];
 			var info = state.Tabs[index].Area.Update(Frame, tabRect, PointerCursor.Pointer);
 			var at = tabRect.Min + info.Position;
+			if (info.RightClick)
+				(state.Asked, state.AskedAt) = (index, at);
 			if (state.DragFrom < 0 && (info.Started || info.Pressed))
 			{
 				state.DragFrom = index;

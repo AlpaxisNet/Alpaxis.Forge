@@ -140,11 +140,11 @@ public sealed partial class ForgeEditor
 		if (DropFolder(at) is not { } folder || folder == files[0].Parent)
 			return;
 		if (ServerPath.TryParse(folder.Path, out var to, out var place) && ServerPath.TryParse(files[0].Path, out var from, out _) && from == to)
-			AskConfirm($"Move {NameFiles(files)} to {place}?", false, () => MoveFiles(files, folder.Path));
+			AskConfirm($"Move {NameFiles(files)} to {place}?", false, () => MoveFiles([.. files.Select(file => file.Path)], folder.Path));
 		else if (ServerPath.IsServer(folder.Path) || ServerPath.IsServer(files[0].Path))
 			CopyFiles([.. files.Select(file => Incoming(file.Path))], folder.Path);
-		else
-			_status = "Files of your own folder are moved in your file manager.";
+		else if (_own is not null)
+			AskConfirm($"Move {NameFiles(files)} to {folder.Label}?", false, () => MoveFiles([.. files.Select(file => file.Path)], folder.Path));
 	}
 
 	private static string NameFiles(IReadOnlyList<ExplorerNode> files) => NameFiles([.. files.Select(file => file.Label)]);
@@ -219,7 +219,7 @@ public sealed partial class ForgeEditor
 		{
 			foreach (var node in nodes)
 			{
-				if (node.Kind == NodeKind.Folder && node.Path.TrimEnd('/', '\\').Equals(wanted, StringComparison.OrdinalIgnoreCase))
+				if (node.Kind == NodeKind.Folder && PlainPath(node.Path).Equals(wanted, StringComparison.OrdinalIgnoreCase))
 					return node;
 				if (node.Kind == NodeKind.Folder && node.Children is { } children && Find(children, wanted) is { } found)
 					return found;
@@ -228,94 +228,132 @@ public sealed partial class ForgeEditor
 		}
 		foreach (var tree in Trees)
 		{
-			if (Find(tree.Roots, path.TrimEnd('/', '\\')) is not { } folder || (tree != Tree && folder.Children is null))
+			if (Find(tree.Roots, PlainPath(path)) is not { } folder || (tree != Tree && folder.Children is null))
 				continue;
 			folder.Open |= tree == Tree;
 			LoadNode(folder);
 		}
 	}
 
-	private static string[] FoldersOf(IEnumerable<ExplorerNode> files) => [.. files.Select(file => file.Parent?.Path).OfType<string>().Distinct()];
+	private static string FolderOf(string path) => path.TrimEnd('/', '\\') is var plain && plain.LastIndexOfAny(['/', '\\']) is >= 0 and var cut ? plain[..cut] : "";
 
-	private void MoveFiles(IReadOnlyList<ExplorerNode> files, string folder)
+	private static string[] FoldersOf(IEnumerable<string> paths) => [.. paths.Select(FolderOf).Where(folder => folder != "").Distinct()];
+
+	private void MoveFiles(IReadOnlyList<string> paths, string folder)
 	{
-		if (!ServerPath.TryParse(folder, out var server, out var place))
-			return;
-		WorkThrough(files, file => file.Label, "Moving", "Moved", async file =>
+		var remote = ServerPath.TryParse(folder, out var server, out var place);
+		WorkThrough(paths, GoPath.Base, "Moving", "Moved", async path =>
 		{
-			_ = ServerPath.TryParse(file.Path, out _, out var from);
-			await OpenServer(server).Files.MoveAsync(from, place).ConfigureAwait(true);
-			FollowFile(file.Path, folder.TrimEnd('/') + "/" + file.Label);
-		}, ServerNamed(server), [.. FoldersOf(files), folder]);
+			var to = folder.TrimEnd('/', '\\') + "/" + GoPath.Base(path);
+			if (ServerPath.TryParse(path, out _, out var from))
+				await OpenServer(server).Files.MoveAsync(from, place).ConfigureAwait(true);
+			else
+				await _own!.MoveAsync(path, to).ConfigureAwait(true);
+			FollowFile(path, to);
+		}, remote ? ServerNamed(server) : null, [.. FoldersOf(paths), folder]);
 	}
 
 	private void AskMove(IReadOnlyList<ExplorerNode> files)
 	{
-		if (!ServerPath.TryParse(files[0].Parent?.Path ?? "", out var server, out var place))
-			return;
-		AskText("Move " + NameFiles(files), "Move", [("Folder", place)], texts =>
+		var before = FolderOf(files[0].Path);
+		var remote = ServerPath.TryParse(before, out var server, out var place);
+		AskText("Move " + NameFiles(files), "Move", [("Folder", remote ? place : before)], texts =>
 		{
-			var folder = texts[0].Replace('\\', '/').Trim('/');
-			if (folder == "" || folder.Equals(place, StringComparison.OrdinalIgnoreCase))
-				return "Name another folder, such as levels/houses.";
+			var typed = texts[0].Replace('\\', '/').TrimEnd('/');
+			var folder = remote ? ServerPath.Of(server, typed) : Path.IsPathRooted(typed) ? typed : GoPath.Join(PlainPath(Assets.Workspace), typed);
+			if (typed == "" || PlainPath(folder).Equals(PlainPath(before), StringComparison.OrdinalIgnoreCase))
+				return "Name another folder" + (remote ? ", such as levels/houses." : ".");
 			Fire(async () =>
 			{
-				if (!await OpenServer(server).Files.IsFolderAsync(folder).ConfigureAwait(true))
-					throw new IOException(folder + " is no folder your account can use on " + server + ".");
-				MoveFiles(files, ServerPath.Of(server, folder));
+				if (!await Storage.IsFolderAsync(folder).ConfigureAwait(true))
+					throw new IOException(typed + " is no folder" + (remote ? " your account can use on " + server : "") + ".");
+				MoveFiles([.. files.Select(file => file.Path)], folder);
 			});
 			return "";
 		});
 	}
 
-	private void AskRename(ExplorerNode file)
+	/// <summary>Asks for the new name of a file or folder and renames it.</summary>
+	private void AskRename(string path, bool folder)
 	{
-		AskText("Rename " + file.Label, "Rename", [("Name", file.Label)], texts =>
+		var label = GoPath.Base(path);
+		AskText("Rename " + label, "Rename", [("Name", label)], texts =>
 		{
 			var name = texts[0];
 			if (WrongName(name) is { Length: > 0 } wrong)
 				return wrong;
-			if (!GoPath.Ext(name).Equals(GoPath.Ext(file.Label), StringComparison.OrdinalIgnoreCase) && FileTypes.All.Contains(GoPath.Ext(file.Label).ToLowerInvariant()))
-				return "Convert changes the format; a new ending alone does not.";
-			if (name == file.Label)
+			if (!folder && OtherFormat(label, name))
+				return ConvertInstead;
+			if (name == label)
 				return "";
-			WorkThrough([file], _ => file.Label, "Renaming", "Renamed", async renamed =>
+			WorkThrough([path], _ => label, "Renaming", "Renamed", async _ =>
 			{
-				_ = ServerPath.TryParse(renamed.Path, out var server, out var from);
-				await OpenServer(server).Files.RenameAsync(from, name).ConfigureAwait(true);
-				FollowFile(renamed.Path, file.Parent!.Path.TrimEnd('/') + "/" + name);
-			}, ServerAt(file.Path), FoldersOf([file]));
+				var to = FolderOf(path) + "/" + name;
+				if (ServerPath.TryParse(path, out var server, out var from))
+					await OpenServer(server).Files.RenameAsync(from, name).ConfigureAwait(true);
+				else
+					await _own!.MoveAsync(path, to).ConfigureAwait(true);
+				FollowFile(path, to);
+			}, ServerAt(path), FoldersOf([path]));
 			return "";
 		});
 	}
+
+	private const string ConvertInstead = "Convert changes the format; a new ending alone does not.";
+
+	private static bool OtherFormat(string before, string name) => !GoPath.Ext(name).Equals(GoPath.Ext(before), StringComparison.OrdinalIgnoreCase) && FileTypes.All.Contains(GoPath.Ext(before).ToLowerInvariant());
 
 	private static string WrongName(string name) => name == "" || name.IndexOfAny(['/', '\\', ':', '*', '?', '"', '<', '>', '|']) >= 0 ? "Enter a name without / \\ : * ? \" < > |" : "";
 
 	private void DeleteFiles(IReadOnlyList<ExplorerNode> files)
 	{
-		_ = ServerPath.TryParse(files[0].Path, out var server, out _);
-		AskConfirm($"Delete {NameFiles(files)} from {server}? This cannot be undone.", false, () => WorkThrough(files, file => file.Label, "Deleting", "Deleted", async file =>
+		var remote = ServerPath.TryParse(files[0].Path, out var server, out _);
+		var what = files is [{ Kind: NodeKind.Folder } folder] ? "the folder " + folder.Label + " with everything in it" : NameFiles(files);
+		var after = remote || !_own!.Recycles(files[0].Path) ? "This cannot be undone." : "You can get " + (files.Count == 1 ? "it" : "them") + " back from the recycle bin.";
+		AskConfirm($"Delete {what}{(remote ? " from " + server : "")}? {after}", false, () => WorkThrough([.. files.Select(file => file.Path)], GoPath.Base, "Deleting", "Deleted", async path =>
 		{
-			_ = ServerPath.TryParse(file.Path, out _, out var place);
-			await OpenServer(server).Files.DeleteAsync(place).ConfigureAwait(true);
-		}, ServerNamed(server), FoldersOf(files)));
+			if (ServerPath.TryParse(path, out _, out var place))
+			{
+				await OpenServer(server).Files.DeleteAsync(place).ConfigureAwait(true);
+				return;
+			}
+			await _own!.DeleteAsync(path).ConfigureAwait(true);
+			foreach (var doc in Docs.Where(doc => FileOf(doc) is { Length: > 0 } file && Within(file, path) && !IsUnsaved(doc)).ToList())
+				CloseDoc(Docs.IndexOf(doc));
+		}, remote ? ServerNamed(server) : null, FoldersOf(files.Select(file => file.Path))));
 	}
 
-	/// <summary>Lets the tabs of a file go on with its new place.</summary>
+	/// <summary>The file of a document, or an empty text.</summary>
+	private static string FileOf(Doc doc) => doc.PicturePath != "" ? doc.PicturePath : PathOf(doc);
+
+	/// <summary>Whether a path is a file or folder itself or lies inside the folder.</summary>
+	private static bool Within(string path, string place)
+	{
+		var kind = ServerPath.IsServer(place) || !OperatingSystem.IsWindows() ? StringComparison.Ordinal : StringComparison.OrdinalIgnoreCase;
+		var (plain, top) = (PlainPath(path), PlainPath(place));
+		return plain.Equals(top, kind) || plain.StartsWith(top + "/", kind);
+	}
+
+	/// <summary>Lets the tabs of a file, or of the files in a folder, go on with its new place.</summary>
 	private void FollowFile(string from, string to)
 	{
+		string? Now(string path) => path != "" && Within(path, from) ? to + path[PlainPath(from).Length..] : null;
 		foreach (var doc in Docs)
 		{
-			foreach (var member in doc.Level?.Members.Where(member => member.Path == from) ?? [])
-				member.Path = to;
-			if (doc.Level is { } level && level.Path == from)
-				(level.Path, level.Name) = (to, GoPath.Base(to));
-			else if (doc.GaniPath == from)
-				(doc.GaniPath, doc.Title) = (to, (doc.GaniDirty ? "*" : "") + GoPath.Base(to));
-			else if (doc.PicturePath == from)
-				(doc.PicturePath, doc.Title) = (to, GoPath.Base(to));
-			else if (doc.Script is { Path: not "" } script && script.Path == from)
-				(script.Path, doc.Title) = (to, (script.Dirty ? "*" : "") + GoPath.Base(to));
+			var moved = false;
+			foreach (var member in doc.Level?.Members ?? [])
+				if (Now(member.Path) is { } place)
+					(member.Path, moved) = (place, true);
+			if (doc.Level is { } level && Now(level.Path) is { } file)
+				(level.Path, level.Name, moved) = (file, GoPath.Base(file), true);
+			else if (Now(doc.GaniPath) is { } animation)
+				(doc.GaniPath, doc.Title, moved) = (animation, (doc.GaniDirty ? "*" : "") + GoPath.Base(animation), true);
+			else if (Now(doc.PicturePath) is { } picture)
+				(doc.PicturePath, doc.Title) = (picture, GoPath.Base(picture));
+			else if (doc.Script is { } script && Now(script.Path) is { } text)
+				(script.Path, doc.Title, moved) = (text, (script.Dirty ? "*" : "") + GoPath.Base(text), true);
+			if (moved)
+				Remember(doc);
 		}
 		SyncDocTitles();
 	}
@@ -380,6 +418,19 @@ public sealed partial class ForgeEditor
 			await Storage.WriteAsync(path, NewContent(name)).ConfigureAwait(true);
 			ReloadFolder(folder.Path);
 			OpenStudioFile(path);
+		});
+		return "";
+	});
+
+	private void AskNewFolder(ExplorerNode folder) => AskText("New folder in " + folder.Label, "Create", [("Name", "new folder")], texts =>
+	{
+		if (WrongName(texts[0]) is { Length: > 0 } wrong)
+			return wrong;
+		Fire(async () =>
+		{
+			await _own!.MakeFolderAsync(folder.Path.TrimEnd('/', '\\') + "/" + texts[0]).ConfigureAwait(true);
+			ReloadFolder(folder.Path);
+			_status = "Made " + texts[0];
 		});
 		return "";
 	});

@@ -16,6 +16,12 @@ public sealed class Doc
 	/// <summary>Which pictures of which server it was last drawn with.</summary>
 	internal int ArtVersion { get; set; }
 
+	/// <summary>The files it was read from, as they were when it was read or saved last.</summary>
+	internal System.Collections.Generic.Dictionary<string, FileStamp> Stamps { get; set; } = [];
+
+	/// <summary>Whether its file is being read again.</summary>
+	internal bool Reading { get; set; }
+
 	/// <summary>The level, for a level document.</summary>
 	public LevelDocument? Level { get; set; }
 

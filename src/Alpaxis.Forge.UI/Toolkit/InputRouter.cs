@@ -75,6 +75,9 @@ public sealed class InputRouter
 	/// <summary>Whether a button went down since the previous frame.</summary>
 	public bool PressedThisFrame { get; private set; }
 
+	/// <summary>Whether a button is down.</summary>
+	public bool Held => _held != PointerButtons.None;
+
 	/// <summary>The latest pointer position in window coordinates.</summary>
 	public (double X, double Y) Position => (_lastX, _lastY);
 
