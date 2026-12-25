@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using Alpaxis.Forge.Assets;
 using Alpaxis.Forge.Data;
@@ -147,6 +148,20 @@ public sealed class DesktopHost(Window window, ForgeSurface surface) : IForgeHos
 			await stream.WriteAsync(data).ConfigureAwait(true);
 		}
 		return new PickedFile(file.Name, file.TryGetLocalPath() ?? "", data);
+	}
+
+	public async System.Threading.Tasks.Task<IReadOnlyList<PickedFile>> PickFilesAsync()
+	{
+		var files = await window.StorageProvider.OpenFilePickerAsync(new Avalonia.Platform.Storage.FilePickerOpenOptions { AllowMultiple = true }).ConfigureAwait(true);
+		var picked = new List<PickedFile>();
+		foreach (var file in files)
+		{
+			await using var stream = await file.OpenReadAsync().ConfigureAwait(true);
+			using var memory = new System.IO.MemoryStream();
+			await stream.CopyToAsync(memory).ConfigureAwait(true);
+			picked.Add(new PickedFile(file.Name, file.TryGetLocalPath() ?? "", memory.ToArray()));
+		}
+		return picked;
 	}
 
 	public async System.Threading.Tasks.Task<PickedFile?> PickFileAsync(params string[] extensions)

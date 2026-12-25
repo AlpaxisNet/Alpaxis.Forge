@@ -24,7 +24,10 @@ public class ForgeSurface : Control
 	private static readonly TimeSpan AnimationPace = TimeSpan.FromSeconds(1.0 / 60);
 
 	/// <summary>Raised with the local paths of files dropped on the surface.</summary>
-	public event Action<IReadOnlyList<string>>? FilesDropped;
+	public event Action<IReadOnlyList<string>, PointI>? FilesDropped;
+
+	/// <summary>Raised while files are dragged over the control, with the place; null when they left it.</summary>
+	public event Action<PointI?>? FilesOver;
 
 	/// <summary>The latest press of a pointer button, for moving the window.</summary>
 	public PointerPressedEventArgs? LastPointerPressed { get; private set; }
@@ -115,7 +118,12 @@ public class ForgeSurface : Control
 	{
 		Focusable = true;
 		DragDrop.SetAllowDrop(this, true);
-		AddHandler(DragDrop.DragOverEvent, (_, e) => e.DragEffects = DragDropEffects.Copy);
+		AddHandler(DragDrop.DragOverEvent, (_, e) =>
+		{
+			e.DragEffects = DragDropEffects.Copy;
+			FilesOver?.Invoke(PlaceOf(e));
+		});
+		AddHandler(DragDrop.DragLeaveEvent, (_, _) => FilesOver?.Invoke(null));
 		AddHandler(DragDrop.DropEvent, (_, e) =>
 		{
 			var paths = new List<string>();
@@ -125,8 +133,17 @@ public class ForgeSurface : Control
 					paths.Add(path);
 			}
 			if (paths.Count > 0)
-				FilesDropped?.Invoke(paths);
+				FilesDropped?.Invoke(paths, PlaceOf(e));
+			else
+				FilesOver?.Invoke(null);
 		});
+	}
+
+	private PointI PlaceOf(DragEventArgs e)
+	{
+		var scale = TopLevel.GetTopLevel(this)?.RenderScaling ?? 1.0;
+		var place = e.GetPosition(this);
+		return new PointI((int)(place.X * scale), (int)(place.Y * scale));
 	}
 
 	/// <inheritdoc/>

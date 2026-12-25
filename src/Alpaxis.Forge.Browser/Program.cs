@@ -136,6 +136,21 @@ internal sealed partial class BrowserHost(ForgeSurface surface) : IForgeHost
 		return true;
 	}
 
+	public async Task<IReadOnlyList<PickedFile>> PickFilesAsync()
+	{
+		var top = TopLevel.GetTopLevel(surface) ?? throw new InvalidOperationException("the page has no view yet");
+		var files = await top.StorageProvider.OpenFilePickerAsync(new Avalonia.Platform.Storage.FilePickerOpenOptions { AllowMultiple = true }).ConfigureAwait(true);
+		var picked = new List<PickedFile>();
+		foreach (var file in files)
+		{
+			await using var stream = await file.OpenReadAsync().ConfigureAwait(true);
+			using var memory = new System.IO.MemoryStream();
+			await stream.CopyToAsync(memory).ConfigureAwait(true);
+			picked.Add(new PickedFile(file.Name, "", memory.ToArray()));
+		}
+		return picked;
+	}
+
 	public async Task<PickedFile?> PickFileAsync(params string[] extensions)
 	{
 		var top = TopLevel.GetTopLevel(surface) ?? throw new InvalidOperationException("the page has no view yet");

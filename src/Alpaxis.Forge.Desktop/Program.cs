@@ -62,11 +62,8 @@ internal sealed class DesktopApp : ForgeApplication
 				editor.SaveSession();
 				editor.StopMcp();
 			};
-			surface.FilesDropped += paths =>
-			{
-				foreach (var path in paths)
-					editor.Fire(() => editor.HandleDroppedPathAsync(path));
-			};
+			surface.FilesDropped += editor.DropFiles;
+			surface.FilesOver += editor.HoverFiles;
 			desktop.MainWindow = window;
 		}
 		base.OnFrameworkInitializationCompleted();

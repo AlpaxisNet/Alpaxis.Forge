@@ -116,6 +116,7 @@ public sealed partial class UiContext
 			}
 			var height = item.Height > 0 ? item.Height : 26;
 			var row = RectI.From(rect.Min.X + 1, rowTop, rect.Max.X - 1, rowTop + height);
+			MarkRect("menu:" + item.Label, row);
 			var hover = pointer.In(row);
 			if (hover && item.Enabled)
 				Fill(row, Th.MenuHover);

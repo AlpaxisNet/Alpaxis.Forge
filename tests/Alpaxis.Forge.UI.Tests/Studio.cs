@@ -18,6 +18,7 @@ internal sealed class Studio : IDisposable
 	private static readonly string? Pictures = Environment.GetEnvironmentVariable("FORGE_TEST_PICTURES");
 	private readonly Window _window;
 	private readonly ForgeSurface _surface = new();
+	private readonly MemoryStorage _memory = new();
 
 	public Studio(IForgeStorage? storage = null, string settings = "{\"tutorials\":[\"forge\",\"level\",\"script\",\"gani\",\"mcp\",\"npc\"]}", byte[]? session = null)
 	{
@@ -26,15 +27,18 @@ internal sealed class Studio : IDisposable
 		if (session is not null)
 			Host.Stored["session.json"] = session;
 		Assets = new AssetCatalog(new EmbeddedAssets());
-		Editor = new ForgeEditor(Host, storage ?? new MemoryStorage(), Assets);
+		Editor = new ForgeEditor(Host, storage ?? _memory, Assets);
 		_surface.Screen = Editor;
 		_window = new Window { Width = 1500, Height = 900, Content = _surface };
 		_window.Show();
-		for (var attempt = 0; attempt < 100 && _surface.LastContext is null; attempt++)
+		for (var end = DateTime.UtcNow.AddSeconds(10); _surface.LastContext is null && DateTime.UtcNow < end; Thread.Sleep(1))
 			Draw();
 	}
 
 	public TestHost Host { get; }
+
+	/// <summary>The files of the machine as the editor sees them.</summary>
+	public Dictionary<string, byte[]> Files => _memory.Files;
 
 	public AssetCatalog Assets { get; }
 
@@ -76,6 +80,46 @@ internal sealed class Studio : IDisposable
 		_window.MouseDown(at, button);
 		_window.MouseUp(at, button);
 		Draw();
+	}
+
+	/// <summary>Clicks a place while keys are held.</summary>
+	public void ClickWith(string rect, RawInputModifiers keys)
+	{
+		var at = Middle(rect);
+		_window.MouseMove(at, keys);
+		Draw();
+		_window.MouseDown(at, MouseButton.Left, keys);
+		_window.MouseUp(at, MouseButton.Left, keys);
+		Draw();
+	}
+
+	/// <summary>Presses on a place and moves to another one with a frame after each step; the button stays down.</summary>
+	public void Carry(string from, string to)
+	{
+		var (start, end) = (Middle(from), Middle(to));
+		_window.MouseMove(start);
+		Draw();
+		_window.MouseDown(start, MouseButton.Left);
+		Draw();
+		for (var step = 1; step <= 4; step++)
+		{
+			_window.MouseMove(start + (end - start) * step / 4.0);
+			Draw();
+		}
+	}
+
+	/// <summary>Lets the button go over a place.</summary>
+	public void LetGo(string over)
+	{
+		_window.MouseUp(Middle(over), MouseButton.Left);
+		Draw();
+	}
+
+	private Point Middle(string rect)
+	{
+		Draw();
+		Assert.True(Rects.TryGetValue(rect, out var place), rect + " is not shown: " + string.Join(", ", Rects.Keys));
+		return new Point(place.Min.X + Math.Min(60, place.Dx / 2), place.Min.Y + place.Dy / 2);
 	}
 
 	/// <summary>Clicks an entry of the menu that is open.</summary>

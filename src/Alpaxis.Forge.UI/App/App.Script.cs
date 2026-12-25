@@ -33,7 +33,7 @@ public sealed class ScriptDoc
 	public string Window { get; init; } = "";
 
 	/// <summary>The path of a text file; empty for a script.</summary>
-	public string Path { get; init; } = "";
+	public string Path { get; set; } = "";
 
 	/// <summary>Whether the text is not a script, so that it has no colours and no suggestions.</summary>
 	public bool Plain { get; init; }

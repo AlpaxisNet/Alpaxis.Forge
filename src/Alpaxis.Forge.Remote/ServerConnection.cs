@@ -144,6 +144,12 @@ public sealed class ServerConnection : IDisposable
 	/// <summary>The names of the players, scripts and levels of the server.</summary>
 	internal SessionGameNames Names { get; }
 
+	/// <summary>The connection itself, for requests that need nothing from here.</summary>
+	public IRcSession Session => _session;
+
+	/// <summary>The account that is signed in.</summary>
+	public string Account => _account;
+
 	/// <summary>Raised when a list or the output changed.</summary>
 	public event Action? Changed;
 

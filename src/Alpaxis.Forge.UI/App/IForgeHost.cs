@@ -28,6 +28,9 @@ public interface IForgeHost
 	/// <summary>Lets the user pick a file with one of the extensions; null when they cancel.</summary>
 	Task<PickedFile?> PickFileAsync(params string[] extensions);
 
+	/// <summary>Lets the user pick any files; none when they cancel.</summary>
+	Task<IReadOnlyList<PickedFile>> PickFilesAsync();
+
 	/// <summary>Lets the user choose where to save a file and writes it; null when they cancel.</summary>
 	Task<PickedFile?> SaveFileAsync(string suggestedName, byte[] content) => SaveFileAsync(suggestedName, _ => content);
 

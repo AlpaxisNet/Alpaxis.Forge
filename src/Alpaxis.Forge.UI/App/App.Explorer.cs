@@ -37,8 +37,11 @@ public sealed partial class ForgeEditor
 		public string Note { get; set; } = "";
 		public ServerScript? Script { get; init; }
 		public Action? Act { get; init; }
+		public ExplorerNode? Parent { get; init; }
+		public RcPlayer? Player { get; set; }
 		public bool Open { get; set; }
 		public bool Loading { get; set; }
+		public bool Again { get; set; }
 		public List<ExplorerNode>? Children { get; set; }
 		public bool HasChildren => Kind is NodeKind.Folder or NodeKind.Group;
 	}
@@ -56,6 +59,7 @@ public sealed partial class ForgeEditor
 		_explorerRoots.Clear();
 		_explorerGroups.Clear();
 		_explorerPicked = null;
+		_explorerMarked.Clear();
 		_explorerFolder = "\n";
 		_explorerStale = true;
 	}
@@ -85,11 +89,28 @@ public sealed partial class ForgeEditor
 			return;
 		_explorerStale = false;
 		foreach (var (name, kind) in new[] { ("Weapons", ScriptKind.Weapon), ("Classes", ScriptKind.Class), ("NPCs", ScriptKind.Npc) })
-			_explorerGroups[name].Children = [.. server.Scripts(kind).Select(script => new ExplorerNode { Kind = NodeKind.Script, Label = NameOf(script), Id = name + ":" + script.Id.ToString(CultureInfo.InvariantCulture) + ":" + script.Name, Script = script })];
-		_explorerGroups["Players"].Children = [.. server.Players.Select(player => new ExplorerNode { Kind = NodeKind.Player, Label = player.Account, Id = "player:" + player.Id.ToString(CultureInfo.InvariantCulture), Note = player.Level })];
-		_explorerGroups["Channels"].Children = [.. server.NamedChannels.Select(channel => new ExplorerNode { Kind = NodeKind.Channel, Label = channel.Name, Id = "channel:" + channel.Name, Note = channel.Players })];
+			_explorerGroups[name].Children = Keep(_explorerGroups[name], server.Scripts(kind).Select(script => new ExplorerNode { Kind = NodeKind.Script, Label = NameOf(script), Id = name + ":" + script.Id.ToString(CultureInfo.InvariantCulture) + ":" + script.Name, Script = script }));
+		_explorerGroups["Players"].Children = Keep(_explorerGroups["Players"], server.Players.Select(player => new ExplorerNode { Kind = NodeKind.Player, Label = player.Account, Id = "player:" + player.Id.ToString(CultureInfo.InvariantCulture), Note = player.Level, Player = player }));
+		_explorerGroups["Channels"].Children = Keep(_explorerGroups["Channels"], server.NamedChannels.Select(channel => new ExplorerNode { Kind = NodeKind.Channel, Label = channel.Name, Id = "channel:" + channel.Name, Note = channel.Players }));
 		foreach (var group in _explorerGroups.Values)
 			group.Note = group.Children!.Count.ToString(CultureInfo.InvariantCulture);
+	}
+
+	/// <summary>Takes the nodes a group had before for what is still there, so that they stay marked.</summary>
+	private List<ExplorerNode> Keep(ExplorerNode group, IEnumerable<ExplorerNode> now)
+	{
+		var before = new Dictionary<string, ExplorerNode>(StringComparer.Ordinal);
+		foreach (var node in group.Children ?? [])
+			before.TryAdd(node.Id + "\n" + node.Label, node);
+		var kept = now.Select(node =>
+		{
+			if (!before.Remove(node.Id + "\n" + node.Label, out var known))
+				return node;
+			(known.Note, known.Player) = (node.Note, node.Player);
+			return known;
+		}).ToList();
+		_explorerMarked.ExceptWith(before.Values);
+		return kept;
 	}
 
 	private void DrawExplorer(UiContext c, RectI r)
@@ -163,6 +184,10 @@ public sealed partial class ForgeEditor
 		_explorerScroll.Clamp(Math.Max(0, rows.Count * height - view.Dy));
 		var right = view.Max.X - (rows.Count * height > view.Dy ? c.BarWidth + 4 : 12);
 		ExplorerNode? toggled = null, opened = null;
+		_explorerView = view;
+		var target = _dropAt is { } over ? DropFolder(over) : null;
+		var (held, dropped) = (false, false);
+		_explorerShown.Clear();
 		c.WithClip(view, () =>
 		{
 			for (var index = _explorerScroll.Offset / height; index < rows.Count; index++)
@@ -172,12 +197,16 @@ public sealed partial class ForgeEditor
 				if (top >= view.Max.Y)
 					break;
 				var row = RectI.From(view.Min.X, top, view.Max.X, top + height);
-				var info = Area("explorer.row:" + (index - _explorerScroll.Offset / height).ToString(CultureInfo.InvariantCulture)).Update(c.Frame, row.Intersect(view), PointerCursor.Pointer);
+				var place = row.Intersect(view);
+				var info = Area("explorer.row:" + (index - _explorerScroll.Offset / height).ToString(CultureInfo.InvariantCulture)).Update(c.Frame, place, PointerCursor.Pointer);
 				c.MarkRect("explorer:" + node.Label, row);
-				if (node == _explorerPicked)
+				_explorerShown.Add((node, place));
+				if (_explorerMarked.Contains(node))
 					c.Fill(row, c.Th.SelectionBg);
 				else if (info.Hover)
 					c.Fill(row, c.Th.PanelRaised);
+				if (node == target)
+					c.Stroke(row, 1, c.Th.Accent);
 				var x = row.Min.X + 6 + depth * c.Dp(14);
 				var middle = row.Min.Y + height / 2.0;
 				if (node.HasChildren)
@@ -194,17 +223,45 @@ public sealed partial class ForgeEditor
 				c.WithClip(RectI.From(x, row.Min.Y, right - noteWidth, row.Max.Y), () => c.TextMid(RectI.From(x, row.Min.Y, x + 4000, row.Max.Y), node.Label, c.Metrics.BodySize, node.Kind == NodeKind.Action ? c.Th.Accent : c.Th.Text, TextAlign.Start));
 				if (note != "")
 					c.TextMid(RectI.From(right - noteWidth, row.Min.Y, right, row.Max.Y), note, c.Metrics.SmallSize, c.Th.TextFaint, TextAlign.End);
-				if (info.Started || info.RightClick)
-					_explorerPicked = node;
+				var several = info.Ctrl || info.Shift;
+				if (info.Started && (several || !_explorerMarked.Contains(node)))
+					MarkNode(node, info.Ctrl, info.Shift, rows);
+				if (info.RightClick && !_explorerMarked.Contains(node))
+					MarkNode(node, false, false, rows);
 				if (info.RightClick && node.Kind != NodeKind.Action)
-					OpenExplorerMenu(c, node, info.Position + row.Intersect(view).Min);
-				if (info.Clicked && (node.HasChildren || node.Kind == NodeKind.Action))
+				{
+					_explorerPicked = node;
+					OpenExplorerMenu(c, node, info.Position + place.Min);
+				}
+				held |= info.Pressed || info.Released;
+				var way = info.Position - info.Origin;
+				if (_explorerDrag is null && info.Dragging && node.Kind == NodeKind.File && Math.Max(Math.Abs(way.X), Math.Abs(way.Y)) > c.Dp(5))
+					_explorerDrag = FilesWith(node);
+				if (_explorerDrag is not null && (info.Pressed || info.Released))
+					_dropAt = info.Position + place.Min;
+				if (_explorerDrag is not null)
+				{
+					dropped |= info.Released;
+					continue;
+				}
+				if (info.Clicked && !several && _explorerMarked.Count > 1)
+					MarkNode(node, false, false, rows);
+				if (info.Clicked && !several && (node.HasChildren || node.Kind == NodeKind.Action))
 					toggled = node;
-				else if (info.Double && info.Started)
+				else if (info.Double && info.Started && !several)
 					opened = node;
 			}
 		});
 		ScrollBar(c, "explorer.bar", view, _explorerScroll, rows.Count * height);
+		if (_dropAt is { } at)
+			FollowDrag(c, at);
+		if (_explorerDrag is { } dragged && (dropped || !held))
+		{
+			var end = _dropAt;
+			(_explorerDrag, _dropAt) = (null, null);
+			if (dropped && end is { } place)
+				FinishDrag(dragged, place);
+		}
 		if (toggled is { Act: { } act })
 			act();
 		else if (toggled is not null)
@@ -246,7 +303,10 @@ public sealed partial class ForgeEditor
 	private void LoadNode(ExplorerNode node)
 	{
 		if (node.Loading)
+		{
+			node.Again = true;
 			return;
+		}
 		node.Loading = true;
 		Fire(async () =>
 		{
@@ -255,8 +315,13 @@ public sealed partial class ForgeEditor
 				var entries = ServerPath.TryParse(node.Path, out var server, out var folder)
 					? await OpenServer(server).Files.BrowseAsync(folder).ConfigureAwait(true)
 					: await Task.Run(() => BrowseOwnAsync(node.Path)).ConfigureAwait(true);
-				var before = (node.Children ?? []).Where(child => child.Open).ToDictionary(child => child.Label, StringComparer.Ordinal);
-				node.Children = [.. entries.Select(entry => entry.IsFolder && before.TryGetValue(entry.Name, out var kept) ? kept : new ExplorerNode { Kind = entry.IsFolder ? NodeKind.Folder : NodeKind.File, Label = entry.Name, Path = node.Path.TrimEnd('/', '\\') + "/" + entry.Name })];
+				var before = (node.Children ?? []).Where(child => child.Open || child.Kind == NodeKind.File).ToDictionary(child => (child.Kind, child.Label));
+				node.Children = [.. entries.Select(entry =>
+				{
+					var kind = entry.IsFolder ? NodeKind.Folder : NodeKind.File;
+					return before.Remove((kind, entry.Name), out var kept) ? kept : new ExplorerNode { Kind = kind, Label = entry.Name, Parent = node, Path = node.Path.TrimEnd('/', '\\') + "/" + entry.Name };
+				})];
+				_explorerMarked.ExceptWith(before.Values);
 			}
 			catch (Exception failure) when (failure is System.IO.IOException or UnauthorizedAccessException)
 			{
@@ -266,6 +331,11 @@ public sealed partial class ForgeEditor
 			finally
 			{
 				node.Loading = false;
+				if (node.Again)
+				{
+					node.Again = false;
+					LoadNode(node);
+				}
 			}
 		});
 	}
@@ -286,85 +356,5 @@ public sealed partial class ForgeEditor
 			OpenStudioFile(node.Path);
 		else if (node.Kind == NodeKind.Channel)
 			JoinChannel(node.Label);
-	}
-
-	private static bool IsServerLevel(ExplorerNode node) => node.Kind == NodeKind.File && ServerPath.IsServer(node.Path) && FileTypes.IsLevel(node.Label);
-
-	private static List<(string Label, string Id)> ExplorerItems(ExplorerNode node)
-	{
-		var items = new List<(string Label, string Id)>();
-		if (node.Kind is NodeKind.File or NodeKind.Script)
-			items.Add(("Open", "open"));
-		if (node.Kind == NodeKind.Channel)
-			items.Add(("Join", "open"));
-		if (IsServerLevel(node))
-			items.Add(("Update Level for Players", "update"));
-		if (node.Kind == NodeKind.File && FormatConversion.CanConvert(node.Label))
-			items.Add((FileTypes.IsMap(node.Label) ? "Convert Map and Levels..." : "Convert to " + GoPath.Ext(FormatConversion.NewName(node.Label)), "convert"));
-		if (node.Kind == NodeKind.Folder)
-		{
-			items.Add(("Refresh", "refresh"));
-			items.Add(("Convert Files in Here...", "convertFolder"));
-		}
-		if (node.Id == "files")
-			items.Add(("Back Up All Files...", "backup"));
-		items.Add((node.Kind == NodeKind.Player ? "Copy Account" : "Copy Name", "copy"));
-		return items;
-	}
-
-	private void OpenExplorerMenu(UiContext c, ExplorerNode node, PointI at)
-	{
-		var height = 10 + 26 * ExplorerItems(node).Count;
-		var x = Math.Min(at.X, _winW - 194);
-		var y = Math.Min(at.Y, _winH - height - 4);
-		Menu = "explorer";
-		MenuRect = RectI.From(x, y, x + 190, y + height);
-		_menuSeen = "";
-		c.Invalidate();
-	}
-
-	private void DrawExplorerMenu(UiContext c)
-	{
-		if (_explorerPicked is not { } node)
-		{
-			Menu = "";
-			return;
-		}
-		var items = ExplorerItems(node);
-		var index = c.DrawMenu(Bs("popupMenu"), MenuRect, [.. items.Select(item => new MenuItem { Label = item.Label, Enabled = true })], MenuKind.Tool);
-		if (index < 0)
-			return;
-		Menu = "";
-		switch (items[index].Id)
-		{
-			case "open":
-				OpenNode(node);
-				break;
-			case "refresh":
-				node.Open = true;
-				LoadNode(node);
-				break;
-			case "convert":
-				ConvertFile(node.Path);
-				break;
-			case "convertFolder":
-				OpenConvert(node.Path);
-				break;
-			case "backup":
-				OpenBackup();
-				break;
-			case "copy":
-				c.Frame.Keys.ClipboardOut = node.Label;
-				_status = "Copied " + node.Label;
-				break;
-			case "update":
-				Fire(async () =>
-				{
-					if (!ServerPath.TryParse(node.Path, out var server, out _) || !await OpenServer(server).UpdateLevelAsync(node.Label).ConfigureAwait(true))
-						throw new System.IO.IOException(node.Label + " could not be updated.");
-					_status = "Asked the server to update " + node.Label;
-				});
-				break;
-		}
 	}
 }

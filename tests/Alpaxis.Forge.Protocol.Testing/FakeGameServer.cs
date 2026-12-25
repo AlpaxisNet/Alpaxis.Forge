@@ -107,6 +107,14 @@ public sealed class FakeGameServer : LoopbackServer
                 if (Files.TryRemove(folder + from, out byte[]? content)) Files[folder + to] = content;
                 break;
             }
+            case ClientPacketId.FileBrowserMove when EmulateFileBrowser:
+            {
+                var reader = packet.Reader();
+                reader.TryReadGString(out string to);
+                string name = reader.ReadRemainingText();
+                if (Files.TryRemove(CurrentFolder(connection) + name, out byte[]? content)) Files[to + name] = content;
+                break;
+            }
             case ClientPacketId.FileBrowserUp when EmulateFileBrowser:
                 HandleUpload(connection, packet);
                 break;

@@ -4,6 +4,7 @@ using System.Globalization;
 using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
+using Alpaxis.Forge.Formats;
 using Alpaxis.Forge.Geometry;
 using Alpaxis.Forge.Imaging;
 using Alpaxis.Forge.Text;
@@ -542,6 +543,11 @@ public sealed partial class ForgeEditor
 		if (Active >= 0 && Active < Docs.Count && Docs[Active].Kind == DocKind.Setshape && SetshapeImageExtensions.Contains(extension))
 		{
 			await ImportSetshapeImageFileAsync(path).ConfigureAwait(true);
+			return;
+		}
+		if (!FileTypes.All.Contains(extension) && extension != ".npc")
+		{
+			OpenStudioFile(path);
 			return;
 		}
 		try

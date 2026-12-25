@@ -42,11 +42,8 @@ public sealed class ForgePlugin : IRcPlugin
 		surface.Screen = editor;
 		window.Opened += (_, _) => WindowFrame.Round(window);
 		window.Closed += (_, _) => _window = null;
-		surface.FilesDropped += paths =>
-		{
-			foreach (var path in paths)
-				editor.Fire(() => editor.HandleDroppedPathAsync(path));
-		};
+		surface.FilesDropped += editor.DropFiles;
+		surface.FilesOver += editor.HoverFiles;
 		_window = window;
 		window.Show();
 		return window;

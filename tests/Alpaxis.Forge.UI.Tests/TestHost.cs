@@ -28,11 +28,15 @@ internal sealed class TestHost(ForgeSurface surface) : IForgeHost, IForgeMcpHost
 		return true;
 	}
 	public Task<PickedFile?> PickFileAsync(params string[] extensions) => Task.FromResult<PickedFile?>(null);
+	public List<PickedFile> Picked { get; } = [];
+	public Task<IReadOnlyList<PickedFile>> PickFilesAsync() => Task.FromResult<IReadOnlyList<PickedFile>>([.. Picked]);
 	public string SaveAs { get; set; } = "";
+	public byte[]? Saved { get; private set; }
 	public string Suggested { get; private set; } = "";
 	public Task<PickedFile?> SaveFileAsync(string suggestedName, Func<string, byte[]> content)
 	{
 		Suggested = suggestedName;
+		Saved = SaveAs == "" ? null : content(SaveAs);
 		return Task.FromResult(SaveAs == "" ? null : new PickedFile(SaveAs, "", content(SaveAs)));
 	}
 	public string? Folder { get; set; }

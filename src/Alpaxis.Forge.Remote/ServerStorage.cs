@@ -69,16 +69,89 @@ public sealed class ServerStorage : IForgeStorage, IDisposable
 	/// <param name="content">What it shall hold.</param>
 	/// <param name="overwrite">Whether a change someone else made after the file was read here is replaced.</param>
 	/// <param name="cancel">Ends the wait.</param>
-	public async Task WriteAsync(string path, byte[] content, bool overwrite, CancellationToken cancel = default)
+	public Task WriteAsync(string path, byte[] content, bool overwrite, CancellationToken cancel = default) => StoreAsync(path, content, overwrite, true, cancel);
+
+	/// <summary>Puts a file on the server that was not edited here and replaces one of the same name; an editor that has that one open still notices the change.</summary>
+	/// <param name="path">The file.</param>
+	/// <param name="content">What it shall hold.</param>
+	/// <param name="cancel">Ends the wait.</param>
+	public Task UploadAsync(string path, byte[] content, CancellationToken cancel = default) => StoreAsync(path, content, true, false, cancel);
+
+	/// <summary>Deletes a file. Throws <see cref="IOException"/> when the server keeps it.</summary>
+	/// <param name="path">The file.</param>
+	/// <param name="cancel">Ends the wait.</param>
+	public async Task DeleteAsync(string path, CancellationToken cancel = default)
+	{
+		var file = Clean(path);
+		await _turn.WaitAsync(cancel).ConfigureAwait(false);
+		try
+		{
+			await RequireWriteAsync(file, cancel).ConfigureAwait(false);
+			var entry = await FindAsync(file, cancel).ConfigureAwait(false) ?? throw new IOException($"{file} does not exist any more.");
+			if (!await _files.DeleteAsync(FolderOf(file) + entry.Name).ConfigureAwait(false))
+				throw new IOException($"{file} could not be deleted{Reason()}.");
+			if (await FindAsync(file, cancel).ConfigureAwait(false) is not null)
+				throw new IOException($"The server did not delete {file}.");
+		}
+		finally
+		{
+			_turn.Release();
+		}
+	}
+
+	/// <summary>Gives a file another name in its folder. Throws <see cref="IOException"/> when the name is taken or the server refuses it.</summary>
+	/// <param name="path">The file.</param>
+	/// <param name="name">The new name.</param>
+	/// <param name="cancel">Ends the wait.</param>
+	public Task RenameAsync(string path, string name, CancellationToken cancel = default) => RelocateAsync(path, FolderOf(Clean(path)) + name, file => _files.RenameAsync(file, name), cancel);
+
+	/// <summary>Moves a file to another folder. Throws <see cref="IOException"/> when that folder has a file of its name or the server refuses it.</summary>
+	/// <param name="path">The file.</param>
+	/// <param name="folder">The folder.</param>
+	/// <param name="cancel">Ends the wait.</param>
+	public Task MoveAsync(string path, string folder, CancellationToken cancel = default) => RelocateAsync(path, CleanFolder(folder) + Clean(path)[FolderOf(Clean(path)).Length..], file => _files.MoveAsync(file, CleanFolder(folder)), cancel);
+
+	private async Task RelocateAsync(string path, string target, Func<string, Task<bool>> request, CancellationToken cancel)
+	{
+		var file = Clean(path);
+		var same = file.Equals(target, StringComparison.OrdinalIgnoreCase);
+		await _turn.WaitAsync(cancel).ConfigureAwait(false);
+		try
+		{
+			await RequireWriteAsync(file, cancel).ConfigureAwait(false);
+			await RequireWriteAsync(target, cancel).ConfigureAwait(false);
+			var entry = await FindAsync(file, cancel).ConfigureAwait(false) ?? throw new IOException($"{file} does not exist any more.");
+			if (!same && await FindAsync(target, cancel).ConfigureAwait(false) is not null)
+				throw new IOException($"{target} exists already.");
+			if (!await request(FolderOf(file) + entry.Name).ConfigureAwait(false))
+				throw new IOException($"{file} could not be moved{Reason()}.");
+			var after = await FindAsync(target, cancel).ConfigureAwait(false);
+			if (after is null || (!same && await FindAsync(file, cancel).ConfigureAwait(false) is not null))
+				throw new IOException($"The server did not move {file} to {target}.");
+			if (_opened.TryRemove(file, out var opened))
+				_opened[target] = entry.Modified == opened.Modified && entry.Size == opened.Size ? after : opened;
+		}
+		finally
+		{
+			_turn.Release();
+		}
+	}
+
+	private async Task RequireWriteAsync(string file, CancellationToken cancel)
+	{
+		var folder = FolderOf(file);
+		if (!(await RightsAsync(cancel).ConfigureAwait(false)).Any(right => right.AllowsWrite && right.Covers(folder, file[folder.Length..])))
+			throw new IOException($"Your account may not write {file} on this server.");
+	}
+
+	private async Task StoreAsync(string path, byte[] content, bool overwrite, bool remember, CancellationToken cancel)
 	{
 		var file = Clean(path);
 		var folder = FolderOf(file);
 		await _turn.WaitAsync(cancel).ConfigureAwait(false);
 		try
 		{
-			var rights = await RightsAsync(cancel).ConfigureAwait(false);
-			if (!rights.Any(right => right.AllowsWrite && right.Covers(folder, file[folder.Length..])))
-				throw new IOException($"Your account may not write {file} on this server.");
+			await RequireWriteAsync(file, cancel).ConfigureAwait(false);
 			if (_session.MaxUploadFileSize > 0 && content.LongLength > _session.MaxUploadFileSize)
 				throw new IOException($"{file} has {content.LongLength} bytes; the server takes at most {_session.MaxUploadFileSize}.");
 			var before = await FindAsync(file, cancel).ConfigureAwait(false);
@@ -88,7 +161,8 @@ public sealed class ServerStorage : IForgeStorage, IDisposable
 			var after = await FindAsync(file, cancel).ConfigureAwait(false);
 			if (after is null || after.Size != content.LongLength)
 				throw new IOException($"The server did not keep {file} as it was sent.");
-			_opened[file] = after;
+			if (remember)
+				_opened[file] = after;
 		}
 		finally
 		{

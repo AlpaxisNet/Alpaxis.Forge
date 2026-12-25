@@ -35,7 +35,7 @@ public sealed partial class ForgeEditor
 	public bool AnyDialogOpen() => McpOpen || ShowMapGen || ShowPlayer || NpcModal is not null || SmallDialogOpen();
 
 	/// <summary>Whether a dialog without a tutorial is open.</summary>
-	private bool SmallDialogOpen() => ShowAbout || ShowSettings || ShowNewFile || ShowDefaults || ShowSignIn || ShowBackup || ShowConvert || ShowConfirm || _questions.Count > 0 || ShowGaniExport || ShowGaniImport || ShowGaniImages || ShowParticleExport || ShowObject || _cssEditor is not null || _tsDlg is not null || _tileDlg != TileDlgNone;
+	private bool SmallDialogOpen() => ShowAbout || ShowSettings || ShowNewFile || ShowDefaults || ShowSignIn || ShowBackup || ShowConvert || ShowPrompt || ShowConfirm || _questions.Count > 0 || ShowGaniExport || ShowGaniImport || ShowGaniImages || ShowParticleExport || ShowObject || _cssEditor is not null || _tsDlg is not null || _tileDlg != TileDlgNone;
 
 	/// <summary>Closes the dialogs and menus that closing every modal also takes away.</summary>
 	private void CloseDialogs()
@@ -48,6 +48,7 @@ public sealed partial class ForgeEditor
 		ShowSignIn = false;
 		ShowBackup = false;
 		ShowConvert = false;
+		ShowPrompt = false;
 		DropdownId = "";
 	}
 
@@ -108,6 +109,8 @@ public sealed partial class ForgeEditor
 			DrawBackup(c, body);
 		if (ShowConvert)
 			DrawConvert(c, body);
+		if (ShowPrompt)
+			DrawPrompt(c, body);
 		if (ShowConfirm)
 			DrawConfirm(c, body);
 		DrawToolQuestion(c, body);
@@ -391,6 +394,21 @@ public sealed partial class ForgeEditor
 			_confirmClear = false;
 			action?.Invoke();
 		}
+	}
+
+	/// <summary>Lets the escape key close the open menu or the window that asks for a text.</summary>
+	private void CloseOnEscape(UiContext c)
+	{
+		if ((Menu == "" && !ShowPrompt) || c.Frame.Keys.Focus is not { } focus)
+			return;
+		var pending = c.Frame.Keys.TakeKeys(focus).ToList();
+		c.Frame.Keys.Return(pending.Where(key => key.Name != KeyNames.Escape));
+		if (!pending.Any(key => key.Pressed && key.Name == KeyNames.Escape))
+			return;
+		if (Menu != "")
+			Menu = "";
+		else
+			ShowPrompt = false;
 	}
 
 	private void DrawMenu(UiContext c, RectI window)
