@@ -432,6 +432,23 @@ public sealed class Animation
 		return Frames.Count - 1;
 	}
 
+	/// <summary>How long the frame shown at a time stays.</summary>
+	/// <param name="milliseconds">The time since the start.</param>
+	/// <returns>The milliseconds until the next frame; 0 when none follows.</returns>
+	public int LeftAt(int milliseconds)
+	{
+		var total = TotalDuration();
+		if (Loop && total > 0)
+			milliseconds %= total;
+		foreach (var frame in Frames)
+		{
+			if (milliseconds < frame.Duration)
+				return frame.Duration - milliseconds;
+			milliseconds -= frame.Duration;
+		}
+		return 0;
+	}
+
 	private bool OwnFor(string name) => FileTypes.IsAnimation(name) ? GoPath.Ext(name).Equals(FileTypes.Animation, StringComparison.OrdinalIgnoreCase) : Own;
 
 	/// <summary>Takes the format that belongs to a file name; false when it has it already.</summary>

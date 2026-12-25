@@ -113,7 +113,7 @@ public sealed partial class ForgeEditor : IThemedScreen
 		if (Active >= 0 && Active < Docs.Count)
 		{
 			var doc = Docs[Active];
-			if (doc.Kind == DocKind.Particle || doc is { Kind: DocKind.Gani, GaniView.Playing: true })
+			if (doc.Kind == DocKind.Particle || doc is { Kind: DocKind.Gani, GaniView.Playing: true, Gani: { Movie: true } or { Smooth: true } })
 				return true;
 		}
 		return false;
@@ -221,6 +221,8 @@ public sealed partial class ForgeEditor : IThemedScreen
 		DrawPerfOverlay(c, window);
 		if (ShouldAnimate())
 			c.Invalidate();
+		else if (ActiveGaniDoc() is { GaniView: { Playing: true } view, Gani: { } playing } && playing.LeftAt((int)(c.Frame.Now - view.PlayStart).TotalMilliseconds) is var left and > 0)
+			c.InvalidateIn(TimeSpan.FromMilliseconds(left));
 		RecordPerf(frameStart, (DateTime.UtcNow - frameStart).TotalMilliseconds);
 	}
 

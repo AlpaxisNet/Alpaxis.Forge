@@ -1,6 +1,7 @@
 using System.Text;
 using System.Text.Json.Nodes;
 using Alpaxis.Forge.Gani;
+using Alpaxis.Forge.Imaging;
 using Alpaxis.Forge.Storage;
 using Alpaxis.Forge.UI.App;
 using Avalonia.Headless.XUnit;
@@ -18,6 +19,8 @@ public sealed class GaniEditTests : IDisposable
 	{
 		Directory.CreateDirectory(_folder);
 		File.WriteAllText(Path.Combine(_folder, "walk.apa"), Walk);
+		foreach (var name in new[] { "sprites.png", "body.png", "head19.png" })
+			File.WriteAllBytes(Path.Combine(_folder, name), ImageCodec.EncodePng(new PixelImage(128, 128)));
 		_studio = new Studio(new FileSystemStorage(), "{\"tutorials\":[\"forge\",\"level\",\"script\",\"gani\",\"mcp\",\"npc\"],\"workingDir\":" + JsonValue.Create(_folder).ToJsonString() + "}");
 	}
 
@@ -107,5 +110,25 @@ public sealed class GaniEditTests : IDisposable
 		Doc.Gani.Sprites[2].Top += 32;
 		_studio.Draw();
 		Assert.NotSame(second, View.Thumbs[(1, 2)].Picture);
+	}
+
+	[AvaloniaFact]
+	public async Task Playing_asks_for_a_repaint_only_when_the_next_frame_is_due()
+	{
+		await OpenAsync();
+		var animation = Doc.Gani!;
+		Assert.Equal([50, 1, 50, 50], new[] { 0, 49, 50, 100 }.Select(animation.LeftAt));
+		View.PlayStart = DateTime.UtcNow.AddMilliseconds(-60);
+		View.Playing = true;
+		_studio.Draw();
+		Assert.False(_studio.LastFrame.InvalidateRequested);
+		Assert.InRange(_studio.LastFrame.NextDue!.Value.TotalMilliseconds, 1, 50);
+		animation.Smooth = true;
+		_studio.Draw();
+		Assert.True(_studio.LastFrame.InvalidateRequested);
+		(animation.Smooth, animation.Loop) = (false, false);
+		View.PlayStart = DateTime.UtcNow.AddSeconds(-1);
+		_studio.Draw();
+		Assert.Equal((1, null, false), (View.Frame, _studio.LastFrame.NextDue, _studio.LastFrame.InvalidateRequested));
 	}
 }

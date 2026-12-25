@@ -18,7 +18,8 @@ public class ForgeSurface : Control
 	private readonly KeyInput _keys = new();
 	private readonly PaintCache _cache = new();
 	private bool _redrawQueued;
-	private bool _animationQueued;
+	private IDisposable? _animationTimer;
+	private DateTime _animationDue;
 	private DateTime _lastInput = DateTime.UtcNow;
 	private DateTime _frameStarted;
 	private static readonly TimeSpan AnimationPace = TimeSpan.FromSeconds(1.0 / 60);
@@ -60,21 +61,23 @@ public class ForgeSurface : Control
 		}, DispatcherPriority.Render);
 	}
 
-	/// <summary>Asks for the next frame of an animation, no sooner than the animation pace after the last frame began.</summary>
-	private void RequestAnimationFrame()
+	/// <summary>Asks for the next frame of an animation, a while after the last frame began.</summary>
+	private void RequestAnimationFrame(TimeSpan after)
 	{
-		var wait = _frameStarted + AnimationPace - DateTime.UtcNow;
+		var due = _frameStarted + after;
+		var wait = due - DateTime.UtcNow;
 		if (wait <= TimeSpan.Zero)
 		{
 			RequestFrame();
 			return;
 		}
-		if (_animationQueued)
+		if (_animationTimer is not null && _animationDue <= due)
 			return;
-		_animationQueued = true;
-		DispatcherTimer.RunOnce(() =>
+		_animationTimer?.Dispose();
+		_animationDue = due;
+		_animationTimer = DispatcherTimer.RunOnce(() =>
 		{
-			_animationQueued = false;
+			_animationTimer = null;
 			RequestFrame();
 		}, wait, DispatcherPriority.Render);
 	}
@@ -109,7 +112,9 @@ public class ForgeSurface : Control
 			if (_router.HasPending || _keys.HasPending)
 				RequestFrame();
 			else if (frame.InvalidateRequested)
-				RequestAnimationFrame();
+				RequestAnimationFrame(AnimationPace);
+			else if (frame.NextDue is { } due)
+				RequestAnimationFrame(due > AnimationPace ? due : AnimationPace);
 		}
 	}
 

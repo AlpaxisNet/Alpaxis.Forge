@@ -46,6 +46,8 @@ internal sealed class Studio : IDisposable
 
 	public IReadOnlyDictionary<string, RectI> Rects => _surface.LastContext!.DebugRects;
 
+	public Frame LastFrame => _surface.LastContext!.Frame;
+
 	public void Draw()
 	{
 		for (var frame = 0; frame < 3; frame++)

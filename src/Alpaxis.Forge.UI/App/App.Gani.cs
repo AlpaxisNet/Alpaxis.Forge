@@ -206,6 +206,7 @@ public sealed partial class ForgeEditor
 			DrawEmpty(c, r);
 			return;
 		}
+		AdvanceGaniPlayback(c, animation, view);
 		var y = r.Min.Y;
 		var toolbarHeight = c.Dp(52);
 		var tabsHeight = c.Dp(32);
@@ -224,7 +225,6 @@ public sealed partial class ForgeEditor
 		DrawGaniTimeline(c, timeline, animation, view);
 		if (view.SpriteDialog)
 			DrawGaniSpriteDialog(c, r, animation, view);
-		AdvanceGaniPlayback(c, animation, view);
 	}
 
 	/// <summary>Playback advances from the current animation time.</summary>

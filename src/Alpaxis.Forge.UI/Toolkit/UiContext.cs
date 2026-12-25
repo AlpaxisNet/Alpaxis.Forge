@@ -41,6 +41,10 @@ public sealed partial class UiContext
 	/// <summary>Asks for another frame.</summary>
 	public void Invalidate() => Frame.InvalidateRequested = true;
 
+	/// <summary>Asks for another frame after a while; the shortest wait asked for counts.</summary>
+	/// <param name="wait">How long after this frame.</param>
+	public void InvalidateIn(TimeSpan wait) => Frame.NextDue = Frame.NextDue is { } due && due < wait ? due : wait;
+
 	/// <summary>The rectangles of named controls drawn so far, for automation.</summary>
 	public Dictionary<string, RectI> DebugRects { get; } = [];
 
