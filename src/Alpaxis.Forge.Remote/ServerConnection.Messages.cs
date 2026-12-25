@@ -93,7 +93,9 @@ public sealed partial class ServerConnection
 		}
 	}
 
-	private Conversation TalkTo(string account)
+	/// <summary>The conversation with an account, an empty one when there was none.</summary>
+	/// <param name="account">The other account.</param>
+	public Conversation TalkTo(string account)
 	{
 		var talk = _conversations.Find(known => known.Account.Equals(account, StringComparison.OrdinalIgnoreCase));
 		if (talk is null)

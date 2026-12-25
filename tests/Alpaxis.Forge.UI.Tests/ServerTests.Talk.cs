@@ -102,4 +102,58 @@ public sealed partial class ServerTests
 		Assert.Equal(2, _studio.Editor.Connections[0].Conversations[0].Lines.Count);
 		Assert.True(_studio.Rects.ContainsKey("float:talk:Bob"));
 	}
+
+	[AvaloniaFact]
+	public async Task A_conversation_is_pinned_to_the_tabs_and_stays_open_there()
+	{
+		var client = await OpenPlayersAsync();
+		var server = _studio.Editor.Connections[0];
+		_studio.Open("explorer:Ann");
+		await _studio.ShownAsync("float:talk:Ann");
+		_studio.Type("draft");
+		_studio.Click("float.pin:talk:Ann");
+		Assert.False(_studio.Rects.ContainsKey("float:talk:Ann"));
+		Assert.Equal(["Ann"], Assert.Single(_studio.Editor.PinnedTalks).Value);
+		_studio.Type(" more");
+		_studio.Picture("190-pinned-conversation");
+		_studio.Press(PhysicalKey.Enter);
+		Assert.Contains("draft more", (await client.WaitForPacketAsync(ClientPacketId.PrivateMessage)).Text, StringComparison.Ordinal);
+		await FakeGameServer.SendPrivateMessageAsync(client, 3, "seen at once");
+		await _studio.WaitAsync(() => server.Conversations[0].Lines.Count == 2, "the answer");
+		Assert.Equal(0, server.Conversations[0].Unread);
+		_studio.Click("output.tab:Output");
+		await FakeGameServer.SendPrivateMessageAsync(client, 3, "seen later");
+		await _studio.WaitAsync(() => server.Conversations[0].Unread == 1, "the count");
+		_studio.Picture("191-pinned-news");
+		_studio.Open("explorer:Ann");
+		Assert.Equal(0, server.Conversations[0].Unread);
+		Assert.False(_studio.Rects.ContainsKey("float:talk:Ann"));
+		Assert.True(_studio.Rects.ContainsKey("output.unpin"));
+		_studio.Click("output.unpin");
+		Assert.True(_studio.Rects.ContainsKey("float:talk:Ann"));
+		Assert.Empty(_studio.Editor.PinnedTalks);
+	}
+
+	[AvaloniaFact]
+	public async Task A_conversation_is_dragged_onto_the_tabs_and_out_again()
+	{
+		await OpenPlayersAsync();
+		_studio.Open("explorer:Ann");
+		await _studio.ShownAsync("float:talk:Ann");
+		_studio.Carry("float.title:talk:Ann", "output.tab:Files");
+		_studio.Picture("192-pin-by-dragging");
+		Assert.Empty(_studio.Editor.PinnedTalks);
+		_studio.LetGo("output.tab:Files");
+		Assert.False(_studio.Rects.ContainsKey("float:talk:Ann"));
+		Assert.True(_studio.Rects.ContainsKey("output.tab:PM:Ann"));
+		_studio.Carry("output.tab:PM:Ann", "explorer:Bob");
+		_studio.Picture("193-unpin-by-dragging");
+		_studio.LetGo("explorer:Bob");
+		Assert.True(_studio.Rects.ContainsKey("float:talk:Ann"));
+		Assert.False(_studio.Rects.ContainsKey("output.tab:PM:Ann"));
+		_studio.Click("float.pin:talk:Ann");
+		_studio.Click("output.close:PM:Ann");
+		Assert.False(_studio.Rects.ContainsKey("float:talk:Ann") || _studio.Rects.ContainsKey("output.tab:PM:Ann"));
+		Assert.Empty(_studio.Editor.PinnedTalks);
+	}
 }

@@ -30,6 +30,9 @@ public sealed partial class ForgeEditor
 		public int ReplyHeight { get; set; }
 		public bool Sends { get; set; }
 		public string Problem { get; set; } = "";
+
+		/// <summary>Whether the reply gets the keys when the conversation is drawn as a tab.</summary>
+		public bool WantsKeys { get; set; }
 	}
 
 	/// <summary>A window with a long text that can be searched.</summary>
@@ -66,33 +69,49 @@ public sealed partial class ForgeEditor
 			OpenFloat(open);
 			return;
 		}
-		var view = new TalkView(server.Name, talk);
+		if (TabNamed(server.Name) is { } tab && PinnedOf(tab).Find(pinned => pinned.Talk == talk) is { } known)
+			ShowTalkTab(tab, known);
+		else
+			OpenFloat(TalkWindow(server, new TalkView(server.Name, talk)));
+	}
+
+	private FloatWindow TalkWindow(ServerConnection server, TalkView view)
+	{
+		var talk = view.Talk;
 		FloatWindow window = null!;
-		window = new FloatWindow
+		return window = new FloatWindow
 		{
 			Kind = "talk",
 			Id = WindowId(server, "talk:" + talk.Account),
 			Server = server.Name,
-			Talk = talk,
+			Talk = view,
 			Title = () => "PM: " + talk.Name + (talk.Server != "" ? " (on " + talk.Server + ")" : _servers.Count > 1 ? " - " + server.Name : ""),
 			Size = new PointI(400, 320),
 			Least = new PointI(240, 180),
 			Field = view.Reply,
 			Draw = (c, r) => DrawTalk(c, r, view, window),
 		};
-		OpenFloat(window);
 	}
 
-	private void DrawTalk(UiContext c, RectI r, TalkView view, FloatWindow window)
+	/// <summary>Draws a conversation in its window, or as a tab of the output when it has none.</summary>
+	private void DrawTalk(UiContext c, RectI r, TalkView view, FloatWindow? window)
 	{
 		if (ServerNamed(view.Server) is not { } server)
 			return;
 		server.MarkRead(view.Talk);
-		var foot = RectI.From(r.Min.X, r.Max.Y - c.Dp(32), r.Max.X, r.Max.Y);
+		var here = server.Session.Players.Any(player => player.Account.Equals(view.Talk.Account, StringComparison.OrdinalIgnoreCase));
+		var (note, color) = view.Problem != "" ? (view.Problem, c.Th.Error) : !server.IsOpen ? ("Not connected", c.Th.Error) : here ? ("", c.Th.TextDim) : ("Offline", c.Th.TextDim);
+		var (gap, least) = (c.Dp(6), c.Dp(window is null ? 23 : 30));
+		var row = RectI.From(r.Min.X + gap, r.Max.Y - c.Dp(27), r.Max.X - gap, r.Max.Y - c.Dp(4));
+		var send = RectI.From(row.Max.X - c.Dp(64), row.Min.Y, row.Max.X, row.Max.Y);
+		var past = RectI.From(window is null ? send.Min.X - c.Dp(68) : row.Min.X, row.Min.Y, window is null ? send.Min.X - c.Dp(4) : row.Min.X + c.Dp(64), row.Max.Y);
+		var says = window is not null ? RectI.From(past.Max.X + c.Dp(8), row.Min.Y, send.Min.X - c.Dp(8), row.Max.Y)
+			: RectI.From(past.Min.X - gap - (note == "" ? 0 : Math.Min(c.Dp(170), c.Measure(note, c.Metrics.SmallSize, c.Metrics.FontName, 1 << 20, TextAlign.Start).X + 2)), row.Min.Y, past.Min.X - gap, row.Max.Y);
 		if (view.ReplyHeight == 0)
-			view.ReplyHeight = c.Dp(58);
-		view.ReplyHeight = Clamp(view.ReplyHeight, c.Dp(30), Math.Max(c.Dp(30), foot.Min.Y - r.Min.Y - c.Dp(60)));
-		var reply = RectI.From(r.Min.X + c.Dp(6), foot.Min.Y - view.ReplyHeight, r.Max.X - c.Dp(6), foot.Min.Y);
+			view.ReplyHeight = c.Dp(window is null ? 23 : 58);
+		var low = window is null ? row.Max.Y : r.Max.Y - c.Dp(32);
+		view.ReplyHeight = Clamp(view.ReplyHeight, least, Math.Max(least, low - r.Min.Y - c.Dp(window is null ? 30 : 60)));
+		var reply = RectI.From(row.Min.X, low - view.ReplyHeight, window is null ? says.Min.X - (note == "" ? 0 : gap) : row.Max.X, low);
 		var edge = RectI.From(r.Min.X, reply.Min.Y - c.Dp(6), r.Max.X, reply.Min.Y - c.Dp(3));
 		var lines = RectI.From(r.Min.X, r.Min.Y, r.Max.X, edge.Min.Y);
 		c.Fill(lines, c.Th.PanelDark);
@@ -105,20 +124,20 @@ public sealed partial class ForgeEditor
 			view.ReplyHeight -= moved;
 		c.MarkRect("talk.reply:" + view.Talk.Account, reply);
 		DrawReply(c, reply, view, window);
-		var here = server.Session.Players.Any(player => player.Account.Equals(view.Talk.Account, StringComparison.OrdinalIgnoreCase));
-		var send = RectI.From(foot.Max.X - c.Dp(70), foot.Min.Y + c.Dp(5), foot.Max.X - c.Dp(6), foot.Max.Y - c.Dp(4));
-		var past = RectI.From(foot.Min.X + c.Dp(6), send.Min.Y, foot.Min.X + c.Dp(70), send.Max.Y);
 		c.MarkRect("talk.history:" + view.Talk.Account, past);
 		if (c.Button(Bs("talk.history:" + view.Talk.Account), past, "History", new ButtonOptions { Kind = ButtonKind.Toolbar, Tooltip = "Show all messages with " + view.Talk.Account }))
 			OpenHistory(server, view.Talk.Account);
 		c.MarkRect("talk.send:" + view.Talk.Account, send);
 		if (c.Button(Bs("talk.send:" + view.Talk.Account), send, view.Sends ? "..." : "Send", new ButtonOptions { Kind = ButtonKind.Toolbar, Disabled = view.Sends || view.Reply.Text.Trim() == "", Tooltip = "Enter sends, Ctrl+Enter starts a new line" }))
 			SendReply(server, view);
-		var (note, color) = view.Problem != "" ? (view.Problem, c.Th.Error) : !server.IsOpen ? ("Not connected", c.Th.Error) : here ? ("", c.Th.TextDim) : ("Offline", c.Th.TextDim);
-		OneLine(c, RectI.From(past.Max.X + c.Dp(8), foot.Min.Y, send.Min.X - c.Dp(8), foot.Max.Y), note, c.Metrics.SmallSize, color);
+		OneLine(c, says, note, c.Metrics.SmallSize, color);
+		if (window is not null || !view.WantsKeys || KeysHeld)
+			return;
+		view.WantsKeys = false;
+		c.Frame.Focus(view.Reply);
 	}
 
-	private void DrawReply(UiContext c, RectI r, TalkView view, FloatWindow window)
+	private void DrawReply(UiContext c, RectI r, TalkView view, FloatWindow? window)
 	{
 		var state = view.Reply;
 		c.Fill(r, c.Th.InputBg);
@@ -129,7 +148,8 @@ public sealed partial class ForgeEditor
 		{
 			if (key.Name == KeyNames.Escape)
 			{
-				CloseFloat(c, window);
+				if (window is not null)
+					CloseFloat(c, window);
 				return true;
 			}
 			if (key.Name is not (KeyNames.Return or KeyNames.Enter))

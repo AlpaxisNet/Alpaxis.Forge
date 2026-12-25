@@ -46,6 +46,9 @@ public sealed partial class ForgeEditor
 		public string Tab { get; set; } = "";
 		public string Wanted { get; set; } = "";
 		public bool ToNc { get; set; }
+
+		/// <summary>The private conversations that are tabs, by account.</summary>
+		public Dictionary<string, TalkView> Talks { get; } = new(StringComparer.OrdinalIgnoreCase);
 	}
 
 	/// <summary>A server the studio is connected to, or was until the connection got lost.</summary>
@@ -116,6 +119,9 @@ public sealed partial class ForgeEditor
 			if (ServerPath.TryParse(PathOf(doc), out var place, out var file) && place == server.Name)
 				server.Files.Distrust(file);
 		var tab = new ServerTab(server, info, password, new ServerArt(server.Files, (name, content) => UseServerFile(server.Name, name, content)));
+		foreach (var (account, view) in before?.View.Talks ?? [])
+			tab.View.Talks[account] = view;
+		tab.View.Tab = before?.View.Tab ?? "";
 		if (at < 0)
 			_servers.Add(tab);
 		else
@@ -137,7 +143,7 @@ public sealed partial class ForgeEditor
 		};
 		server.Alerted += PlayAlert;
 		FollowPlayers(server);
-		server.IsWatched = talk => FloatOf(talk) is not null;
+		server.IsWatched = talk => FloatOf(talk) is not null || (tab == _tab && !OutputFolded && tab.View.Tab == TalkTab + talk.Account);
 		server.Messaged += talk =>
 		{
 			tab.News |= tab != _tab;

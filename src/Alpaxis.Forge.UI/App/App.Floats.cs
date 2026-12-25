@@ -41,14 +41,14 @@ public sealed partial class ForgeEditor
 		public object? Field { get; init; }
 
 		/// <summary>The conversation it shows.</summary>
-		public Conversation? Talk { get; init; }
+		public TalkView? Talk { get; init; }
 
 		public RectI Rect { get; set; }
 		public RectI Grabbed { get; set; }
 		public bool WantsKeys { get; set; } = true;
 	}
 
-	private FloatWindow? FloatOf(Conversation talk) => _floats.Find(window => window.Talk == talk);
+	private FloatWindow? FloatOf(Conversation talk) => _floats.Find(window => window.Talk?.Talk == talk);
 
 	/// <summary>Opens a window, or brings the one with the same name to the front.</summary>
 	/// <summary>Names a window; with several servers the name holds the server.</summary>
@@ -83,7 +83,11 @@ public sealed partial class ForgeEditor
 		if (c.Frame.Router.PressedThisFrame && _floats.FindLast(window => new PointI((int)x, (int)y).In(window.Rect)) is { } pressed)
 			Raise(pressed);
 		foreach (var window in _floats.ToList().Where(_floats.Contains))
-			DrawFloat(c, body, window);
+			if (window == _pinning)
+				c.WithOpacity(0.5, () => DrawFloat(c, body, window));
+			else
+				DrawFloat(c, body, window);
+		DrawPinDrag(c);
 	}
 
 	private void DrawFloat(UiContext c, RectI body, FloatWindow window)
@@ -111,10 +115,15 @@ public sealed partial class ForgeEditor
 			window.Grabbed = r;
 		if (move.Dragging)
 			window.Rect = window.Grabbed.Add(move.Position - move.Origin);
+		var dropped = window.Talk is not null && DropsOnTabs(c, window, move);
 		var close = RectI.From(bar.Max.X - c.Dp(27), bar.Min.Y + 3, bar.Max.X - 4, bar.Max.Y - 3);
 		c.MarkRect("float.title:" + window.Id, bar);
 		c.MarkRect("float.close:" + window.Id, close);
-		OneLine(c, RectI.From(bar.Min.X + c.Dp(10), bar.Min.Y, close.Min.X - 4, bar.Max.Y), window.Title(), c.Metrics.BodySize, c.Th.Text);
+		var pin = window.Talk is null ? close : RectI.From(close.Min.X - c.Dp(25), close.Min.Y, close.Min.X - 2, close.Max.Y);
+		OneLine(c, RectI.From(bar.Min.X + c.Dp(10), bar.Min.Y, pin.Min.X - 4, bar.Max.Y), window.Title(), c.Metrics.BodySize, c.Th.Text);
+		if (window.Talk is not null)
+			c.MarkRect("float.pin:" + window.Id, pin);
+		dropped |= window.Talk is not null && c.Button(Bs("float.pin:" + window.Id), pin, "", new ButtonOptions { Kind = ButtonKind.Flat, Icon = Icon("map-pin", c.Th.Text), IconSize = 12, Tooltip = "Pin to the tabs at the bottom" });
 		var closes = c.Button(Bs("float.close:" + window.Id), close, "", new ButtonOptions { Kind = ButtonKind.Flat, Icon = Icon("times", c.Th.Text), IconSize = 11, Tooltip = "Close" });
 		if (window.WantsKeys && !KeysHeld)
 		{
@@ -128,6 +137,8 @@ public sealed partial class ForgeEditor
 		SizeFloat(c, window, r, least);
 		if (closes)
 			CloseFloat(c, window);
+		else if (dropped)
+			PinTalk(c, window);
 	}
 
 	/// <summary>Lets the edges and corners of a window be dragged.</summary>

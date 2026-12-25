@@ -171,6 +171,10 @@ public sealed class SettingsData
 	[JsonPropertyName("chatChannels")]
 	public List<string>? ChatChannels { get; set; }
 
+	/// <summary>The accounts whose private conversations are tabs of the output, by server.</summary>
+	[JsonPropertyName("pinnedTalks")]
+	public Dictionary<string, List<string>>? PinnedTalks { get; set; }
+
 	/// <summary>The folders servers were backed up to, by server.</summary>
 	[JsonPropertyName("backupFolders")]
 	public Dictionary<string, string>? BackupFolders { get; set; }
@@ -509,6 +513,8 @@ public sealed partial class ForgeEditor
 		foreach (var (server, folder) in s.BackupFolders ?? [])
 			BackupFolders[server] = folder;
 		ChatChannels.AddRange((s.ChatChannels ?? []).Except(ChatChannels).ToList());
+		foreach (var (server, accounts) in s.PinnedTalks ?? [])
+			PinnedTalks[server] = accounts;
 		_staffServersOnly = s.StaffServersOnly ?? _staffServersOnly;
 		OutputFolded = s.OutputFolded ?? OutputFolded;
 		Clock24 = s.Clock24 ?? Clock24;
@@ -591,6 +597,7 @@ public sealed partial class ForgeEditor
 			Options = _ownOptions.Count == 0 ? null : new Dictionary<string, string>(_ownOptions),
 			BackupFolders = new Dictionary<string, string>(BackupFolders),
 			ChatChannels = [.. ChatChannels],
+			PinnedTalks = PinnedTalks.ToDictionary(pinned => pinned.Key, pinned => pinned.Value.ToList()),
 			StaffServersOnly = _staffServersOnly,
 			OutputFolded = OutputFolded,
 			Clock24 = Clock24,
