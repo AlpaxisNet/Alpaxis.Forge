@@ -233,12 +233,12 @@ public sealed partial class ForgeEditor
 		{
 			if (app._signServers.FirstOrDefault(known => known.DisplayName.Equals(server, StringComparison.OrdinalIgnoreCase) || known.Name.Equals(server, StringComparison.OrdinalIgnoreCase)) is not { } info)
 				return McpActionResult.Fail("The server is not in the last server list: " + server + (app._signServers.Count == 0 ? " (rc_submit_login receives it)." : " (rc_list_servers names them)."));
-			if (app.ServerNamed(info.DisplayName) is { IsOpen: true })
+			if (app.TabFor(info, app._account) is { Connection.IsOpen: true })
 				return McpActionResult.Fail("The studio is already connected to " + info.DisplayName + ".");
 			var before = replace ? app._tab : null;
 			app.ConnectTo(info, true);
 			var end = await EndAsync().ConfigureAwait(true);
-			if (end.Success && before is not null && before.Name != info.DisplayName)
+			if (end.Success && before is not null && app.TabFor(info, app._account)?.Name != before.Name)
 				app.CloseServer(before);
 			return end;
 		}

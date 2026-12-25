@@ -275,10 +275,9 @@ public sealed partial class ForgeEditor
 		else if (overwrite && IsServerText(sd.Path) && ServerPath.TryParse(sd.Path, out var server, out var file))
 			await OpenServer(server).Files.WriteAsync(file, ByteText.Encode(text), true).ConfigureAwait(true);
 		else
-			await Storage.WriteAsync(sd.Path, ByteText.Encode(sd.Returns ? text.Replace("\n", "\r\n", StringComparison.Ordinal) : text)).ConfigureAwait(true);
+			await SaveAsync(doc, () => Storage.WriteAsync(sd.Path, ByteText.Encode(sd.Returns ? text.Replace("\n", "\r\n", StringComparison.Ordinal) : text))).ConfigureAwait(true);
 		if (sd.Remote is null)
 			sd.Original = text;
-		Remember(doc);
 		if (sd.External is { } external)
 			await external.WriteAsync(text).ConfigureAwait(true);
 		if (sd.Editor.Text != text)

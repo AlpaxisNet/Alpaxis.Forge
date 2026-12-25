@@ -22,6 +22,9 @@ public sealed class Doc
 	/// <summary>Whether its file is being read again.</summary>
 	internal bool Reading { get; set; }
 
+	/// <summary>Its last save, which may not have ended yet.</summary>
+	internal System.Threading.Tasks.Task Saving { get; set; } = System.Threading.Tasks.Task.CompletedTask;
+
 	/// <summary>The level, for a level document.</summary>
 	public LevelDocument? Level { get; set; }
 
@@ -32,7 +35,18 @@ public sealed class Doc
 	public string GaniPath { get; set; } = "";
 
 	/// <summary>Whether the animation has unsaved changes.</summary>
-	public bool GaniDirty { get; set; }
+	public bool GaniDirty
+	{
+		get;
+		set
+		{
+			field = value;
+			GaniChanges += value ? 1 : 0;
+		}
+	}
+
+	/// <summary>How often the animation was marked as changed.</summary>
+	internal int GaniChanges { get; private set; }
 
 	/// <summary>The view state of the animation: selection, zoom, panels and undo history.</summary>
 	public GaniView? GaniView { get; set; }

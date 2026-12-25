@@ -142,7 +142,18 @@ public sealed partial class LevelDocument
 	public bool ShowSpots { get; set; } = true;
 
 	/// <summary>Whether the document has unsaved changes.</summary>
-	public bool Dirty { get; set; }
+	public bool Dirty
+	{
+		get;
+		set
+		{
+			field = value;
+			Changes += value ? 1 : 0;
+		}
+	}
+
+	/// <summary>How often the document was marked as changed; tells whether that happened again while it was being written.</summary>
+	public int Changes { get; private set; }
 
 	/// <summary>The map when the document is one.</summary>
 	public GMap? GMap { get; set; }
@@ -245,10 +256,10 @@ public sealed partial class LevelDocument
 		if (Path == "")
 			throw new InvalidOperationException("level has no path");
 		if (GMap is not null)
-			return await SaveMapAsync(storage, cancel).ConfigureAwait(false);
-		var data = LevelFormat.Encode(Level);
-		await storage.WriteAsync(Path, data, cancel).ConfigureAwait(false);
-		Dirty = false;
+			return await SaveMapAsync(storage, cancel).ConfigureAwait(true);
+		var (data, changes) = (LevelFormat.Encode(Level), Changes);
+		await storage.WriteAsync(Path, data, cancel).ConfigureAwait(true);
+		Dirty = Changes != changes;
 		return data;
 	}
 

@@ -198,10 +198,11 @@ public sealed partial class ServerConnection : IDisposable
 	/// <param name="context">The context events come on; null for one of its own.</param>
 	/// <param name="options">The options of the user.</param>
 	/// <param name="folder">The folder a relative path in the options starts in; empty when nothing is written.</param>
+	/// <param name="name">The name of the connection; empty for the one of the server.</param>
 	/// <param name="cancel">Ends the wait.</param>
-	public static async Task<ServerConnection> ConnectAsync(ServerInfo server, string account, string password, SynchronizationContext? context, SharedOptions options, string folder, CancellationToken cancel = default)
+	public static async Task<ServerConnection> ConnectAsync(ServerInfo server, string account, string password, SynchronizationContext? context, SharedOptions options, string folder, string name = "", CancellationToken cancel = default)
 	{
-		var connection = new ServerConnection(server.DisplayName, account, new RcSession(new RcSessionOptions { Account = account, Password = password, SynchronizationContext = context }), context, options, folder);
+		var connection = new ServerConnection(name == "" ? server.DisplayName : name, account, new RcSession(new RcSessionOptions { Account = account, Password = password, SynchronizationContext = context }), context, options, folder);
 		try
 		{
 			var result = await connection._session.ConnectAsync(server, cancel).ConfigureAwait(false);

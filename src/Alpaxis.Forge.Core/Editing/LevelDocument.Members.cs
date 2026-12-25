@@ -167,7 +167,7 @@ public sealed partial class LevelDocument
 
 	private async Task<byte[]> SaveMapAsync(IForgeStorage storage, CancellationToken cancel)
 	{
-		var map = GMap!.SaveText();
+		var (map, changes) = (GMap!.SaveText(), Changes);
 		var written = new List<(GMapCell Member, string Path, byte[] Data)>();
 		foreach (var (member, data) in EveryMember())
 		{
@@ -175,16 +175,19 @@ public sealed partial class LevelDocument
 			if (data is null || (here && member.Saved is not null && data.AsSpan().SequenceEqual(member.Saved)))
 				continue;
 			var target = here ? member.Path : GoPath.Join(GoPath.Dir(Path), member.File());
-			await storage.WriteAsync(target, data, cancel).ConfigureAwait(false);
-			written.Add((member, target, data));
+			await storage.WriteAsync(target, data, cancel).ConfigureAwait(true);
+			if (here)
+				member.Saved = data;
+			else
+				written.Add((member, target, data));
 		}
-		var old = await storage.ReadAsync(Path, cancel).ConfigureAwait(false);
+		var old = await storage.ReadAsync(Path, cancel).ConfigureAwait(true);
 		if (old is null || !old.AsSpan().SequenceEqual(map))
-			await storage.WriteAsync(Path, map, cancel).ConfigureAwait(false);
+			await storage.WriteAsync(Path, map, cancel).ConfigureAwait(true);
 		foreach (var (member, target, data) in written)
 			(member.Path, member.Saved) = (target, data);
 		_source = Path;
-		Dirty = false;
+		Dirty = Changes != changes;
 		return map;
 	}
 }

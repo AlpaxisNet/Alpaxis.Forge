@@ -144,10 +144,11 @@ public sealed partial class ForgeEditor
 		Func<string, Task<byte[]?>> data;
 		LevelDocument? level = null;
 		Doc? gani = null;
+		var changes = 0;
 		var tileset = ActiveTileset();
 		if (ActiveGaniDoc() is { Gani: { } animation } doc)
 		{
-			gani = doc;
+			(gani, changes) = (doc, doc.GaniChanges);
 			name = GoPath.Base(doc.Title);
 			if (name is "" or "untitled" || name.StartsWith('*'))
 				name = "untitled" + FileTypes.Animation;
@@ -168,6 +169,7 @@ public sealed partial class ForgeEditor
 				if (!await KeepSavingAsync(chosen, active.GMap is null ? active.Lost(chosen) : active.MapLost(chosen)).ConfigureAwait(true))
 					return null;
 				active.FormatFor(chosen);
+				changes = active.Changes;
 				return active.Data();
 			};
 		}
@@ -188,15 +190,15 @@ public sealed partial class ForgeEditor
 		{
 			level.Name = baseName;
 			level.Path = saved.Path;
-			level.Dirty = false;
+			level.Dirty = level.Changes != changes;
 			_targetSpots.Clear();
 			SyncDocTitles();
 		}
 		if (gani is not null)
 		{
-			gani.Title = baseName;
 			gani.GaniPath = saved.Path;
-			gani.GaniDirty = saved.Path == "";
+			gani.GaniDirty = saved.Path == "" || gani.GaniChanges != changes;
+			gani.Title = (saved.Path != "" && gani.GaniDirty ? "*" : "") + baseName;
 			gani.Gani!.Raw = saved.Content;
 		}
 		if (tileset is not null && Docs.Find(doc => doc.Tileset == tileset) is { } open)
@@ -262,8 +264,7 @@ public sealed partial class ForgeEditor
 		{
 			if (!await KeepSavingAsync(level.Path, level.Lost(level.Path)).ConfigureAwait(true))
 				return;
-			await level.SaveAsync(Storage).ConfigureAwait(true);
-			Remember(Docs.Find(doc => doc.Level == level));
+			await SaveAsync(Docs.Find(doc => doc.Level == level), () => level.SaveAsync(Storage)).ConfigureAwait(true);
 			_targetSpots.Clear();
 			_status = "Saved " + level.Name;
 			SyncDocTitles();
@@ -282,10 +283,7 @@ public sealed partial class ForgeEditor
 				if (doc.Script is { Owner: null } text)
 					await SaveTextAsync(doc, text, false).ConfigureAwait(true);
 				else if (doc.Level is { Path: not "" } level && await KeepSavingAsync(level.Path, level.Lost(level.Path)).ConfigureAwait(true))
-				{
-					await level.SaveAsync(Storage).ConfigureAwait(true);
-					Remember(doc);
-				}
+					await SaveAsync(doc, () => level.SaveAsync(Storage)).ConfigureAwait(true);
 				else if (doc.Gani is not null && doc.GaniPath != "")
 					await SaveGaniDocAsync(doc).ConfigureAwait(true);
 				else if (doc.Tileset is { Path: not "" } tileset)
@@ -306,12 +304,12 @@ public sealed partial class ForgeEditor
 	{
 		if (doc.Gani is null || doc.GaniPath == "")
 			throw new InvalidOperationException("gani has no path");
-		var data = !doc.GaniDirty && doc.Gani.Raw.Length > 0 ? doc.Gani.Raw : doc.Gani.Encode();
-		await Storage.WriteAsync(doc.GaniPath, data).ConfigureAwait(true);
-		doc.Gani.Raw = data;
-		doc.GaniDirty = false;
-		doc.Title = GoPath.Base(doc.GaniPath);
-		Remember(doc);
+		var (animation, changes) = (doc.Gani, doc.GaniChanges);
+		var data = !doc.GaniDirty && animation.Raw.Length > 0 ? animation.Raw : animation.Encode();
+		await SaveAsync(doc, () => Storage.WriteAsync(doc.GaniPath, data)).ConfigureAwait(true);
+		animation.Raw = data;
+		doc.GaniDirty = doc.GaniChanges != changes;
+		doc.Title = (doc.GaniDirty ? "*" : "") + GoPath.Base(doc.GaniPath);
 		return data;
 	}
 

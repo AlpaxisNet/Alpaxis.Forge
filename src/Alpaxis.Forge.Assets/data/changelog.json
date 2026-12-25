@@ -6,7 +6,7 @@
     "changes": [
       "Forge is now a studio: connect to your servers and edit their files and scripts in the same tabs as the files on your computer; without a server everything works as before",
       "The explorer lists your working directory and, once connected, the files, scripts and players of the server; drag it to either side of the window",
-      "Stay connected to several servers at once, each with its own tab in the explorer, and copy files between them by dragging",
+      "Stay connected to several servers at once, or to one server with several accounts, each with its own tab in the explorer, and copy files between them by dragging",
       "Several accounts and list servers can be saved, and accounts, servers and options are shared with Remote Control",
       "Files dropped on the explorer are uploaded, and explorer and tab menus have cut, copy, paste, duplicate, rename, move, delete, new file and folder, and closing the other tabs or those to one side",
       "The window title says whether a file is local or which server it is from",
@@ -71,7 +71,8 @@
       "The connection, backup, conversion and question windows have square corners like the rest",
       "The timeline limits the width of long frames and shows their length",
       "New icons for animations, Map Gen and particles",
-      "A picture in the working directory no longer takes the place of a toolbar icon with the same name, such as the sign button"
+      "A picture in the working directory no longer takes the place of a toolbar icon with the same name, such as the sign button",
+      "What you change while a level or animation is still being saved stays marked as unsaved"
     ]
   },
   {

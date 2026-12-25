@@ -110,15 +110,19 @@ public sealed partial class ForgeEditor
 		if (_syncEnds.TryGetValue(server.Name, out var end))
 			await Task.WhenAny(end).ConfigureAwait(true);
 		if (_syncs.GetValueOrDefault(server.Name) == view)
-			await view.Engine.AttachAsync(server.Session, server.Name, Shared.On("syncenabled")).ConfigureAwait(true);
+			await view.Engine.AttachAsync(server.Session, server.Name, SyncsByItself(server)).ConfigureAwait(true);
 	});
+
+	/// <summary>Whether the sync of a connection starts without being asked for: when the options say so and no other account is on the same server already.</summary>
+	private bool SyncsByItself(ServerConnection server) => Shared.On("syncenabled") && (TabNamed(server.Name) is not { } tab
+		|| !_servers.TakeWhile(other => other != tab).Any(other => other.Connection.IsOpen && (other.Info.Host, other.Info.Port) == (tab.Info.Host, tab.Info.Port)));
 
 	/// <summary>Continues the sync a server had before, or gives it one when sync is turned on in the options.</summary>
 	private void FollowSync(ServerConnection server)
 	{
 		if (_syncs.TryGetValue(server.Name, out var known))
 			AttachSync(known, server);
-		else if (CanSync && Shared.On("syncenabled"))
+		else if (CanSync && SyncsByItself(server))
 			SyncOf(server);
 	}
 

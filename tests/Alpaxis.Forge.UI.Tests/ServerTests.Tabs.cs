@@ -2,6 +2,7 @@ using System.Text;
 using Alpaxis.Forge.Imaging;
 using Alpaxis.Forge.Protocol.ListServer;
 using Alpaxis.Forge.Protocol.Testing;
+using Alpaxis.Forge.Remote;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
 
@@ -28,6 +29,15 @@ public sealed partial class ServerTests
 		_studio.Picture("60-second-server");
 		_studio.Open("signin.server:Second Land");
 		await _studio.WaitAsync(() => _studio.Editor.ServerName == "Second Land", "the second connection");
+	}
+
+	private async Task OpenServerMenuAsync()
+	{
+		_studio.Click("server.add");
+		_studio.Type("secret");
+		_studio.Press(PhysicalKey.Enter);
+		await _studio.ShownAsync("signin.server:Test Land");
+		_studio.Click("signin.server:Test Land", MouseButton.Right);
 	}
 
 	private async Task OpenLevelsFolderAsync()
@@ -79,6 +89,32 @@ public sealed partial class ServerTests
 		Assert.Contains(first, _studio.Editor.Docs);
 		_studio.Picture("64-one-left");
 		Assert.False(second.Connections[^1].IsClosed);
+	}
+
+	[AvaloniaFact]
+	public async Task A_server_is_connected_with_two_accounts()
+	{
+		var logins = _studio.Editor.Logins!;
+		var staff = logins.Selected!.Id;
+		logins.Save(0, "Builder", "other", new ListServerPlace("Local", _list.Host, _list.Port));
+		logins.Select(staff);
+		await ConnectAsync();
+		await OpenServerMenuAsync();
+		_studio.Picture("333-connect-as");
+		_studio.Click("menu:Connect as Builder");
+		await _studio.WaitAsync(() => _studio.Editor.ServerNames.Count == 2 && !_studio.Editor.ShowSignIn, "the second account");
+		Assert.Equal(["Test Land", "Test Land (Builder)"], _studio.Editor.ServerNames);
+		Assert.Equal(["Staff", "Builder"], _studio.Editor.Connections.Select(server => server.Account));
+		Assert.All(_studio.Editor.Connections, server => Assert.True(server.IsOpen));
+		Assert.Equal("Test Land (Builder)", _studio.Editor.ServerName);
+		_studio.Picture("334-two-accounts");
+		await OpenServerMenuAsync();
+		_studio.Click("menu:Connect as Builder");
+		Assert.False(_studio.Editor.ShowSignIn);
+		Assert.Equal(2, _studio.Editor.ServerNames.Count);
+		_studio.Click("server.close:Test Land");
+		await _studio.WaitAsync(() => _studio.Editor.ServerNames.Count == 1, "the end of the first connection");
+		Assert.True(Assert.Single(_studio.Editor.Connections).IsOpen);
 	}
 
 	[AvaloniaFact]

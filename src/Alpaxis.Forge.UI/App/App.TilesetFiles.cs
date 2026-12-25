@@ -135,12 +135,12 @@ public sealed partial class ForgeEditor
 	private async Task SaveTilesetAsync(Doc doc, TilesetTab tab)
 	{
 		var (rules, revision) = (tab.Rules.Clone(), tab.Revision);
-		await Storage.WriteAsync(tab.Path, AptFormat.Write(rules)).ConfigureAwait(true);
+		await SaveAsync(doc, () => Storage.WriteAsync(tab.Path, AptFormat.Write(rules))).ConfigureAwait(true);
 		tab.Saved = rules;
 		tab.Dirty = tab.Revision != revision;
-		doc.Title = GoPath.Base(tab.Path);
-		Assets.ForgetImages(doc.Title);
-		Remember(doc);
+		var name = GoPath.Base(tab.Path);
+		doc.Title = (tab.Dirty ? "*" : "") + name;
+		Assets.ForgetImages(name);
 		ShowTileset(tab);
 	}
 

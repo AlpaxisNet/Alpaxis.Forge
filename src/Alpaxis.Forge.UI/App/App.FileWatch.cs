@@ -130,9 +130,32 @@ public sealed partial class ForgeEditor
 			doc!.Stamps[path] = StampOf(path);
 	}
 
+	/// <summary>Saves a document when an earlier save of it has ended, and takes its files for known then; until that is done nobody looks for changes of other programs in them.</summary>
+	private static Task SaveAsync(Doc? doc, Func<Task> save)
+	{
+		return doc is null ? save() : doc.Saving = AfterAsync(doc.Saving);
+		async Task AfterAsync(Task earlier)
+		{
+			await Task.WhenAny(earlier).ConfigureAwait(true);
+			var start = DateTime.UtcNow;
+			try
+			{
+				await save().ConfigureAwait(true);
+				Remember(doc);
+			}
+			catch
+			{
+				foreach (var path in FilesOf(doc))
+					if (StampOf(path) is var stamp && stamp.Written >= start)
+						doc.Stamps[path] = stamp;
+				throw;
+			}
+		}
+	}
+
 	private void PollDocuments()
 	{
-		foreach (var doc in Docs.Where(doc => !doc.Reading).ToList())
+		foreach (var doc in Docs.Where(doc => !doc.Reading && doc.Saving.IsCompleted).ToList())
 		{
 			var changed = "";
 			var wait = false;

@@ -363,7 +363,7 @@ public sealed partial class ForgeEditor
 			ed.Level.SourceFormat = ext;
 		try
 		{
-			await ed.SaveAsAsync(Storage, target).ConfigureAwait(true);
+			await SaveAsync(d, () => ed.SaveAsAsync(Storage, target)).ConfigureAwait(true);
 		}
 		catch (Exception failure) when (failure is IOException or UnauthorizedAccessException or InvalidOperationException or ArgumentException or NotSupportedException)
 		{

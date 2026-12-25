@@ -384,6 +384,8 @@ public sealed partial class ForgeEditor
 		c.MarkRect("signin.server:" + server.DisplayName, card);
 		if (info.Started)
 			_signPicked = server;
+		if (info.RightClick)
+			OpenServerMenu(c, info.Position + card.Intersect(view).Min, _signPicked = server);
 		var picked = server == _signPicked;
 		var (kind, color) = KindOf(server);
 		var body = picked ? c.Th.Panel.Mix(c.Th.Accent, 0.16f) : info.Hover ? c.Th.PanelRaised : c.Th.Panel.Mix(c.Th.PanelRaised, 0.35f);
@@ -413,8 +415,9 @@ public sealed partial class ForgeEditor
 			OneLine(c, RectI.From(left, top + c.Dp(24 + line * 15), right, top + c.Dp(39 + line * 15)), line == 1 && lines.Count > 2 ? lines[line].TrimEnd() + "..." : lines[line], c.Metrics.SmallSize, about == "" ? c.Th.TextFaint : c.Th.TextDim);
 		var foot = card.Max.Y - c.Dp(29);
 		var next = left;
-		var connected = TabNamed(server.DisplayName) is { Connection.IsOpen: true } known && (known.Info.Host, known.Info.Port) == (server.Host, server.Port);
-		foreach (var (label, tint) in connected ? [("Connected", c.Th.Success)] : _signDirect ? [(_signPlace.Address, c.Th.TextDim)] : new[] { (kind, color.Mix(new Rgba(0xff, 0xff, 0xff), 0.35f)), (server.Language, c.Th.TextDim) })
+		var open = _servers.Where(tab => tab.Connection.IsOpen && (tab.Info.DisplayName, tab.Info.Host, tab.Info.Port) == (server.DisplayName, server.Host, server.Port)).ToList();
+		var connected = open.Count == 0 ? "" : open.Exists(tab => tab.Connection.Account.Equals(_account, StringComparison.OrdinalIgnoreCase)) ? "Connected" : "Connected as " + open[0].Connection.Account;
+		foreach (var (label, tint) in connected != "" ? [(connected, c.Th.Success)] : _signDirect ? [(_signPlace.Address, c.Th.TextDim)] : new[] { (kind, color.Mix(new Rgba(0xff, 0xff, 0xff), 0.35f)), (server.Language, c.Th.TextDim) })
 		{
 			if (label == "" || next >= right - c.Dp(30))
 				continue;
@@ -570,24 +573,21 @@ public sealed partial class ForgeEditor
 		});
 	}
 
-	/// <summary>Connects to a server with the account that is signed in, or shows its tab when it is connected already.</summary>
-	private void ConnectTo(ServerInfo info, bool hidden = false)
+	/// <summary>Connects to a server, or shows its tab when the account is on it already. Without an account it is the one that is signed in.</summary>
+	private void ConnectTo(ServerInfo info, bool hidden = false, (string Account, string Password)? login = null)
 	{
-		var (account, password) = (_account, _password);
-		if (TabNamed(info.DisplayName) is { Connection.IsOpen: true } known)
+		var (account, password) = login ?? (_account, _password);
+		var known = TabFor(info, account);
+		if (known is { Connection.IsOpen: true })
 		{
-			if (known.Connection.Account != account || (known.Info.Host, known.Info.Port) != (info.Host, info.Port))
-			{
-				_signError = known.Connection.Account != account ? $"{known.Name} is connected already as {known.Connection.Account}. Disconnect it first." : $"A server named {known.Name} is connected already from another list. Disconnect it first.";
-				return;
-			}
 			ShowSignIn = false;
 			ShowServer(known);
 			return;
 		}
+		var name = known?.Name ?? FreeName(info, account);
 		RunSignIn("Connecting to " + info.DisplayName + "...", async attempt =>
 		{
-			var server = await ServerConnection.ConnectAsync(info, account, password, SynchronizationContext.Current, ReadShared(), OptionFolder).ConfigureAwait(true);
+			var server = await ServerConnection.ConnectAsync(info, account, password, SynchronizationContext.Current, ReadShared(), OptionFolder, name).ConfigureAwait(true);
 			if (attempt != _signAttempt || (!hidden && !ShowSignIn))
 			{
 				server.Dispose();
@@ -600,6 +600,29 @@ public sealed partial class ForgeEditor
 		});
 	}
 
+	/// <summary>The tab an account has for a server. The same server can be connected with several accounts, but with each only once.</summary>
+	private ServerTab? TabFor(ServerInfo info, string account) => _servers.Find(tab => (tab.Info.DisplayName, tab.Info.Host) == (info.DisplayName, info.Host) && (tab.Info.Port == info.Port || !tab.Connection.IsOpen)
+		&& tab.Connection.Account.Equals(account, StringComparison.OrdinalIgnoreCase));
+
+	/// <summary>The name of a new tab: the one of the server, with the account or a number when another tab has it.</summary>
+	private string FreeName(ServerInfo info, string account)
+	{
+		var plain = info.DisplayName.Replace('/', '-');
+		return new[] { plain, plain + " (" + account.Replace('/', '-') + ")" }.Concat(Enumerable.Range(2, _servers.Count + 1).Select(number => string.Create(CultureInfo.InvariantCulture, $"{plain} ({number})"))).First(name => TabNamed(name) is null);
+	}
+
+	/// <summary>The menu of a server in the list: to connect with the account that is signed in or with another saved one of the same list.</summary>
+	private void OpenServerMenu(UiContext c, PointI at, ServerInfo server)
+	{
+		_explorerItems.Clear();
+		AddItem("Connect", () => ConnectTo(server));
+		if (Logins is { } logins)
+			foreach (var account in logins.Accounts.Where(saved => saved.HasPassword && saved.Direct == _signDirect && !saved.Name.Equals(_account, StringComparison.OrdinalIgnoreCase)
+				&& (logins.PlaceOf(saved).Host, logins.PlaceOf(saved).Port) == (_signPlace.Host, _signPlace.Port)).DistinctBy(saved => saved.Name, StringComparer.OrdinalIgnoreCase))
+				AddItem("Connect as " + account.Name, () => ConnectTo(server, false, (account.Name, logins.Password(account.Id))));
+		ShowItems(c, at);
+	}
+
 	/// <summary>Connects again to a server whose connection was lost, with the account it had.</summary>
 	private void Reconnect(ServerTab tab)
 	{
@@ -607,7 +630,7 @@ public sealed partial class ForgeEditor
 			return;
 		RunSignIn("Connecting to " + tab.Name + "...", async attempt =>
 		{
-			var server = await ServerConnection.ConnectAsync(tab.Info, tab.Connection.Account, tab.Password, SynchronizationContext.Current, ReadShared(), OptionFolder).ConfigureAwait(true);
+			var server = await ServerConnection.ConnectAsync(tab.Info, tab.Connection.Account, tab.Password, SynchronizationContext.Current, ReadShared(), OptionFolder, tab.Name).ConfigureAwait(true);
 			if (attempt == _signAttempt && _servers.Contains(tab))
 				Attach(server, tab.Info, tab.Password, false);
 			else

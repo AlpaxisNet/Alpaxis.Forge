@@ -115,6 +115,74 @@ public sealed class FileWatchTests : IDisposable
 	}
 
 	[AvaloniaFact]
+	public async Task What_is_changed_while_a_file_is_written_stays_unsaved()
+	{
+		var files = new HeldStorage(new FileSystemStorage());
+		using var studio = new Studio(files, Settings);
+		foreach (var name in new[] { "town.apx", "walk.gani" })
+		{
+			studio.Editor.OpenStudioFile(In(name));
+			await studio.WaitAsync(() => studio.Editor.Docs[studio.Editor.Active].Title == name, name);
+			var doc = studio.Editor.Docs[studio.Editor.Active];
+			void Change(int to)
+			{
+				if (doc.Level is { } level)
+				{
+					(level.Level.Objects[0].X, level.Dirty) = (to, true);
+					return;
+				}
+				doc.Gani!.Frames[0].Dirs[0][0].XOffset = to;
+				studio.Editor.MarkGaniDirty(doc);
+			}
+			Change(20);
+			var (held, before) = (new TaskCompletionSource(), files.Written);
+			files.Held = held;
+			studio.Click("mainToolbar:save");
+			await studio.WaitAsync(() => files.Written > before, "the file on the disk");
+			Change(21);
+			await Task.Delay(1500);
+			studio.Draw();
+			Assert.False(studio.Editor.ShowConfirm);
+			files.Held = null;
+			held.SetResult();
+			await studio.WaitAsync(() => studio.Editor.Status == "Saved " + name, "the end of the save");
+			Assert.True(doc.Level?.Dirty ?? doc.GaniDirty);
+			Assert.Equal("*" + name, doc.Title);
+			await Task.Delay(1200);
+			studio.Draw();
+			Assert.False(studio.Editor.ShowConfirm);
+			studio.Click("mainToolbar:save");
+			await studio.WaitAsync(() => doc.Title == name, "the second save");
+			Assert.Contains("21", File.ReadAllText(In(name)), StringComparison.Ordinal);
+		}
+	}
+
+	[AvaloniaFact]
+	public async Task A_map_that_was_saved_in_part_is_not_taken_for_changed_by_somebody_else()
+	{
+		Write("east.apx", string.Format(Level, "east"));
+		var files = new HeldStorage(new FileSystemStorage()) { Refused = "east.apx" };
+		using var studio = new Studio(files, Settings);
+		studio.Editor.OpenStudioFile(In("world.apm"));
+		await studio.WaitAsync(() => studio.Editor.Docs[studio.Editor.Active].Title == "world.apm", "the map");
+		var level = studio.Editor.Docs[studio.Editor.Active].Level!;
+		foreach (var item in level.Level.Objects)
+			item.Y = 9;
+		level.Dirty = true;
+		studio.Click("mainToolbar:save");
+		await studio.WaitAsync(() => studio.Editor.Status.Contains("in use", StringComparison.Ordinal), "the failure");
+		Assert.Contains("y=9", File.ReadAllText(In("town.apx")), StringComparison.Ordinal);
+		await Task.Delay(1500);
+		studio.Draw();
+		Assert.Equal((false, true), (studio.Editor.ShowConfirm, level.Dirty));
+		files.Refused = null;
+		studio.Click("mainToolbar:save");
+		await studio.WaitAsync(() => !level.Dirty, "the second save");
+		Assert.Contains("y=9", File.ReadAllText(In("east.apx")), StringComparison.Ordinal);
+		Assert.Equal(2, files.Written);
+	}
+
+	[AvaloniaFact]
 	public async Task A_level_of_an_open_map_is_loaded_again_and_a_new_one_appears()
 	{
 		await OpenAsync("world.apm");
