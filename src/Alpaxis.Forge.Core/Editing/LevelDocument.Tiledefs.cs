@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Linq;
 using System.Text;
 using System.Text.RegularExpressions;
 using Alpaxis.Forge.Formats;
@@ -20,6 +21,25 @@ public sealed partial class LevelDocument
 
 	[GeneratedRegex(@"addtiledef2\s*\(\s*[""']([^""']+)[""']\s*,\s*[""']([^""']+)[""']\s*,\s*(\d+)\s*,\s*(\d+)", RegexOptions.ECMAScript | RegexOptions.IgnoreCase)]
 	private static partial Regex Tiledef2Pattern();
+
+	[GeneratedRegex(@"loadtiledef\s*\(\s*[""']([^""']+)[""']\s*,\s*[""']([^""']*)[""']\s*\)", RegexOptions.ECMAScript | RegexOptions.IgnoreCase)]
+	private static partial Regex LoadTiledefPattern();
+
+	/// <summary>The tilesets that loadtiledef calls of the level's NPCs load; the last call for the same levels counts.</summary>
+	private List<ScriptTileset> ScriptTilesets()
+	{
+		var found = new List<ScriptTileset>();
+		foreach (var item in AnyOwn ? Level.Objects.Where(item => item.Type == LevelObjectKind.Npc) : [])
+			foreach (Match match in LoadTiledefPattern().Matches(item.Code))
+			{
+				var (file, start) = (match.Groups[1].Value.Trim(), match.Groups[2].Value.Trim());
+				if (!AptFormat.Is(file) || Assets.Tileset(file) is null)
+					continue;
+				found.RemoveAll(load => load.Start.Equals(start, StringComparison.OrdinalIgnoreCase));
+				found.Add(new ScriptTileset(file, start));
+			}
+		return found;
+	}
 
 	/// <summary>Lists the addtiledef and addtiledef2 calls of the level's NPCs.</summary>
 	public List<ScriptTiledef> ScriptTiledefs()
@@ -56,13 +76,19 @@ public sealed partial class LevelDocument
 	public (bool Applied, List<string> Missing) ApplyTiledefs()
 	{
 		var own = _ownTileset ?? TilesetName;
+		var loads = ScriptTilesets();
+		if (!loads.SequenceEqual(_loads))
+		{
+			_loads = loads;
+			Touch();
+		}
 		var baseImage = "";
 		var overlays = new List<Tiledef>();
 		void Add(Tiledef definition)
 		{
 			if (definition.Overlay)
 				overlays.Add(definition);
-			else if (baseImage == "")
+			else if (baseImage == "" && Assets.Tileset(own) is null && (GMap is not null || RulesFile == "" && !(Level.Own && own != "")))
 				baseImage = definition.Image;
 		}
 		foreach (var definition in Tiledefs)

@@ -7,6 +7,7 @@ using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using Alpaxis.Forge.Editing;
+using Alpaxis.Forge.Formats;
 using Alpaxis.Forge.Imaging;
 using Alpaxis.Forge.Levels;
 using Alpaxis.Forge.Mcp;
@@ -24,7 +25,7 @@ namespace Alpaxis.Forge.UI.App;
 public sealed record McpTerrain(string Name, char Char, LgRgb Color, string Note);
 
 /// <summary>The arguments the gmap and world tools share.</summary>
-public sealed class McpNewGmap
+public sealed class McpNewMap
 {
 	/// <summary>The name of the gmap without extension.</summary>
 	public string Stem { get; set; } = "";
@@ -50,7 +51,7 @@ public sealed class McpNewGmap
 
 public sealed partial class ForgeEditor
 {
-	private const int McpMaxGmapLevels = 100;
+	private const int McpMaxMapLevels = 100;
 
 	private static readonly Regex McpStemInvalid = new("[^A-Za-z0-9_-]", RegexOptions.CultureInvariant);
 
@@ -99,16 +100,16 @@ public sealed partial class ForgeEditor
 				switch (naming)
 				{
 					case "generator_numbered" or "generator_lettered":
-						name = prefix + "_" + Part(column, row) + ".nw";
+						name = prefix + "_" + Part(column, row) + ApxFormat.Extension;
 						break;
 					case "numbered":
-						name = stem + column.ToString("D2", CultureInfo.InvariantCulture) + "-" + row.ToString("D2", CultureInfo.InvariantCulture) + ".nw";
+						name = stem + column.ToString("D2", CultureInfo.InvariantCulture) + "-" + row.ToString("D2", CultureInfo.InvariantCulture) + ApxFormat.Extension;
 						break;
 					default:
 						var letters = Letter(column);
 						if (columns > 26)
 							letters = Letter(column / 26) + letters;
-						name = stem + letters + (row + 1).ToString("D" + N(Digits(rows)), CultureInfo.InvariantCulture) + ".nw";
+						name = stem + letters + (row + 1).ToString("D" + N(Digits(rows)), CultureInfo.InvariantCulture) + ApxFormat.Extension;
 						break;
 				}
 				if (seen.TryGetValue(name, out var at))
@@ -120,19 +121,7 @@ public sealed partial class ForgeEditor
 		return names;
 	}
 
-	private static string McpGmapText(List<List<string>> names, string tileset)
-	{
-		var lines = new List<string> { "GRMAP001", "WIDTH " + N(names[0].Count), "HEIGHT " + N(names.Count) };
-		if (tileset != "")
-			lines.Add("TILESET " + tileset);
-		lines.Add("LEVELNAMES");
-		foreach (var row in names)
-			lines.Add("\"" + string.Join("\",\"", row) + "\"");
-		lines.Add("LEVELNAMESEND");
-		return string.Join("\n", lines) + "\n";
-	}
-
-	private static List<LevelObject> McpEdgeLinks(List<List<string>> names, int column, int row)
+	private static List<LevelObject> EdgeLinks(List<List<string>> names, int column, int row)
 	{
 		var links = new List<LevelObject>();
 		void Add(string name, double x, double y, int w, int h, string nx, string ny) => links.Add(new LevelObject { Type = LevelObjectKind.Link, NextLevel = name, X = x, Y = y, Width = w, Height = h, NextX = nx, NextY = ny });
@@ -147,14 +136,14 @@ public sealed partial class ForgeEditor
 		return links;
 	}
 
-	private string McpGmapName(string name, int columns, int rows)
+	private string McpMapName(string name, int columns, int rows)
 	{
-		if (columns * rows > McpMaxGmapLevels)
-			throw McpToolError.Failf("A gmap of {0}x{1} is {2} levels; this tool creates up to {3}. Build larger worlds as several gmaps.", columns, rows, columns * rows, McpMaxGmapLevels);
+		if (columns * rows > McpMaxMapLevels)
+			throw McpToolError.Failf("A map of {0}x{1} is {2} levels; this tool creates up to {3}. Build larger worlds as several maps.", columns, rows, columns * rows, McpMaxMapLevels);
 		var stem = McpStemInvalid.Replace(Stem(GoPath.Base(name)), "");
 		if (stem == "")
 			throw new McpToolError("name must contain letters or digits.");
-		McpUniqueLevelName(stem + ".gmap");
+		McpUniqueLevelName(stem + FileTypes.Map);
 		return stem;
 	}
 
@@ -172,46 +161,49 @@ public sealed partial class ForgeEditor
 			throw McpToolError.Failf("These files already exist in {0}: {1}. Choose another name or folder, or pass overwrite: true to replace them.", folder, string.Join(", ", existing));
 	}
 
-	private static List<string> McpGmapFiles(string stem, List<List<string>> names) => [stem + ".gmap", .. names.SelectMany(row => row)];
+	private static List<string> McpMapFiles(string stem, List<List<string>> names) => [stem + FileTypes.Map, .. names.SelectMany(row => row)];
 
-	/// <summary>Opens a gmap built in memory and saves it when a folder is given.</summary>
-	private async Task<(McpLevelTarget Target, SortedDictionary<string, object?> Saved)> McpOpenGmap(string stem, string text, string folder, Func<int, int, Level> member)
+	/// <summary>Opens a map built in memory and saves it when a folder is given.</summary>
+	private async Task<(McpLevelTarget Target, SortedDictionary<string, object?> Saved)> McpOpenMap(string stem, byte[] content, string folder, Func<int, int, Level> member)
 	{
 		LevelDocument ed;
 		try
 		{
-			ed = LevelDocument.NewGMap(Assets, Art, Encoding.UTF8.GetBytes(text), stem + ".gmap", cell => member(cell.X, cell.Y));
+			ed = LevelDocument.NewGMap(Assets, Art, content, stem + FileTypes.Map, cell =>
+			{
+				var level = member(cell.X, cell.Y);
+				level.SourceFormat = ApxFormat.Name;
+				return level;
+			});
 		}
 		catch (Exception failure) when (failure is LevelFormatException or FormatException or InvalidOperationException or ArgumentException)
 		{
-			throw McpToolError.Failf("The gmap could not be built: {0}", failure.Message);
+			throw McpToolError.Failf("The map could not be built: {0}", failure.Message);
 		}
-		ed.Name = stem + ".gmap";
+		ed.Name = stem + FileTypes.Map;
 		var t = McpAddLevel(ed);
 		if (folder == "")
-			return (t, Map(("saved", false), ("note", "The gmap is open but not on disk yet. Save it with level_save and a path ending in .gmap.")));
-		var written = await McpWriteLevel(t.Doc, GoPath.Join(folder, stem + ".gmap")).ConfigureAwait(true);
-		return (t, Map(("saved", true), ("result", Map(("saved", stem + ".gmap"), ("folder", Slash(folder)), ("files", written)))));
+			return (t, Map(("saved", false), ("note", "The map is open but not on disk yet. Save it with level_save and a path ending in .apm.")));
+		var written = await McpWriteLevel(t.Doc, GoPath.Join(folder, stem + FileTypes.Map)).ConfigureAwait(true);
+		return (t, Map(("saved", true), ("result", Map(("saved", stem + FileTypes.Map), ("folder", Slash(folder)), ("files", written)))));
 	}
 
-	private McpNewGmap McpNewGmapArgs(McpArgs args)
+	private McpNewMap McpNewMapArgs(McpArgs args)
 	{
-		var g = new McpNewGmap { Columns = args.Int("columns"), Rows = args.Int("rows"), Folder = args.Str("folder"), Edges = args.Bool("edge_links"), Overwrite = args.Bool("overwrite") };
-		g.Stem = McpGmapName(args.Str("name"), g.Columns, g.Rows);
+		var g = new McpNewMap { Columns = args.Int("columns"), Rows = args.Int("rows"), Folder = args.Str("folder"), Edges = args.Bool("edge_links"), Overwrite = args.Bool("overwrite") };
+		g.Stem = McpMapName(args.Str("name"), g.Columns, g.Rows);
 		if (g.Folder != "")
 			g.Folder = Absolute(g.Folder, "folder");
 		g.Names = McpMemberNames(g.Stem, g.Columns, g.Rows, args.Str("naming"), args.IntOr("center_x", 1), args.IntOr("center_y", 1));
 		return g;
 	}
 
-	private async Task<(Level Level, byte[] Data)> McpReadNw(string path)
+	private async Task<Level> McpReadTemplate(string path)
 	{
 		var data = await Storage.ReadAsync(path).ConfigureAwait(true) ?? throw McpToolError.Failf("No such file: {0}", path);
-		if (!McpStartsWith(data, "GLEVNW01"))
-			throw McpToolError.Failf("{0} is not a .nw level: it does not start with GLEVNW01.", GoPath.Base(path));
 		try
 		{
-			return (NwFormat.Decode(data), data);
+			return LevelFormat.Decode(data, GoPath.Base(path));
 		}
 		catch (Exception failure) when (failure is LevelFormatException or FormatException or InvalidOperationException or ArgumentException)
 		{
@@ -358,26 +350,25 @@ public sealed partial class ForgeEditor
 
 	private void RegisterWorldTools(McpRegistry r)
 	{
-		r.Tool("gmap_new", async (args, _) =>
+		r.Tool("map_new", async (args, _) =>
 		{
-			var g = McpNewGmapArgs(args);
+			var g = McpNewMapArgs(args);
 			var tileset = args.Str("tileset");
 			var fill = args.IntOr("fill_tile", McpGrassTile);
-			byte[]? template = null;
+			Level? template = null;
 			if (args.Str("template") is { Length: > 0 } path)
 			{
 				path = Absolute(path, "template");
-				var (lv, data) = await McpReadNw(path).ConfigureAwait(true);
-				template = data;
-				tileset = Default(tileset, lv.TilesetName);
+				template = await McpReadTemplate(path).ConfigureAwait(true);
+				tileset = Default(tileset, template.TilesetName);
 			}
-			await McpRefuseExisting(g.Folder, McpGmapFiles(g.Stem, g.Names), g.Overwrite).ConfigureAwait(true);
-			var (t, saved) = await McpOpenGmap(g.Stem, McpGmapText(g.Names, tileset), g.Folder, (column, row) =>
+			await McpRefuseExisting(g.Folder, McpMapFiles(g.Stem, g.Names), g.Overwrite).ConfigureAwait(true);
+			var (t, saved) = await McpOpenMap(g.Stem, ApmFormat.Write(g.Names, tileset), g.Folder, (column, row) =>
 			{
 				Level lv;
 				if (template is not null)
 				{
-					lv = NwFormat.Decode(template);
+					lv = template.Clone();
 				}
 				else
 				{
@@ -385,14 +376,14 @@ public sealed partial class ForgeEditor
 					Array.Fill(lv.Layers[0].Tiles, fill);
 				}
 				if (g.Edges)
-					lv.Objects.AddRange(McpEdgeLinks(g.Names, column, row));
+					lv.Objects.AddRange(EdgeLinks(g.Names, column, row));
 				lv.TilesetName = tileset;
 				return lv;
 			}).ConfigureAwait(true);
 			saved["created"] = McpDescribeLevel(t);
 			return saved;
 		});
-		r.Tool("gmap_from_levels", async (args, _) =>
+		r.Tool("map_from_levels", async (args, _) =>
 		{
 			var folder = Absolute(args.Str("folder"), "folder");
 			var stem = McpStemInvalid.Replace(Stem(GoPath.Base(args.Str("name"))), "");
@@ -425,17 +416,17 @@ public sealed partial class ForgeEditor
 			}
 			if (missing.Count > 0)
 				throw McpToolError.Failf("These levels are not in {0}: {1}.", folder, string.Join(", ", missing));
-			McpUniqueLevelName(stem + ".gmap");
-			await McpRefuseExisting(folder, [stem + ".gmap"], args.Bool("overwrite")).ConfigureAwait(true);
-			var target = GoPath.Join(folder, stem + ".gmap");
-			await WriteFileAsync(Storage, target, Encoding.UTF8.GetBytes(McpGmapText(levels, ""))).ConfigureAwait(true);
+			McpUniqueLevelName(stem + FileTypes.Map);
+			await McpRefuseExisting(folder, [stem + FileTypes.Map], args.Bool("overwrite")).ConfigureAwait(true);
+			var target = GoPath.Join(folder, stem + FileTypes.Map);
+			await WriteFileAsync(Storage, target, ApmFormat.Write(levels, "")).ConfigureAwait(true);
 			return await McpOpenLevel(new McpArgs(new JsonObject { ["path"] = target })).ConfigureAwait(true);
 		});
-		r.Tool("gmap_set_terrain", args =>
+		r.Tool("map_set_terrain", args =>
 		{
 			var t = McpUse(args.Str("level"));
 			if (t.Ed.GMap is null)
-				throw McpToolError.Failf("{0} is a single level; heightmap terrain belongs to gmaps.", t.Name);
+				throw McpToolError.Failf("{0} is a single level; heightmap terrain belongs to maps.", t.Name);
 			var g = t.Ed.GMap;
 			var first = !g.HasTerrain;
 			var settings = new[] { "seed", "map_height", "chaos", "level_height", "level_chaos", "base_height", "flat_borders" }.Any(args.Has);
@@ -499,7 +490,7 @@ public sealed partial class ForgeEditor
 				corners.Add(line);
 			}
 			var (low, high) = g.Extents();
-			var result = Map(("gmap", t.Name), ("tileset", t.Ed.TilesetName), ("terrain", Map(("seed", g.MapSeed), ("map_height", g.MapHeight), ("chaos", g.MapChaos), ("level_height", g.LevelHeight), ("level_chaos", g.LevelChaos), ("base_height", g.BaseHeight), ("lowest", McpRound2(low)), ("highest", McpRound2(high)))), ("corner_heights", corners));
+			var result = Map(("map", t.Name), ("tileset", t.Ed.TilesetName), ("terrain", Map(("seed", g.MapSeed), ("map_height", g.MapHeight), ("chaos", g.MapChaos), ("level_height", g.LevelHeight), ("level_chaos", g.LevelChaos), ("base_height", g.BaseHeight), ("lowest", McpRound2(low)), ("highest", McpRound2(high)))), ("corner_heights", corners));
 			if (g.Overrides.Count > 0)
 				result["hand_set_spots"] = N(g.Overrides.Count) + " level(s) have spots set by hand";
 			if (t.Warning != "")
@@ -508,7 +499,7 @@ public sealed partial class ForgeEditor
 		});
 		r.Tool("world_generate", async (args, _) =>
 		{
-			var g = McpNewGmapArgs(args);
+			var g = McpNewMapArgs(args);
 			var scale = args.IntOr("scale", 4);
 			if (scale is not (1 or 2 or 4 or 8))
 				throw new McpToolError("scale must be 1, 2, 4 or 8.");
@@ -520,7 +511,7 @@ public sealed partial class ForgeEditor
 					throw McpToolError.Failf("save_map_image must end in .png, got \"{0}\".", GoPath.Base(save));
 			}
 			int w = g.Columns * LevelDocument.MemberSize, h = g.Rows * LevelDocument.MemberSize;
-			await McpRefuseExisting(g.Folder, McpGmapFiles(g.Stem, g.Names), g.Overwrite).ConfigureAwait(true);
+			await McpRefuseExisting(g.Folder, McpMapFiles(g.Stem, g.Names), g.Overwrite).ConfigureAwait(true);
 			List<string>? rows = args.Has("map") ? [.. args.Strings("map")] : null;
 			var unmatched = 0;
 			if (args.Str("map_image") is { Length: > 0 } source)
@@ -544,21 +535,12 @@ public sealed partial class ForgeEditor
 			var boards = PaintLevelGenWorld(new LevelGenState { W = w, H = h, Grid = grid });
 			var members = new Level[boards.Length];
 			for (var i = 0; i < boards.Length; i++)
-			{
-				try
-				{
-					members[i] = NwFormat.Decode(Encoding.UTF8.GetBytes(LgLevelText(boards[i], [])));
-				}
-				catch (Exception failure) when (failure is LevelFormatException or FormatException or InvalidOperationException or ArgumentException)
-				{
-					throw new McpToolError(failure.Message);
-				}
-			}
-			var (t, saved) = await McpOpenGmap(g.Stem, McpGmapText(g.Names, ""), g.Folder, (column, row) =>
+				members[i] = LgLevel(boards[i]);
+			var (t, saved) = await McpOpenMap(g.Stem, ApmFormat.Write(g.Names, ""), g.Folder, (column, row) =>
 			{
 				var lv = members[row * g.Columns + column];
 				if (g.Edges)
-					lv.Objects.AddRange(McpEdgeLinks(g.Names, column, row));
+					lv.Objects.AddRange(EdgeLinks(g.Names, column, row));
 				lv.TilesetName = "";
 				return lv;
 			}).ConfigureAwait(true);

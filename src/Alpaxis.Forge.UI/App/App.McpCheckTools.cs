@@ -147,17 +147,33 @@ public sealed partial class ForgeEditor
 
 	private static string McpPlural(int n) => n == 1 ? "" : "s";
 
-	private static string McpObjectKey(LevelObject o) => string.Join("\u0001", o.X.ToString("R", CultureInfo.InvariantCulture), o.Y.ToString("R", CultureInfo.InvariantCulture), (int)o.Type, o.LayerIndex, o.NextLevel, o.Width, o.Height, o.NextX, o.NextY, o.NextLayer, o.ItemName, o.SignIndex, o.BaddyType, string.Join("\u0002", o.Verses), o.Image, o.Code, o.Text);
+	private static string McpObjectKey(LevelObject o) => string.Join("\u0001", o.X.ToString("R", CultureInfo.InvariantCulture), o.Y.ToString("R", CultureInfo.InvariantCulture), (int)o.Type, o.LayerIndex, o.NextLevel, o.Width, o.Height, o.NextX, o.NextY, o.NextLayer, o.ItemName, o.SignIndex, o.BaddyType, string.Join("\u0002", o.Verses), o.Image, o.Code, o.Text, o.Spot, o.Direction, o.Name, o.Class);
 
-	private async Task<SortedDictionary<string, object?>> McpCheckLevel(McpLevelTarget t)
+	/// <summary>A file that has a name the game gives to what it makes of this one: the map and the parts of a large level, or the floors of a map.</summary>
+	private async Task<(string Made, string Found)?> McpTwin(Doc doc)
 	{
-		var ed = t.Ed;
+		var (ed, level) = (doc.Level!, doc.Level!.Level);
+		var name = McpLevelDocName(doc);
+		name = name[..^GoPath.Ext(name).Length];
+		var parts = (Columns: (level.Width + LevelDocument.MemberSize - 1) / LevelDocument.MemberSize, Rows: (level.Height + LevelDocument.MemberSize - 1) / LevelDocument.MemberSize);
+		IEnumerable<string> made = ed.GMap is { Own: true } map ? map.Floors.Keys.Where(floor => floor != 0).Select(floor => name + "." + N(floor) + FileTypes.Map)
+			: ed.GMap is null && level.Own && parts != (1, 1) ? Enumerable.Range(0, parts.Columns * parts.Rows).Select(part => name + "." + N(part % parts.Columns) + "-" + N(part / parts.Columns) + ApxFormat.Extension).Prepend(name + FileTypes.Map) : [];
+		foreach (var file in made)
+			if (await McpFileKnown(ed, file).ConfigureAwait(true))
+				return (ed.GMap is null ? name + FileTypes.Map : file, file);
+		return null;
+	}
+
+	/// <summary>Looks for things in a level that do not work in the game, the worst first.</summary>
+	internal async Task<(List<LevelProblem> Problems, int Links)> FindProblems(Doc doc)
+	{
+		var ed = doc.Level!;
 		var lvl = ed.Level;
 		var size = LevelDocument.MemberSize;
 		int width = lvl.Width, height = lvl.Height;
 		var gmap = ed.GMap is not null;
-		var name = McpLevelDocName(t.Doc);
-		var problems = new List<(string Severity, JsonObject Item)>();
+		var name = McpLevelDocName(doc);
+		var problems = new List<LevelProblem>();
 		(string, double, double) Where(double x, double y)
 		{
 			if (!gmap)
@@ -173,11 +189,16 @@ public sealed partial class ForgeEditor
 		void Report(string severity, string kind, double x, double y, string problem, string fix)
 		{
 			var (inside, lx, ly) = Where(x, y);
-			problems.Add((severity, new JsonObject { ["severity"] = severity, ["kind"] = kind, ["level"] = inside, ["x"] = lx, ["y"] = ly, ["problem"] = problem, ["fix"] = fix }));
+			problems.Add(new LevelProblem(severity, kind, inside, lx, ly, x, y, problem, fix));
 		}
-		var limit = 4096;
-		if (ed.Tileset is not null)
-			limit = ed.TileColumns() * (ed.Tileset.Height / 16);
+		var limits = new Dictionary<(int Layer, int Column, int Row), int>();
+		int Limit(int layer, int at)
+		{
+			var (x, y) = (at % width, at / width);
+			if (!limits.TryGetValue((layer, x / size, y / size), out var limit))
+				limits[(layer, x / size, y / size)] = limit = ed.PictureAt(layer, x, y) is { } picture ? ed.TileColumns(picture) * (picture.Height / 16) : 4096;
+			return limit;
+		}
 		int unset = 0, outside = 0, firstUnset = -1, firstOutside = -1, outsideTile = 0;
 		for (var index = 0; index < lvl.Layers.Count; index++)
 		{
@@ -191,11 +212,11 @@ public sealed partial class ForgeEditor
 					if (firstUnset < 0)
 						firstUnset = i;
 				}
-				else if (tile >= limit)
+				else if (tile >= 0 && TileTurn.Index(tile) >= Limit(index, i))
 				{
 					outside++;
 					if (firstOutside < 0)
-						(firstOutside, outsideTile) = (i, tile);
+						(firstOutside, outsideTile) = (i, TileTurn.Index(tile));
 				}
 			}
 		}
@@ -206,8 +227,10 @@ public sealed partial class ForgeEditor
 		foreach (var m in ed.Members)
 		{
 			if (m.Level is null)
-				Report("error", "gmap", m.X * size, m.Y * size, "Member level " + m.Name + " is not loaded: its file was not found, so this part of the map is empty and will not be saved.", "Put the level file next to the .gmap and reopen it, or rebuild the gmap with gmap_from_levels.");
+				Report("error", "map", m.X * size, m.Y * size, "Member level " + m.Name + " is not loaded: its file was not found, so this part of the map is empty and will not be saved.", "Put the level file next to the .gmap and reopen it, or rebuild the gmap with gmap_from_levels.");
 		}
+		if (await McpTwin(doc).ConfigureAwait(true) is { } twin)
+			Report("warning", "file", 0, 0, "The game makes a map named " + twin.Made + " of " + (gmap ? "a floor of this map" : "a level larger than 64x64") + ", but there is a file " + twin.Found + ", which it takes instead.", "Give one of the two files another name.");
 		McpObjectIds(lvl);
 		var walk = new McpWalk(ed);
 		var signs = lvl.Objects.Count(o => o.Type == LevelObjectKind.Sign);
@@ -226,31 +249,58 @@ public sealed partial class ForgeEditor
 				case LevelObjectKind.Npc:
 					if (o.Image != "" && !Assets.ImageExists("images/" + o.Image) && !await McpFileKnown(ed, o.Image).ConfigureAwait(true))
 						Report("error", "npc", o.X, o.Y, "NPC image \"" + o.Image + "\" is not bundled with Forge and not in the workspace folder, so the NPC will be invisible.", "Use an image that exists (app_list_bundled_files, workspace_find_files) or copy the file into the world folder (fs_copy_file) and rescan with workspace_set_directory.");
-					if (o.Image == "" && o.Code.Trim() == "")
+					if (o.Image == "" && o.Code.Trim() == "" && o.Class == "")
 						Report("warning", "npc", o.X, o.Y, "This NPC has no image and no script, so it does nothing.", "Give it a script or image with level_update_object, or delete it.");
+					if (o.Name != "" && (!LevelSpots.IsName(o.Name) || LevelSpots.IsTaken(ed.ObjectsBeside(o.X, o.Y), o, o.Name)))
+						Report("error", "npc", o.X, o.Y, LevelSpots.IsName(o.Name) ? "Another NPC of this level is named " + o.Name + " too; only the first one is found by it." : "\"" + o.Name + "\" cannot name an NPC.", "Give it another name of letters, digits, _ and - with level_update_object.");
 					var errors = ScriptLinter.Lint(o.Code).Where(p => !p.Warning).ToList();
 					if (errors.Count > 0)
-						Report("error", "script", o.X, o.Y, "The NPC's script has " + N(errors.Count) + " syntax error" + McpPlural(errors.Count) + ": line " + N(errors[0].Line) + ": " + errors[0].Message + ".", "Fix the script (level_get_object id " + o.Id + ", then level_update_object) and run script_check on it.");
+						Report("error", "script", o.X, o.Y, "The script of the NPC " + (o.Name == "" ? "" : o.Name + " ") + "has " + N(errors.Count) + " syntax error" + McpPlural(errors.Count) + ": line " + N(errors[0].Line) + ": " + errors[0].Message + ".", "Fix the script (level_get_object id " + o.Id + ", then level_update_object) and run script_check on it.");
 					break;
 				case LevelObjectKind.Chest:
 					if (signs > 0 && o.SignIndex >= signs)
 						Report("warning", "chest", o.X, o.Y, "This chest shows sign " + N(o.SignIndex) + ", but the level has only " + N(signs) + " sign" + McpPlural(signs) + " (numbered from 0).", "Set sign_index to an existing sign with level_update_object.");
 					break;
 				case LevelObjectKind.Sign:
+					if (walk.Touching(o.X, o.Y, 2, 1).Count == 0)
+						Report("warning", "sign", o.X, o.Y, "Nobody can read this sign: there is no free 2x2 space for the player beside it.", "Move it to walkable ground with level_update_object, or clear the tiles beside it.");
 					if (o.Text.Trim() == "")
 						Report("warning", "sign", o.X, o.Y, "This sign has no text.", "Give it text with level_update_object or delete it.");
 					break;
+				case LevelObjectKind.Spot:
+					if (!LevelSpots.IsName(o.Spot))
+						Report("error", "spot", o.X, o.Y, "\"" + o.Spot + "\" cannot name a spot.", "Give it a name of letters, digits, _ and - with level_update_object.");
+					else if (LevelSpots.Find(ed.ObjectsBeside(o.X, o.Y), o.Spot) != o)
+						Report("error", "spot", o.X, o.Y, "Another spot of this level is named " + o.Spot + " too; only the first one counts.", "Rename one with level_update_object.");
+					if (McpBodyBlocked(walk, o.X + 0.5, o.Y + 1))
+						Report("error", "spot", o.X, o.Y, "A player who arrives at the spot " + o.Spot + " stands inside something solid.", "Move it with level_update_object: for the free 2x2 block whose top-left tile is (c, r) the spot is at (c - 0.5, r - 1).");
+					break;
+				case LevelObjectKind.Area:
+					if (!LevelSpots.IsName(o.Name) || LevelSpots.IsTaken(ed.ObjectsBeside(o.X, o.Y), o, o.Name))
+						Report("error", "area", o.X, o.Y, LevelSpots.IsName(o.Name) ? "Another area of this level is named " + o.Name + " too." : "\"" + o.Name + "\" cannot name an area.", "Give it another name of letters, digits, _ and - with level_update_object.");
+					if (o.X + o.Width > ed.LevelEdges(o.X, o.Y).Max.X || o.Y + o.Height > ed.LevelEdges(o.X, o.Y).Max.Y)
+						Report("warning", "area", o.X, o.Y, "The area " + o.Name + " reaches over the edge of its level; it counts only inside.", "Make it smaller with level_update_object, and give the next level its own area.");
+					break;
 				case LevelObjectKind.Link:
 					links++;
-					await McpCheckLevelLink(t.Doc, walk, o, Where, Report).ConfigureAwait(true);
+					await McpCheckLevelLink(doc, walk, o, Where, Report).ConfigureAwait(true);
 					break;
 			}
 		}
 		var order = new Dictionary<string, int> { ["error"] = 0, ["warning"] = 1, ["info"] = 2 };
-		var sorted = problems.OrderBy(p => order[p.Severity]).ToList();
+		return ([.. problems.OrderBy(p => order[p.Severity])], links);
+	}
+
+	private async Task<SortedDictionary<string, object?>> McpCheckLevel(McpLevelTarget t)
+	{
+		var (sorted, links) = await FindProblems(t.Doc).ConfigureAwait(true);
+		var lvl = t.Ed.Level;
+		int width = lvl.Width, height = lvl.Height;
+		var gmap = t.Ed.GMap is not null;
+		var name = McpLevelDocName(t.Doc);
 		var errorCount = sorted.Count(p => p.Severity == "error");
 		var warningCount = sorted.Count(p => p.Severity == "warning");
-		var result = Map(("level", name), ("kind", gmap ? "gmap" : "level"), ("checked", Map(("tiles", width * height * lvl.Layers.Count), ("objects", lvl.Objects.Count), ("links", links))), ("errors", errorCount), ("warnings", warningCount), ("saved", !ed.Dirty && McpEntryPath(ed) != ""), ("problems", sorted.Take(McpMaxProblems).Select(p => (object?)p.Item).ToList()));
+		var result = Map(("level", name), ("kind", gmap ? "map" : "level"), ("checked", Map(("tiles", width * height * lvl.Layers.Count), ("objects", lvl.Objects.Count), ("links", links))), ("errors", errorCount), ("warnings", warningCount), ("saved", !t.Ed.Dirty && McpEntryPath(t.Ed) != ""), ("problems", sorted.Take(McpMaxProblems).Select(p => (object?)new JsonObject { ["severity"] = p.Severity, ["kind"] = p.Kind, ["level"] = p.Level, ["x"] = p.X, ["y"] = p.Y, ["problem"] = p.Text, ["fix"] = p.Fix }).ToList()));
 		if (sorted.Count > McpMaxProblems)
 			result["more_problems"] = sorted.Count - McpMaxProblems;
 		if (errorCount == 0 && warningCount == 0)
@@ -260,6 +310,16 @@ public sealed partial class ForgeEditor
 		else
 			result["verdict"] = N(errorCount) + " error" + McpPlural(errorCount) + " and " + N(warningCount) + " warning" + McpPlural(warningCount) + ". Fix the errors, then run level_check again.";
 		return result;
+	}
+
+	/// <summary>Whether something solid is where a player's 2x2 body stands.</summary>
+	private static bool McpBodyBlocked(McpWalk walk, double x, double y)
+	{
+		for (var ty = (int)Math.Floor(y); ty <= (int)Math.Ceiling(y + 2) - 1; ty++)
+			for (var tx = (int)Math.Floor(x); tx <= (int)Math.Ceiling(x + 2) - 1; tx++)
+				if (walk.Blocked(tx, ty))
+					return true;
+		return false;
 	}
 
 	private async Task McpCheckLevelLink(Doc doc, McpWalk walk, LevelObject o, Func<double, double, (string, double, double)> where, Action<string, string, double, double, string, string> report)
@@ -283,20 +343,28 @@ public sealed partial class ForgeEditor
 		}
 		var isMap = FileTypes.IsMap(target);
 		if (isMap)
-			Fail("error", "This link targets the gmap file \"" + target + "\". The game warps to levels, not gmaps.", "Target the member level the player should arrive in, with coordinates inside that level (0-63).");
+			Fail("error", "This link targets the map file \"" + target + "\". The game warps to levels, not maps.", "Target the member level the player should arrive in, with coordinates inside that level (0-63).");
 		if (target.IndexOfAny([' ', '\t']) >= 0)
 			Fail("warning", "The target level name \"" + target + "\" contains a space, which link lines in level files cannot carry reliably.", "Rename the level file without spaces.");
 		var (destination, ox, oy, member) = McpOpenTarget(target);
+		int[] reach = member == "" && destination?.Level is { } there ? [there.Level.Width, there.Level.Height] : member == "" && GoPath.Ext(target).Equals(ApxFormat.Extension, StringComparison.OrdinalIgnoreCase) ? [Level.LargestSize, Level.LargestSize] : [size, size];
 		var next = new double[2];
 		var placed = true;
 		var values = new[] { o.NextX, o.NextY };
+		if (o.Spot != "" && destination?.Level is { } arrival)
+		{
+			if (arrival.OwnAt(ox, oy) && LevelSpots.Find(arrival.ObjectsBeside(ox, oy), o.Spot) is { } spot)
+				values = [GoNumber.FormatPlain(spot.X - ox), GoNumber.FormatPlain(spot.Y - oy)];
+			else
+				Fail("warning", "\"" + target + "\" has no spot " + o.Spot + ", so target_x and target_y count.", "Add the spot there with level_add_spot, or change target_spot.");
+		}
 		for (var i = 0; i < 2; i++)
 		{
 			var axis = i == 0 ? "target_x" : "target_y";
 			var trimmed = values[i].Trim();
 			var number = IsNumber(trimmed);
 			next[i] = number ? GoNumber.ParseFloat(trimmed) : 0;
-			var inside = number && next[i] >= -1 && next[i] <= size - 1;
+			var inside = number && next[i] >= -1 && next[i] <= reach[i] - 1;
 			placed = placed && inside;
 			if (McpPlayerAxis.IsMatch(trimmed))
 			{
@@ -308,8 +376,8 @@ public sealed partial class ForgeEditor
 			}
 			else if (!inside)
 			{
-				var hint = gmap || member != "" ? " Targets into a gmap are given inside the member level, not in world coordinates." : "";
-				Fail("error", axis + " is " + values[i] + ", outside a level (0-63)." + hint, "Set " + axis + " to a position inside " + target + ".");
+				var hint = gmap || member != "" ? " Targets into a map are given inside the member level, not in world coordinates." : "";
+				Fail("error", axis + " is " + values[i] + ", outside a level (0-" + N(reach[i] - 1) + ")." + hint, "Set " + axis + " to a position inside " + target + ".");
 			}
 		}
 		if (destination is null)
@@ -325,12 +393,7 @@ public sealed partial class ForgeEditor
 		var dst = destination.Level!;
 		var dwalk = destination != doc ? new McpWalk(dst) : walk;
 		double ax = ox + next[0] + 0.5, ay = oy + next[1] + 1;
-		var blocked = false;
-		for (var ty = (int)Math.Floor(ay); ty <= (int)Math.Ceiling(ay + 2) - 1; ty++)
-		{
-			for (var tx = (int)Math.Floor(ax); tx <= (int)Math.Ceiling(ax + 2) - 1; tx++)
-				blocked = blocked || dwalk.Blocked(tx, ty);
-		}
+		var blocked = McpBodyBlocked(dwalk, ax, ay);
 		var arrive = Default(member, McpLevelDocName(destination));
 		if (blocked)
 		{

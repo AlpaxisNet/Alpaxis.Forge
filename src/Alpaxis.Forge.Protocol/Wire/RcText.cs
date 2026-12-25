@@ -66,6 +66,12 @@ public static class RcText
         }
     }
 
+    /// <summary>A message as it is sent: as UTF-8, which the game reads too, when it holds a character that has no byte.</summary>
+    /// <param name="text">The message.</param>
+    /// <returns>A text of which every character has a byte.</returns>
+    public static string Sendable(string? text) =>
+        text is null ? string.Empty : text.All(CharToByte.ContainsKey) ? text : GetString(Encoding.UTF8.GetBytes(text));
+
     /// <summary>Encodes a string into the bytes the server expects.</summary>
     /// <param name="text">The text; <c>null</c> is treated as empty.</param>
     /// <returns>One byte per character.</returns>

@@ -45,7 +45,7 @@ public sealed partial class ForgeEditor
 	{
 		var docs = Docs.Where(doc => doc.Kind == DocKind.Level && doc.Level is not null).ToList();
 		if (docs.Count == 0)
-			throw McpToolError.Failf("No level is open. Create one with level_new or gmap_new, or open one with level_open.");
+			throw McpToolError.Failf("No level is open. Create one with level_new or map_new, or open one with level_open.");
 		McpPlayTarget Target(int index, int member)
 		{
 			var level = docs[index].Level!;

@@ -10,14 +10,20 @@ namespace Alpaxis.Forge.Formats;
 /// <summary>The grammar the Alpaxis level, animation and map files share; FORMATS.md describes it.</summary>
 public static class ApxText
 {
-	/// <summary>The version that is written; files of a higher one are refused.</summary>
-	public const int Version = 1;
+	/// <summary>The version of the files that hold nothing newer.</summary>
+	public const int First = 1;
+
+	/// <summary>The version of levels with turned tiles, several tilesets or another size, and of maps with floors.</summary>
+	public const int Second = 2;
 
 	/// <summary>The first word of a level file.</summary>
 	public const string LevelHeader = "APXLEVEL";
 
 	/// <summary>The first word of an animation file.</summary>
 	public const string AnimationHeader = "APXANI";
+
+	/// <summary>The first word of a tileset file.</summary>
+	public const string TilesetHeader = "APXTILES";
 
 	/// <summary>The first word of a map file.</summary>
 	public const string MapHeader = "APXMAP";
@@ -49,7 +55,7 @@ public static class ApxText
 		var lines = ByteText.Decode(data).TrimStart('\ufeff').Split('\n');
 		if (!int.TryParse(lines[0][(header.Length + 1)..].Trim(), NumberStyles.None, CultureInfo.InvariantCulture, out var version) || version < 1)
 			throw new LevelFormatException(header + " has no version");
-		if (version > Version)
+		if (version > (header is AnimationHeader or TilesetHeader ? First : Second))
 			throw new LevelFormatException(string.Create(CultureInfo.InvariantCulture, $"{header} {version} was made by a newer version of the program"));
 		var elements = new List<ApxElement>();
 		for (var index = 1; index < lines.Length; index++)
@@ -87,8 +93,9 @@ public static class ApxText
 
 	/// <summary>Begins the text of a file.</summary>
 	/// <param name="header">The first word of the kind of file.</param>
+	/// <param name="version">The lowest version that has everything the file holds.</param>
 	/// <returns>The text with its first line.</returns>
-	public static StringBuilder Begin(string header) => new StringBuilder(header).Append(CultureInfo.InvariantCulture, $" {Version}\n");
+	public static StringBuilder Begin(string header, int version = First) => new StringBuilder(header).Append(CultureInfo.InvariantCulture, $" {version}\n");
 
 	/// <summary>Adds a plain value to a line.</summary>
 	/// <param name="text">The text.</param>

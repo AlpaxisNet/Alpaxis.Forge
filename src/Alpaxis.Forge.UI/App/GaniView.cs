@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using Alpaxis.Forge.Geometry;
 using Alpaxis.Forge.Gani;
+using Alpaxis.Forge.Imaging;
 using Alpaxis.Forge.UI.Toolkit;
 
 namespace Alpaxis.Forge.UI.App;
@@ -11,6 +12,9 @@ public sealed class GaniView
 {
 	/// <summary>The zoom steps the canvas moves along.</summary>
 	public static readonly double[] Zooms = [0.25, 0.3, 0.35, 0.4, 0.5, 0.75, 1, 2, 3, 4, 8, 12, 16, 24, 32, 48, 64];
+
+	/// <summary>The small pictures of the frames on the timeline, by frame and direction, each with a number for what it was made from.</summary>
+	public Dictionary<(int Frame, int Direction), (int Looks, PixelImage Picture)> Thumbs { get; } = [];
 
 	/// <summary>The frame shown.</summary>
 	public int Frame { get; set; }
@@ -320,6 +324,30 @@ public sealed class GaniView
 
 	/// <summary>The wheel area of the sprite edit panel.</summary>
 	public WheelArea SpriteEditWheel { get; } = new();
+
+	/// <summary>Whether hit boxes and points are shown on the canvas.</summary>
+	public bool ShowMarks { get; set; } = true;
+
+	/// <summary>The selected hit box, point or event by its place in the frame; -1 for none.</summary>
+	public int MarkSel { get; set; } = -1;
+
+	/// <summary>The frame the selected mark belongs to.</summary>
+	public int MarkFrame { get; set; } = -1;
+
+	/// <summary>What was changed last on the selected mark; one undo step holds all changes of one kind.</summary>
+	public string MarkEdit { get; set; } = "";
+
+	/// <summary>The drag of a mark: 0 none, 1 move, 2 resize.</summary>
+	public int MarkGrab { get; set; }
+
+	/// <summary>Where the drag of the mark started.</summary>
+	public PointI MarkFrom { get; set; }
+
+	/// <summary>The box of the mark when the drag started.</summary>
+	public RectI MarkStart { get; set; }
+
+	/// <summary>How far playing is between the frame shown and the next one.</summary>
+	public double FramePart { get; set; }
 
 	/// <summary>The selected sound.</summary>
 	public int SoundSel { get; set; }

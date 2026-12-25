@@ -15,7 +15,7 @@ internal sealed class TestHost(ForgeSurface surface) : IForgeHost, IForgeMcpHost
 	public bool Closed { get; private set; }
 	public bool DrawsTitleBar => true;
 	public string SettingsFolder => "";
-	public bool CanCheckForUpdates => false;
+	public bool CanCheckForUpdates { get; set; }
 	public string CurrentFolder => "";
 	public bool CanChooseFolder => true;
 	public bool CanResize => false;
@@ -27,22 +27,56 @@ internal sealed class TestHost(ForgeSurface surface) : IForgeHost, IForgeMcpHost
 		Stored[name] = content;
 		return true;
 	}
-	public Task<PickedFile?> PickFileAsync(params string[] extensions) => Task.FromResult<PickedFile?>(null);
+	public PickedFile? PickedOne { get; set; }
+	public Task<PickedFile?> PickFileAsync(params string[] extensions) => Task.FromResult(PickedOne);
+	public List<PickedFile> Picked { get; } = [];
+	public Task<IReadOnlyList<PickedFile>> PickFilesAsync() => Task.FromResult<IReadOnlyList<PickedFile>>([.. Picked]);
 	public string SaveAs { get; set; } = "";
+	public byte[]? Saved { get; private set; }
 	public string Suggested { get; private set; } = "";
-	public Task<PickedFile?> SaveFileAsync(string suggestedName, Func<string, byte[]> content)
+	public async Task<PickedFile?> SaveFileAsync(string suggestedName, Func<string, Task<byte[]?>> content)
 	{
 		Suggested = suggestedName;
-		return Task.FromResult(SaveAs == "" ? null : new PickedFile(SaveAs, "", content(SaveAs)));
+		Saved = SaveAs == "" ? null : await content(SaveAs).ConfigureAwait(true);
+		return Saved is null ? null : new PickedFile(SaveAs, "", Saved);
 	}
 	public string? Folder { get; set; }
 	public string OpenedFolder { get; private set; } = "";
 	public Task<string?> PickFolderAsync(Action<string>? report = null) => Task.FromResult(Folder);
 	public void OpenFolder(string path) => OpenedFolder = path;
+	public List<(string Path, string Command)> OpenedFiles { get; } = [];
+	public Task OpenFileAsync(string path, IReadOnlyList<string> command)
+	{
+		OpenedFiles.Add((path, string.Join('|', command)));
+		return Task.CompletedTask;
+	}
+	public bool HasGlobalHotkey => true;
+	public TrayContent? Tray { get; private set; }
+	public int Raised { get; private set; }
+	public void ShowTray(TrayContent? content) => Tray = content;
+	public void ShowWindow() => Raised++;
+	public List<string> Hotkeys { get; } = [];
+	public string TakenHotkey { get; set; } = "";
+	public Task<string> UseGlobalHotkeyAsync(string keys)
+	{
+		Hotkeys.Add(keys);
+		return Task.FromResult(keys != "" && keys == TakenHotkey ? "another program uses it" : "");
+	}
+	public List<string> OpenedLinks { get; } = [];
+	public Task OpenLinkAsync(Uri address, IReadOnlyList<string> browsers)
+	{
+		OpenedLinks.Add(address.AbsoluteUri);
+		return Task.CompletedTask;
+	}
 	public Task<UpdateOffer?> CheckForUpdateAsync() => Task.FromResult<UpdateOffer?>(null);
 	public Task InstallUpdateAsync() => Task.CompletedTask;
 	public Task<string> RegisterFileAssociationsAsync() => Task.FromResult("");
-	public void SetTitle(string title) => surface.RequestFrame();
+	public string Title { get; private set; } = "";
+	public void SetTitle(string title)
+	{
+		Title = title;
+		surface.RequestFrame();
+	}
 	public void Minimize() => surface.RequestFrame();
 	public void ToggleMaximize() => surface.RequestFrame();
 	public void Close() => Closed = true;

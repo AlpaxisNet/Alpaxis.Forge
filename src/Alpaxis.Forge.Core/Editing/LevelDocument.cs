@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -77,9 +78,6 @@ public sealed partial class LevelDocument
 	/// <summary>The tileset the level is drawn with: its own, or the default when it names none.</summary>
 	public string TilesetFile => TilesetName != "" ? TilesetName : TilesetType == 5 && Assets.TerrainTileset != "" ? Assets.TerrainTileset : Assets.DefaultTileset;
 
-	/// <summary>The tileset picture.</summary>
-	public PixelImage? Tileset { get; set; }
-
 	/// <summary>The tileset type.</summary>
 	public int TilesetType { get; set; }
 
@@ -140,8 +138,22 @@ public sealed partial class LevelDocument
 	/// <summary>Whether signs are shown.</summary>
 	public bool ShowSigns { get; set; } = true;
 
+	/// <summary>Whether spots and notes are drawn.</summary>
+	public bool ShowSpots { get; set; } = true;
+
 	/// <summary>Whether the document has unsaved changes.</summary>
-	public bool Dirty { get; set; }
+	public bool Dirty
+	{
+		get;
+		set
+		{
+			field = value;
+			Changes += value ? 1 : 0;
+		}
+	}
+
+	/// <summary>How often the document was marked as changed; tells whether that happened again while it was being written.</summary>
+	public int Changes { get; private set; }
 
 	/// <summary>The map when the document is one.</summary>
 	public GMap? GMap { get; set; }
@@ -191,7 +203,7 @@ public sealed partial class LevelDocument
 	}
 
 	/// <summary>Opens a level or map from a storage.</summary>
-	public static async Task<LevelDocument?> OpenAsync(AssetCatalog assets, LevelArt art, IForgeStorage storage, string path, CancellationToken cancel = default)
+	public static async Task<LevelDocument?> OpenAsync(AssetCatalog assets, LevelArt art, IForgeStorage storage, string path, IProgress<(int Read, int All)>? progress = null, CancellationToken cancel = default)
 	{
 		var data = await storage.ReadAsync(path, cancel).ConfigureAwait(false);
 		if (data is null)
@@ -200,7 +212,7 @@ public sealed partial class LevelDocument
 		document.Path = path;
 		document.Name = GoPath.Base(path);
 		if (document.GMap is not null)
-			await document.LoadMembersAsync(storage, cancel).ConfigureAwait(false);
+			await document.LoadMembersAsync(storage, progress, cancel).ConfigureAwait(false);
 		return document;
 	}
 
@@ -214,16 +226,40 @@ public sealed partial class LevelDocument
 		return document;
 	}
 
+	/// <summary>Whether another document has the same content in the same format.</summary>
+	/// <param name="other">The other document.</param>
+	/// <returns>True when both would be saved the same.</returns>
+	public bool SameAs(LevelDocument other) => Data().AsSpan().SequenceEqual(other.Data()) && EveryMember() is var here && other.EveryMember() is var there && here.Count == there.Count && here.Zip(there).All(pair => Place(pair.First.Cell) == Place(pair.Second.Cell) && (pair.First.Data ?? []).AsSpan().SequenceEqual(pair.Second.Data ?? []));
+
+	/// <summary>Takes the content of a document that was read again from the same file; undo brings the former content back.</summary>
+	/// <param name="fresh">The document, which must not be used afterwards.</param>
+	public void Adopt(LevelDocument fresh)
+	{
+		fresh.SwapTo(Floor);
+		if (Floor == fresh.Floor && Floors().SequenceEqual(fresh.Floors()) && EveryMember().Select(item => Place(item.Cell)).SequenceEqual(fresh.EveryMember().Select(item => Place(item.Cell))))
+			Snapshot();
+		else
+			ClearHistory();
+		(Level, GMap, Members, Holes, Floor, _floors, _source) = (fresh.Level, fresh.GMap, fresh.Members, fresh.Holes, fresh.Floor, fresh._floors, fresh._source);
+		(TilesetName, TilesetType) = (fresh.TilesetName, fresh.TilesetType);
+		Layer = Math.Min(Layer, Math.Max(0, Level.Layers.Count - 1));
+		LoadTileset();
+		Dirty = false;
+		Touch();
+	}
+
+	private static (string Name, int X, int Y, bool Missing) Place(GMapCell member) => (member.Name, member.X, member.Y, member.Level is null);
+
 	/// <summary>Writes the level to its path and returns the bytes written.</summary>
 	public async Task<byte[]> SaveAsync(IForgeStorage storage, CancellationToken cancel = default)
 	{
 		if (Path == "")
 			throw new InvalidOperationException("level has no path");
 		if (GMap is not null)
-			return await SaveMapAsync(storage, cancel).ConfigureAwait(false);
-		var data = LevelFormat.Encode(Level);
-		await storage.WriteAsync(Path, data, cancel).ConfigureAwait(false);
-		Dirty = false;
+			return await SaveMapAsync(storage, cancel).ConfigureAwait(true);
+		var (data, changes) = (LevelFormat.Encode(Level), Changes);
+		await storage.WriteAsync(Path, data, cancel).ConfigureAwait(true);
+		Dirty = Changes != changes;
 		return data;
 	}
 
@@ -240,13 +276,95 @@ public sealed partial class LevelDocument
 	/// <param name="name">The name or path the level is saved under.</param>
 	public void FormatFor(string name)
 	{
-		if (GoPath.Ext(name).Equals(GoPath.Ext(Path == "" ? Name : Path), StringComparison.OrdinalIgnoreCase))
+		if (KeepsFormat(name))
 			return;
 		if (GMap is { } map)
+		{
 			map.Own = GoPath.Ext(name).Equals(FileTypes.Map, StringComparison.OrdinalIgnoreCase);
-		else
-			Level.SourceFormat = FileTypes.LevelFormatOf(name, Level.SourceFormat);
+			foreach (var floor in map.Own ? [] : map.Floors.Keys.ToList())
+				RemoveFloor(floor);
+			return;
+		}
+		Level.SourceFormat = FileTypes.LevelFormatOf(name, Level.SourceFormat);
+		if (!Level.Own)
+			Level.Reduce(Math.Max(0, TileTurn.Index(Primary)));
 	}
+
+	/// <summary>Whether the level at a tile is in the Alpaxis format; on a map its member level there counts.</summary>
+	/// <param name="x">The tile, horizontally.</param>
+	/// <param name="y">The tile, vertically.</param>
+	/// <returns>True when spots, notes and links to spots can be there.</returns>
+	public bool OwnAt(double x, double y) => GMap is null ? Level.Own : MemberAt(x, y) is >= 0 and var index && Members[index].Level!.Own;
+
+	/// <summary>Whether any level of the document is in the Alpaxis format.</summary>
+	public bool AnyOwn => GMap is null ? Level.Own : Members.Exists(member => member.Level is { Own: true });
+
+	/// <summary>The objects of the level a tile is in; on a map those of its member level there.</summary>
+	/// <param name="x">The tile, horizontally.</param>
+	/// <param name="y">The tile, vertically.</param>
+	/// <returns>The objects.</returns>
+	public IEnumerable<LevelObject> ObjectsBeside(double x, double y) => GMap is null ? Level.Objects : Level.Objects.Where(item => Owner(item) == MemberAt(x, y));
+
+	/// <summary>What is left out when the document is saved under a name, because its format or that of a member level cannot hold it.</summary>
+	/// <param name="name">The name or path.</param>
+	/// <returns>One phrase for each kind of thing; none when nothing is lost.</returns>
+	public List<string> Lost(string name)
+	{
+		var own = GMap is null && (KeepsFormat(name) ? Level.SourceFormat : FileTypes.LevelFormatOf(name, Level.SourceFormat)) == ApxFormat.Name;
+		var lost = LevelSpots.Lost(Level.Objects.Where(item => LevelSpots.NeedsOwn(item) && !(own || (GMap is not null && Owner(item) is >= 0 and var index && Members[index].Level is { Own: true }))));
+		if (GMap is null && !own && !Level.About.IsEmpty)
+			lost.Add("what it says about itself");
+		if (GMap is null && !own && !Level.Settings.IsEmpty)
+			lost.Add($"level settings ({Level.Settings})");
+		var looks = GMap is null && !own ? Enumerable.Range(0, Level.Layers.Count).Where(layer => !Level.Layers[layer].Look.IsPlain).Select(layer => Level.Layers[layer].Look.Name is { Length: > 0 } named ? named : layer.ToString(CultureInfo.InvariantCulture)).ToList() : [];
+		if (looks.Count > 0)
+			lost.Add("the look of " + LevelSpots.Phrase(looks, "layer", "layers"));
+		if (GMap is null && !own && Level.HasTurns)
+			lost.Add("how tiles are turned");
+		if (GMap is null && !own && Level.Tilesets.Count > 0)
+			lost.Add(LevelSpots.Phrase([.. Level.Tilesets.Select(extra => extra.Name)], "further tileset", "further tilesets"));
+		if (GMap is null && !own && Level.HasOwnSize)
+			lost.Add(string.Create(CultureInfo.InvariantCulture, $"the size {Level.Width}x{Level.Height} (it becomes {Level.UsualSize}x{Level.UsualSize})"));
+		return [.. lost, .. MapLost(name)];
+	}
+
+	/// <summary>What the file of the map itself, without its levels, cannot hold under a name.</summary>
+	/// <param name="name">The name or path.</param>
+	/// <returns>One phrase for each kind of thing; none when nothing is lost.</returns>
+	public List<string> MapLost(string name)
+	{
+		var lost = new List<string>();
+		if (GMap is not { } map || (KeepsFormat(name) ? map.Own : GoPath.Ext(name).Equals(FileTypes.Map, StringComparison.OrdinalIgnoreCase)))
+			return lost;
+		if (!map.About.IsEmpty)
+			lost.Add("what the map says about itself");
+		if (!map.Defaults.IsEmpty)
+			lost.Add($"map settings ({map.Defaults})");
+		if (map.Zones.Count > 0)
+			lost.Add(LevelSpots.Phrase([.. map.Zones.Select(zone => zone.Name)], "zone", "zones"));
+		if (map.Marks.Count > 0)
+			lost.Add(LevelSpots.Phrase([.. map.Marks.Select(mark => mark.Name)], "mark", "marks"));
+		if (map.Floors.Count > 0)
+			lost.Add(LevelSpots.Phrase([.. map.Floors.Keys.Select(floor => floor.ToString(CultureInfo.InvariantCulture))], "floor", "floors"));
+		return lost;
+	}
+
+	private bool KeepsFormat(string name) => GoPath.Ext(name).Equals(GoPath.Ext(Path == "" ? Name : Path), StringComparison.OrdinalIgnoreCase);
+
+	private int MemberAt(double x, double y)
+	{
+		if (_places is null || !ReferenceEquals(_placesOf, Members) || _placesCount != Members.Count)
+		{
+			(_places, _placesOf, _placesCount) = ([], Members, Members.Count);
+			for (var index = 0; index < Members.Count; index++)
+				_places.TryAdd((Members[index].X, Members[index].Y), index);
+		}
+		return _places.TryGetValue(((int)Math.Floor(x / MemberSize), (int)Math.Floor(y / MemberSize)), out var found) && Members[found].Level is not null ? found : -1;
+	}
+
+	private Dictionary<(int X, int Y), int>? _places;
+	private List<GMapCell>? _placesOf;
+	private int _placesCount;
 
 	/// <summary>Serialises the level without writing it.</summary>
 	public byte[] Data() => GMap is not null ? GMap.SaveText() : LevelFormat.Encode(Level);
@@ -256,15 +374,25 @@ public sealed partial class LevelDocument
 	{
 		if (name == "")
 		{
+			PassTileset("");
 			TilesetName = Level.TilesetName = "";
 			Dirty = true;
 			LoadTileset();
 			Touch();
 			return true;
 		}
-		var picture = Assets.Image(GoPath.Join("images", name));
+		var picture = TilesetPicture(name);
 		if (picture is null)
 			return false;
+		if (GMap is { Own: true } map && AptFormat.Is(name))
+		{
+			map.SetTileset(name);
+			Dirty = true;
+			_layerTileset = (-1, -1, null);
+			Touch();
+			return true;
+		}
+		PassTileset(name);
 		TilesetName = name;
 		_ownTileset = null;
 		Tileset = picture;
@@ -272,6 +400,20 @@ public sealed partial class LevelDocument
 		Dirty = true;
 		Touch();
 		return true;
+	}
+
+	/// <summary>Gives a picture to the map and to those of its levels that used the one before; levels with another one keep it.</summary>
+	private void PassTileset(string name)
+	{
+		if (GMap is not { } map)
+			return;
+		var named = map.Own && map.Tileset() != "";
+		foreach (var level in Members.Concat(_floors.Values.SelectMany(floor => floor.Members)).Select(member => member.Level).OfType<Level>().Where(level => level.Own))
+			if (level.TilesetName == "" ? !named : level.TilesetName.Equals(TilesetName, StringComparison.OrdinalIgnoreCase))
+				level.TilesetName = name;
+		if (named)
+			map.SetTileset(name);
+		_layerTileset = (-1, -1, null);
 	}
 
 	/// <summary>Loads the tileset picture again without marking the level changed.</summary>
@@ -284,18 +426,10 @@ public sealed partial class LevelDocument
 	}
 
 	/// <summary>The source rectangle of a tile index in the tileset.</summary>
-	public RectI TileRect(int index)
-	{
-		if (index < 0)
-			index = 0;
-		var perRow = TileColumns();
-		var x = index % perRow * Level.TileWidth;
-		var y = index / perRow * Level.TileWidth;
-		return RectI.From(x, y, x + Level.TileWidth, y + Level.TileWidth);
-	}
+	public RectI TileRect(int index) => TileRect(index, Tileset);
 
 	/// <summary>The number of tile indices per tileset row; terrain fixes it at 128 whatever the picture's width.</summary>
-	public int TileColumns() => Tileset is null || Terrain() is not null ? Level.TilesPerRow : Math.Max(1, Tileset.Width / 16);
+	public int TileColumns() => TileColumns(Tileset);
 
 	/// <summary>Moves a number of steps along the zoom steps from the one nearest to a zoom.</summary>
 	public static double ZoomStep(double zoom, int delta) => ZoomSteps[Math.Max(0, Math.Min(ZoomSteps.Length - 1, ZoomIndex(zoom) + delta))];
@@ -378,6 +512,7 @@ public sealed partial class LevelDocument
 			return false;
 		var snapshot = _undo[^1];
 		_undo.RemoveAt(_undo.Count - 1);
+		SwapTo(snapshot.Floor);
 		_redo.Add(State());
 		Restore(snapshot);
 		Dirty = true;
@@ -392,6 +527,7 @@ public sealed partial class LevelDocument
 			return false;
 		var snapshot = _redo[^1];
 		_redo.RemoveAt(_redo.Count - 1);
+		SwapTo(snapshot.Floor);
 		_undo.Add(State());
 		Restore(snapshot);
 		Dirty = true;
@@ -430,19 +566,14 @@ public sealed partial class LevelDocument
 	public void Paint(int tileX, int tileY, int tile)
 	{
 		var width = Math.Max(1, BrushW);
-		var height = Math.Max(1, BrushH);
 		var perRow = TileColumns();
-		for (var y = 0; y < height; y++)
+		var (tiles, across) = TileTurn.Whole([.. Enumerable.Range(0, width * Math.Max(1, BrushH)).Select(at => tile < 0 ? tile : tile + at % width + at / width * perRow)], width, Turn);
+		for (var at = 0; at < tiles.Length; at++)
 		{
-			for (var x = 0; x < width; x++)
-			{
-				var value = tile;
-				if (value >= 0)
-					value = tile + x + y * perRow;
-				if (value >= 0 && Layer == 0)
-					Holes.Remove((tileY + y) * Level.Width + tileX + x);
-				Level.SetTile(Layer, tileX + x, tileY + y, value);
-			}
+			var (x, y) = (tileX + at % across, tileY + at / across);
+			if (tiles[at] >= 0 && Layer == 0)
+				Holes.Remove(y * Level.Width + x);
+			Level.SetTile(Layer, x, y, Held(tiles[at], x, y));
 		}
 		Dirty = true;
 		Touch();
@@ -456,8 +587,9 @@ public sealed partial class LevelDocument
 	{
 		if (tileX < 0 || tileY < 0 || tileX >= Level.Width || tileY >= Level.Height)
 			return;
+		tile = TileTurn.With(tile, Turn);
 		var target = Level.GetTile(Layer, tileX, tileY);
-		if (target == tile)
+		if (target == Held(tile, tileX, tileY))
 			return;
 		var stack = new Stack<(int X, int Y)>();
 		stack.Push((tileX, tileY));
@@ -466,7 +598,7 @@ public sealed partial class LevelDocument
 			var (x, y) = stack.Pop();
 			if (x < 0 || y < 0 || x >= Level.Width || y >= Level.Height || Level.GetTile(Layer, x, y) != target)
 				continue;
-			Level.SetTile(Layer, x, y, tile);
+			Level.SetTile(Layer, x, y, Held(tile, x, y));
 			stack.Push((x + 1, y));
 			stack.Push((x - 1, y));
 			stack.Push((x, y + 1));
@@ -510,9 +642,34 @@ public sealed partial class LevelDocument
 	/// <summary>Appends an object and marks the document changed.</summary>
 	public void AddObject(LevelObject item)
 	{
+		if (item.Type == LevelObjectKind.Spot)
+			item.Spot = LevelSpots.FreeName(ObjectsBeside(item.X, item.Y), item.Spot);
+		else if (item.Type == LevelObjectKind.Area || item.Name != "")
+			item.Name = LevelSpots.FreeName(ObjectsBeside(item.X, item.Y), item.Name, item.Type);
+		KeepInside(item);
 		Level.AddObject(item);
 		Dirty = true;
 		Touch();
+	}
+
+	/// <summary>The edges in tiles of the level at a place: the document's own, or on a map those of the level there.</summary>
+	/// <param name="x">The place, horizontally.</param>
+	/// <param name="y">The place, vertically.</param>
+	/// <returns>The edges.</returns>
+	public RectI LevelEdges(double x, double y) => GMap is null ? RectI.From(0, 0, Level.Width, Level.Height) : RectI.From(0, 0, MemberSize, MemberSize).Add(new PointI((int)(x / MemberSize) * MemberSize, (int)(y / MemberSize) * MemberSize));
+
+	/// <summary>Moves an area back so that it does not reach over the edge of its level.</summary>
+	/// <param name="item">The object; only areas are moved.</param>
+	/// <returns>True when it was moved.</returns>
+	public bool KeepInside(LevelObject item)
+	{
+		if (item.Type != LevelObjectKind.Area)
+			return false;
+		var edges = LevelEdges(item.X, item.Y);
+		var before = (item.X, item.Y, item.Width, item.Height);
+		(item.Width, item.Height) = (Math.Clamp(item.Width, 1, edges.Dx), Math.Clamp(item.Height, 1, edges.Dy));
+		(item.X, item.Y) = (Math.Clamp(item.X, edges.Min.X, edges.Max.X - item.Width), Math.Clamp(item.Y, edges.Min.Y, edges.Max.Y - item.Height));
+		return before != (item.X, item.Y, item.Width, item.Height);
 	}
 
 	/// <summary>How many layers hold tiles; at least 1.</summary>
@@ -551,20 +708,23 @@ public sealed partial class LevelDocument
 		var map = GMap.Parse(data);
 		var (level, cells) = NewMapLevel(map);
 		var document = new LevelDocument(assets, art, level, name) { GMap = map, Members = cells };
+		foreach (var floor in map.Floors.Keys)
+			document.BuildFloor(map, floor);
 		document.LoadTileset();
 		return document;
 	}
 
-	private PixelImage? TilesetPicture(string name) => name == "" ? null : Assets.Image(GoPath.Join("images", name));
+	private PixelImage? TilesetPicture(string name) => AptFormat.Is(name) && !AnyOwn ? null : Assets.TilesetPicture(name);
 
 	private void LoadTileset()
 	{
 		Tileset = TilesetPicture(TilesetFile) ?? TilesetPicture(Assets.DefaultTileset);
+		_layerTileset = (-1, -1, null);
 		_ownTileset = null;
 		ApplyTiledefs();
 	}
 
-	private HistoryState State() => new(Level.Clone(), GMap?.Clone(), Selected, Layer, [.. Holes]);
+	private HistoryState State() => new(Floor, Level.Clone(), GMap?.Clone(), Selected, Layer, [.. Holes], [.. Members.Select(member => member.Level is { } level ? (level.Settings, level.Tilesets, level.Layers.Select(layer => layer.Look).ToList()) : ((LevelSettings, IReadOnlyList<ExtraTileset>, List<LayerLook>)?)null)]);
 
 	private void Restore(HistoryState snapshot)
 	{
@@ -573,6 +733,15 @@ public sealed partial class LevelDocument
 		Selected = snapshot.Selected;
 		Layer = snapshot.Layer;
 		Holes = snapshot.Holes;
+		for (var index = 0; index < Members.Count && index < snapshot.Members.Count; index++)
+		{
+			if (Members[index].Level is not { } member || snapshot.Members[index] is not { } old)
+				continue;
+			(member.Settings, member.Tilesets) = (old.Settings, old.Tilesets);
+			member.EnsureLayer(old.Looks.Count - 1);
+			for (var layer = 0; layer < member.Layers.Count; layer++)
+				member.Layers[layer].Look = layer < old.Looks.Count ? old.Looks[layer] : LayerLook.Plain;
+		}
 		if (snapshot.Terrain is { } terrain)
 		{
 			terrain.Own = GMap?.Own ?? terrain.Own;
@@ -580,5 +749,5 @@ public sealed partial class LevelDocument
 		}
 	}
 
-	private sealed record HistoryState(Level Level, GMap? Terrain, int Selected, int Layer, HashSet<int> Holes);
+	private sealed record HistoryState(int Floor, Level Level, GMap? Terrain, int Selected, int Layer, HashSet<int> Holes, List<(LevelSettings Settings, IReadOnlyList<ExtraTileset> Tilesets, List<LayerLook> Looks)?> Members);
 }

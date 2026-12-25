@@ -136,6 +136,21 @@ internal sealed partial class BrowserHost(ForgeSurface surface) : IForgeHost
 		return true;
 	}
 
+	public async Task<IReadOnlyList<PickedFile>> PickFilesAsync()
+	{
+		var top = TopLevel.GetTopLevel(surface) ?? throw new InvalidOperationException("the page has no view yet");
+		var files = await top.StorageProvider.OpenFilePickerAsync(new Avalonia.Platform.Storage.FilePickerOpenOptions { AllowMultiple = true }).ConfigureAwait(true);
+		var picked = new List<PickedFile>();
+		foreach (var file in files)
+		{
+			await using var stream = await file.OpenReadAsync().ConfigureAwait(true);
+			using var memory = new System.IO.MemoryStream();
+			await stream.CopyToAsync(memory).ConfigureAwait(true);
+			picked.Add(new PickedFile(file.Name, "", memory.ToArray()));
+		}
+		return picked;
+	}
+
 	public async Task<PickedFile?> PickFileAsync(params string[] extensions)
 	{
 		var top = TopLevel.GetTopLevel(surface) ?? throw new InvalidOperationException("the page has no view yet");
@@ -149,13 +164,14 @@ internal sealed partial class BrowserHost(ForgeSurface surface) : IForgeHost
 		return new PickedFile(files[0].Name, "", memory.ToArray());
 	}
 
-	public async Task<PickedFile?> SaveFileAsync(string suggestedName, Func<string, byte[]> content)
+	public async Task<PickedFile?> SaveFileAsync(string suggestedName, Func<string, Task<byte[]?>> content)
 	{
 		var top = TopLevel.GetTopLevel(surface) ?? throw new InvalidOperationException("the page has no view yet");
 		var file = await top.StorageProvider.SaveFilePickerAsync(new Avalonia.Platform.Storage.FilePickerSaveOptions { SuggestedFileName = suggestedName }).ConfigureAwait(true);
 		if (file is null)
 			return null;
-		var data = content(file.Name);
+		if (await content(file.Name).ConfigureAwait(true) is not { } data)
+			return null;
 		await using (var stream = await file.OpenWriteAsync().ConfigureAwait(true))
 			await stream.WriteAsync(data).ConfigureAwait(true);
 		return new PickedFile(file.Name, "", data);
@@ -163,9 +179,25 @@ internal sealed partial class BrowserHost(ForgeSurface surface) : IForgeHost
 
 	public void OpenFolder(string path) => RequestFrame();
 
+	public Task OpenFileAsync(string path, IReadOnlyList<string> command) => throw new InvalidOperationException("A web page cannot start other programs.");
+
+	public Task OpenLinkAsync(Uri address, IReadOnlyList<string> browsers)
+	{
+		OpenPage(address.AbsoluteUri);
+		return Task.CompletedTask;
+	}
+
+	public bool HasGlobalHotkey => false;
+
+	public Task<string> UseGlobalHotkeyAsync(string keys) => Task.FromResult("");
+
+	public void ShowTray(TrayContent? content) => RequestFrame();
+
+	public void ShowWindow() => RequestFrame();
+
 	public async Task<string?> PickFolderAsync(Action<string>? report = null)
 	{
-		var count = await PickFolder(".png .gif .jpg .jpeg .bmp .apa .apx .apm .gani .nw .\x67\x72\x61\x61\x6c .zelda .gmap .npc .txt .wav .mp3 .ogg .ttf .otf").ConfigureAwait(true);
+		var count = await PickFolder(".png .gif .jpg .jpeg .bmp .apa .apx .apm .apt .gani .nw .\x67\x72\x61\x61\x6c .zelda .gmap .npc .txt .wav .mp3 .ogg .ttf .otf").ConfigureAwait(true);
 		if (count < 0)
 			return null;
 		if (count == 0)
@@ -250,6 +282,9 @@ internal sealed partial class BrowserHost(ForgeSurface surface) : IForgeHost
 
 	[JSImport("globalThis.forgeSetTitle")]
 	private static partial void SetDocumentTitle(string title);
+
+	[JSImport("globalThis.forgeOpenPage")]
+	private static partial void OpenPage(string address);
 
 	[JSImport("globalThis.forgePlayWav")]
 	private static partial void PlayWav(byte[] wav, double rate);

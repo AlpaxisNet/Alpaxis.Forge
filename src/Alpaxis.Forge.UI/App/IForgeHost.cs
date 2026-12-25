@@ -28,13 +28,16 @@ public interface IForgeHost
 	/// <summary>Lets the user pick a file with one of the extensions; null when they cancel.</summary>
 	Task<PickedFile?> PickFileAsync(params string[] extensions);
 
+	/// <summary>Lets the user pick any files; none when they cancel.</summary>
+	Task<IReadOnlyList<PickedFile>> PickFilesAsync();
+
 	/// <summary>Lets the user choose where to save a file and writes it; null when they cancel.</summary>
-	Task<PickedFile?> SaveFileAsync(string suggestedName, byte[] content) => SaveFileAsync(suggestedName, _ => content);
+	Task<PickedFile?> SaveFileAsync(string suggestedName, byte[] content) => SaveFileAsync(suggestedName, _ => Task.FromResult<byte[]?>(content));
 
 	/// <summary>Lets the user choose where to save a file whose content depends on the chosen name; null when they cancel.</summary>
 	/// <param name="suggestedName">The name the choice begins with.</param>
-	/// <param name="content">Makes the content for the chosen name.</param>
-	Task<PickedFile?> SaveFileAsync(string suggestedName, Func<string, byte[]> content);
+	/// <param name="content">Makes the content for the chosen name; null leaves the file as it is.</param>
+	Task<PickedFile?> SaveFileAsync(string suggestedName, Func<string, Task<byte[]?>> content);
 
 	/// <summary>Whether the user can choose a folder files are written to; where they cannot, generated worlds are saved as one archive.</summary>
 	bool CanChooseFolder { get; }
@@ -46,6 +49,31 @@ public interface IForgeHost
 	/// <summary>Shows a folder in the file manager of the system.</summary>
 	/// <param name="path">The folder.</param>
 	void OpenFolder(string path);
+
+	/// <summary>Opens a file in another program. A failure is thrown.</summary>
+	/// <param name="path">The file.</param>
+	/// <param name="command">The program and its arguments; empty for the program the system has for such files.</param>
+	Task OpenFileAsync(string path, IReadOnlyList<string> command);
+
+	/// <summary>Shows a web page in a browser. A failure is thrown.</summary>
+	/// <param name="address">The address of the page.</param>
+	/// <param name="browsers">The browsers to try first.</param>
+	Task OpenLinkAsync(Uri address, IReadOnlyList<string> browsers);
+
+	/// <summary>Whether a key can show and hide the window while another program is in front.</summary>
+	bool HasGlobalHotkey { get; }
+
+	/// <summary>Takes the keys that show and hide the window, and gives back those of before.</summary>
+	/// <param name="keys">The keys, such as <c>Ctrl+Alt+R</c>, or an empty text for none.</param>
+	/// <returns>Why they can not be used, or an empty text.</returns>
+	Task<string> UseGlobalHotkeyAsync(string keys);
+
+	/// <summary>Shows an icon beside the clock of the system or changes what it shows, where the system has a place for it.</summary>
+	/// <param name="content">What it shows; null takes it away.</param>
+	void ShowTray(TrayContent? content);
+
+	/// <summary>Brings the window to the front.</summary>
+	void ShowWindow();
 
 	/// <summary>Looks for a newer version of the program; null when there is none. A failure is thrown.</summary>
 	Task<UpdateOffer?> CheckForUpdateAsync();

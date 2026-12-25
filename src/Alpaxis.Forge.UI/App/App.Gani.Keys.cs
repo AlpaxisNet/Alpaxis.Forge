@@ -15,8 +15,6 @@ public sealed partial class ForgeEditor
 		var (animation, view, _) = ActiveGani();
 		if (animation is null || view is null)
 			return false;
-		var dir = GaniEffectiveDir(animation, view.Dir);
-		var pieces = view.Frame >= 0 && view.Frame < animation.Frames.Count ? animation.Frames[view.Frame].Dirs[dir] : [];
 		switch (action)
 		{
 			case "Save":
@@ -51,10 +49,13 @@ public sealed partial class ForgeEditor
 			case "Deselect / Close":
 				view.PieceSel = -1;
 				view.PieceSelSet = [];
+				view.MarkSel = -1;
 				break;
 			case "Delete Piece":
 				if (!animation.Movie && view.PieceSelSet.Count > 0)
 					GaniDeleteSelectedPieces(animation, view);
+				else
+					DeleteMark(animation, view);
 				break;
 			case "Select All Sprites":
 				if (!animation.Movie)
@@ -69,22 +70,10 @@ public sealed partial class ForgeEditor
 				view.PieceSelSet = [];
 				break;
 			case "Layer Up":
-				if (view.PieceSel >= 0 && view.PieceSel < pieces.Count - 1 && !animation.Movie)
-				{
-					GaniSnapshot(animation, view);
-					(pieces[view.PieceSel], pieces[view.PieceSel + 1]) = (pieces[view.PieceSel + 1], pieces[view.PieceSel]);
-					view.PieceSel++;
-					GaniDirtyNow();
-				}
+				MoveInStack(animation, view, 1);
 				break;
 			case "Layer Down":
-				if (view.PieceSel > 0 && view.PieceSel < pieces.Count && !animation.Movie)
-				{
-					GaniSnapshot(animation, view);
-					(pieces[view.PieceSel], pieces[view.PieceSel - 1]) = (pieces[view.PieceSel - 1], pieces[view.PieceSel]);
-					view.PieceSel--;
-					GaniDirtyNow();
-				}
+				MoveInStack(animation, view, -1);
 				break;
 			case "Previous Frame":
 				view.Frame = Clamp(view.Frame - 1, 0, Math.Max(0, animation.Frames.Count - 1));
@@ -124,6 +113,7 @@ public sealed partial class ForgeEditor
 			return;
 		view.Redo.Add(animation.Clone());
 		Docs[Active].Gani = view.Undo[^1];
+		ShareSprites(Docs[Active]);
 		view.Undo.RemoveAt(view.Undo.Count - 1);
 	}
 
@@ -174,8 +164,13 @@ public sealed partial class ForgeEditor
 	/// <summary>Moves the selected pieces by a distance; the arrow keys (or W, A, S, D when the keys are swapped) call it.</summary>
 	public void MoveGaniSelection(Animation? animation, GaniView? view, int dx, int dy)
 	{
-		if (animation is null || view is null || view.PieceSelSet.Count == 0 || view.Frame < 0 || view.Frame >= animation.Frames.Count)
+		if (animation is null || view is null || view.Frame < 0 || view.Frame >= animation.Frames.Count)
 			return;
+		if (view.PieceSelSet.Count == 0)
+		{
+			ChangeMark(animation, view, "keys", mark => (mark.X, mark.Y) = (mark.X + dx, mark.Y + dy));
+			return;
+		}
 		var dir = GaniEffectiveDir(animation, view.Dir);
 		var pieces = animation.Frames[view.Frame].Dirs[dir];
 		GaniSnapshot(animation, view);
@@ -257,7 +252,7 @@ public sealed partial class ForgeEditor
 		Animation fresh;
 		try
 		{
-			fresh = Animation.Parse(data);
+			fresh = Assets.ParseAnimation(data);
 		}
 		catch (FormatException)
 		{

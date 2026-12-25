@@ -29,6 +29,11 @@ public sealed partial class ForgeEditor
 				c.Text(edit, "Select a sprite", c.Metrics.SmallSize, c.Th.TextDim, TextAlign.Center);
 				return;
 			}
+			if (sprite.From != "")
+			{
+				DrawSharedSprite(c, edit, animation, view, sprite);
+				return;
+			}
 			InputState Ip(string key) => GaniField(view, key);
 			string Field(string key, string label, int labelY, InputState editor, string value, bool readOnly)
 			{
@@ -437,7 +442,7 @@ public sealed partial class ForgeEditor
 					}
 					return -1;
 				}
-				if (info.Started)
+				if (info.Started && sprite.From == "")
 				{
 					view.SpriteAttachSel = HitAttach(wx, wy);
 					view.AttachDrag = view.SpriteAttachSel >= 0;

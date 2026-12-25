@@ -81,20 +81,10 @@ public sealed partial class ForgeEditor
 		var forward = Rc(item.Min.X + 36, item.Min.Y + 249, item.Min.X + 36 + ButtonSize, item.Min.Y + 249 + ButtonSize);
 		c.MarkRect("ganiItemBack", back);
 		c.MarkRect("ganiItemFwd", forward);
-		if (c.Button(Bs("ganiItemBack"), back, "L-", new ButtonOptions { Kind = ButtonKind.Small, PadX = 1, Tooltip = "Move Backward" }) && view.PieceSel > 0 && view.PieceSel < pieces.Count)
-		{
-			GaniSnapshot(animation, view);
-			(pieces[view.PieceSel], pieces[view.PieceSel - 1]) = (pieces[view.PieceSel - 1], pieces[view.PieceSel]);
-			view.PieceSel--;
-			GaniDirtyNow();
-		}
-		if (c.Button(Bs("ganiItemFwd"), forward, "L+", new ButtonOptions { Kind = ButtonKind.Small, PadX = 1, Tooltip = "Move Forward" }) && view.PieceSel >= 0 && view.PieceSel < pieces.Count - 1)
-		{
-			GaniSnapshot(animation, view);
-			(pieces[view.PieceSel], pieces[view.PieceSel + 1]) = (pieces[view.PieceSel + 1], pieces[view.PieceSel]);
-			view.PieceSel++;
-			GaniDirtyNow();
-		}
+		if (c.Button(Bs("ganiItemBack"), back, "L-", new ButtonOptions { Kind = ButtonKind.Small, PadX = 1, Tooltip = "Move Backward" }))
+			MoveInStack(animation, view, -1);
+		if (c.Button(Bs("ganiItemFwd"), forward, "L+", new ButtonOptions { Kind = ButtonKind.Small, PadX = 1, Tooltip = "Move Forward" }))
+			MoveInStack(animation, view, 1);
 		void DirButton(string id, int x, int yy, string text, int direction)
 		{
 			var rect = Rc(item.Min.X + x, item.Min.Y + 211 + yy, item.Min.X + x + ButtonSize, item.Min.Y + 211 + yy + ButtonSize);
@@ -276,7 +266,31 @@ public sealed partial class ForgeEditor
 				}
 			}
 		}
-		return Math.Max(y, fy + 54);
+		return DrawGaniMarkSettings(c, r, animation, view, Math.Max(y, fy + 54)) + 16;
+	}
+
+	/// <summary>Moves the selected sprites of the frame up or down in the order they are drawn in.</summary>
+	private void MoveInStack(Animation animation, GaniView view, int by)
+	{
+		if (by == 0 || animation.Movie || view.Frame < 0 || view.Frame >= animation.Frames.Count)
+			return;
+		var pieces = animation.Frames[view.Frame].Dirs[GaniEffectiveDir(animation, view.Dir)];
+		var selected = view.PieceSelSet.Append(view.PieceSel).Where(index => index >= 0 && index < pieces.Count).Distinct().OrderBy(index => by > 0 ? -index : index).ToList();
+		if (selected.Count == 0)
+			return;
+		by = by > 0 ? Math.Min(by, pieces.Count - 1 - selected[0]) : Math.Max(by, -selected[0]);
+		if (by == 0)
+			return;
+		GaniSnapshot(animation, view);
+		foreach (var index in selected)
+		{
+			var piece = pieces[index];
+			pieces.RemoveAt(index);
+			pieces.Insert(index + by, piece);
+		}
+		view.PieceSel = view.PieceSel < 0 ? -1 : view.PieceSel + by;
+		view.PieceSelSet = [.. selected.Select(index => index + by)];
+		GaniDirtyNow();
 	}
 
 	/// <summary>Draws the small up and down arrows of a numeric field and calls the step actions.</summary>

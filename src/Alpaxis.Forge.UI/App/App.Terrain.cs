@@ -135,7 +135,7 @@ public sealed partial class ForgeEditor
 				PickTile(level, tile);
 			return false;
 		}
-		var index = ObjectIndexAt(level, absolute, canvas, level.Scale);
+		var index = ObjectIndexAt(level, absolute, canvas, level.Scale, true);
 		if (index >= 0)
 		{
 			var item = level.Level.Objects[index];
@@ -194,6 +194,7 @@ public sealed partial class ForgeEditor
 
 	private void PickTile(LevelDocument level, int tile)
 	{
+		(level.Turn, tile) = (TileTurn.Of(tile), TileTurn.Index(tile));
 		level.Primary = tile;
 		level.Selected = tile;
 		level.BrushW = 1;

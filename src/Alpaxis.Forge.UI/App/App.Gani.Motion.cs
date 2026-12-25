@@ -118,7 +118,7 @@ public sealed partial class ForgeEditor
 		}
 		else if (_motionImage is null)
 		{
-			if (Assets.ReadAnimation("idle") is { } data && Animation.Parse(data) is var idle && MotionCharacter(idle, 0, 2) is { } standing)
+			if (Assets.ReadAnimation("idle") is { } data && Assets.ParseAnimation(data) is var idle && MotionCharacter(idle, 0, 2) is { } standing)
 				UseMotionGani(idle, standing);
 			else
 				UseMotionImage(Assets.Image("images/no.png"));
@@ -308,8 +308,8 @@ public sealed partial class ForgeEditor
 			}
 			if (FileTypes.IsAnimation(path))
 			{
-				var gani = Animation.Parse(data);
-				var shown = MotionCharacter(gani, 0, 2) ?? throw new InvalidOperationException("This gani shows no character.");
+				var gani = Assets.ParseAnimation(data);
+				var shown = MotionCharacter(gani, 0, 2) ?? throw new InvalidOperationException("This animation shows no character.");
 				KeepMotion();
 				UseMotionGani(gani, shown);
 				_motionName = GoPath.Base(path);
@@ -471,7 +471,7 @@ public sealed partial class ForgeEditor
 				_motionJoints = [.. setup.Joints.Chunk(2).Select(joint => (joint[0], joint[1]))];
 		}
 		if (setup.Gani is { } gani)
-			_motionSprites = new SpriteRig(Animation.Parse(gani), GaniRenderer) { Links = setup.Links };
+			_motionSprites = new SpriteRig(Assets.ParseAnimation(gani), GaniRenderer) { Links = setup.Links };
 		(_motionName, _motionLinked, _motionRig) = (setup.Name, setup.Linked && _motionSprites is not null, null);
 	}
 
@@ -527,7 +527,7 @@ public sealed partial class ForgeEditor
 			animation.FormatFor(file);
 			return animation.Encode();
 		}
-		if (await Host.SaveFileAsync(name + FileTypes.Animation, chosen => Made(chosen, MotionStem(chosen) + MotionSheet)).ConfigureAwait(true) is not { } saved)
+		if (await Host.SaveFileAsync(name + FileTypes.Animation, chosen => Task.FromResult<byte[]?>(Made(chosen, MotionStem(chosen) + MotionSheet))).ConfigureAwait(true) is not { } saved)
 			return;
 		var sheet = MotionStem(saved.Name) + MotionSheet;
 		var data = Made(saved.Name, sheet);

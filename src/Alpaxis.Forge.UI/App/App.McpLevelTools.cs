@@ -55,11 +55,20 @@ public sealed class McpLevelTarget
 	/// <param name="o">The object.</param>
 	public bool Holds(LevelObject o) => o.X >= Ox && o.X < Ox + W && o.Y >= Oy && o.Y < Oy + H;
 
-	/// <summary>Reads a tile at a position inside the target.</summary>
+	/// <summary>Whether the target can hold what only the Alpaxis formats have.</summary>
+	public bool Own => Ed.OwnAt(Ox, Oy);
+
+	/// <summary>Reads the index of a tile at a position inside the target.</summary>
 	/// <param name="layer">The layer.</param>
 	/// <param name="x">The column.</param>
 	/// <param name="y">The row.</param>
-	public int Tile(int layer, int x, int y) => Ed.Level.GetTile(layer, Ox + x, Oy + y);
+	public int Tile(int layer, int x, int y) => TileTurn.Index(Turned(layer, x, y));
+
+	/// <summary>Reads a tile together with how it is turned.</summary>
+	/// <param name="layer">The layer.</param>
+	/// <param name="x">The column.</param>
+	/// <param name="y">The row.</param>
+	public int Turned(int layer, int x, int y) => Ed.Level.GetTile(layer, Ox + x, Oy + y);
 }
 
 public sealed partial class ForgeEditor
@@ -78,6 +87,7 @@ public sealed partial class ForgeEditor
 		RegisterTileTools(registry);
 		RegisterTileLibraryTools(registry);
 		RegisterObjectTools(registry);
+		RegisterSettingsTools(registry);
 		RegisterLevelImageTools(registry);
 		RegisterWorldTools(registry);
 		RegisterShapeTools(registry);
@@ -102,7 +112,7 @@ public sealed partial class ForgeEditor
 	{
 		var docs = McpLevels();
 		if (docs.Count == 0)
-			throw new McpToolError("No level is open. Create one with level_new or gmap_new, or open one with level_open.");
+			throw new McpToolError("No level is open. Create one with level_new or map_new, or open one with level_open.");
 		McpLevelTarget Target(int i, int member)
 		{
 			var t = new McpLevelTarget { Doc = docs[i], Ed = docs[i].Level!, Index = i, Member = member, W = docs[i].Level!.Level.Width, H = docs[i].Level!.Level.Height };
@@ -138,6 +148,13 @@ public sealed partial class ForgeEditor
 		}
 		if (Find(doc => string.Equals(Stem(McpLevelDocName(doc)), reference, StringComparison.OrdinalIgnoreCase)) is { } byStem)
 			return byStem;
+		foreach (var doc in docs)
+		{
+			if (doc.Level is not { GMap: { } map } ed)
+				continue;
+			foreach (var floor in ed.Floors().Where(floor => map.Grid(floor).Exists(row => row.Exists(name => string.Equals(name, reference, StringComparison.OrdinalIgnoreCase) || string.Equals(Stem(name), reference, StringComparison.OrdinalIgnoreCase)))))
+				throw McpToolError.Failf("{0} is on floor {1} of {2}, and floor {3} is shown. Show that floor with map_set_floor.", reference, floor, McpLevelDocName(doc), ed.Floor);
+		}
 		var open = docs.Select((doc, i) => N(i) + ": " + McpLevelDocName(doc));
 		throw McpToolError.Failf("No open level matches \"{0}\". Open levels: {1}.", reference, string.Join(", ", open));
 	}
@@ -203,33 +220,52 @@ public sealed partial class ForgeEditor
 						n++;
 				}
 			}
-			layers.Add(Map(("layer", layer), ("visible", layer >= t.Ed.Visible.Length || t.Ed.Visible[layer]), ("tiles", n)));
+			layers.Add(McpLook(Map(("layer", layer), ("visible", layer >= t.Ed.Visible.Length || t.Ed.Visible[layer]), ("tiles", n)), t.Member < 0 ? t.Ed.LookOf(layer) : t.Ed.LookAt(layer, t.Ox, t.Oy), t.Member < 0 ? t.Ed.ExtraOf(layer) : t.Ed.ExtraAt(layer, t.Ox, t.Oy)));
 		}
 		string name = t.Name, kind = "level";
 		if (t.Member >= 0)
-			(name, kind) = (t.Ed.Members[t.Member].Name, "gmap member");
+			(name, kind) = (t.Ed.Members[t.Member].Name, "map member");
 		else if (t.Ed.GMap is not null)
-			kind = "gmap";
+			kind = "map";
 		var tileset = t.Ed.TilesetFile;
 		var info = Map(("name", name), ("kind", kind), ("index", t.Index), ("path", Slash(McpEntryPath(t.Ed))), ("unsaved", t.Ed.Dirty), ("active", Active >= 0 && Active < Docs.Count && Docs[Active] == t.Doc), ("width", t.W), ("height", t.H), ("layers", layers), ("tileset", tileset), ("tileset_type", lv.TilesetType), ("objects", counts));
 		if (t.Member >= 0)
 		{
-			info["gmap"] = Map(("name", t.Name), ("offset_x", t.Ox), ("offset_y", t.Oy));
+			info["map"] = Map(("name", t.Name), ("offset_x", t.Ox), ("offset_y", t.Oy));
 		}
 		else if (t.Ed.GMap is { } map)
 		{
-			var grid = map.Grid();
+			var grid = map.Grid(t.Ed.Floor);
 			var columns = 0;
 			foreach (var row in grid)
 				columns = Math.Max(columns, row.Count);
 			var missing = t.Ed.Members.Where(m => m.Level is null).Select(m => m.Name).ToList();
-			info["gmap"] = Map(("columns", columns), ("rows", grid.Count), ("members", grid), ("missing_members", missing), ("terrain", map.HasTerrain));
+			info["map"] = Map(("columns", columns), ("rows", grid.Count), ("members", grid), ("missing_members", missing), ("terrain", map.HasTerrain), ("zones", McpZones(map)), ("marks", McpMarks(map)), ("floor", t.Ed.Floor), ("floors", t.Ed.Floors()));
 		}
 		else
 		{
 			info["format"] = lv.SourceFormat == "" ? "nw" : lv.SourceFormat;
 		}
+		var (owner, at) = McpSettingsOwner(t, "");
+		info["settings"] = McpSettings(t.Ed.SettingsOf(owner, at));
 		return info;
+	}
+
+	private static SortedDictionary<string, object?> McpLook(SortedDictionary<string, object?> layer, LayerLook look, ExtraTileset? extra)
+	{
+		if (extra is not null)
+			(layer["tileset"], layer["tileset_type"]) = (extra.Name, extra.Type);
+		if (look.Name != "")
+			layer["name"] = look.Name;
+		if (look.Above)
+			layer["above"] = true;
+		if (look.Fade)
+			layer["fade"] = true;
+		if (look.Opacity != 1)
+			layer["opacity"] = look.Opacity;
+		if ((look.Red, look.Green, look.Blue) != (1, 1, 1))
+			layer["color"] = new List<object?> { look.Red, look.Green, look.Blue };
+		return layer;
 	}
 
 	private static string McpTypeName(LevelObjectKind kind) => kind switch
@@ -239,6 +275,9 @@ public sealed partial class ForgeEditor
 		LevelObjectKind.Sign => "sign",
 		LevelObjectKind.Chest => "chest",
 		LevelObjectKind.Baddy => "baddy",
+		LevelObjectKind.Spot => "spot",
+		LevelObjectKind.Note => "note",
+		LevelObjectKind.Area => "area",
 		_ => kind.ToString().ToLowerInvariant(),
 	};
 
@@ -307,7 +346,7 @@ public sealed partial class ForgeEditor
 		return result;
 	}
 
-	private async Task<List<string>> McpWriteLevel(Doc d, string target)
+	private async Task<List<string>> McpWriteLevel(Doc d, string target, bool leaveOut = false)
 	{
 		var ed = d.Level!;
 		var ext = GoPath.Ext(target).TrimStart('.').ToLowerInvariant();
@@ -315,6 +354,8 @@ public sealed partial class ForgeEditor
 			throw McpToolError.Failf("{0} is a map of levels; save it to a path ending in .apm or .gmap. Its member levels are written next to it.", McpLevelDocName(d));
 		if (ed.GMap is null && !FileTypes.IsLevel(target))
 			throw McpToolError.Failf("Save a level to a path ending in .apx or .nw; got \"{0}\".", target);
+		if (!leaveOut && ed.Lost(target) is { Count: > 0 } lost)
+			throw McpToolError.Failf("{0} is in a format that cannot hold {1}. Save to a path ending in .apx, or pass leave_out true to save without them.", GoPath.Base(target), string.Join(", ", lost));
 		var (path, name, format, own) = (ed.Path, ed.Name, ed.Level.SourceFormat, ed.GMap?.Own);
 		if (ed.GMap is { } map)
 			map.Own = ext == FileTypes.Map[1..];
@@ -322,7 +363,7 @@ public sealed partial class ForgeEditor
 			ed.Level.SourceFormat = ext;
 		try
 		{
-			await ed.SaveAsAsync(Storage, target).ConfigureAwait(true);
+			await SaveAsync(d, () => ed.SaveAsAsync(Storage, target)).ConfigureAwait(true);
 		}
 		catch (Exception failure) when (failure is IOException or UnauthorizedAccessException or InvalidOperationException or ArgumentException or NotSupportedException)
 		{
@@ -337,6 +378,7 @@ public sealed partial class ForgeEditor
 			if (m.Level is not null)
 				written.Add(m.File());
 		}
+		_targetSpots.Clear();
 		SyncDocTitles();
 		return written;
 	}
@@ -369,7 +411,7 @@ public sealed partial class ForgeEditor
 		var data = await Storage.ReadAsync(target).ConfigureAwait(true) ?? throw McpToolError.Failf("No such file: {0}", target);
 		string name = GoPath.Base(target), ext = GoPath.Ext(target).TrimStart('.').ToLowerInvariant();
 		if (ext == "gmap" && !McpStartsWith(data, "GRMAP001"))
-			throw McpToolError.Failf("{0} is not a gmap: it does not start with GRMAP001.", name);
+			throw McpToolError.Failf("{0} is not a map: it does not start with GRMAP001.", name);
 		if (ext == "nw" && !McpStartsWith(data, "GLEVNW01"))
 			throw McpToolError.Failf("{0} is not a .nw level: it does not start with GLEVNW01.", name);
 		if (!FileTypes.IsLevel(name) && !FileTypes.IsMap(name))
@@ -392,7 +434,7 @@ public sealed partial class ForgeEditor
 		{
 			var name = args.Str("name");
 			if (!McpLevelNamePattern.IsMatch(name))
-				name += ".nw";
+				name += ApxFormat.Extension;
 			if (name.IndexOfAny([' ', '\t', '\r', '\n', '\\', '/']) >= 0)
 			{
 				var pieces = name.Split([' ', '\t', '\r', '\n', '\\', '/'], StringSplitOptions.RemoveEmptyEntries);
@@ -425,7 +467,7 @@ public sealed partial class ForgeEditor
 				name += own ? ApxFormat.Extension : FileTypes.OldLevel;
 			McpUniqueLevelName(name);
 			if (!own && !text.StartsWith("GLEVNW01", StringComparison.Ordinal))
-				throw new McpToolError("The text is not a level: it must start with the line APXLEVEL 1 or GLEVNW01. See the guide \"level-format\".");
+				throw new McpToolError("The text is not a level: it must start with the line APXLEVEL 1, APXLEVEL 2 or GLEVNW01. See the guide \"level-format\".");
 			LevelDocument ed;
 			try
 			{
@@ -459,7 +501,7 @@ public sealed partial class ForgeEditor
 			if (target == "")
 				throw McpToolError.Failf("{0} has never been saved. Pass an absolute path, e.g. \"<folder>/{0}\". app_get_state lists the home, documents and workspace directories.", t.Name);
 			target = Absolute(target, "path");
-			var written = await McpWriteLevel(t.Doc, target).ConfigureAwait(true);
+			var written = await McpWriteLevel(t.Doc, target, args.Bool("leave_out")).ConfigureAwait(true);
 			return Map(("saved", GoPath.Base(target)), ("folder", Slash(GoPath.Dir(target))), ("files", written));
 		});
 		r.Tool("level_save_all", async (_, _) =>

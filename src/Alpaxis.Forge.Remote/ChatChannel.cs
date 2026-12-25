@@ -20,4 +20,7 @@ public sealed class ChatChannel(string name, bool isPublic)
 	public int Unread { get; set; }
 
 	internal List<OutputLine> Kept { get; } = [];
+
+	/// <summary>Forgets the lines.</summary>
+	public void Clear() => Kept.Clear();
 }

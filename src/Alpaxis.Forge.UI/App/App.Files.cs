@@ -1,11 +1,13 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using System.Threading.Tasks;
 using Alpaxis.Forge.Editing;
 using Alpaxis.Forge.Formats;
 using Alpaxis.Forge.Gani;
 using Alpaxis.Forge.Levels;
+using Alpaxis.Forge.Remote;
 using Alpaxis.Forge.Text;
 
 namespace Alpaxis.Forge.UI.App;
@@ -18,23 +20,61 @@ public sealed partial class ForgeEditor
 	/// <summary>The animation document of the active tab, or null.</summary>
 	public Doc? ActiveGaniDoc() => Active >= 0 && Active < Docs.Count && Docs[Active] is { Kind: DocKind.Gani, Gani: not null } doc ? doc : null;
 
+	private readonly Dictionary<string, Task> _opening = new(StringComparer.Ordinal);
+
 	/// <summary>Opens a level or animation from a path as a new tab, or switches to its tab when it is open.</summary>
 	public async Task OpenPathAsync(string path)
 	{
-		var open = Docs.FindIndex(doc => doc.GaniPath == path || (doc.Level is not null && doc.Level.Path == path));
+		var open = Docs.FindIndex(doc => doc.GaniPath == path || doc.Tileset?.Path == path || (doc.Level is not null && doc.Level.Path == path));
 		if (path != "" && open >= 0)
 		{
 			Active = open;
 			return;
 		}
+		if (_opening.TryGetValue(path, out var running))
+		{
+			await running.ConfigureAwait(true);
+			return;
+		}
 		ReadAnew(path);
+		var opening = OpenAnewAsync(path);
+		_opening[path] = opening;
+		try
+		{
+			await opening.ConfigureAwait(true);
+		}
+		finally
+		{
+			_opening.Remove(path);
+		}
+	}
+
+	/// <summary>Tells how many levels of a server's map were not found; empty when all were.</summary>
+	private static string NotFound(LevelDocument? map) => map is not null && ServerPath.IsServer(map.Path) && map.AllMembers() is var levels && levels.Count(member => member.Level is null && member.Refused == "") is > 0 and var missing
+		? string.Create(CultureInfo.InvariantCulture, $"; {missing} of its {levels.Count} levels {(missing == 1 ? "was" : "were")} not found") : "";
+
+	private async Task OpenAnewAsync(string path)
+	{
 		if (FileTypes.IsAnimation(path))
 		{
 			var data = await Storage.ReadAsync(path).ConfigureAwait(true) ?? throw new System.IO.FileNotFoundException(path);
 			OpenGani(GoPath.Base(path), data, path);
 			return;
 		}
-		var level = await LevelDocument.OpenAsync(Assets, Art, Storage, path).ConfigureAwait(true) ?? throw new System.IO.FileNotFoundException(path);
+		if (AptFormat.Is(path))
+		{
+			OpenTileset(GoPath.Base(path), path, AptFormat.Read(await Storage.ReadAsync(path).ConfigureAwait(true) ?? throw new System.IO.FileNotFoundException(path)));
+			return;
+		}
+		var progress = new Progress<(int Read, int All)>(state =>
+		{
+			if (!_opening.ContainsKey(path))
+				return;
+			_status = string.Create(CultureInfo.InvariantCulture, $"Reading {GoPath.Base(path)}: {state.Read} of {state.All} levels");
+			Host.RequestFrame();
+		});
+		var level = await LevelDocument.OpenAsync(Assets, Art, Storage, path, progress).ConfigureAwait(true) ?? throw new System.IO.FileNotFoundException(path);
+		RenewFiles(level);
 		level.CenterView(1100, 700);
 		AddLevelTab(level);
 	}
@@ -42,8 +82,10 @@ public sealed partial class ForgeEditor
 	/// <summary>Opens an animation from bytes as a new tab.</summary>
 	public void OpenGani(string name, byte[] data, string path)
 	{
-		var animation = Animation.Parse(data);
-		OpenDocument(new Doc { Kind = DocKind.Gani, Title = name, Gani = animation, GaniPath = path, GaniView = NewGaniView(animation) });
+		var animation = Assets.ParseAnimation(data);
+		var doc = new Doc { Kind = DocKind.Gani, Title = name, Gani = animation, GaniPath = path, GaniView = NewGaniView(animation) };
+		OpenDocument(doc);
+		ShareSprites(doc);
 	}
 
 	/// <summary>Opens a file the user picked.</summary>
@@ -58,7 +100,7 @@ public sealed partial class ForgeEditor
 			{
 				await OpenPathAsync(path).ConfigureAwait(true);
 			}
-			catch (Exception failure) when (failure is System.IO.IOException or UnauthorizedAccessException or LevelFormatException)
+			catch (Exception failure) when (failure is System.IO.IOException or UnauthorizedAccessException or LevelFormatException or TimeoutException)
 			{
 				_status = "Open failed: " + failure.Message;
 				return;
@@ -68,7 +110,7 @@ public sealed partial class ForgeEditor
 				level.Zoom = 2;
 				level.CenterPending = true;
 			}
-			_status = "Opened " + name;
+			_status = "Opened " + name + NotFound(Docs.Find(doc => doc.Level?.Path == path)?.Level);
 			return;
 		}
 		if (FileTypes.IsAnimation(name))
@@ -79,6 +121,12 @@ public sealed partial class ForgeEditor
 		}
 		try
 		{
+			if (AptFormat.Is(name))
+			{
+				OpenTileset(name, "", AptFormat.Read(data));
+				_status = "Opened " + name;
+				return;
+			}
 			var level = LevelDocument.Load(Assets, Art, data, name);
 			level.Zoom = 2;
 			level.CenterPending = true;
@@ -89,7 +137,7 @@ public sealed partial class ForgeEditor
 		catch (LevelFormatException)
 		{
 		}
-		var animation = Animation.Parse(data);
+		var animation = Assets.ParseAnimation(data);
 		OpenDocument(new Doc { Kind = DocKind.Gani, Title = name, Gani = animation, GaniView = new GaniView() });
 		_status = "Opened " + name;
 	}
@@ -128,16 +176,18 @@ public sealed partial class ForgeEditor
 	private void SaveAsActive() => Fire(async () =>
 	{
 		var name = LevelDocument.Untitled;
-		Func<string, byte[]> data;
+		Func<string, Task<byte[]?>> data;
 		LevelDocument? level = null;
 		Doc? gani = null;
+		var changes = 0;
+		var tileset = ActiveTileset();
 		if (ActiveGaniDoc() is { Gani: { } animation } doc)
 		{
-			gani = doc;
+			(gani, changes) = (doc, doc.GaniChanges);
 			name = GoPath.Base(doc.Title);
 			if (name is "" or "untitled" || name.StartsWith('*'))
 				name = "untitled" + FileTypes.Animation;
-			data = chosen => !animation.FormatFor(chosen) && !doc.GaniDirty && animation.Raw.Length > 0 ? animation.Raw : animation.Encode();
+			data = async chosen => !await KeepSavingAsync(chosen, animation.Lost(chosen)).ConfigureAwait(true) ? null : !animation.FormatFor(chosen) && !doc.GaniDirty && animation.Raw.Length > 0 ? animation.Raw : animation.Encode();
 		}
 		else if (ActiveLevel() is { } active)
 		{
@@ -149,11 +199,19 @@ public sealed partial class ForgeEditor
 			name = name.TrimStart('*');
 			if (name == "")
 				name = LevelDocument.Untitled;
-			data = chosen =>
+			data = async chosen =>
 			{
+				if (!await KeepSavingAsync(chosen, active.GMap is null ? active.Lost(chosen) : active.MapLost(chosen)).ConfigureAwait(true))
+					return null;
 				active.FormatFor(chosen);
+				changes = active.Changes;
 				return active.Data();
 			};
+		}
+		else if (tileset is not null)
+		{
+			name = NameOf(Docs[Active]);
+			data = _ => Task.FromResult<byte[]?>(AptFormat.Write(tileset.Rules));
 		}
 		else
 		{
@@ -167,16 +225,24 @@ public sealed partial class ForgeEditor
 		{
 			level.Name = baseName;
 			level.Path = saved.Path;
-			level.Dirty = false;
+			level.Dirty = level.Changes != changes;
+			_targetSpots.Clear();
 			SyncDocTitles();
 		}
 		if (gani is not null)
 		{
-			gani.Title = baseName;
 			gani.GaniPath = saved.Path;
-			gani.GaniDirty = saved.Path == "";
+			gani.GaniDirty = saved.Path == "" || gani.GaniChanges != changes;
+			gani.Title = (saved.Path != "" && gani.GaniDirty ? "*" : "") + baseName;
 			gani.Gani!.Raw = saved.Content;
 		}
+		if (tileset is not null && Docs.Find(doc => doc.Tileset == tileset) is { } open)
+		{
+			(tileset.Path, tileset.Saved, tileset.Dirty, open.Title) = (saved.Path, tileset.Rules.Clone(), false, baseName);
+			Assets.ForgetImages(baseName);
+			ShowTileset(tileset);
+		}
+		Remember(Docs.Find(doc => doc == gani || (tileset is not null && doc.Tileset == tileset) || (level is not null && doc.Level == level)));
 		_status = "Saved " + baseName;
 	});
 
@@ -201,11 +267,24 @@ public sealed partial class ForgeEditor
 				SaveAsActive();
 				return;
 			}
-			SaveTo(async () =>
+			SaveTo(gani.GaniPath, async () =>
 			{
 				await SaveGaniDocAsync(gani).ConfigureAwait(true);
 				_status = "Saved " + GoPath.Base(gani.GaniPath);
 			});
+			return;
+		}
+		if (ActiveTileset() is { } tileset)
+		{
+			var tab = Docs[Active];
+			if (tileset.Path == "")
+				SaveAsActive();
+			else
+				SaveTo(tileset.Path, async () =>
+				{
+					await SaveTilesetAsync(tab, tileset).ConfigureAwait(true);
+					_status = "Saved " + NameOf(tab);
+				});
 			return;
 		}
 		var level = ActiveLevel();
@@ -216,9 +295,12 @@ public sealed partial class ForgeEditor
 			SaveAsActive();
 			return;
 		}
-		SaveTo(async () =>
+		SaveTo(level.Path, async () =>
 		{
-			await level.SaveAsync(Storage).ConfigureAwait(true);
+			if (!await KeepSavingAsync(level.Path, level.Lost(level.Path)).ConfigureAwait(true))
+				return;
+			await SaveAsync(Docs.Find(doc => doc.Level == level), () => level.SaveAsync(Storage)).ConfigureAwait(true);
+			_targetSpots.Clear();
 			_status = "Saved " + level.Name;
 			SyncDocTitles();
 		});
@@ -233,12 +315,7 @@ public sealed partial class ForgeEditor
 			{
 				if (OnServer(doc) && !Unsaved(doc))
 					continue;
-				if (doc.Script is { Owner: null } text)
-					await SaveTextAsync(doc, text, false).ConfigureAwait(true);
-				else if (doc.Level is { Path: not "" } level)
-					await level.SaveAsync(Storage).ConfigureAwait(true);
-				else if (doc.Gani is not null && doc.GaniPath != "")
-					await SaveGaniDocAsync(doc).ConfigureAwait(true);
+				await SaveDocAsync(doc).ConfigureAwait(true);
 			}
 			catch (Exception failure) when (failure is System.IO.IOException or UnauthorizedAccessException)
 			{
@@ -254,10 +331,12 @@ public sealed partial class ForgeEditor
 	{
 		if (doc.Gani is null || doc.GaniPath == "")
 			throw new InvalidOperationException("gani has no path");
-		var data = !doc.GaniDirty && doc.Gani.Raw.Length > 0 ? doc.Gani.Raw : doc.Gani.Encode();
-		await Storage.WriteAsync(doc.GaniPath, data).ConfigureAwait(true);
-		doc.GaniDirty = false;
-		doc.Title = GoPath.Base(doc.GaniPath);
+		var (animation, changes) = (doc.Gani, doc.GaniChanges);
+		var data = !doc.GaniDirty && animation.Raw.Length > 0 ? animation.Raw : animation.Encode();
+		await SaveAsync(doc, () => Storage.WriteAsync(doc.GaniPath, data)).ConfigureAwait(true);
+		animation.Raw = data;
+		doc.GaniDirty = doc.GaniChanges != changes;
+		doc.Title = (doc.GaniDirty ? "*" : "") + GoPath.Base(doc.GaniPath);
 		return data;
 	}
 

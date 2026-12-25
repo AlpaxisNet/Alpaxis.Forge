@@ -19,6 +19,9 @@ public sealed class RenderOptions
 	/// <summary>Signs.</summary>
 	public bool ShowSigns { get; set; }
 
+	/// <summary>Spots and notes.</summary>
+	public bool ShowSpots { get; set; }
+
 	/// <summary>NPCs and baddies.</summary>
 	public bool ShowNpcs { get; set; }
 
@@ -42,6 +45,9 @@ public sealed class RenderOptions
 
 	/// <summary>The colour around the level; alpha 0 means the palette's.</summary>
 	public Rgba Void { get; set; }
+
+	/// <summary>The time of the moving tiles of an .apt in milliseconds; null shows their first step.</summary>
+	public long? TileTime { get; set; }
 
 	/// <summary>Whether the flowers are animated.</summary>
 	public bool PlayFlowers { get; set; }
@@ -93,6 +99,9 @@ public sealed class RenderOptions
 
 	/// <summary>When set, says which chests are drawn open.</summary>
 	public Func<LevelObject, bool>? Opened { get; set; }
+
+	/// <summary>When set, layers above players are drawn over the objects, as solid as this says from 0 to 1; else they lie with the others.</summary>
+	public Func<int, double>? AbovePlayers { get; set; }
 
 	/// <summary>The depth the actor is drawn at.</summary>
 	public double ActorDepth { get; set; }

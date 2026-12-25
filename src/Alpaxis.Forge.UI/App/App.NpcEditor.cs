@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using Alpaxis.Forge.Gani;
 using Alpaxis.Forge.Geometry;
+using Alpaxis.Forge.Levels;
 using Alpaxis.Forge.Scripts;
 using Alpaxis.Forge.Text;
 using Alpaxis.Forge.Theme;
@@ -25,12 +26,15 @@ public sealed partial class ForgeEditor
 		return state;
 	}
 
+	/// <summary>Makes the script of the window over a level or an animation, which has the same help as one in a tab.</summary>
+	private ScriptDoc WindowScript(Doc owner, int npc, string code) => new() { Owner = owner, Npc = npc, Original = code, Window = "npc.", Editor = NewScriptEditor(code) };
+
 	/// <summary>Shows the Edit Script dialog for the script of an animation.</summary>
 	public void OpenGaniScript(Doc owner, Animation animation)
 	{
 		ShowObject = false;
 		DropdownId = "";
-		NpcModal = new NpcModalState { Owner = owner, Editor = NewScriptEditor(animation.Script), Gani = animation };
+		NpcModal = new NpcModalState { Owner = owner, Script = WindowScript(owner, -1, animation.Script), Gani = animation };
 	}
 
 	/// <summary>Shows the script editor of an NPC.</summary>
@@ -41,7 +45,7 @@ public sealed partial class ForgeEditor
 		var item = level.Level.Objects[index];
 		ShowObject = false;
 		DropdownId = "";
-		NpcModal = new NpcModalState { Owner = doc, Index = index, Editor = NewScriptEditor(item.Code), Image = new InputState(), ImageText = item.Image };
+		NpcModal = new NpcModalState { Owner = doc, Index = index, Script = WindowScript(doc, index, item.Code), Image = new InputState(), ImageText = item.Image, NameText = item.Name, ClassText = item.Class };
 	}
 
 	private void DrawNpcDialog(UiContext c, RectI window)
@@ -129,15 +133,47 @@ public sealed partial class ForgeEditor
 			});
 			areaBottom = outR.Min.Y;
 		}
-		var area = RectI.From(r.Min.X + 2, title.Max.Y, r.Max.X - 2, areaBottom);
-		c.MarkRect("npcEditor", area);
-		c.WithClip(area, () => c.CodeEditor(m.Editor, area));
-		var code = m.Editor.Text;
-		if (code != m.Highlighted)
+		m.Wrong = "";
+		var names = title.Max.Y;
+		if (m.Gani is null && m.Owner?.Level is { } holder && holder.Level.Objects[m.Index] is var npc)
 		{
-			m.Highlighted = code;
-			m.Editor.Tokens = ScriptHighlighter.Highlight(code);
+			var row = RectI.From(title.Min.X, title.Max.Y, title.Max.X, title.Max.Y + c.Dp(28));
+			c.Fill(row, new Rgba(0x2b, 0x2b, 0x2b));
+			c.MarkRect("npc.names", row);
+			names = row.Max.Y;
+			var left = row.Min.X + c.Dp(12);
+			string Field(string key, string label, InputState state, string text, string hint)
+			{
+				var width = c.Measure(label, 11, "chevyray", 1 << 20, TextAlign.Start).X;
+				c.TextMid(RectI.From(left, row.Min.Y, left + width, row.Max.Y), label, 11, ink, TextAlign.Start);
+				var field = RectI.From(left + width + c.Dp(4), row.Min.Y + c.Dp(5), left + width + c.Dp(4) + c.Dp(150), row.Min.Y + c.Dp(23));
+				c.MarkRect(key, field);
+				left = field.Max.X + c.Dp(14);
+				text = c.InputSized(state, field, text, hint, 11, 4).Text;
+				c.Stroke(field, 1, new Rgba(0x55, 0x55, 0x55));
+				return text;
+			}
+			if (holder.OwnAt(npc.X, npc.Y))
+			{
+				m.NameText = Field("npc.name", "Name:", m.Name, m.NameText, "none").Trim();
+				m.ClassText = Field("npc.class", "Class:", m.Class, m.ClassText, "none").Trim();
+				m.Wrong = m.NameText == "" ? "" : WrongName(holder, npc, m.NameText, npc.X, npc.Y);
+				if (m.Wrong != "")
+				{
+					var note = RectI.From(left, row.Min.Y, row.Max.X - c.Dp(12), row.Max.Y);
+					c.MarkRect("npc.wrong", note);
+					OneLine(c, note, m.Wrong, c.Metrics.SmallSize, Warning);
+				}
+			}
+			else
+			{
+				c.TextMid(RectI.From(left, row.Min.Y, row.Max.X, row.Max.Y), "Name and class", 11, c.Th.TextDim, TextAlign.Start);
+				DrawNeedsOwn(c, "npc.needsOwn", RectI.From(left + c.Dp(100), row.Min.Y + c.Dp(4), left + c.Dp(260), row.Max.Y - c.Dp(4)), ApxFormat.Extension);
+			}
 		}
+		var area = RectI.From(r.Min.X + 2, names, r.Max.X - 2, areaBottom);
+		c.MarkRect("npcEditor", area);
+		LayoutScriptEditor(c, area, m.Script);
 		c.Fill(RectI.From(r.Min.X + 2, fy, r.Max.X - 2, r.Max.Y - 2), new Rgba(0x35, 0x35, 0x35));
 		c.MarkRect("npcFooter", RectI.From(r.Min.X + 2, fy, r.Max.X - 2, r.Max.Y - 2));
 		bool Button(string id, string label, RectI br, Rgba bg, Rgba fg, Rgba border)
@@ -153,7 +189,8 @@ public sealed partial class ForgeEditor
 		var border = new Rgba(0x55, 0x55, 0x55);
 		var by = fy + c.Dp(8);
 		var bh = c.Dp(25);
-		if (Button("npcTest", "▶ Test", RectI.From(r.Min.X + 2 + 12, by, r.Min.X + 2 + 12 + c.Dp(69), by + bh), new Rgba(0x33, 0x33, 0x33), ink, border))
+		var testR = RectI.From(r.Min.X + 2 + 12, by, r.Min.X + 2 + 12 + c.Dp(69), by + bh);
+		if (Button("npcTest", "▶ Test", testR, new Rgba(0x33, 0x33, 0x33), ink, border))
 		{
 			m.Out.Clear();
 			LintScript(m.Editor.Text, m.Out);
@@ -162,7 +199,12 @@ public sealed partial class ForgeEditor
 		var rightEdge = r.Max.X - 2 - 12;
 		var saveR = RectI.From(rightEdge - c.Dp(60), by, rightEdge, by + bh);
 		var cancelR = RectI.From(saveR.Min.X - 8 - c.Dp(67), by, saveR.Min.X - 8, by + bh);
-		if (Button("npcSave", "Save", saveR, new Rgba(0x44, 0x72, 0xc4), IconWhite, new Rgba(0x30, 0x60, 0xa0)))
+		var line = m.Editor.Editor.LineOf(m.Editor.Editor.Caret);
+		var place = string.Create(CultureInfo.InvariantCulture, $"{KeyState(m.Script)}Line {line + 1}, Col {m.Editor.Editor.Caret - m.Editor.Editor.LineStarts[line] + 1}");
+		var placeR = RectI.From(testR.Max.X + c.Dp(12), by, testR.Max.X + c.Dp(12) + c.Measure(place, c.Metrics.SmallSize, c.Metrics.FontName, 1 << 20, TextAlign.Start).X, by + bh);
+		c.TextMid(placeR, place, c.Metrics.SmallSize, c.Th.TextDim, TextAlign.Start);
+		DrawProblems(c, RectI.From(placeR.Min.X, by, cancelR.Min.X + c.Dp(68), by + bh), m.Script, placeR.Max.X + c.Dp(14));
+		if (Button("npcSave", "Save", saveR, m.Wrong == "" ? new Rgba(0x44, 0x72, 0xc4) : new Rgba(0x44, 0x44, 0x44), IconWhite, m.Wrong == "" ? new Rgba(0x30, 0x60, 0xa0) : border))
 			SaveNpcEditor(m);
 		if (Button("npcCancel", "Cancel", cancelR, new Rgba(0x44, 0x44, 0x44), ink, border))
 			NpcModal = null;
@@ -185,6 +227,9 @@ public sealed partial class ForgeEditor
 			m.Offset = m.OffsetFrom + (Centered(window, m.SizeFrom.X, m.SizeFrom.Y).Min - Centered(window, size.X, size.Y).Min);
 			c.Invalidate();
 		}
+		if (NpcModal != m)
+			return;
+		DrawScriptPopups(c, window.Inset(c.Dp(6)), m.Script);
 		if (m.Gani is null)
 			DrawNpcImageList(c, m, ir);
 	}
@@ -255,12 +300,12 @@ public sealed partial class ForgeEditor
 			NpcModal = null;
 			return;
 		}
-		if (m.Owner?.Level is not { } level || m.Index < 0 || m.Index >= level.Level.Objects.Count)
+		if (m.Wrong != "" || m.Owner?.Level is not { } level || m.Index < 0 || m.Index >= level.Level.Objects.Count)
 			return;
 		var item = level.Level.Objects[m.Index];
 		level.Snapshot();
 		item.Code = m.Editor.Text;
-		item.Image = m.ImageText.Trim();
+		(item.Image, item.Name, item.Class) = (m.ImageText.Trim(), m.NameText, m.ClassText);
 		level.Dirty = true;
 		level.Touch();
 		_status = "NPC saved";
@@ -270,11 +315,16 @@ public sealed partial class ForgeEditor
 	private sealed class NpcModalState
 	{
 		public Doc? Owner;
+		public string Wrong = "";
 		public int Index;
-		public CodeEditorState Editor = null!;
+		public required ScriptDoc Script;
 		public InputState? Image;
 		public string ImageText = "";
-		public string Highlighted = "";
+		public InputState Name = new();
+		public string NameText = "";
+		public InputState Class = new();
+		public string ClassText = "";
+		public CodeEditorState Editor => Script.Editor;
 		public List<(string Text, bool Warning)> Out = [];
 		public ScrollState OutScroll = new();
 		public bool OutShown;

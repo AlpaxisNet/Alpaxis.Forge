@@ -1,10 +1,12 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.IO;
 using System.IO.Compression;
-using System.Text;
-using System.Text.RegularExpressions;
+using System.Linq;
+using System.Threading.Tasks;
 using Alpaxis.Forge.Editing;
+using Alpaxis.Forge.Formats;
 using Alpaxis.Forge.Geometry;
 using Alpaxis.Forge.Levels;
 using Alpaxis.Forge.Text;
@@ -13,16 +15,14 @@ using Alpaxis.Forge.UI.Toolkit;
 
 namespace Alpaxis.Forge.UI.App;
 
-/// <summary>A file of a generated map.</summary>
+/// <summary>A file of a generated world.</summary>
 /// <param name="Name">The file name.</param>
 /// <param name="Content">What it holds.</param>
-public sealed record GmapFile(string Name, string Content);
+public sealed record WorldFile(string Name, byte[] Content);
 
 public sealed partial class ForgeEditor
 {
-	private static readonly Regex GmapTilesetLine = new(@"^TILESET\s", RegexOptions.Multiline | RegexOptions.CultureInvariant);
-
-	private static string GmapCoords(int x, int y, int cx, int cy, bool lettered)
+	private static string MapCoords(int x, int y, int cx, int cy, bool lettered)
 	{
 		if (lettered)
 		{
@@ -33,8 +33,46 @@ public sealed partial class ForgeEditor
 		return string.Create(CultureInfo.InvariantCulture, $"{Offset(x, cx):00}-{Offset(y, cy):00}");
 	}
 
-	/// <summary>Makes the level files and the map file the generator's fields ask for; throws when the fields do not hold valid values.</summary>
-	private (List<GmapFile> Files, string Prefix) GmapFiles(GmapGenState g)
+	/// <summary>Makes the files of a world: every level, with links to its neighbours when wanted, and the map last.</summary>
+	private static List<WorldFile> WorldFiles(string map, byte[] content, List<List<string>> names, bool links, Func<int, int, Level> make)
+	{
+		var files = new List<WorldFile>();
+		for (var row = 0; row < names.Count; row++)
+		{
+			for (var column = 0; column < names[row].Count; column++)
+			{
+				var level = make(column, row);
+				if (links)
+					level.Objects.AddRange(EdgeLinks(names, column, row));
+				files.Add(new WorldFile(names[row][column], ApxFormat.Encode(level)));
+			}
+		}
+		files.Add(new WorldFile(map + FileTypes.Map, content));
+		return files;
+	}
+
+	private async Task WriteWorldAsync(string folder, List<WorldFile> files)
+	{
+		foreach (var file in files)
+			await Storage.WriteAsync(Path.Combine(folder, file.Name), file.Content).ConfigureAwait(true);
+	}
+
+	private static byte[] WorldZip(List<WorldFile> files)
+	{
+		using var buffer = new MemoryStream();
+		using (var archive = new ZipArchive(buffer, ZipArchiveMode.Create, true))
+		{
+			foreach (var file in files)
+			{
+				using var stream = archive.CreateEntry(file.Name).Open();
+				stream.Write(file.Content);
+			}
+		}
+		return buffer.ToArray();
+	}
+
+	/// <summary>Makes the files the generator's fields ask for; throws when the fields do not hold valid values.</summary>
+	private (List<WorldFile> Files, string Prefix) MapGenFiles(MapGenState g)
 	{
 		var prefix = g.Name.Trim();
 		static int Number(string s) => GoNumber.Atoi(s);
@@ -45,49 +83,11 @@ public sealed partial class ForgeEditor
 		var tileset = g.Tileset.Trim();
 		if (tileset == "" && g.Terrain)
 			tileset = Assets.TerrainTileset != "" ? Assets.TerrainTileset : Assets.DefaultTileset;
-		string Name(int x, int y) => prefix + "_" + GmapCoords(x, y, cx, cy, !g.Numbered) + ".nw";
-		var body = g.Template;
-		if (body == "")
-		{
-			var board = new StringBuilder();
-			for (var i = 0; i < 64; i++)
-				board.Append(CultureInfo.InvariantCulture, $"BOARD 0 {i} 64 0 ").Append(string.Join("/", System.Linq.Enumerable.Repeat("f", 64))).Append('\n');
-			body = board.ToString();
-		}
-		if (tileset != "" && !GmapTilesetLine.IsMatch("GLEVNW01\n" + body))
-			body += "TILESET " + tileset + (g.Terrain ? " 5" : "") + "\n";
-		var files = new List<GmapFile>();
-		var index = new StringBuilder();
-		index.Append(CultureInfo.InvariantCulture, $"GRMAP001\nWIDTH {w}\nHEIGHT {h}\n{(tileset == "" ? "" : "TILESET " + tileset + "\n")}LEVELNAMES\n");
-		for (var y = 1; y <= h; y++)
-		{
-			for (var x = 1; x <= w; x++)
-			{
-				var content = "GLEVNW01\n" + body;
-				if (g.Links)
-				{
-					void Link(bool ok, int dx, int dy, string tail)
-					{
-						if (ok)
-							content += "LINK " + Name(x + dx, y + dy) + " " + tail + "\n";
-					}
-					Link(x > 1, -1, 0, "0 0 1 64 61 playery");
-					Link(x < w, 1, 0, "63 0 1 64 0 playery");
-					Link(y > 1, 0, -1, "0 0 64 1 playerx 61");
-					Link(y < h, 0, 1, "0 63 64 1 playerx 0");
-				}
-				index.Append('"').Append(Name(x, y)).Append('"');
-				if (x < w)
-					index.Append(',');
-				files.Add(new GmapFile(Name(x, y), content));
-			}
-			index.Append('\n');
-		}
-		index.Append("LEVELNAMESEND\n");
-		var text = index.ToString();
+		var names = Enumerable.Range(1, h).Select(y => Enumerable.Range(1, w).Select(x => prefix + "_" + MapCoords(x, y, cx, cy, !g.Numbered) + ApxFormat.Extension).ToList()).ToList();
+		var map = ApmFormat.Write(names, tileset);
 		if (g.Terrain)
 		{
-			var terrain = GMap.Parse(ByteText.Encode(text));
+			var terrain = GMap.Parse(map);
 			var seed = (long)Real(g.Seed, 0);
 			terrain.MapSeed = unchecked((uint)seed);
 			terrain.MapHeight = Real(g.Height, 0);
@@ -95,19 +95,32 @@ public sealed partial class ForgeEditor
 			terrain.LevelHeight = Real(g.LevH, 0);
 			terrain.LevelChaos = Real(g.LevChaos, 0.6);
 			terrain.Regenerate(true);
-			text = ByteText.Decode(terrain.SaveText());
+			map = terrain.SaveText();
 		}
-		files.Add(new GmapFile(prefix + ".gmap", text));
-		return (files, prefix);
+		return (WorldFiles(prefix, map, names, g.Links, (_, _) =>
+		{
+			var level = g.Template?.Clone() ?? GroundLevel();
+			if (tileset != "" && level.TilesetName == "")
+				(level.TilesetName, level.TilesetType) = (tileset, g.Terrain ? 5 : 0);
+			return level;
+		}), prefix);
 	}
 
-	private void GenerateGmap(GmapGenState g)
+	/// <summary>Makes a level that is all ground.</summary>
+	private static Level GroundLevel()
 	{
-		List<GmapFile> files;
+		var level = Level.Create();
+		Array.Fill(level.Layers[0].Tiles, McpGrassTile);
+		return level;
+	}
+
+	private void GenerateMap(MapGenState g)
+	{
+		List<WorldFile> files;
 		string prefix;
 		try
 		{
-			(files, prefix) = GmapFiles(g);
+			(files, prefix) = MapGenFiles(g);
 		}
 		catch (Exception failure) when (failure is InvalidOperationException or LevelFormatException)
 		{
@@ -115,7 +128,7 @@ public sealed partial class ForgeEditor
 			g.Failed = true;
 			return;
 		}
-		var gmapName = files[^1].Name;
+		var map = files[^1];
 		g.Status = "Generating...";
 		g.Failed = false;
 		Fire(async () =>
@@ -124,26 +137,10 @@ public sealed partial class ForgeEditor
 			{
 				if (!Host.CanChooseFolder)
 				{
-					using var archive = new System.IO.MemoryStream();
-					using (var writer = new ZipArchive(archive, ZipArchiveMode.Create, true))
-					{
-						foreach (var file in files)
-						{
-							using var stream = writer.CreateEntry(file.Name).Open();
-							var bytes = ByteText.Encode(file.Content);
-							stream.Write(bytes, 0, bytes.Length);
-						}
-					}
-					var saved = await Host.SaveFileAsync(prefix + ".zip", archive.ToArray()).ConfigureAwait(true);
-					if (saved is null)
-					{
-						g.Status = "";
-						return;
-					}
-					g.Status = string.Create(CultureInfo.InvariantCulture, $"Downloaded {prefix}.zip ({files.Count} files).");
-					g.Failed = false;
-					if (g.OpenAfter)
-						OpenGeneratedGmap(ByteText.Encode(files[^1].Content), gmapName, "");
+					var saved = await Host.SaveFileAsync(prefix + ".zip", WorldZip(files)).ConfigureAwait(true);
+					g.Status = saved is null ? "" : string.Create(CultureInfo.InvariantCulture, $"Downloaded {prefix}.zip ({files.Count} files).");
+					if (saved is not null && g.OpenAfter)
+						OpenGeneratedMap(map.Content, map.Name, "");
 					return;
 				}
 				var dir = await Host.PickFolderAsync().ConfigureAwait(true);
@@ -152,13 +149,12 @@ public sealed partial class ForgeEditor
 					g.Status = "";
 					return;
 				}
-				foreach (var file in files)
-					await Storage.WriteAsync(System.IO.Path.Combine(dir, file.Name), ByteText.Encode(file.Content)).ConfigureAwait(true);
+				await WriteWorldAsync(dir, files).ConfigureAwait(true);
 				g.Status = string.Create(CultureInfo.InvariantCulture, $"Saved {files.Count} files to folder.");
 				if (g.OpenAfter)
-					OpenGeneratedGmap(null, gmapName, System.IO.Path.Combine(dir, gmapName));
+					OpenGeneratedMap(null, map.Name, Path.Combine(dir, map.Name));
 			}
-			catch (Exception failure) when (failure is System.IO.IOException or UnauthorizedAccessException or ArgumentException or LevelFormatException)
+			catch (Exception failure) when (failure is IOException or UnauthorizedAccessException or ArgumentException or LevelFormatException)
 			{
 				g.Status = failure.Message;
 				g.Failed = true;
@@ -166,16 +162,24 @@ public sealed partial class ForgeEditor
 		});
 	}
 
-	private void ChooseGmapTemplate() => Fire(async () =>
+	private void ChooseMapTemplate() => Fire(async () =>
 	{
-		var picked = await Host.PickFileAsync(".nw").ConfigureAwait(true);
+		var picked = await Host.PickFileAsync(FileTypes.Levels).ConfigureAwait(true);
 		if (picked is null)
 			return;
-		_tool.GmapGen.TemplateName = picked.Name == "" ? "template.nw" : GoPath.Base(picked.Name);
-		_tool.GmapGen.Template = ByteText.Decode(picked.Content);
+		var g = _tool.MapGen;
+		try
+		{
+			(g.Template, g.TemplateName) = (LevelFormat.Decode(picked.Content, picked.Name), picked.Name == "" ? "template" : GoPath.Base(picked.Name));
+			(g.Status, g.Failed) = ("", false);
+		}
+		catch (LevelFormatException failure)
+		{
+			(g.Status, g.Failed) = (failure.Message, true);
+		}
 	});
 
-	private void OpenGeneratedGmap(byte[]? data, string name, string path)
+	private void OpenGeneratedMap(byte[]? data, string name, string path)
 	{
 		Fire(async () =>
 		{
@@ -184,42 +188,42 @@ public sealed partial class ForgeEditor
 			{
 				level = data is null ? await LevelDocument.OpenAsync(Assets, Art, Storage, path).ConfigureAwait(true) : LevelDocument.Load(Assets, Art, data, name);
 			}
-			catch (Exception failure) when (failure is System.IO.IOException or LevelFormatException)
+			catch (Exception failure) when (failure is IOException or LevelFormatException)
 			{
-				_tool.GmapGen.Status = failure.Message;
-				_tool.GmapGen.Failed = true;
+				_tool.MapGen.Status = failure.Message;
+				_tool.MapGen.Failed = true;
 				return;
 			}
 			if (level is null)
 			{
-				_tool.GmapGen.Status = "File not found: " + path;
-				_tool.GmapGen.Failed = true;
+				_tool.MapGen.Status = "File not found: " + path;
+				_tool.MapGen.Failed = true;
 				return;
 			}
 			level.CenterView(900, 620);
 			AddLevelTab(level);
-			ShowGmap = false;
+			ShowMapGen = false;
 		});
 	}
 
-	/// <summary>Draws the dialog of the gmap generator; it can be dragged by its title.</summary>
-	public void DrawGmapDialog(UiContext c, RectI window)
+	/// <summary>Draws the dialog of the map generator; it can be dragged by its title.</summary>
+	public void DrawMapGenDialog(UiContext c, RectI window)
 	{
-		var g = _tool.GmapGen;
+		var g = _tool.MapGen;
 		var height = 366;
 		if (g.Terrain)
 			height += 106;
 		var r = Centered(window, 420, height).Add(g.Offset);
-		c.MarkRect("gmap.dialog", r);
+		c.MarkRect("mapgen.dialog", r);
 		c.Fill(r, new Rgba(0x25, 0x25, 0x25));
 		c.Stroke(r, 1, new Rgba(0x3a, 0x3a, 0x3a));
 		var title = RectI.From(r.Min.X + 1, r.Min.Y + 1, r.Max.X - 1, r.Min.Y + 35);
-		c.MarkRect("gmap.title", title);
+		c.MarkRect("mapgen.title", title);
 		c.Fill(title, new Rgba(0x2a, 0x2a, 0x2a));
 		c.Fill(RectI.From(title.Min.X, title.Max.Y - 1, title.Max.X, title.Max.Y), new Rgba(0x11, 0x11, 0x11));
-		if (Assets.Image("icons/gmapgen.png") is { } mark)
+		if (Assets.Image("icons/mapgen.png") is { } mark)
 			c.DrawImage(mark, RectI.From(title.Min.X + 15, title.Min.Y + 8, title.Min.X + 31, title.Min.Y + 24), true);
-		c.TextMid(RectI.From(title.Min.X + 39, title.Min.Y, title.Max.X - 50, title.Max.Y), "Gmap Generator", 13, new Rgba(0xdd, 0xdd, 0xdd), TextAlign.Start);
+		c.TextMid(RectI.From(title.Min.X + 39, title.Min.Y, title.Max.X - 50, title.Max.Y), "Map Gen", 13, new Rgba(0xdd, 0xdd, 0xdd), TextAlign.Start);
 		var drag = Area("gmTitle").Update(c.Frame, title, PointerCursor.Move);
 		var at = drag.Position + title.Min;
 		if (drag.Started)
@@ -234,7 +238,7 @@ public sealed partial class ForgeEditor
 		var closeR = RectI.From(title.Max.X - 40, title.Min.Y + 6, title.Max.X - 12, title.Min.Y + 27);
 		if (Area("gmX").Update(c.Frame, closeR, PointerCursor.Pointer).Clicked)
 		{
-			ShowGmap = false;
+			ShowMapGen = false;
 		}
 		else
 		{
@@ -244,7 +248,7 @@ public sealed partial class ForgeEditor
 
 		if (!g.Ready)
 		{
-			_tool.GmapGen = g = new GmapGenState { W = "2", H = "2", CX = "1", CY = "1", Tileset = Assets.TerrainTileset, Seed = "1", Height = "4", Chaos = "0.6", LevH = "0", LevChaos = "0.6", Numbered = true, Terrain = g.Terrain, Offset = g.Offset, Grab = g.Grab, Ready = true };
+			_tool.MapGen = g = new MapGenState { W = "2", H = "2", CX = "1", CY = "1", Tileset = Assets.TerrainTileset, Seed = "1", Height = "4", Chaos = "0.6", LevH = "0", LevChaos = "0.6", Numbered = true, Terrain = g.Terrain, Offset = g.Offset, Grab = g.Grab, Ready = true };
 		}
 		var bx = r.Min.X + 15;
 		var by = r.Min.Y + 49;
@@ -368,7 +372,7 @@ public sealed partial class ForgeEditor
 		if (lettered)
 			g.Numbered = false;
 		var row5 = row4 + 28;
-		Label(bx, row5, "Template .nw (optional)");
+		Label(bx, row5, "Template level (optional)");
 		var templateR = RectI.From(bx, row5 + 21, bx + 242, row5 + 43);
 		c.MarkRect("gmTemplate", templateR);
 		c.Fill(templateR, dark);
@@ -384,10 +388,10 @@ public sealed partial class ForgeEditor
 			return info.Clicked;
 		}
 		if (Btn("gmBrowse", RectI.From(bx + 248, row5 + 21, bx + 322, row5 + 43), "Browse"))
-			ChooseGmapTemplate();
+			ChooseMapTemplate();
 		if (Btn("gmClear", RectI.From(bx + 328, row5 + 21, bx + 390, row5 + 43), "Clear"))
 		{
-			g.Template = "";
+			g.Template = null;
 			g.TemplateName = "";
 		}
 		var row6 = row5 + 57;
@@ -401,9 +405,9 @@ public sealed partial class ForgeEditor
 		var footerY = row6 + 61;
 		c.Fill(RectI.From(bx, footerY - 10, r.Max.X - 15, footerY - 9), new Rgba(0x2a, 0x2a, 0x2a));
 		if (Btn("gmGenerate", RectI.From(bx + 237, footerY, bx + 320, footerY + 22), "Generate"))
-			GenerateGmap(g);
+			GenerateMap(g);
 		if (Btn("gmCancel", RectI.From(bx + 328, footerY, bx + 390, footerY + 22), "Close"))
-			ShowGmap = false;
+			ShowMapGen = false;
 	}
 
 	private static double GoMathRoundThousandths(double value) => Alpaxis.Forge.Numerics.GoMath.Round(value * 1000) / 1000;

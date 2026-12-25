@@ -124,7 +124,7 @@ public sealed partial class ServerTests
 	{
 		StartAgents("mcpwrite");
 		await ConnectAsync();
-		await _studio.WaitAsync(() => _studio.Editor.Output.Any(line => line.Text.StartsWith("Connected to the script", StringComparison.Ordinal)), "the script server");
+		await _studio.WaitAsync(() => _studio.Editor.Output.Any(line => line.Text.StartsWith("Connected to the NPC server", StringComparison.Ordinal)), "the script server");
 		using var stop = new CancellationTokenSource();
 		var write = Call("rc_write_script", """{"kind":"class","name":"npc_guard","script":"//"}""", stop.Token);
 		await AskedAsync(write);

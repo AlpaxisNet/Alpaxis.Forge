@@ -11,6 +11,7 @@ using Alpaxis.Forge.Geometry;
 using Alpaxis.Forge.Levels;
 using Alpaxis.Forge.Remote;
 using Alpaxis.Forge.Text;
+using Alpaxis.Forge.Theme;
 using Alpaxis.Forge.UI.Toolkit;
 
 namespace Alpaxis.Forge.UI.App;
@@ -95,7 +96,7 @@ public sealed partial class ForgeEditor
 				stop.Dispose();
 				if (Assets.Workspace != "" && !ServerPath.IsServer(sources[0]))
 					Assets.SetWorkspace(Assets.Workspace);
-				RefreshOpenFolders(_explorerRoots);
+				RefreshTrees();
 				Host.RequestFrame();
 			}
 		});
@@ -128,7 +129,7 @@ public sealed partial class ForgeEditor
 					_status = line;
 			if (done.Converted > 0)
 				_status = $"Converted {name} to {GoPath.Base(done.LastWritten)}" + (FileTypes.IsLevel(name) ? "; other files still link to " + name : "");
-			_server?.Report(_status);
+			Server?.Report(_status);
 		});
 		var target = FormatConversion.NewName(path);
 		Fire(async () =>
@@ -147,7 +148,7 @@ public sealed partial class ForgeEditor
 		var folder = path.Replace('\\', '/') is var full ? full[..Math.Max(0, full.LastIndexOf('/'))] : "";
 		var near = (await BrowseForConversionAsync(folder).ConfigureAwait(true)).Select(entry => entry.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
 		var files = new List<string> { path };
-		foreach (var name in map.Grid().SelectMany(row => row).Where(FormatConversion.CanConvert).Distinct(StringComparer.OrdinalIgnoreCase))
+		foreach (var name in map.Floors.Values.Prepend(map.Grid()).SelectMany(rows => rows).SelectMany(row => row).Where(FormatConversion.CanConvert).Distinct(StringComparer.OrdinalIgnoreCase))
 		{
 			if (near.Contains(name))
 				files.Add(folder + "/" + name);
@@ -217,7 +218,7 @@ public sealed partial class ForgeEditor
 			}
 			SyncDocTitles();
 			_status = target == "" ? "Converted; save it to keep the new format" : "Converted to " + GoPath.Base(target) + "; " + GoPath.Base(path) + " stays as it was";
-			RefreshOpenFolders(_explorerRoots);
+			RefreshTrees();
 		}
 		Fire(async () =>
 		{
@@ -226,6 +227,12 @@ public sealed partial class ForgeEditor
 			else
 				await WriteAsync().ConfigureAwait(true);
 		});
+	}
+
+	private void RefreshTrees()
+	{
+		foreach (var tree in Trees)
+			RefreshOpenFolders(tree.Roots);
 	}
 
 	private static string NewTitle(string name, string extension) => (name = name.TrimStart('*')) == "" ? "untitled" + extension : name[..^GoPath.Ext(name).Length] + extension;
@@ -237,8 +244,8 @@ public sealed partial class ForgeEditor
 		ModalBlockOnly(c, window);
 		var r = Centered(window, c.Dp(680), c.Dp(540));
 		c.MarkRect("convert", r);
-		c.FillRounded(r, c.Dp(8), c.Th.DialogBg);
-		c.StrokeRounded(r, c.Dp(8), 1, c.Th.BorderHover, c.Th.DialogBg);
+		c.Fill(r, c.Th.DialogBg);
+		c.Stroke(r, 1, c.Th.BorderHover);
 		var (left, right) = (r.Min.X + c.Dp(18), r.Max.X - c.Dp(18));
 		c.TextMid(RectI.From(left, r.Min.Y + c.Dp(12), right, r.Min.Y + c.Dp(36)), "Convert to the Alpaxis formats", 15, c.Th.Text, TextAlign.Start);
 		var y = r.Min.Y + c.Dp(40);
@@ -293,9 +300,9 @@ public sealed partial class ForgeEditor
 			_convertOptions = o;
 		y += c.Dp(8);
 		var bar = RectI.From(left, y, right, y + c.Dp(8));
-		c.FillRounded(bar, c.Dp(4), c.Th.PanelDark);
+		c.Fill(bar, c.Th.PanelDark);
 		if (_conversion is { Total: > 0, Done: > 0 } state)
-			c.FillRounded(RectI.From(bar.Min.X, bar.Min.Y, bar.Min.X + Math.Max(c.Dp(8), (int)((long)bar.Dx * Math.Min(state.Done, state.Total) / state.Total)), bar.Max.Y), c.Dp(4), c.Th.Accent);
+			c.Fill(RectI.From(bar.Min.X, bar.Min.Y, bar.Min.X + (int)((long)bar.Dx * Math.Min(state.Done, state.Total) / state.Total), bar.Max.Y), c.Th.Accent);
 		y = bar.Max.Y + c.Dp(6);
 		var counts = _conversion is { } now ? string.Create(CultureInfo.InvariantCulture, $"{now.Converted} converted · {now.Skipped} left · {now.Failed} failed") : "";
 		c.TextMid(RectI.From(left, y, right, y + c.Dp(18)), counts, c.Metrics.SmallSize, c.Th.TextDim, TextAlign.End);
@@ -315,7 +322,7 @@ public sealed partial class ForgeEditor
 	}
 
 	/// <summary>Draws the lines of a log that follows its end until it is scrolled up.</summary>
-	private void DrawLog(UiContext c, RectI log, string id, List<string> lines, ScrollState scroll, ref bool held)
+	private void DrawLog(UiContext c, RectI log, string id, List<string> lines, ScrollState scroll, ref bool held, Func<string, Rgba>? ink = null)
 	{
 		c.MarkRect(id + ".log", log);
 		c.Fill(log, c.Th.PanelDark);
@@ -335,7 +342,7 @@ public sealed partial class ForgeEditor
 					break;
 				var line = lines[index];
 				var failed = line.StartsWith("Could not", StringComparison.Ordinal) || line.StartsWith("Refused", StringComparison.Ordinal) || line.StartsWith("The backup failed", StringComparison.Ordinal);
-				c.TextMid(RectI.From(log.Min.X + c.Dp(8), top, log.Min.X + 4000, top + height), line, c.Metrics.SmallSize, failed ? c.Th.Error : c.Th.Text, TextAlign.Start);
+				c.TextMid(RectI.From(log.Min.X + c.Dp(8), top, log.Min.X + 4000, top + height), line, c.Metrics.SmallSize, ink?.Invoke(line) ?? (failed ? c.Th.Error : c.Th.Text), TextAlign.Start);
 			}
 		});
 	}

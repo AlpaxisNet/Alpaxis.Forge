@@ -22,7 +22,7 @@ public sealed partial class ForgeEditor
 		c.Stroke(r, 2, c.Th.Border);
 		var title = Rc(r.Min.X, r.Min.Y, r.Max.X, r.Min.Y + 34);
 		c.Fill(title, c.Th.DialogTitle);
-		DialogHeading(c, title, "file-import", "Import Sprites from Gani", c.Metrics.BodySize);
+		DialogHeading(c, title, "file-import", "Import Sprites from an Animation", c.Metrics.BodySize);
 		var list = Rc(r.Min.X + 8, title.Max.Y + 8, r.Max.X - 8, r.Max.Y - 46);
 		c.Fill(list, c.Th.PanelDark);
 		c.Stroke(list, 1, c.Th.Border);
@@ -70,7 +70,7 @@ public sealed partial class ForgeEditor
 		Animation source;
 		try
 		{
-			source = Animation.Parse(Assets.Read("ganis/" + name) ?? throw new FileNotFoundException(name));
+			source = Assets.ParseAnimation(Assets.Read("ganis/" + name) ?? throw new FileNotFoundException(name));
 		}
 		catch (Exception exception)
 		{
@@ -84,7 +84,7 @@ public sealed partial class ForgeEditor
 			remap[old] = next++;
 		foreach (var old in source.Order.Where(remap.ContainsKey))
 		{
-			var sprite = source.Sprites[old].Clone();
+			var sprite = source.Sprites[old].CloneOwn();
 			sprite.Index = remap[old];
 			sprite.Attached = [.. source.Sprites[old].Attached.Where(attach => remap.ContainsKey(attach.Index)).Select(attach => new Attach(remap[attach.Index], attach.Offset))];
 			animation.Sprites[sprite.Index] = sprite;

@@ -45,6 +45,27 @@ public sealed class FakeGameServer : LoopbackServer
     /// <summary>The files of the file browser, by <c>folder/name</c>.</summary>
     public ConcurrentDictionary<string, byte[]> Files { get; } = new(StringComparer.Ordinal);
 
+    /// <summary>The server options, as \n lines.</summary>
+    public string ServerOptions { get; set; } = "";
+
+    /// <summary>The server flags, as \n lines.</summary>
+    public string ServerFlags { get; set; } = "";
+
+    /// <summary>The folder configuration, as \n lines.</summary>
+    public string FolderConfig { get; set; } = "";
+
+    /// <summary>Whether the server options, the flags and the folder configuration are asked for and changed in vain, as without the right for them.</summary>
+    public bool DenyTexts { get; set; }
+
+    /// <summary>The files that are missing, as rows of name, kind, folder, uses and users parted by tabs; null refuses the search.</summary>
+    public List<string>? MissingFiles { get; set; } = new();
+
+    /// <summary>Whether requests for missing files and server flags get no answer, so that a test can send its own.</summary>
+    public bool Silent { get; set; }
+
+    /// <summary>The messages to all players received.</summary>
+    public List<string> ToAlls { get; } = new();
+
     /// <summary>The network chat texts received, each on one line.</summary>
     public List<string> ChatTexts { get; } = new();
 
@@ -80,6 +101,54 @@ public sealed class FakeGameServer : LoopbackServer
             case ClientPacketId.SendText:
                 _ = AnswerChatAsync(connection, CommaText.Untokenize(packet.Text).Split('\n'));
                 break;
+            case ClientPacketId.RequestText or ClientPacketId.ServerFlagsGet when Silent:
+                break;
+            case ClientPacketId.RequestText when CommaText.Untokenize(packet.Text).Split('\n') is [var engine, "missingfiles", ..]:
+                if (MissingFiles is null)
+                {
+                    _ = SendServerTextAsync(connection, engine, "missingfiles", "error", "You have no right for that.");
+                    break;
+                }
+                _ = SendServerTextAsync(connection, engine, "missingfiles", "searching");
+                _ = SendServerTextAsync(connection, new[] { engine, "missingfiles", "part", "1", "1" }.Concat(MissingFiles).ToArray());
+                break;
+            case ClientPacketId.ToAll:
+            {
+                packet.Reader().TryReadGString(out string message);
+                lock (ToAlls) ToAlls.Add(message);
+                break;
+            }
+            case ClientPacketId.ServerOptionsGet or ClientPacketId.ServerOptionsSet or ClientPacketId.FolderConfigGet or ClientPacketId.FolderConfigSet or ClientPacketId.ServerFlagsGet or ClientPacketId.ServerFlagsSet when DenyTexts:
+                break;
+            case ClientPacketId.ServerOptionsGet:
+                _ = connection.SendAsync(ServerPacketId.ServerOptions, RcText.GetBytes(CommaText.Tokenize(ServerOptions)));
+                break;
+            case ClientPacketId.ServerOptionsSet:
+                ServerOptions = CommaText.Untokenize(packet.Text);
+                break;
+            case ClientPacketId.FolderConfigGet:
+                _ = connection.SendAsync(ServerPacketId.FolderConfig, RcText.GetBytes(CommaText.Tokenize(FolderConfig)));
+                break;
+            case ClientPacketId.FolderConfigSet:
+                FolderConfig = CommaText.Untokenize(packet.Text);
+                break;
+            case ClientPacketId.ServerFlagsGet:
+            {
+                string[] flags = ServerFlags.Split('\n', StringSplitOptions.RemoveEmptyEntries);
+                var writer = new PacketWriter().WriteGShort(flags.Length);
+                foreach (string flag in flags) writer.WriteGString(flag);
+                _ = connection.SendAsync(ServerPacketId.ServerFlags, writer);
+                break;
+            }
+            case ClientPacketId.ServerFlagsSet:
+            {
+                var reader = packet.Reader();
+                reader.TryReadGShort(out int count);
+                var flags = new List<string>();
+                while (flags.Count < count && reader.TryReadGString(out string flag)) flags.Add(flag);
+                ServerFlags = string.Join('\n', flags);
+                break;
+            }
             case ClientPacketId.FileBrowserStart when EmulateFileBrowser:
                 _ = SendFolderListAsync(connection);
                 break;
@@ -105,6 +174,14 @@ public sealed class FakeGameServer : LoopbackServer
                 reader.TryReadGString(out string to);
                 string folder = CurrentFolder(connection);
                 if (Files.TryRemove(folder + from, out byte[]? content)) Files[folder + to] = content;
+                break;
+            }
+            case ClientPacketId.FileBrowserMove when EmulateFileBrowser:
+            {
+                var reader = packet.Reader();
+                reader.TryReadGString(out string to);
+                string name = reader.ReadRemainingText();
+                if (Files.TryRemove(CurrentFolder(connection) + name, out byte[]? content)) Files[to + name] = content;
                 break;
             }
             case ClientPacketId.FileBrowserUp when EmulateFileBrowser:
@@ -270,7 +347,7 @@ public sealed class FakeGameServer : LoopbackServer
         int category = 0)
     {
         var writer = new PacketWriter().WriteGShort(id).WriteGString(account)
-            .WriteGByte((int)PlayerPropertyId.CurrentLevel).WriteGString(level)
+            .WriteGByte((int)PlayerPropertyId.CurrentLevel).WriteGString(level.Length > 0 ? level : " ")
             .WriteGByte((int)PlayerPropertyId.StatusMessage).WriteGByte(statusIcon)
             .WriteGByte((int)PlayerPropertyId.Nickname).WriteGString(nickname)
             .WriteGByte((int)PlayerPropertyId.CommunityName).WriteGString(string.Empty);

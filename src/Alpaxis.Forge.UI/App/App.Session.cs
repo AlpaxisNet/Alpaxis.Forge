@@ -186,6 +186,10 @@ public sealed partial class ForgeEditor
 				tab.Dirty = doc.GaniDirty;
 				tab.Data = animation.Encode();
 			}
+			else if (doc.Tileset is { } tileset)
+			{
+				(tab.Path, tab.Dirty, tab.Data) = (tileset.Path == "" ? null : tileset.Path, tileset.Dirty, AptFormat.Write(tileset.Rules));
+			}
 			else if (doc.Kind == DocKind.Motion)
 			{
 				tab.Data = MotionSetup();
@@ -197,7 +201,7 @@ public sealed partial class ForgeEditor
 				tab.Dirty = script.Dirty;
 				tab.Script = new SessionScript
 				{
-					Text = text, Server = script.Server, Kind = script.Remote?.Kind, Name = script.Remote?.Name ?? "", Id = script.Remote?.Id ?? 0, Opened = script.Opened?.Text == text ? null : script.Opened?.Text,
+					Text = text, Server = script.Server, Kind = script.Remote?.Kind, Name = script.Remote?.Name ?? "", Id = script.Remote?.Id ?? 0, Opened = (script.Opened?.Text ?? (IsServerText(script.Path) ? script.Original : null)) is { } opened && opened != text ? opened : null,
 					Image = script.Opened?.Image ?? "", Plain = script.Plain, Returns = script.Returns, Owner = script.Owner is null ? null : Docs.IndexOf(script.Owner), Npc = script.Npc,
 				};
 			}
@@ -290,8 +294,10 @@ public sealed partial class ForgeEditor
 				for (var index = 0; index < session.Tabs.Count; index++)
 				{
 					var tab = session.Tabs[index];
-					if (tab.Script?.Owner is not null == inLevel && (tab.Script is { } script ? RestoreScript(tab, script, restored) : await RestoreTab(tab).ConfigureAwait(true)))
-						restored[index] = Docs[^1];
+					if (tab.Script?.Owner is not null != inLevel || !(tab.Script is { } script ? RestoreScript(tab, script, restored) : await RestoreTab(tab).ConfigureAwait(true)))
+						continue;
+					var doc = restored[index] = Docs[^1];
+					(doc.Edits, doc.EditedAt) = (IsUnsaved(doc) ? EditsOf(doc) : null, null);
 				}
 			}
 			var others = Docs.Where(doc => Array.IndexOf(restored, doc) < 0).ToList();
@@ -313,6 +319,8 @@ public sealed partial class ForgeEditor
 		}
 	}
 
+	private static bool IsServerText(string path) => ServerPath.TryParse(path, out _, out var file) && ServerTexts.Is(file);
+
 	private bool RestoreScript(SessionTab tab, SessionScript script, Doc?[] restored)
 	{
 		Doc? owner = null;
@@ -324,7 +332,8 @@ public sealed partial class ForgeEditor
 		}
 		var editor = NewScriptEditor(script.Text);
 		if (script.Plain)
-			editor.Tokens = [];
+			editor.Tokens = TextColors(tab.Path ?? "", editor.Text);
+		editor.ReadOnly = ServerPath.TryParse(tab.Path ?? "", out _, out var file) && ServerTexts.IsFixed(file);
 		OpenDocument(new Doc
 		{
 			Kind = DocKind.Script,
@@ -332,7 +341,7 @@ public sealed partial class ForgeEditor
 			Script = new ScriptDoc
 			{
 				Owner = owner!, Npc = script.Npc, Server = script.Server, Remote = script.Kind is { } kind ? new ServerScript(kind, script.Name, script.Id) : null, Path = tab.Path ?? "", Plain = script.Plain, Returns = script.Returns,
-				Opened = script.Kind is null ? null : new ServerScriptText(script.Opened ?? script.Text, script.Image), Editor = editor, Dirty = tab.Dirty,
+				Original = IsServerText(tab.Path ?? "") ? script.Opened ?? script.Text : null, Opened = script.Kind is null ? null : new ServerScriptText(script.Opened ?? script.Text, script.Image), Editor = editor, Dirty = tab.Dirty,
 			},
 		});
 		return true;
@@ -380,7 +389,17 @@ public sealed partial class ForgeEditor
 				Docs[^1].Title = tab.Title;
 				Docs[^1].GaniDirty = tab.Dirty;
 				return true;
-			case DocKind.Particle or DocKind.LevelGen or DocKind.GmapGen or DocKind.Setshape or DocKind.Beautify:
+			case DocKind.Tileset:
+				try
+				{
+					OpenTileset(tab.Title, tab.Path ?? "", AptFormat.Read(tab.Data ?? []), tab.Dirty);
+				}
+				catch (LevelFormatException)
+				{
+					return false;
+				}
+				return true;
+			case DocKind.Particle or DocKind.LevelGen or DocKind.MapGen or DocKind.Setshape or DocKind.Beautify:
 				OpenDocument(new Doc { Kind = tab.Kind, Title = tab.Title });
 				return true;
 			case DocKind.Motion when Host is IMotionHost:

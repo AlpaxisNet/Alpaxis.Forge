@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Linq;
 using Alpaxis.Forge.Geometry;
 using Alpaxis.Forge.Theme;
 using Alpaxis.Forge.UI.Toolkit;
@@ -10,6 +11,7 @@ namespace Alpaxis.Forge.UI.App;
 public sealed partial class ForgeEditor
 {
 	private static readonly string[] SettingsFontNames = ["Arial", "chevyray", "chevyrayOeuf", "Comic Sans MS", "Courier New", "Georgia", "Helvetica", "Impact", "Press Start 2P", "Silkscreen", "Tahoma", "Tempus Sans ITC", "Times New Roman", "Trebuchet MS", "Verdana"];
+	private static readonly string[] SettingsTabs = ["General", "Canvas", "Server", "Script", "Format", "MCP", "Keybinds", "Script Keys"];
 	private static readonly string[] SettingsFontStyles = ["Normal", "Italic", "Bold", "Bold Italic"];
 	private static readonly string[] SettingsFontSizes = ["8px", "10px", "12px", "14px", "16px", "18px", "20px"];
 
@@ -31,55 +33,57 @@ public sealed partial class ForgeEditor
 
 	private static Rgba Lighter(Rgba color, byte amount) => new((byte)Math.Min(255, color.R + amount), (byte)Math.Min(255, color.G + amount), (byte)Math.Min(255, color.B + amount), color.A);
 
+	private PointI _settingsMoved;
+	private PointI _settingsGrabbed;
+
 	private void DrawSettings(UiContext c, RectI window)
 	{
 		ModalBlockOnly(c, window);
-		var w = Math.Min(c.Dp(400), window.Dx - 24);
-		var h = Math.Min(c.Dp(589), window.Dy - 24);
+		var w = Math.Min(c.Dp(640), window.Dx - 24);
+		var h = Math.Min(c.Dp(560), window.Dy - 24);
 		var r = Centered(window, w, h);
+		_settingsMoved = new PointI(Clamp(_settingsMoved.X, window.Min.X - r.Min.X, window.Max.X - r.Max.X), Clamp(_settingsMoved.Y, window.Min.Y - r.Min.Y, window.Max.Y - r.Max.Y));
+		r = r.Add(_settingsMoved);
 		c.MarkRect("settings.box", r);
+		c.DropShadow(r);
 		c.Fill(r, c.Th.DialogBg);
 		c.Stroke(r, 2, c.Th.PanelDark);
 		var inner = RectI.From(r.Min.X + 2, r.Min.Y + 2, r.Max.X - 2, r.Max.Y - 2);
-		var title = RectI.From(inner.Min.X, inner.Min.Y, inner.Max.X, inner.Min.Y + 38);
+		var title = RectI.From(inner.Min.X, inner.Min.Y, inner.Max.X, inner.Min.Y + c.Dp(34));
 		c.MarkRect("settings.title", title);
+		var move = Area("settings.move").Update(c.Frame, title);
+		if (move.Started)
+			_settingsGrabbed = _settingsMoved;
+		if (move.Dragging)
+			_settingsMoved = _settingsGrabbed + (move.Position - move.Origin);
 		c.Fill(title, c.Th.DialogTitle);
-		c.DrawIcon(Icon("gear", c.Th.Text), RectI.From(title.Min.X + 14, title.Min.Y + 11, title.Min.X + 30, title.Min.Y + 27));
-		c.Text(RectI.From(title.Min.X + 36, title.Min.Y + 10, title.Max.X - 260, title.Min.Y + 28), "Settings", 13, new Rgba(0xc0, 0xc0, 0xc0), TextAlign.Start);
-		string[] tabs = ["General", "Canvas", "Keybinds"];
-		int[] tabWidths = [77, 77, 86];
-		var tx = title.Max.X;
-		for (var index = tabs.Length - 1; index >= 0; index--)
-			tx -= c.Dp(tabWidths[index]);
+		c.DrawIcon(Icon("gear", c.Th.Text), RectI.From(title.Min.X + c.Dp(14), title.Min.Y + (title.Dy - 16) / 2, title.Min.X + c.Dp(14) + 16, title.Min.Y + (title.Dy - 16) / 2 + 16));
+		c.TextMid(RectI.From(title.Min.X + c.Dp(38), title.Min.Y, title.Max.X, title.Max.Y), "Settings", 13, new Rgba(0xc0, 0xc0, 0xc0), TextAlign.Start);
 		c.Fill(RectI.From(title.Min.X, title.Max.Y - 1, title.Max.X, title.Max.Y), c.Th.BorderHover);
-		for (var index = 0; index < tabs.Length; index++)
-		{
-			var tr = RectI.From(tx, title.Min.Y + 4, tx + c.Dp(tabWidths[index]) - 2, title.Max.Y);
-			c.MarkRect("settings.tab:" + tabs[index], tr);
-			var info = Area("settingsTab:" + tabs[index]).Update(c.Frame, tr, PointerCursor.Pointer);
-			c.TextMid(tr, tabs[index], 12, c.Tab(tr, SettingsTab == index, info.Hover), TextAlign.Center);
-			if (info.Clicked)
-			{
-				SettingsTab = index;
-				_settingsKbScroll.Offset = 0;
-				_settingsGeneralScroll.Offset = 0;
-			}
-			tx += c.Dp(tabWidths[index]);
-		}
-		var footerTop = inner.Max.Y - c.Dp(89);
-		var panel = RectI.From(inner.Min.X + 20, title.Max.Y, inner.Max.X - 20, footerTop);
+		var footerTop = inner.Max.Y - c.Dp(46);
+		var page = DrawSettingsTabs(c, RectI.From(inner.Min.X, title.Max.Y, inner.Min.X + c.Dp(112), footerTop));
+		var panel = RectI.From(inner.Min.X + c.Dp(112) + c.Dp(18), title.Max.Y, inner.Max.X - c.Dp(6), footerTop);
 		c.MarkRect("settings.panel", panel);
-		if (SettingsTab == 0)
-			SettingsGeneral(c, panel);
-		else if (SettingsTab == 1)
-			SettingsCanvas(c, panel);
-		else
-			SettingsKeybinds(c, RectI.From(panel.Min.X, panel.Min.Y + 16, panel.Max.X - 18, panel.Max.Y));
+		switch (page)
+		{
+			case "General":
+				SettingsGeneral(c, panel);
+				break;
+			case "Canvas":
+				SettingsCanvas(c, panel);
+				break;
+			case "Keybinds":
+				SettingsKeybinds(c, RectI.From(panel.Min.X, panel.Min.Y + 16, panel.Max.X - 18, panel.Max.Y));
+				break;
+			case "MCP":
+				DrawMcpPage(c, panel, panel.Min.X, panel.Max.X - c.Dp(18));
+				break;
+			default:
+				DrawSettingsPage(c, panel, page);
+				break;
+		}
 		c.MarkRect("settings.footer", RectI.From(inner.Min.X, footerTop, inner.Max.X, inner.Max.Y));
 		c.Fill(RectI.From(inner.Min.X, footerTop, inner.Max.X, footerTop + 1), c.Th.PanelDark);
-		var fx0 = inner.Min.X + 20;
-		var fx1 = inner.Max.X - 20;
-		var colW = (fx1 - fx0 - 8) / 2;
 		bool FooterButton(string id, RectI rect, string label, Rgba bg, Rgba fg)
 		{
 			var info = Area(id).Update(c.Frame, rect, PointerCursor.Pointer);
@@ -89,12 +93,18 @@ public sealed partial class ForgeEditor
 			c.TextMid(rect, label, 12, fg, TextAlign.Center);
 			return info.Clicked;
 		}
-		var row1 = footerTop + c.Dp(17);
-		var row2 = row1 + c.Dp(28);
+		var top = footerTop + c.Dp(11);
+		var bottom = top + c.Dp(24);
 		var button = new Rgba(0x1a, 0x1a, 0x1a);
-		if (FooterButton("settingsDefaults", RectI.From(fx0, row1, fx0 + colW, row1 + 24), "Defaults", button, c.Th.Text))
-			ApplyDefaultSettings();
-		var reset = RectI.From(fx0 + colW + 8, row1, fx1, row1 + 24);
+		var defaults = RectI.From(inner.Min.X + c.Dp(12), top, inner.Min.X + c.Dp(100), bottom);
+		if (page != "MCP" && FooterButton("settingsDefaults", defaults, "Defaults", button, c.Th.Text))
+		{
+			if (PageOptions.ContainsKey(page))
+				ResetPage(page);
+			else
+				ApplyDefaultSettings();
+		}
+		var reset = RectI.From(defaults.Max.X + c.Dp(8), top, defaults.Max.X + c.Dp(40), bottom);
 		if (FooterButton("settingsReset", reset, "", button, c.Th.Text))
 		{
 			AskConfirm("Reset the editor to default state? This will reset zoom, pan, selections, UI layout, and all settings.", true, () =>
@@ -108,13 +118,44 @@ public sealed partial class ForgeEditor
 		}
 		var mid = new PointI(reset.Min.X + reset.Dx / 2, reset.Min.Y + reset.Dy / 2);
 		c.DrawIcon(Icon("recycle", c.Th.Text), RectI.From(mid.X - 7, mid.Y - 7, mid.X + 7, mid.Y + 7));
-		if (FooterButton("settingsCancel", RectI.From(fx0, row2, fx0 + colW, row2 + 24), "Cancel", button, c.Th.Text))
+		var ok = RectI.From(inner.Max.X - c.Dp(100), top, inner.Max.X - c.Dp(12), bottom);
+		if (FooterButton("settingsCancel", RectI.From(ok.Min.X - c.Dp(96), top, ok.Min.X - c.Dp(8), bottom), "Cancel", button, c.Th.Text))
 			ShowSettings = false;
-		if (FooterButton("settingsOK", RectI.From(fx0 + colW + 8, row2, fx1, row2 + 24), "OK", new Rgba(0x44, 0x72, 0xc4), c.Th.TextOn))
+		if (FooterButton("settingsOK", ok, "OK", new Rgba(0x44, 0x72, 0xc4), c.Th.TextOn))
+			KeepSettings();
+	}
+
+	private void KeepSettings()
+	{
+		KeepShared();
+		ApplySettings();
+		ShowSettings = false;
+	}
+
+	/// <summary>Draws the list of pages and returns the one that is shown.</summary>
+	private string DrawSettingsTabs(UiContext c, RectI r)
+	{
+		c.Fill(r, c.Th.PanelDark);
+		var tabs = McpAvailable ? SettingsTabs : [.. SettingsTabs.Where(tab => tab != "MCP")];
+		SettingsTab = Clamp(SettingsTab, 0, tabs.Length - 1);
+		for (var index = 0; index < tabs.Length; index++)
 		{
-			ApplySettings();
-			ShowSettings = false;
+			var row = RectI.From(r.Min.X, r.Min.Y + c.Dp(8) + index * c.Dp(28), r.Max.X, r.Min.Y + c.Dp(8) + (index + 1) * c.Dp(28));
+			c.MarkRect("settings.tab:" + tabs[index], row);
+			var info = Area("settingsTab:" + tabs[index]).Update(c.Frame, row, PointerCursor.Pointer);
+			var active = SettingsTab == index;
+			if (active || info.Hover)
+				c.Fill(row, active ? c.Th.DialogBg : c.Th.TabHoverBg);
+			if (active)
+				c.Fill(RectI.From(row.Min.X, row.Min.Y, row.Min.X + c.Dp(3), row.Max.Y), c.Th.Accent);
+			c.TextMid(RectI.From(row.Min.X + c.Dp(14), row.Min.Y, row.Max.X, row.Max.Y), tabs[index], 12, active ? c.Th.TabActiveText : c.Th.TabText, TextAlign.Start);
+			if (!info.Clicked || active)
+				continue;
+			SettingsTab = index;
+			(_keybindCapture, _keysFor, _keysNote) = ("", null, "");
+			_settingsKbScroll.Offset = _settingsGeneralScroll.Offset = _settingsPageScroll.Offset = _mcpScroll.Offset = 0;
 		}
+		return tabs[SettingsTab];
 	}
 
 	private void SettingsGeneral(UiContext c, RectI panel)
@@ -204,7 +245,7 @@ public sealed partial class ForgeEditor
 			y += 26;
 			CheckRow("settingsShowHud", y, "Show HUD in Play Mode", ShowHud, v => ShowHud = v);
 			y += 26;
-			CheckRow("settingsAutoSave", y, "Auto Save", Autosave, v => Autosave = v);
+			CheckRow("settingsAutoSave", y, "Auto Save Files on This Computer", Autosave, v => Autosave = v);
 			y += 26;
 			CheckRow("settingsAutoReload", y, "Auto Reload Changed Files", AutoReload, v => AutoReload = v);
 			y += 26;
@@ -220,8 +261,6 @@ public sealed partial class ForgeEditor
 			y += 26;
 			CheckRow("settingsTimelinePreviews", y, "Timeline Frame Previews", TimelinePreviews, v => TimelinePreviews = v);
 			y += 26;
-			CheckRow("settingsClock24", y, "24 Hour Time in the Output", Clock24, v => Clock24 = v);
-			y += 26;
 			c.Fill(RectI.From(content.Min.X, y + 8, content.Max.X, y + 9), new Rgba(0x0a, 0x0a, 0x0a));
 			c.Text(RectI.From(content.Min.X, y + 25, content.Max.X, y + 43), "System:", 12, ink, TextAlign.Start);
 			var br = RectI.From(content.Min.X, y + 49, Math.Min(content.Max.X, content.Min.X + 230), y + 75);
@@ -236,7 +275,7 @@ public sealed partial class ForgeEditor
 						_assocStatus = await Host.RegisterFileAssociationsAsync().ConfigureAwait(true);
 						_assocFailed = false;
 					}
-					catch (Exception failure) when (failure is NotSupportedException or System.IO.IOException or InvalidOperationException or System.ComponentModel.Win32Exception)
+					catch (Exception failure) when (failure is NotSupportedException or System.IO.IOException or InvalidOperationException or UnauthorizedAccessException or System.Security.SecurityException)
 					{
 						_assocStatus = failure.Message;
 						_assocFailed = true;

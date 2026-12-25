@@ -18,7 +18,7 @@ public enum PlayerListCategory
 /// <param name="Id">The player id.</param>
 /// <param name="Account">The account.</param>
 /// <param name="Nickname">The nickname (may be empty).</param>
-/// <param name="Level">The level (may be empty).</param>
+/// <param name="Level">The level; empty for staff on RC.</param>
 /// <param name="Category">The player-list category.</param>
 /// <param name="StatusIcon">The status-message index (property 53), or -1 when not sent.</param>
 /// <param name="Community">The community name (may be empty).</param>

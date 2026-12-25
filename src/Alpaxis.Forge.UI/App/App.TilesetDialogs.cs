@@ -8,6 +8,7 @@ using Alpaxis.Forge.Assets;
 using Alpaxis.Forge.Editing;
 using Alpaxis.Forge.Geometry;
 using Alpaxis.Forge.Imaging;
+using Alpaxis.Forge.Levels;
 using Alpaxis.Forge.Remote;
 using Alpaxis.Forge.Text;
 using Alpaxis.Forge.Theme;
@@ -92,39 +93,33 @@ public sealed partial class ForgeEditor
 	private readonly Dictionary<string, string> _tilesetSources = [];
 
 	private readonly Dictionary<string, DateTime> _tilesetStamps = [];
-	private DateTime _filePollAt;
 
 	private string TilesetPath(string name) => _tilesetSources.TryGetValue(name.ToLowerInvariant(), out var source) && System.IO.File.Exists(source) ? source : Assets.TryFindWorkspaceFile(name, out var found) ? found : "";
 
-	/// <summary>Once a second, reloads the files in use whose modified time changed.</summary>
-	private void PollFileChanges()
+	/// <summary>Loads the tilesets in use again whose file changed.</summary>
+	private void PollTilesets(List<string> changed)
 	{
-		var now = DateTime.UtcNow;
-		if (!AutoReload || now - _filePollAt < TimeSpan.FromSeconds(1))
-			return;
-		_filePollAt = now;
-		var changed = Assets.PollChanges();
 		foreach (var doc in Docs)
 		{
-			if (doc.Level is not { } level || level.TilesetFile == "")
+			if (doc.Level is not { } level)
 				continue;
-			var path = TilesetPath(level.TilesetFile);
-			if (path == "")
-				continue;
-			var stamp = System.IO.File.GetLastWriteTimeUtc(path);
-			var known = _tilesetStamps.TryGetValue(path, out var before);
-			if (((known && before != stamp) || changed.Contains(level.TilesetFile, StringComparer.OrdinalIgnoreCase)) && !RefreshTileset(level))
-				stamp = default;
-			_tilesetStamps[path] = stamp;
+			foreach (var file in Enumerable.Range(0, level.Level.Layers.Count).Select(layer => level.ExtraOf(layer)?.Name ?? "").Prepend(level.TilesetFile).Append(level.RulesFile).SelectMany(file => Assets.Tileset(file) is { } rules ? [file, rules.Image] : new[] { file }).Where(file => file != "").Distinct(StringComparer.OrdinalIgnoreCase))
+			{
+				var path = TilesetPath(file);
+				if (path == "")
+					continue;
+				var stamp = System.IO.File.GetLastWriteTimeUtc(path);
+				var known = _tilesetStamps.TryGetValue(path, out var before);
+				if (((known && before != stamp) || changed.Contains(file, StringComparer.OrdinalIgnoreCase)) && !RefreshTileset(level, file))
+					stamp = default;
+				_tilesetStamps[path] = stamp;
+			}
 		}
-		if (changed.Count > 0)
-			_status = "Reloaded " + string.Join(", ", changed);
 	}
 
-	/// <summary>Reloads the picture of the level's tileset; false when its file could not be read.</summary>
-	private bool RefreshTileset(LevelDocument level)
+	/// <summary>Reloads a tileset picture of the level; false when its file could not be read.</summary>
+	private bool RefreshTileset(LevelDocument level, string name)
 	{
-		var name = level.TilesetFile;
 		var path = TilesetPath(name);
 		if (path != "")
 		{
@@ -133,7 +128,19 @@ public sealed partial class ForgeEditor
 				_status = name + " is in use by another program";
 				return false;
 			}
-			if (ImageCodec.Decode(content) is null)
+			if (AptFormat.Is(name))
+			{
+				try
+				{
+					AptFormat.Read(content);
+				}
+				catch (LevelFormatException failure)
+				{
+					_status = name + ": " + failure.Message;
+					return false;
+				}
+			}
+			else if (ImageCodec.Decode(content) is null)
 			{
 				_status = name + " could not be read as an image";
 				return false;
@@ -143,6 +150,7 @@ public sealed partial class ForgeEditor
 		}
 		Assets.ForgetImages(name);
 		level.ReloadTileset();
+		level.Touch();
 		_status = "Refreshed " + name;
 		return true;
 	}

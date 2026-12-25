@@ -121,11 +121,17 @@ public sealed partial class ForgeEditor
 		const int TitleIcon = 24;
 		const int TitleGap = 6;
 		var groupWidth = TitleIcon + TitleGap + titleSize.X;
-		var start = r.Min.X + (r.Dx - groupWidth) / 2;
+		var start = Math.Max(r.Min.X, Math.Min(r.Min.X + (r.Dx - groupWidth) / 2, x - TitleGap - groupWidth));
 		var iconY = r.Min.Y + (r.Dy - TitleIcon) / 2;
 		c.DrawImage(Assets.Favicon(), RectI.From(start, iconY, start + TitleIcon, iconY + TitleIcon), true);
 		var textY = r.Min.Y + (r.Dy - titleSize.Y) / 2 + 1;
-		c.Text(RectI.From(start + TitleIcon + TitleGap, textY, start + TitleIcon + TitleGap + titleSize.X + 2, textY + titleSize.Y + 2), title, _metrics.TitleSize, _theme.TitleText, TextAlign.Start);
+		var place = Active >= 0 && Active < Docs.Count ? PlaceOf(Docs[Active]) : "";
+		var name = place != "" && title.EndsWith(place, StringComparison.Ordinal) ? title[..^place.Length] : title;
+		var text = RectI.From(start + TitleIcon + TitleGap, textY, start + TitleIcon + TitleGap + titleSize.X + 2, textY + titleSize.Y + 2);
+		c.MarkRect("titlebar.name", text);
+		c.Text(text, name, _metrics.TitleSize, _theme.TitleText, TextAlign.Start);
+		if (name != title)
+			c.Text(RectI.From(text.Max.X - 2 - c.Measure(place.TrimStart(), _metrics.TitleSize, _metrics.FontName, 1 << 20, TextAlign.Start).X, text.Min.Y, text.Max.X, text.Max.Y), place.TrimStart(), _metrics.TitleSize, titleInk, TextAlign.Start);
 		var drag = RectI.From(r.Min.X, r.Min.Y, x, r.Max.Y);
 		var dragInfo = Area("titleDrag").Update(c.Frame, drag);
 		if (dragInfo.Double)
@@ -142,10 +148,10 @@ public sealed partial class ForgeEditor
 			new("tbParticle", Bitmap("particleemu"), "Particle Emulator", 20, false, () => OpenUtility(DocKind.Particle, "Particle Emulator")),
 			new("tbLevelGen", Bitmap("levelgen"), "Level Generator", 20, false, () => OpenUtility(DocKind.LevelGen, "Level Generator")),
 			new("tbShapes", Bitmap("setshape"), "Setshape2 Editor", 20, false, () => OpenUtility(DocKind.Setshape, "Setshape2")),
-			new("tbGmap", Bitmap("gmapgen"), "Gmap Generator", 20, false, () =>
+			new("tbMapGen", Bitmap("mapgen"), "Map Gen", 20, false, () =>
 			{
 				CloseModals();
-				ShowGmap = true;
+				ShowMapGen = true;
 			}),
 			new("tbBeautify", Icon("code", IconWhite), "Code Beautify", 14, true, () => OpenUtility(DocKind.Beautify, "Code Beautify")),
 			new("tbReference", Icon("book-outline", IconWhite), "GameScript Reference", 14, true, () => OpenReference()),
@@ -191,8 +197,8 @@ public sealed partial class ForgeEditor
 			case DocKind.LevelGen:
 				DrawLevelGen(c, r);
 				break;
-			case DocKind.GmapGen:
-				DrawGmapGen(c, r);
+			case DocKind.MapGen:
+				DrawMapGen(c, r);
 				break;
 			case DocKind.Setshape:
 				DrawSetshape(c, r);
@@ -215,8 +221,10 @@ public sealed partial class ForgeEditor
 		_tabsBottom = r.Max.Y;
 		var items = new List<TabItem>(Docs.Count);
 		foreach (var doc in Docs)
-			items.Add(new TabItem(doc.Title, DocIcon(doc), true));
+			items.Add(new TabItem(TabTitle(doc), DocIcon(doc), true));
 		var action = c.TabBar(_tabBar, r, items, Active, Icon("times", c.Th.TextDim));
+		if (_tabBar.Asked >= 0)
+			OpenTabMenu(c, Docs[_tabBar.Asked], _tabBar.AskedAt);
 		if (action == -1)
 			return;
 		if (action >= 0)
@@ -233,12 +241,12 @@ public sealed partial class ForgeEditor
 		{
 			var index = -2 - action;
 			if (index < Docs.Count)
-			{
-				var closing = Docs[index];
-				AskBeforeLosing([closing], "Close the tab", () => CloseDoc(Docs.IndexOf(closing)));
-			}
+				CloseDocs([Docs[index]]);
 		}
 	}
+
+	/// <summary>The title of a document, with its server when a document of the same name is open from another one.</summary>
+	private string TabTitle(Doc doc) => ServerNameOf(doc) is { Length: > 0 } server && Docs.Exists(other => NameOf(other) == NameOf(doc) && ServerNameOf(other) is { Length: > 0 } place && place != server) ? doc.Title + " (" + server + ")" : doc.Title;
 
 	private PixelImage? DocIcon(Doc doc)
 	{
@@ -247,7 +255,9 @@ public sealed partial class ForgeEditor
 			case DocKind.Level:
 				return Assets.Image("icons/rcfiles_nw.png");
 			case DocKind.Gani:
-				return Assets.Image("icons/actor_glyph.png") ?? Assets.IconTinted("user", 32, new Rgba(0xe0, 0xe0, 0xe0));
+				return Assets.Image("icons/animation.png");
+			case DocKind.MapGen:
+				return Assets.Image("icons/mapgen.png");
 			case DocKind.Setshape:
 				return Assets.Image("icons/setshape.png");
 			case DocKind.LevelGen:
@@ -258,6 +268,8 @@ public sealed partial class ForgeEditor
 				return Assets.Image("icons/motion.png");
 			case DocKind.Picture:
 				return Assets.IconTinted("eye", 32, new Rgba(224, 224, 224));
+			case DocKind.Tileset:
+				return Assets.IconTinted("th", 32, new Rgba(0x8c, 0xd0, 0x70));
 			case DocKind.Beautify or DocKind.Script:
 				return Assets.IconTinted("code", 32, new Rgba(224, 224, 224));
 		}

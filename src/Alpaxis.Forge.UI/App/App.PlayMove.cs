@@ -141,6 +141,7 @@ public sealed partial class ForgeEditor
 		_playMoving = true;
 		var (dx, dy) = PlaySteps[side];
 		var speed = _playHidden ? HiddenWalkSpeed : _scriptWorld is { Self.ShieldPower: >= 3 } ? WalkSpeed * 1.2 : WalkSpeed;
+		speed *= level.SpeedAt(PlayX, PlayY + 7);
 		var x = PlayTileX + dx * speed;
 		var y = PlayTileY + dy * speed;
 		if (_playNoclip)
@@ -208,7 +209,7 @@ public sealed partial class ForgeEditor
 		var (dx, dy) = PlaySteps[_playDir];
 		var (reachX, reachY) = pull ? GrabPoints[_playDir] : (1.5 + dx * 1.5, 2 + dy * 1.5);
 		var (tileX, tileY) = ((int)Math.Floor(PlayTileX + reachX), (int)Math.Floor(PlayTileY + reachY));
-		var found = Array.IndexOf(pull ? PullableTiles : PushableTiles, level.Level.GetTile(0, tileX, tileY));
+		var found = Array.IndexOf(pull ? PullableTiles : PushableTiles, TileTurn.Index(level.Level.GetTile(0, tileX, tileY)));
 		var sign = pull ? -1 : 1;
 		if (found < 0)
 		{

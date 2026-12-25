@@ -34,7 +34,7 @@ public sealed partial class ForgeEditor
 
 	private void OpenBackup()
 	{
-		if (_server is not { } server)
+		if (Server is not { } server)
 			return;
 		CloseModals();
 		ShowBackup = true;
@@ -60,12 +60,17 @@ public sealed partial class ForgeEditor
 
 	private void StartBackup()
 	{
-		if (BackupRuns || _server is not { } server || server.Name != _backupServer)
+		if (BackupRuns || ServerNamed(_backupServer) is not { } server)
 			return;
 		var folder = _backupFolder.Text.Trim();
 		if (!Path.IsPathFullyQualified(folder))
 		{
 			LogBackup("Choose the folder for the backup first.");
+			return;
+		}
+		if (SyncsFiles(server.Name))
+		{
+			LogBackup("The files are being synchronised. Stop the sync first.");
 			return;
 		}
 		if (!BackupFolders.TryGetValue(server.Name, out var known) || known != folder)
@@ -111,9 +116,12 @@ public sealed partial class ForgeEditor
 	}
 
 	/// <summary>Does something at once when no backup runs, else after the user agreed to stop it.</summary>
-	private void AskToStopBackup(string what, Action act)
+	/// <param name="what">What the user wants to do.</param>
+	/// <param name="act">Does it.</param>
+	/// <param name="server">The server it ends the connection to; empty when it ends all.</param>
+	private void AskToStopBackup(string what, Action act, string server = "")
 	{
-		if (BackupRuns)
+		if (BackupRuns && (server == "" || server == _backupServer))
 			AskConfirm($"{_backupServer} is being backed up. {what} anyway? The next backup goes on where this one stopped.", false, act);
 		else
 			act();
@@ -131,8 +139,8 @@ public sealed partial class ForgeEditor
 		ModalBlockOnly(c, window);
 		var r = Centered(window, c.Dp(680), c.Dp(520));
 		c.MarkRect("backup", r);
-		c.FillRounded(r, c.Dp(8), c.Th.DialogBg);
-		c.StrokeRounded(r, c.Dp(8), 1, c.Th.BorderHover, c.Th.DialogBg);
+		c.Fill(r, c.Th.DialogBg);
+		c.Stroke(r, 1, c.Th.BorderHover);
 		var (left, right) = (r.Min.X + c.Dp(18), r.Max.X - c.Dp(18));
 		c.TextMid(RectI.From(left, r.Min.Y + c.Dp(12), right, r.Min.Y + c.Dp(36)), "Back up " + _backupServer, 15, c.Th.Text, TextAlign.Start);
 		var y = r.Min.Y + c.Dp(40);
@@ -162,10 +170,10 @@ public sealed partial class ForgeEditor
 			Host.OpenFolder(_backupFolder.Text.Trim());
 		y = folder.Max.Y + c.Dp(14);
 		var bar = RectI.From(left, y, right, y + c.Dp(8));
-		c.FillRounded(bar, c.Dp(4), c.Th.PanelDark);
+		c.Fill(bar, c.Th.PanelDark);
 		var (done, total) = (_backupProgress.FoldersDone, _backupProgress.FoldersTotal);
 		if (total > 0 && done > 0)
-			c.FillRounded(RectI.From(bar.Min.X, bar.Min.Y, bar.Min.X + Math.Max(c.Dp(8), (int)((long)bar.Dx * Math.Min(done, total) / total)), bar.Max.Y), c.Dp(4), c.Th.Accent);
+			c.Fill(RectI.From(bar.Min.X, bar.Min.Y, bar.Min.X + (int)((long)bar.Dx * Math.Min(done, total) / total), bar.Max.Y), c.Th.Accent);
 		y = bar.Max.Y + c.Dp(6);
 		var counts = BackupCounts();
 		var wide = c.Measure(counts, c.Metrics.SmallSize, c.Metrics.FontName, 1 << 20, TextAlign.Start).X;
@@ -182,7 +190,7 @@ public sealed partial class ForgeEditor
 			ShowBackup = false;
 		if (BackupRuns && c.Button(Bs("backup.stop"), go, "Stop", new ButtonOptions { Kind = ButtonKind.Dialog, Disabled = _backupStop!.IsCancellationRequested }))
 			_backupStop!.Cancel();
-		else if (!BackupRuns && c.Button(Bs("backup.start"), go, "Start backup", new ButtonOptions { Kind = ButtonKind.Dialog, Bold = true, Disabled = _server is not { IsOpen: true } }))
+		else if (!BackupRuns && c.Button(Bs("backup.start"), go, "Start backup", new ButtonOptions { Kind = ButtonKind.Dialog, Bold = true, Disabled = ServerNamed(_backupServer) is not { IsOpen: true } }))
 			StartBackup();
 	}
 }

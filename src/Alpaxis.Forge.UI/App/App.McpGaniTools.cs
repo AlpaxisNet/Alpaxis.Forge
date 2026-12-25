@@ -170,8 +170,14 @@ public sealed partial class ForgeEditor
 		info["set_back_to"] = animation.NextAni;
 		info["antialias"] = animation.Antialias;
 		info["rotate_projectile"] = animation.RotateProjectile;
+		if (animation.Own)
+			info["smooth"] = animation.Smooth;
 		info["defaults"] = defaults;
 		info["sprites"] = animation.Sprites.Count;
+		if (animation.Uses.Count > 0)
+			info["uses"] = animation.Uses;
+		if (animation.UseProblems.Count > 0)
+			info["use_problems"] = animation.UseProblems;
 		info["frames"] = animation.Frames.Count;
 		info["duration_ms"] = duration;
 		info["has_script"] = animation.Script != "";
@@ -257,6 +263,8 @@ public sealed partial class ForgeEditor
 		output["y"] = sprite.Top;
 		output["width"] = sprite.Width;
 		output["height"] = sprite.Height;
+		if (sprite.From != "")
+			output["shared_from"] = sprite.From;
 		if (sprite.Comment != "")
 			output["comment"] = sprite.Comment;
 		if (sprite.Rotation != 0)
@@ -333,15 +341,33 @@ public sealed partial class ForgeEditor
 			}
 			result["sounds"] = sounds;
 		}
+		if (frame.Marks.Count > 0)
+		{
+			var marks = new List<object?>();
+			foreach (var mark in frame.Marks)
+			{
+				var entry = McpAppMap();
+				entry["kind"] = McpAniMarks[(int)mark.Kind];
+				entry["name"] = mark.Name;
+				if (mark.Kind != FrameMarkKind.Event)
+					(entry["direction"], entry["x"], entry["y"]) = (mark.Direction < 0 ? "all" : McpAniDirections[mark.Direction], mark.X, mark.Y);
+				if (mark.Kind == FrameMarkKind.Hit)
+					(entry["width"], entry["height"]) = (mark.Width, mark.Height);
+				marks.Add(entry);
+			}
+			result["marks"] = marks;
+		}
 		return result;
 	}
+
+	private static readonly string[] McpAniMarks = ["hit", "point", "event"];
 
 	/// <summary>Builds a frame from a call's description of it.</summary>
 	private static Frame McpAniBuildFrame(Animation animation, string name, McpArgs item, int position)
 	{
 		var frame = new Frame { Duration = item.IntOr("duration_ms", McpAniTickMs) };
-		if (frame.Duration % McpAniTickMs != 0)
-			throw McpToolError.Failf("frames[{0}].duration_ms is {1}; a frame lasts a multiple of {2} ms (one game tick), e.g. {3}.", position, frame.Duration, McpAniTickMs, Math.Max(McpAniTickMs, (int)Math.Round((double)frame.Duration / McpAniTickMs, MidpointRounding.AwayFromZero) * McpAniTickMs));
+		if (frame.Duration % McpAniTickMs != 0 && !animation.Own)
+			throw McpToolError.Failf("frames[{0}].duration_ms is {1}; a frame of this older format lasts a multiple of {2} ms (one game tick), e.g. {3}.", position, frame.Duration, McpAniTickMs, Math.Max(McpAniTickMs, (int)Math.Round((double)frame.Duration / McpAniTickMs, MidpointRounding.AwayFromZero) * McpAniTickMs));
 		var pieces = item.Obj("pieces");
 		var directions = animation.SingleDir ? 1 : 4;
 		for (var dir = 0; dir < directions; dir++)
@@ -378,6 +404,17 @@ public sealed partial class ForgeEditor
 		}
 		foreach (var sound in item.Objects("sounds"))
 			frame.Sounds.Add(new Sound { FileName = sound.Str("file"), XOffset = sound.NumOr("x", 1.5) * 16, YOffset = sound.NumOr("y", 2) * 16, Tag = sound.IntOr("tick", 1) });
+		foreach (var mark in item.Objects("marks"))
+		{
+			if (!animation.Own)
+				throw McpToolError.Failf("frames[{0}] has marks, but {1} is an older animation file. Only an {2} can hold hit boxes, points and events; save it as one first.", position, name, FileTypes.Animation);
+			var (kind, title) = ((FrameMarkKind)Array.IndexOf(McpAniMarks, mark.Str("kind")), mark.Str("name").Trim());
+			if (title == "")
+				throw McpToolError.Failf("frames[{0}] has a {1} without a name.", position, mark.Str("kind"));
+			if (kind == FrameMarkKind.Hit && (mark.IntOr("width", 0) < 1 || mark.IntOr("height", 0) < 1))
+				throw McpToolError.Failf("frames[{0}]: the hit box \"{1}\" needs a width and a height.", position, title);
+			frame.Marks.Add(new FrameMark { Kind = kind, Name = title, Direction = kind == FrameMarkKind.Event || animation.SingleDir || !mark.Has("direction") ? -1 : Array.IndexOf(McpAniDirections, mark.Str("direction")), X = mark.IntOr("x", 0), Y = mark.IntOr("y", 0), Width = mark.IntOr("width", 0), Height = mark.IntOr("height", 0) });
+		}
 		return frame;
 	}
 
@@ -523,7 +560,7 @@ public sealed partial class ForgeEditor
 			Animation parsed;
 			try
 			{
-				parsed = Animation.Parse(new UTF8Encoding(false).GetBytes(text.Replace("\r\n", "\n", StringComparison.Ordinal)));
+				parsed = Assets.ParseAnimation(new UTF8Encoding(false).GetBytes(text.Replace("\r\n", "\n", StringComparison.Ordinal)));
 			}
 			catch (Exception failure) when (failure is not OutOfMemoryException)
 			{
@@ -544,7 +581,9 @@ public sealed partial class ForgeEditor
 				throw McpToolError.Failf("path must be an absolute path.");
 			if (!FileTypes.IsAnimation(target))
 				throw McpToolError.Failf("Save an animation to a path ending in .apa or .gani; got \"{0}\".", target);
-			doc.Gani!.FormatFor(target);
+			if (doc.Gani!.Lost(target) is { Count: > 0 } lost && !args.Bool("leave_out"))
+				throw McpToolError.Failf("{0} cannot hold {1}. Save as {2}, or pass leave_out to save without them.", target, string.Join(", ", lost), FileTypes.Animation);
+			doc.Gani.FormatFor(target);
 			var data = doc.Gani.Encode();
 			try
 			{
@@ -561,6 +600,7 @@ public sealed partial class ForgeEditor
 			doc.GaniPath = target;
 			doc.GaniDirty = false;
 			doc.Title = Path.GetFileName(target);
+			Remember(doc);
 			var saved = McpAppMap();
 			saved["saved"] = doc.Title;
 			saved["path"] = McpAppSlash(target);
@@ -598,6 +638,7 @@ public sealed partial class ForgeEditor
 			animation.HasLayer = kept.HasLayer;
 			animation.Antialias = kept.Antialias;
 			animation.RotateProjectile = kept.RotateProjectile;
+			animation.Smooth = kept.Smooth;
 			McpAniReset(doc);
 			var changed = Encoding.UTF8.GetString(animation.Encode()) != before;
 			if (changed)
@@ -621,7 +662,20 @@ public sealed partial class ForgeEditor
 			var animation = doc.Gani!;
 			if (args.Has("single_direction") && animation.Movie)
 				throw McpToolError.Failf("A movie has no directions to change.");
+			var uses = args.List("uses").Select(McpAppText).ToList();
+			if (args.Has("uses") && !animation.Own)
+				throw McpToolError.Failf("{0} is an older animation file. Only an {1} can share sprites; save it as one first.", McpAniName(doc), FileTypes.Animation);
+			if (args.Bool("smooth") && !animation.Own)
+				throw McpToolError.Failf("{0} is an older animation file. Only an {1} can move smoothly; save it as one first.", McpAniName(doc), FileTypes.Animation);
+			if (uses.Find(name => !Path.GetExtension(name).Equals(FileTypes.Animation, StringComparison.OrdinalIgnoreCase)) is { } wrong)
+				throw McpToolError.Failf("\"{0}\" cannot be used: only sprites of an {1} can be shared.", wrong, FileTypes.Animation);
 			McpAniActivate(doc);
+			if (args.Has("uses"))
+			{
+				animation.Uses = [.. uses.Distinct(StringComparer.OrdinalIgnoreCase)];
+				animation.Share(Assets.ReadShared);
+				ShareSprites(doc);
+			}
 			if (args.Has("loop"))
 				animation.Loop = args.Bool("loop");
 			if (args.Has("continuous"))
@@ -630,6 +684,8 @@ public sealed partial class ForgeEditor
 				animation.Antialias = args.Bool("antialias");
 			if (args.Has("rotate_projectile"))
 				animation.RotateProjectile = args.Bool("rotate_projectile");
+			if (args.Has("smooth"))
+				animation.Smooth = args.Bool("smooth");
 			var single = args.Bool("single_direction");
 			if (args.Has("single_direction") && single != animation.SingleDir)
 			{
@@ -721,7 +777,10 @@ public sealed partial class ForgeEditor
 				{
 					Sprite? sprite = null;
 					if (item.Has("index"))
+					{
+						animation.MakeOwn(item.Int("index"));
 						animation.Sprites.TryGetValue(item.Int("index"), out sprite);
+					}
 					if (sprite is null)
 					{
 						var next = 0;
@@ -813,6 +872,8 @@ public sealed partial class ForgeEditor
 			var unknown = indices.Where(index => !animation.Sprites.ContainsKey(index)).Select(index => index.ToString(CultureInfo.InvariantCulture)).ToList();
 			if (unknown.Count > 0)
 				throw McpToolError.Failf("{0} has no sprite {1}. Call gani_list_sprites for the indices.", McpAniName(doc), string.Join(", ", unknown));
+			if (indices.Find(index => animation.Sprites[index].From != "") is var foreign && indices.Contains(foreign) && animation.Sprites[foreign].From != "")
+				throw McpToolError.Failf("Sprite {0} is shared from {1}. Delete it there, or take that file out of `uses` with gani_set_properties.", foreign, animation.Sprites[foreign].From);
 			var doomed = new HashSet<Piece>(ReferenceEqualityComparer.Instance);
 			var emptied = new List<string>();
 			for (var i = 0; i < animation.Frames.Count; i++)
@@ -869,6 +930,7 @@ public sealed partial class ForgeEditor
 				foreach (var index in indices)
 					edited.Sprites.Remove(index);
 				edited.Order.RemoveAll(index => indices.Contains(index));
+				ShareSprites(doc);
 				foreach (var sprite in edited.Sprites.Values)
 				{
 					for (var i = sprite.Attached.Count - 1; i >= 0; i--)

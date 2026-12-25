@@ -8,6 +8,7 @@ using Alpaxis.Forge.Imaging;
 using Alpaxis.Forge.Levels;
 using Alpaxis.Forge.Text;
 using Alpaxis.Forge.Theme;
+using Alpaxis.Forge.UI.Drawing;
 using Alpaxis.Forge.UI.Toolkit;
 
 namespace Alpaxis.Forge.UI.App;
@@ -53,7 +54,8 @@ public sealed partial class ForgeEditor
 
 	private void DrawBuiltInPanel(UiContext c, RectI r, LevelDocument level)
 	{
-		var group = RectI.From(r.Min.X + 16, r.Min.Y + 16, r.Min.X + 16 + 233, r.Min.Y + 16 + 275);
+		var needsOwn = !level.AnyOwn;
+		var group = RectI.From(r.Min.X + 16, r.Min.Y + 16, r.Min.X + 16 + 233, r.Min.Y + 16 + 408 + (needsOwn ? 28 : 0));
 		c.Fill(group, c.Th.Panel);
 		c.Stroke(group, 1, c.Th.Border);
 		c.Text(RectI.From(group.Min.X + 9, group.Min.Y + 9, group.Max.X - 8, group.Min.Y + 27), "Built-In Objects", c.Metrics.BodySize, c.Th.Text, TextAlign.Start);
@@ -61,24 +63,34 @@ public sealed partial class ForgeEditor
 		const int Width = 106;
 		const int Height = 79;
 		const int Gap = 4;
-		(string Id, string Label, string Image)[] objects = [("placeBaddy", "Baddy", "baddy.png"), ("placeNPC", "NPC", "npc.png"), ("placeCharacter", "Character", "no.png"), ("placeChest", "Chest", "chest.png"), ("placeSign", "Sign", "sign.png"), ("placeLink", "Link", "")];
+		(string Id, string Label, string Image)[] objects = [("placeBaddy", "Baddy", "baddy.png"), ("placeNPC", "NPC", "npc.png"), ("placeCharacter", "Character", "no.png"), ("placeChest", "Chest", "chest.png"), ("placeSign", "Sign", "sign.png"), ("placeLink", "Link", ""), ("placeSpot", "Spot", ""), ("placeArea", "Area", ""), ("placeNote", "Note", "")];
 		for (var index = 0; index < objects.Length; index++)
 		{
 			var (id, label, imageName) = objects[index];
 			var column = index % 2;
 			var row = index / 2;
 			var height = row > 0 ? 68 : Height;
-			var rect = RectI.From(group.Min.X + 9 + column * (Width + Gap), y + row * (Height + Gap), group.Min.X + 9 + column * (Width + Gap) + Width, y + row * (Height + Gap) + height);
+			var rect = RectI.From(0, 0, Width, height).Add(new PointI(group.Min.X + 9 + column * (Width + Gap), y + (row > 0 ? Height + Gap + (row - 1) * (height + Gap) : 0)));
 			var active = PendingBuiltin == id;
-			var blocked = ZeldaBlocked(level, id);
+			var blocked = ZeldaBlocked(level, id) || NeedsOwn(level, id);
 			var dimmed = blocked && id != "placeCharacter" ? 0.35 : 1.0;
 			if (c.Button(Bs(id), rect, "", new ButtonOptions { Kind = ButtonKind.Toolbar, Active = active, ActiveFill = new Rgba(0x2a, 0x4a, 0x6a), Disabled = blocked }) && !blocked)
-				DropOrArm(level, id, Bs(id).Area.LastPos, label);
+			{
+				if (id == "placeArea" && Selection.Active && !Bs(id).Area.LastPos.In(CanvasRect))
+					AddAtSelection(level, id, label);
+				else
+					DropOrArm(level, id, Bs(id).Area.LastPos, label);
+			}
 			var image = imageName == "" ? null : Assets.Image("images/" + imageName);
 			var size = new PointI(32, 32);
 			if (id == "placeLink")
 			{
 				image = Icon("arrow-right", IconWhite);
+				size = new PointI(24, 24);
+			}
+			else if (id is "placeSpot" or "placeNote" or "placeArea")
+			{
+				image = id switch { "placeSpot" => Icon("map-pin", LevelRenderer.SpotColor), "placeNote" => Icon("note", LevelRenderer.NoteColor), _ => Icon("object-group", LevelRenderer.AreaColor) };
 				size = new PointI(24, 24);
 			}
 			var top = rect.Min.Y + (rect.Dy - size.Y - 4 - 16) / 2;
@@ -88,7 +100,7 @@ public sealed partial class ForgeEditor
 			{
 				if (image is not null)
 				{
-					if (id == "placeLink")
+					if (imageName == "")
 						c.DrawIcon(image, icon);
 					else
 						c.DrawImage(image, icon, true);
@@ -97,6 +109,8 @@ public sealed partial class ForgeEditor
 			});
 		}
 		c.MarkRect("builtin.group", group);
+		if (needsOwn)
+			DrawNeedsOwn(c, "builtin.needsOwn", RectI.From(group.Min.X + 9, group.Max.Y - 31, group.Max.X - 8, group.Max.Y - 9), ApxFormat.Extension);
 		var npcs = new List<int>();
 		for (var index = 0; index < level.Level.Objects.Count; index++)
 			if (level.Level.Objects[index].Type == LevelObjectKind.Npc)
@@ -119,7 +133,7 @@ public sealed partial class ForgeEditor
 		c.Fill(table, c.Th.PanelHeader);
 		c.Stroke(table, 1, c.Th.Border);
 		int[] xs = [table.Min.X + 6, table.Min.X + 59, table.Min.X + 111];
-		string[] heads = ["X", "Y", "Image"];
+		string[] heads = ["X", "Y", npcs.Exists(index => level.Level.Objects[index].Name != "") ? "Name or image" : "Image"];
 		for (var index = 0; index < 3; index++)
 			c.TextMid(RectI.From(xs[index], table.Min.Y, table.Max.X - 3, table.Max.Y), heads[index], c.Metrics.SmallSize, c.Th.TextDim, TextAlign.Start);
 		var list = RectI.From(table.Min.X, table.Max.Y, table.Max.X, table.Max.Y + listHeight);
@@ -142,12 +156,13 @@ public sealed partial class ForgeEditor
 				var row = RectI.From(list.Min.X, list.Min.Y + n * rowHeight - NpcScroll, list.Max.X, list.Min.Y + (n + 1) * rowHeight - NpcScroll);
 				if (row.Max.Y <= list.Min.Y || row.Min.Y >= list.Max.Y)
 					continue;
+				c.MarkRect("npcRow:" + index.ToString(CultureInfo.InvariantCulture), row.Intersect(list));
 				var info = Area("npcRow" + index.ToString(CultureInfo.InvariantCulture)).Update(c.Frame, row.Intersect(list), PointerCursor.Pointer);
 				if (SelectedObject == index)
 					c.Fill(row, new Rgba(0x2a, 0x4a, 0x6a));
 				c.TextMid(RectI.From(xs[0], row.Min.Y, xs[1] - 3, row.Max.Y), GoNumber.FormatG(item.X), c.Metrics.SmallSize, c.Th.Text, TextAlign.Start);
 				c.TextMid(RectI.From(xs[1], row.Min.Y, xs[2] - 3, row.Max.Y), GoNumber.FormatG(item.Y), c.Metrics.SmallSize, c.Th.Text, TextAlign.Start);
-				c.WithClip(RectI.From(xs[2], row.Min.Y, list.Max.X - (maxScroll > 0 ? c.BarWidth : 3), row.Max.Y), () => c.TextMid(RectI.From(xs[2], row.Min.Y, xs[2] + 2000, row.Max.Y), item.Image, c.Metrics.SmallSize, c.Th.Text, TextAlign.Start));
+				c.WithClip(RectI.From(xs[2], row.Min.Y, list.Max.X - (maxScroll > 0 ? c.BarWidth : 3), row.Max.Y), () => c.TextMid(RectI.From(xs[2], row.Min.Y, xs[2] + 2000, row.Max.Y), item.Name == "" ? item.Image : item.Name, c.Metrics.SmallSize, c.Th.Text, TextAlign.Start));
 				if (info.Clicked)
 				{
 					var zoom = level.Scale;
@@ -185,13 +200,13 @@ public sealed partial class ForgeEditor
 		}
 		if (c.Button(Bs("deleteLayer"), delete, "Delete", new ButtonOptions { Kind = ButtonKind.Small }) && level.Level.Layers.Count > 1 && level.Layer >= 0 && level.Layer < level.Level.Layers.Count)
 		{
-			level.Level.Layers.RemoveAt(level.Layer);
+			level.RemoveLayer(level.Layer);
 			if (level.Layer >= level.Level.Layers.Count)
 				level.Layer = level.Level.Layers.Count - 1;
 			level.Dirty = true;
 			level.Touch();
 		}
-		var list = RectI.From(r.Min.X, top.Max.Y, r.Max.X, r.Max.Y);
+		var list = DrawLayerLook(c, RectI.From(r.Min.X, top.Max.Y, r.Max.X, r.Max.Y), level);
 		c.Fill(list, c.Th.Panel);
 		c.MarkRect("layers.list", list);
 		var content = RectI.From(list.Min.X + 4, list.Min.Y + 4, list.Max.X - 4, list.Max.Y - 4);
@@ -264,7 +279,11 @@ public sealed partial class ForgeEditor
 		if (index < _thumbs.Count)
 			c.DrawImageRect(_thumbs[index], RectI.From(0, 0, 64, 64), thumb.Inset(1), true);
 		c.Stroke(thumb, 1, c.Th.PanelDark);
-		c.TextMid(RectI.From(thumb.Max.X + 6, row.Min.Y, row.Max.X - 35, row.Max.Y), "Layer " + number, c.Metrics.BodySize, c.Th.Text, TextAlign.Start);
+		var (name, about) = LayerLabel(level, index);
+		var label = RectI.From(thumb.Max.X + 6, row.Min.Y, row.Max.X - 35, row.Max.Y);
+		OneLine(c, about == "" ? label : RectI.From(label.Min.X, label.Min.Y + c.Dp(16), label.Max.X, label.Min.Y + c.Dp(40)), name, c.Metrics.BodySize, c.Th.Text);
+		if (about != "")
+			OneLine(c, RectI.From(label.Min.X, label.Min.Y + c.Dp(38), label.Max.X, label.Min.Y + c.Dp(58)), about, c.Metrics.SmallSize, c.Th.TextDim);
 		c.MarkRect("layers.label:" + number, RectI.From(thumb.Max.X + 6, row.Min.Y, row.Max.X - 35, row.Max.Y));
 		var up = RectI.From(row.Max.X - 29, row.Min.Y + 18, row.Max.X - 7, row.Min.Y + 38);
 		var down = RectI.From(row.Max.X - 29, row.Min.Y + 40, row.Max.X - 7, row.Min.Y + 60);
@@ -293,7 +312,7 @@ public sealed partial class ForgeEditor
 
 	private static void SwapLayers(LevelDocument level, int index, int other)
 	{
-		(level.Level.Layers[index], level.Level.Layers[other]) = (level.Level.Layers[other], level.Level.Layers[index]);
+		level.SwapLayers(index, other);
 		if (level.Layer == index)
 			level.Layer = other;
 		else if (level.Layer == other)

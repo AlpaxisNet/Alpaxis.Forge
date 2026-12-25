@@ -76,8 +76,8 @@ public sealed partial class ForgeEditor
 			ChooseWorkingDirectory();
 		if (AddButton("explorer", "list", "Explorer - your files and the server's", ShowExplorer))
 			ToggleExplorer();
-		if (AddButton("server", "link", _server is { } server ? "Disconnect from " + server.Name : "Connect to a server", _server is not null || ShowSignIn))
-			ToggleConnection();
+		if (AddButton("server", "link", _servers.Count > 0 ? "Connect to another server" : "Connect to a server", _servers.Count > 0 || ShowSignIn))
+			ToggleSignIn();
 		AddSeparator();
 		var schemeRect = RectI.From(x, y, x + size, y + size);
 		_menuTrig.Add(schemeRect);
@@ -90,7 +90,7 @@ public sealed partial class ForgeEditor
 			else
 			{
 				Menu = "theme";
-				MenuRect = RectI.From(schemeRect.Min.X, schemeRect.Max.Y + 2, schemeRect.Min.X + 150, schemeRect.Max.Y + 2 + 430);
+				MenuRect = RectI.From(schemeRect.Min.X, schemeRect.Max.Y + 2, schemeRect.Min.X + 150, schemeRect.Max.Y + 2 + size);
 			}
 		}
 		if (level is not null)
@@ -139,16 +139,17 @@ public sealed partial class ForgeEditor
 		}
 		if (ActiveScript(out var scriptTab) is { } script)
 		{
-			if (!script.Plain && AddButton("scriptBeautify", "code", "Beautify", false))
-			{
-				var code = ScriptFormatter.Beautify(script.Editor.Text, "2");
-				script.Editor.SetText(code);
-				script.Editor.Tokens = ScriptHighlighter.Highlight(code);
-				script.Dirty = true;
-				scriptTab!.Title = "*" + NameOf(scriptTab);
-			}
+			if (!script.Plain && AddButton("scriptBeautify", "code", "Beautify (Shift+Alt+F)", false))
+				FormatScript(scriptTab!, script);
 			if (!script.Plain && AddButton("scriptReference", "book-outline", "GameScript Reference", false))
 				OpenReference();
+			if (AddButton("scriptFind", "search", "Find and Replace (Ctrl+H)", _find.For == script && _find.Mode != FindMode.Line))
+			{
+				if (_find.For == script)
+					_find.For = null;
+				else
+					OpenFind(script, FindMode.Replace, true);
+			}
 			if (AddButton("scriptCopy", "copy", "Copy All", false))
 			{
 				c.Frame.Keys.ClipboardOut = script.Editor.Text;
@@ -206,8 +207,9 @@ public sealed partial class ForgeEditor
 				var reloaded = await LevelDocument.OpenAsync(Assets, Art, Storage, level.Path).ConfigureAwait(true);
 				if (reloaded is null)
 					return;
-				level.Level = reloaded.Level;
-				level.Tileset = reloaded.Tileset;
+				RenewFiles(reloaded, level);
+				ResetLevelSelection();
+				level.Adopt(reloaded);
 				level.Dirty = false;
 				_status = "Reloaded " + level.Name;
 			});
@@ -226,10 +228,10 @@ public sealed partial class ForgeEditor
 		{
 			await work().ConfigureAwait(true);
 		}
-		catch (Exception failure) when (failure is System.IO.IOException or UnauthorizedAccessException or LevelFormatException or ArgumentException or InvalidOperationException)
+		catch (Exception failure) when (failure is System.IO.IOException or UnauthorizedAccessException or LevelFormatException or ArgumentException or InvalidOperationException or TimeoutException)
 		{
 			_status = failure.Message;
-			_server?.Report(failure.Message);
+			Server?.Report(failure.Message);
 		}
 		Host.RequestFrame();
 	}

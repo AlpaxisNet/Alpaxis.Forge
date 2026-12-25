@@ -103,6 +103,26 @@ public sealed partial class ServerTests : IDisposable
 	}
 
 	[AvaloniaFact]
+	public async Task New_accounts_start_with_the_last_choice_about_the_password()
+	{
+		_studio.Click("explorer.connect");
+		foreach (var (name, clicks) in new[] { ("Second", 1), ("Third", 0) })
+		{
+			_studio.Click("signin.add");
+			_studio.Click("signin.account");
+			_studio.Type(name);
+			_studio.Click("signin.password");
+			_studio.Type("other");
+			for (var click = 0; click < clicks; click++)
+				_studio.Click("signin.remember");
+			_studio.Click("signin.go");
+			await _studio.WaitAsync(() => _studio.Editor.Logins!.Accounts.Any(account => account.Name == name), "the account");
+			Assert.False(_studio.Editor.Logins!.Accounts.Single(account => account.Name == name).HasPassword);
+		}
+		Assert.Contains("dontsavepassword=true", File.ReadAllText(Path.Combine(_folder, "control2config.txt")), StringComparison.Ordinal);
+	}
+
+	[AvaloniaFact]
 	public async Task A_saved_account_signs_in_by_itself()
 	{
 		_studio.Editor.Logins!.Save(1, "Staff", "secret", _studio.Editor.Logins.Places[1]);
@@ -238,14 +258,14 @@ public sealed partial class ServerTests : IDisposable
 		await _studio.ShownAsync("explorer:start.nw");
 		_studio.Click("explorer:start.nw", MouseButton.Right);
 		_studio.Picture("28-convert-file");
-		_studio.ClickMenu(2, 4);
+		_studio.Click("menu:Convert to .apx");
 		await _studio.WaitAsync(() => _game.Files.ContainsKey("levels/start.apx"), "the new file");
 		Assert.StartsWith("APXLEVEL 1\n", Encoding.UTF8.GetString(_game.Files["levels/start.apx"]), StringComparison.Ordinal);
 		Assert.Equal(Level(), _game.Files["levels/start.nw"]);
 		await _studio.ShownAsync("explorer:start.apx");
 		Assert.Equal("Converted start.nw to start.apx; other files still link to start.nw", _studio.Editor.Status);
 		_studio.Click("explorer:levels", MouseButton.Right);
-		_studio.ClickMenu(1, 3);
+		_studio.Click("menu:Convert Files in Here...");
 		Assert.True(_studio.Editor.ShowConvert);
 		_studio.Click("convert.replace");
 		_studio.Click("convert.go");

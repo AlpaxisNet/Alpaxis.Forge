@@ -23,6 +23,8 @@ internal static class Program
 	{
 		if (args.Contains("--mcp-stdio"))
 			return RunMcpStdio();
+		if (!OpenRequests.TryClaim() && OpenRequests.FilesIn(args) is { Length: > 0 } files && OpenRequests.TryHandOver(files))
+			return 0;
 		return AppBuilder.Configure<DesktopApp>().UsePlatformDetect().UseForgeFonts().StartWithClassicDesktopLifetime(Updater.FinishPrevious(args));
 	}
 
@@ -52,21 +54,30 @@ internal sealed class DesktopApp : ForgeApplication
 			var surface = new ForgeSurface();
 			var catalog = new AssetCatalog(new EmbeddedAssets());
 			var window = new Window { Title = "Alpaxis Forge", Width = 1280, Height = 800, MinWidth = 900, MinHeight = 600, Content = surface, SystemDecorations = SystemDecorations.None, Icon = catalog.Read("favicon.png") is { } icon ? new WindowIcon(new System.IO.MemoryStream(icon)) : null };
-			var host = new DesktopHost(window, surface);
-			var editor = new ForgeEditor(host, new FileSystemStorage(), catalog) { Logins = new SavedLogins(SavedLogins.UserFolder) };
+			var host = new DesktopHost(window, surface) { Picture = catalog.Image("favicon.png") };
+			var editor = new ForgeEditor(host, new FileSystemStorage(RecycleBin.Put), catalog) { Logins = new SavedLogins(SavedLogins.UserFolder) };
 			surface.Screen = editor;
 			editor.StartMcp();
+			editor.UseExtensions();
+			editor.UseHotkey();
+			editor.OpenFiles(OpenRequests.FilesIn(desktop.Args ?? []));
+			var closed = new System.Threading.CancellationTokenSource();
+			_ = OpenRequests.ListenAsync(files => Dispatcher.UIThread.Post(() =>
+			{
+				editor.OpenFiles(files);
+				host.ShowWindow();
+			}), closed.Token);
 			window.Opened += (_, _) => WindowFrame.Round(window);
 			window.Closed += (_, _) =>
 			{
+				closed.Cancel();
+				host.ShowTray(null);
 				editor.SaveSession();
 				editor.StopMcp();
+				editor.EndExtensions();
 			};
-			surface.FilesDropped += paths =>
-			{
-				foreach (var path in paths)
-					editor.Fire(() => editor.HandleDroppedPathAsync(path));
-			};
+			surface.FilesDropped += editor.DropFiles;
+			surface.FilesOver += editor.HoverFiles;
 			desktop.MainWindow = window;
 		}
 		base.OnFrameworkInitializationCompleted();

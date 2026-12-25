@@ -18,23 +18,27 @@ internal sealed class Studio : IDisposable
 	private static readonly string? Pictures = Environment.GetEnvironmentVariable("FORGE_TEST_PICTURES");
 	private readonly Window _window;
 	private readonly ForgeSurface _surface = new();
+	private readonly MemoryStorage _memory = new();
 
-	public Studio(IForgeStorage? storage = null, string settings = "{\"tutorials\":[\"forge\",\"level\",\"script\",\"gani\",\"mcp\"]}", byte[]? session = null)
+	public Studio(IForgeStorage? storage = null, string settings = "{\"tutorials\":[\"forge\",\"level\",\"script\",\"gani\",\"mcp\",\"npc\"]}", byte[]? session = null)
 	{
 		Host = new TestHost(_surface);
 		Host.Stored["settings.json"] = System.Text.Encoding.UTF8.GetBytes(settings);
 		if (session is not null)
 			Host.Stored["session.json"] = session;
 		Assets = new AssetCatalog(new EmbeddedAssets());
-		Editor = new ForgeEditor(Host, storage ?? new MemoryStorage(), Assets);
+		Editor = new ForgeEditor(Host, storage ?? _memory, Assets);
 		_surface.Screen = Editor;
 		_window = new Window { Width = 1500, Height = 900, Content = _surface };
 		_window.Show();
-		for (var attempt = 0; attempt < 100 && _surface.LastContext is null; attempt++)
+		for (var end = DateTime.UtcNow.AddSeconds(10); _surface.LastContext is null && DateTime.UtcNow < end; Thread.Sleep(1))
 			Draw();
 	}
 
 	public TestHost Host { get; }
+
+	/// <summary>The files of the machine as the editor sees them.</summary>
+	public Dictionary<string, byte[]> Files => _memory.Files;
 
 	public AssetCatalog Assets { get; }
 
@@ -42,13 +46,20 @@ internal sealed class Studio : IDisposable
 
 	public IReadOnlyDictionary<string, RectI> Rects => _surface.LastContext!.DebugRects;
 
+	public Frame LastFrame => _surface.LastContext!.Frame;
+
+	/// <summary>Repaints three times; on a busy computer a repaint can be left out, so it is asked for until it was done.</summary>
 	public void Draw()
 	{
 		for (var frame = 0; frame < 3; frame++)
 		{
-			_surface.InvalidateVisual();
-			Dispatcher.UIThread.RunJobs();
-			AvaloniaHeadlessPlatform.ForceRenderTimerTick();
+			var before = _surface.LastContext;
+			for (var tries = 0; tries == 0 || (tries < 50 && ReferenceEquals(before, _surface.LastContext)); tries++)
+			{
+				_surface.InvalidateVisual();
+				Dispatcher.UIThread.RunJobs();
+				AvaloniaHeadlessPlatform.ForceRenderTimerTick();
+			}
 		}
 	}
 
@@ -78,6 +89,53 @@ internal sealed class Studio : IDisposable
 		Draw();
 	}
 
+	/// <summary>Clicks a place while keys are held.</summary>
+	public void ClickWith(string rect, RawInputModifiers keys)
+	{
+		var at = Middle(rect);
+		_window.MouseMove(at, keys);
+		Draw();
+		_window.MouseDown(at, MouseButton.Left, keys);
+		_window.MouseUp(at, MouseButton.Left, keys);
+		Draw();
+	}
+
+	/// <summary>Presses on a place and moves to another one with a frame after each step; the button stays down.</summary>
+	public void Carry(string from, string to)
+	{
+		var (start, end) = (Middle(from), Middle(to));
+		_window.MouseMove(start);
+		Draw();
+		_window.MouseDown(start, MouseButton.Left);
+		Draw();
+		for (var step = 1; step <= 4; step++)
+		{
+			_window.MouseMove(start + (end - start) * step / 4.0);
+			Draw();
+		}
+	}
+
+	/// <summary>Moves the pointer to a place; a button that is down stays down.</summary>
+	public void MoveTo(string rect)
+	{
+		_window.MouseMove(Middle(rect));
+		Draw();
+	}
+
+	/// <summary>Lets the button go over a place.</summary>
+	public void LetGo(string over)
+	{
+		_window.MouseUp(Middle(over), MouseButton.Left);
+		Draw();
+	}
+
+	private Point Middle(string rect)
+	{
+		Draw();
+		Assert.True(Rects.TryGetValue(rect, out var place), rect + " is not shown: " + string.Join(", ", Rects.Keys));
+		return new Point(place.Min.X + Math.Min(60, place.Dx / 2), place.Min.Y + place.Dy / 2);
+	}
+
 	/// <summary>Clicks an entry of the menu that is open.</summary>
 	public void ClickMenu(int index, int count)
 	{
@@ -88,6 +146,21 @@ internal sealed class Studio : IDisposable
 		Draw();
 		_window.MouseDown(at, MouseButton.Left);
 		_window.MouseUp(at, MouseButton.Left);
+		Draw();
+	}
+
+	/// <summary>Drags from one point of the window to another.</summary>
+	public void Drag(Point from, Point to)
+	{
+		Draw();
+		_window.MouseMove(from);
+		_window.MouseDown(from, MouseButton.Left);
+		Draw();
+		_window.MouseMove(new Point((from.X + to.X) / 2, (from.Y + to.Y) / 2));
+		Draw();
+		_window.MouseMove(to);
+		Draw();
+		_window.MouseUp(to, MouseButton.Left);
 		Draw();
 	}
 
@@ -142,6 +215,45 @@ internal sealed class Studio : IDisposable
 		_window.KeyReleaseQwerty(key, modifiers);
 		Draw();
 	}
+
+	/// <summary>Presses a key and keeps it down.</summary>
+	public void Hold(PhysicalKey key)
+	{
+		_window.KeyPressQwerty(key, RawInputModifiers.None);
+		Draw();
+	}
+
+	/// <summary>Types keys as a keyboard does, a key and its text for every letter; all of them before the next repaint, or each with its own.</summary>
+	public void Keys(string keys, bool apart = false)
+	{
+		foreach (var key in keys)
+		{
+			var (name, modifiers) = key switch
+			{
+				'\u001b' => (PhysicalKey.Escape, RawInputModifiers.None),
+				'\r' => (PhysicalKey.Enter, RawInputModifiers.None),
+				'\b' => (PhysicalKey.Backspace, RawInputModifiers.None),
+				'\u0016' => (PhysicalKey.V, RawInputModifiers.Control),
+				_ when char.IsAsciiLetter(key) => (Enum.Parse<PhysicalKey>(char.ToUpperInvariant(key).ToString()), char.IsAsciiLetterUpper(key) ? RawInputModifiers.Shift : RawInputModifiers.None),
+				_ when char.IsAsciiDigit(key) => (Enum.Parse<PhysicalKey>("Digit" + key), RawInputModifiers.None),
+				_ => (PhysicalKey.None, RawInputModifiers.None),
+			};
+			if (name != PhysicalKey.None)
+			{
+				_window.KeyPressQwerty(name, modifiers);
+				_window.KeyReleaseQwerty(name, modifiers);
+			}
+			if (!char.IsControl(key))
+				_window.KeyTextInput(key.ToString());
+			if (apart)
+				Draw();
+		}
+		Draw();
+	}
+
+	public Task SetClipboardAsync(string text) => Avalonia.Input.Platform.ClipboardExtensions.SetTextAsync(_window.Clipboard!, text);
+
+	public Task<string?> ClipboardAsync() => Avalonia.Input.Platform.ClipboardExtensions.TryGetTextAsync(_window.Clipboard!);
 
 	public void Picture(string name)
 	{

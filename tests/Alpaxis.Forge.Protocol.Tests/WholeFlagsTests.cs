@@ -12,7 +12,7 @@ public sealed class WholeFlagsTests
     [Fact]
     public async Task Server_flags_come_from_the_classic_list_when_the_server_does_not_answer_the_text()
     {
-        await using var server = new FakeGameServer();
+        await using var server = new FakeGameServer { Silent = true };
         (RcSession session, FakeConnection client) = await ConnectAsync(server);
         using (session)
         {

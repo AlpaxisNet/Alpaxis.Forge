@@ -333,6 +333,17 @@ public sealed partial class ForgeEditor
 			SaveActive();
 			return true;
 		}
+		if (Docs[Active].Tileset is { } tileset && !AnyModal())
+		{
+			var back = shortcut && key.Name == "Z" && (key.Modifiers & KeyModifiers.Shift) == 0;
+			if (back || (shortcut && key.Name is "Z" or "Y"))
+				UndoTileset(tileset, back);
+			else if (LevelKeyIs(key, "save"))
+				SaveActive();
+			else
+				return false;
+			return true;
+		}
 		if (kind == DocKind.Motion)
 			return HandleMotionKey(key);
 		if (kind != DocKind.Setshape)

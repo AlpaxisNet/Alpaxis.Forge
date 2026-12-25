@@ -26,6 +26,9 @@ public sealed class GMapCell
 	/// <summary>The bytes last read or written.</summary>
 	public byte[]? Saved { get; set; }
 
+	/// <summary>Why the file cannot be used on a map; empty when it can.</summary>
+	public string Refused { get; set; } = "";
+
 	/// <summary>The file name the member is stored under.</summary>
 	public string File() => FileTypes.IsLevel(Name) ? Name : Name + FileTypes.OldLevel;
 

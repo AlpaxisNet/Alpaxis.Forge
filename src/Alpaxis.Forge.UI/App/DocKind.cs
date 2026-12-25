@@ -16,10 +16,13 @@ public enum DocKind
 	LevelGen,
 
 	/// <summary>The map generator.</summary>
-	GmapGen,
+	MapGen,
 
 	/// <summary>The setshape editor.</summary>
 	Setshape,
+
+	/// <summary>What the tiles of a sheet do.</summary>
+	Tileset,
 
 	/// <summary>The code beautifier.</summary>
 	Beautify,

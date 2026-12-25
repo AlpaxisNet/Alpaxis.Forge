@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using Alpaxis.Forge.Geometry;
+using Alpaxis.Forge.Formats;
 using Alpaxis.Forge.Gani;
 using Alpaxis.Forge.Theme;
 using Alpaxis.Forge.UI.Toolkit;
@@ -54,7 +55,7 @@ public sealed partial class ForgeEditor
 			var tableHeight = 0;
 			if (view.DefaultsOpen)
 				tableHeight = GaniDefaultsHead + GaniDefaultKeys.Length * MovieRowHeight + 8;
-			var group = Rc(gx0, r.Min.Y + 55 - so, gx1, r.Min.Y + 55 - so + 373 + tableHeight);
+			var group = Rc(gx0, r.Min.Y + 55 - so, gx1, r.Min.Y + 55 - so + 399 + tableHeight + SharedHeight(animation) + AboutHeight(animation));
 			c.MarkRect("ganiAniGroup", group);
 			c.Fill(group, c.Th.Panel);
 			c.Stroke(group, 1, c.Th.Border);
@@ -90,32 +91,38 @@ public sealed partial class ForgeEditor
 			Check("gCont", "Continuous", animation.Continuous, v => animation.Continuous = v);
 			Check("gAnti", "Antialias", animation.Antialias, v => animation.Antialias = v);
 			Check("gRot", "Rotate Projectile", animation.RotateProjectile, v => animation.RotateProjectile = v);
-			yy = group.Min.Y + 165;
-			c.Text(Rc(group.Min.X + 9, yy, group.Max.X - 8, yy + 18), "Layer:", c.Metrics.BodySize, c.Th.Text, TextAlign.Start);
+			Check("gSmooth", animation.Own ? "Smooth" : "Smooth (needs " + FileTypes.Animation + ")", animation.Smooth, v => animation.Smooth = v && animation.Own);
+			yy = group.Min.Y + 191;
+			c.Text(Rc(group.Min.X + 9, yy, group.Max.X - 8, yy + 18), view.PieceSel >= 0 ? "Sprite Layer:" : "Ani Layer:", c.Metrics.BodySize, c.Th.Text, TextAlign.Start);
 			yy += 26;
 			var layerRect = Rc(group.Min.X + 9, yy, group.Max.X - 9, yy + 30);
-			var layerText = c.Input(GaniField(view, "aniLayer", animation.Layer.ToString(CultureInfo.InvariantCulture)), layerRect, "", "").Text;
-			if (layerText != "" && TryInt(layerText, out var layer) && layer != animation.Layer)
+			c.MarkRect("ganiLayer", layerRect);
+			int Layer() => view.PieceSel >= 0 ? view.PieceSel : animation.Layer;
+			var layerField = GaniField(view, view.PieceSel >= 0 ? "spriteLayer" : "aniLayer");
+			void SetLayer(int value)
 			{
-				animation.Layer = layer;
-				animation.HasLayer = true;
+				if (view.PieceSel >= 0)
+				{
+					MoveInStack(animation, view, value - view.PieceSel);
+					return;
+				}
+				(animation.Layer, animation.HasLayer) = (value, true);
 				GaniDirtyNow();
 			}
+			SyncInput(c, layerField, Layer().ToString(CultureInfo.InvariantCulture));
+			var layerText = c.Input(layerField, layerRect, "", "").Text;
+			if (c.Focused(layerField) && TryInt(layerText, out var layer) && layer != Layer())
+				SetLayer(layer);
 			var up = Area("ganiLayerUp").Update(c.Frame, Rc(layerRect.Max.X - 60, layerRect.Min.Y + 4, layerRect.Max.X - 44, layerRect.Max.Y - 4), PointerCursor.Pointer);
 			c.TextMid(Rc(layerRect.Max.X - 60, layerRect.Min.Y, layerRect.Max.X - 44, layerRect.Max.Y), "▲", 8, c.Th.Text, TextAlign.Center);
 			var down = Area("ganiLayerDown").Update(c.Frame, Rc(layerRect.Max.X - 26, layerRect.Min.Y + 4, layerRect.Max.X - 10, layerRect.Max.Y - 4), PointerCursor.Pointer);
 			c.TextMid(Rc(layerRect.Max.X - 26, layerRect.Min.Y, layerRect.Max.X - 10, layerRect.Max.Y), "▼", 8, c.Th.Text, TextAlign.Center);
-			if (up.Clicked)
+			c.MarkRect("ganiLayerUp", Rc(layerRect.Max.X - 60, layerRect.Min.Y, layerRect.Max.X - 44, layerRect.Max.Y));
+			c.MarkRect("ganiLayerDown", Rc(layerRect.Max.X - 26, layerRect.Min.Y, layerRect.Max.X - 10, layerRect.Max.Y));
+			if (up.Clicked || (down.Clicked && Layer() > 0))
 			{
-				animation.HasLayer = true;
-				animation.Layer++;
-				GaniDirtyNow();
-			}
-			if (down.Clicked && animation.Layer > 0)
-			{
-				animation.HasLayer = true;
-				animation.Layer--;
-				GaniDirtyNow();
+				SetLayer(Layer() + (up.Clicked ? 1 : -1));
+				layerField.SetText(Layer().ToString(CultureInfo.InvariantCulture));
 			}
 			yy = layerRect.Max.Y + 8;
 			c.Text(Rc(group.Min.X + 9, yy, group.Max.X - 8, yy + 18), "Next Ani:", c.Metrics.BodySize, c.Th.Text, TextAlign.Start);
@@ -128,6 +135,10 @@ public sealed partial class ForgeEditor
 				GaniDirtyNow();
 			}
 			yy = nextRect.Max.Y + 8;
+			DrawSharedField(c, Rc(group.Min.X + 9, yy, group.Max.X - 9, yy + SharedHeight(animation)), animation, view);
+			yy += SharedHeight(animation);
+			DrawGaniAbout(c, Rc(group.Min.X + 9, yy, group.Max.X - 9, yy + AboutHeight(animation)), animation, view);
+			yy += AboutHeight(animation);
 			var defaultsRect = Rc(group.Min.X + 9, yy, group.Max.X - 9, yy + 33);
 			var arrow = view.DefaultsOpen ? "▼" : "▶";
 			c.MarkRect("ganiDefaultsButton", defaultsRect);

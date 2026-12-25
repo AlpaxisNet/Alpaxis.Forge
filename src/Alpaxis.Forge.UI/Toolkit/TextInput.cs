@@ -28,6 +28,9 @@ public sealed class InputState
 	/// <summary>-1 after the up key, 1 after the down key; the owner clears it.</summary>
 	public int Arrow { get; set; }
 
+	/// <summary>Gets every key press first; true when it handled the key.</summary>
+	public Func<KeyEventData, bool>? KeyHook { get; set; }
+
 	/// <summary>Whether the text is a password: shown as dots and never copied.</summary>
 	public bool Secret { get; init; }
 
@@ -127,7 +130,9 @@ public sealed partial class UiContext
 		return (editor.Text, true);
 	}
 
-	internal FontSpec FieldFont(double size) => new(Metrics.FontName, Math.Max(1, Sp(size)));
+	internal FontSpec FieldFont(double size) => FontOf(Metrics.FontName, size);
+
+	internal FontSpec FontOf(string typeface, double size) => new(typeface, Math.Max(1, Sp(size)));
 
 	internal int CaretX(string text, int index, FontSpec font) => index <= 0 || text == "" ? 0 : Painter.MeasureText(text[..Math.Min(index, text.Length)], font, 1 << 20, TextAlign.Start).X;
 
@@ -136,12 +141,13 @@ public sealed partial class UiContext
 		if (x <= 0 || text == "")
 			return 0;
 		var previous = 0;
-		for (var index = 1; index <= text.Length; index++)
+		for (var index = 0; index < text.Length;)
 		{
-			var width = CaretX(text, index, font);
+			var next = Characters.After(text, index);
+			var width = CaretX(text, next, font);
 			if (x < (previous + width) / 2)
-				return index - 1;
-			previous = width;
+				return index;
+			(previous, index) = (width, next);
 		}
 		return text.Length;
 	}
@@ -153,7 +159,7 @@ public sealed partial class UiContext
 		var editor = state.Editor;
 		foreach (var key in Frame.Keys.TakeKeys(state))
 		{
-			if (!key.Pressed)
+			if (!key.Pressed || state.KeyHook?.Invoke(key) == true)
 				continue;
 			var ctrl = (key.Modifiers & KeyModifiers.Ctrl) != 0;
 			var shift = (key.Modifiers & KeyModifiers.Shift) != 0;

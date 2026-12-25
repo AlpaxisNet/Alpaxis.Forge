@@ -37,7 +37,8 @@ public sealed partial class ForgeEditor : IThemedScreen
 	public ForgeEditor(IForgeHost host, IForgeStorage storage, AssetCatalog assets)
 	{
 		Host = host;
-		Storage = new RoutedStorage(storage, name => _server is { } server && server.Name == name ? server.Files : null);
+		_own = storage as IOwnFiles;
+		Storage = new RoutedStorage(storage, name => ServerNamed(name)?.Files);
 		Assets = assets;
 		if (host.SettingsFolder != "")
 			assets.Cache = new FileNameCache(System.IO.Path.Combine(host.SettingsFolder, FileNameStore));
@@ -55,6 +56,7 @@ public sealed partial class ForgeEditor : IThemedScreen
 	}
 
 	private readonly System.Threading.Timer _reloadTimer;
+	private readonly IOwnFiles? _own;
 
 	/// <summary>The host program.</summary>
 	public IForgeHost Host { get; }
@@ -111,7 +113,7 @@ public sealed partial class ForgeEditor : IThemedScreen
 		if (Active >= 0 && Active < Docs.Count)
 		{
 			var doc = Docs[Active];
-			if (doc.Kind == DocKind.Particle || doc is { Kind: DocKind.Gani, GaniView.Playing: true })
+			if (doc.Kind == DocKind.Particle || doc is { Kind: DocKind.Gani, GaniView.Playing: true, Gani: { Movie: true } or { Smooth: true } })
 				return true;
 		}
 		return false;
@@ -124,6 +126,7 @@ public sealed partial class ForgeEditor : IThemedScreen
 	public void OpenDocument(Doc doc)
 	{
 		Docs.Add(doc);
+		Remember(doc);
 		Active = Docs.Count - 1;
 	}
 
@@ -136,7 +139,11 @@ public sealed partial class ForgeEditor : IThemedScreen
 		if (index < 0 || index >= Docs.Count)
 			return;
 		var active = Active >= 0 && Active < Docs.Count ? Docs[Active] : null;
+		var tileset = Docs[index].Tileset is not null;
+		Docs[index].Script?.External?.Dispose();
 		Docs.RemoveAt(index);
+		if (tileset)
+			UseOpenTilesets();
 		if (Docs.Count == 0)
 		{
 			Active = -1;
@@ -178,8 +185,10 @@ public sealed partial class ForgeEditor : IThemedScreen
 	public void Draw(UiContext c)
 	{
 		_frameNo++;
+		_lastInput = c.Frame.LastInput;
 		var frameStart = DateTime.UtcNow;
-		PollFileChanges();
+		PollFileChanges(c);
+		PollAutosave(c);
 		var window = c.Frame.Window;
 		_winW = window.Dx;
 		_winH = window.Dy;
@@ -194,15 +203,19 @@ public sealed partial class ForgeEditor : IThemedScreen
 		}
 		var body = RectI.From(0, titleHeight, window.Max.X, window.Max.Y);
 		HoldKeys(c);
+		CloseOnEscape(c);
 		if (c.Frame.Router.PressedThisFrame && !KeysHeld)
 			c.Frame.Focus(null);
 		if (c.Frame.Keys.Focus is null)
 			c.Frame.Focus(this);
 		HandlePlayKeys(c);
+		_explorerView = default;
 		DrawStudio(c, body);
 		DrawOverlays(c, window);
 		HandleResize(c, window);
 		DrawPaletteGhost(c, window);
+		DrawDraggedFiles(c);
+		DrawColumnDrag(c);
 		if (PlayMode)
 			DrawPlayOverlays(c, window);
 		if (PlayMode)
@@ -210,20 +223,26 @@ public sealed partial class ForgeEditor : IThemedScreen
 		DrawTutorial(c, window);
 		CaptureTabPreview(c, new PointI(window.Dx, window.Dy));
 		DrawTabDragPreview(c);
+		DrawPicture(c, window);
 		c.DrawTooltip(window);
 		DrawPerfOverlay(c, window);
 		if (ShouldAnimate())
 			c.Invalidate();
+		else if (ActiveGaniDoc() is { GaniView: { Playing: true } view, Gani: { } playing } && playing.LeftAt((int)(c.Frame.Now - view.PlayStart).TotalMilliseconds) is var left and > 0)
+			c.InvalidateIn(TimeSpan.FromMilliseconds(left));
 		RecordPerf(frameStart, (DateTime.UtcNow - frameStart).TotalMilliseconds);
 	}
 
-	/// <summary>Names the window after the active document.</summary>
+	/// <summary>Where a file or script is from, for the title of the window: its server or this computer; empty for tools.</summary>
+	private static string PlaceOf(Doc doc) => doc.Kind is DocKind.Level or DocKind.Gani or DocKind.Script or DocKind.Picture or DocKind.Tileset ? $" ({(ServerNameOf(doc) is { Length: > 0 } server ? server : "local")})" : "";
+
+	/// <summary>Names the window after the active document and the place it is from.</summary>
 	private void SyncTitle()
 	{
 		SyncDocTitles();
 		var title = "Alpaxis Forge";
 		if (Active >= 0 && Active < Docs.Count && Docs[Active].Title != "")
-			title = Docs[Active].Title;
+			title = Docs[Active].Title + PlaceOf(Docs[Active]);
 		if (title != _shownTitle)
 			Host.SetTitle(title);
 		_shownTitle = title;
@@ -267,6 +286,10 @@ public sealed partial class ForgeEditor : IThemedScreen
 		else if (doc.Kind == DocKind.Picture)
 		{
 			DrawPicture(c, body, doc);
+		}
+		else if (doc.Tileset is { } tileset)
+		{
+			DrawTileset(c, body, tileset);
 		}
 		else
 		{

@@ -80,6 +80,8 @@ public sealed partial class GMap
 	/// <summary>The bytes the map was read from.</summary>
 	public byte[] Raw { get; set; } = [];
 
+	private (byte[] Raw, bool Own, string Name) _tileset = ([], false, "");
+
 	/// <summary>Whether the map carries terrain.</summary>
 	public bool HasTerrain { get; set; }
 
@@ -98,6 +100,26 @@ public sealed partial class GMap
 	/// <summary>Whether the map is written in the Alpaxis format.</summary>
 	public bool Own { get; set; }
 
+	/// <summary>What every level of the map takes over that it does not set itself; only the Alpaxis format holds this.</summary>
+	public LevelSettings Defaults { get; set; } = LevelSettings.None;
+
+	/// <summary>Who made the map and what it is; only the Alpaxis format holds this.</summary>
+	public FileAbout About { get; set; } = FileAbout.None;
+
+	/// <summary>The zones of the map; only the Alpaxis format holds them.</summary>
+	public List<MapZone> Zones { get; set; } = [];
+
+	/// <summary>The places shown on the map screen of players; only the Alpaxis format holds them.</summary>
+	public List<MapMark> Marks { get; set; } = [];
+
+	/// <summary>The names of the levels of the floors beside the usual one, by the number of the floor; only the Alpaxis format holds them.</summary>
+	public SortedDictionary<int, List<List<string>>> Floors { get; set; } = [];
+
+	/// <summary>The names of the levels of a floor, by row and column.</summary>
+	/// <param name="floor">The floor; 0 is the usual one.</param>
+	/// <returns>The names; empty where no level is.</returns>
+	public List<List<string>> Grid(int floor) => floor == 0 ? Grid() : Floors.GetValueOrDefault(floor) ?? [];
+
 	/// <summary>Reads a map in either format.</summary>
 	public static GMap Parse(byte[] data)
 	{
@@ -105,6 +127,21 @@ public sealed partial class GMap
 		{
 			var own = Parse(ApmFormat.ToOld(data));
 			own.Own = true;
+			foreach (var element in ApxText.Read(data, ApxText.MapHeader))
+			{
+				if (element.Name == "tileset")
+					own.TilesetType = element.Whole("type");
+				else if (element.Name == "defaults")
+					own.Defaults = LevelSettings.Read(element);
+				else if (element.Name == FileAbout.Element)
+					own.About = FileAbout.Read(element);
+				else if (element.Name == "zone" && MapZone.Read(element) is { } zone)
+					own.Zones.Add(zone);
+				else if (element.Name == "mark" && MapMark.Read(element) is { } mark)
+					own.Marks.Add(mark);
+				else if (element is { Name: "levels", Block: { } rows } && element.Whole("floor") is not 0 and var floor)
+					own.Floors[floor] = ApmFormat.Floor(rows, own.Width, own.Height);
+			}
 			return own;
 		}
 		var lines = ByteText.Decode(data).Replace("\r\n", "\n", StringComparison.Ordinal).Split('\n');
@@ -473,13 +510,36 @@ public sealed partial class GMap
 		copy.HeightMap = [.. HeightMap];
 		copy.RandomSeeds = [.. RandomSeeds];
 		copy.MemberNames = [.. MemberNames];
+		copy.Zones = [.. Zones];
+		copy.Marks = [.. Marks];
+		copy.Floors = new SortedDictionary<int, List<List<string>>>(Floors.ToDictionary(floor => floor.Key, floor => floor.Value.Select(row => row.ToList()).ToList()));
 		copy._levels = [.. _levels];
 		copy.Overrides = [.. Overrides.Select(item => item.Clone())];
 		return copy;
 	}
 
 	/// <summary>Serialises the map in its format.</summary>
-	public byte[] SaveText() => Own ? ApmFormat.FromOld(OldText()) : OldText();
+	public byte[] SaveText() => Own ? ApmFormat.FromOld(OldText(), OwnLines(), FloorLines(), TilesetType) : OldText();
+
+	private string FloorLines()
+	{
+		var text = new StringBuilder();
+		foreach (var (floor, names) in Floors)
+			ApmFormat.WriteFloor(text, floor, names);
+		return text.ToString();
+	}
+
+	private string OwnLines()
+	{
+		var text = About.Write(new StringBuilder());
+		if (!Defaults.IsEmpty)
+			Defaults.Write(text.Append("defaults")).Append('\n');
+		foreach (var zone in Zones)
+			zone.Write(text);
+		foreach (var mark in Marks)
+			mark.Write(text);
+		return text.ToString();
+	}
 
 	/// <summary>Serialises the map in the older format, keeping the source lines and replacing the terrain sections.</summary>
 	private byte[] OldText()
@@ -583,15 +643,33 @@ public sealed partial class GMap
 	}
 
 	/// <summary>The tileset image the map names, or an empty string.</summary>
-	public string Tileset()
+	public string Tileset() => (ReferenceEquals(_tileset.Raw, Raw) && _tileset.Own == Own ? _tileset : _tileset = (Raw, Own, ReadTileset())).Name;
+
+	private string ReadTileset()
 	{
 		foreach (var line in ByteText.Decode(Raw).Split('\n'))
 		{
 			var fields = line.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
 			if (fields.Length > 1 && fields[0] == "TILESET")
-				return fields[1];
+				return Own ? line.Trim()["TILESET".Length..].Trim() : fields[1];
 		}
 		return "";
+	}
+
+	/// <summary>The tile type table of the tileset the map names; only the Alpaxis format has one.</summary>
+	public int TilesetType { get; set; }
+
+	/// <summary>The .apt that a map in the Alpaxis format names; empty when it names none.</summary>
+	public string Rules => Own && AptFormat.Is(Tileset()) ? Tileset() : "";
+
+	/// <summary>Changes the tileset the map names.</summary>
+	/// <param name="name">The file name; empty for none.</param>
+	public void SetTileset(string name)
+	{
+		var lines = ByteText.Decode(Raw).Split('\n').Where(line => !line.StartsWith("TILESET", StringComparison.Ordinal)).ToList();
+		if (name != "")
+			lines.Insert(Math.Max(1, lines.FindIndex(line => HeightLinePattern().IsMatch(line)) + 1), "TILESET " + name);
+		Raw = ByteText.Encode(string.Join('\n', lines));
 	}
 
 	private static double ParseNumber(string text, double fallback)

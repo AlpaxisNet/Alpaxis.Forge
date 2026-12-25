@@ -1,8 +1,10 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Globalization;
 using Alpaxis.Forge.Geometry;
 using Alpaxis.Forge.Gani;
+using Alpaxis.Forge.Imaging;
 using Alpaxis.Forge.Numerics;
 using Alpaxis.Forge.Theme;
 using Alpaxis.Forge.UI.Toolkit;
@@ -20,6 +22,46 @@ public sealed partial class ForgeEditor
 		new(0x4b, 0xac, 0xc6),
 		new(0xf7, 0x96, 0x46),
 	];
+
+	private long _thumbsUntil;
+	private int _thumbsMade;
+
+	/// <summary>The small picture of a frame, made again only when something in it changed; each repaint makes only a few, so playback does not wait for them.</summary>
+	private PixelImage? FrameThumb(UiContext c, Animation animation, GaniView view, int frame, int direction)
+	{
+		var hash = new HashCode();
+		void Add(Sprite sprite, PointI at)
+		{
+			if (GaniRenderer.ImageFor(animation, sprite) is not { } image)
+				return;
+			hash.Add(image.Id);
+			hash.Add((at, sprite.Left, sprite.Top, sprite.Width, sprite.Height, sprite.AttachBehind));
+			hash.Add((sprite.Scale(), sprite.Rotation, sprite.Mode));
+			foreach (var part in sprite.ColorEffect ?? [])
+				hash.Add(part);
+			foreach (var attach in sprite.Attached)
+				if (animation.Sprites.TryGetValue(attach.Index, out var child))
+					Add(child, attach.Offset);
+		}
+		foreach (var piece in animation.Frames[frame].Dirs[direction])
+			if (animation.ResolvePiece(piece) is { } sprite)
+				Add(sprite, new PointI(piece.XOffset, piece.YOffset));
+		var looks = hash.ToHashCode();
+		if (view.Thumbs.TryGetValue((frame, direction), out var made) && made.Looks == looks)
+		{
+			made.Picture.Retained = true;
+			return made.Picture;
+		}
+		if (_thumbsMade > 0 && Stopwatch.GetTimestamp() > _thumbsUntil)
+		{
+			c.Invalidate();
+			return made.Picture;
+		}
+		_thumbsMade++;
+		var picture = GaniRenderer.RenderImage(animation, frame, direction, 1);
+		view.Thumbs[(frame, direction)] = (looks, picture);
+		return picture;
+	}
 
 	private void DrawGaniTimeline(UiContext c, RectI r, Animation animation, GaniView view)
 	{
@@ -105,11 +147,12 @@ public sealed partial class ForgeEditor
 			zoom = 1;
 		var pxPerMs = 1.5 * u * zoom;
 		var minFrameWidth = 48.0 * u * zoom;
+		var maxFrameWidth = 150.0 * u * zoom;
 		var widths = new double[count];
 		var totalWidth = 0.0;
 		for (var i = 0; i < count; i++)
 		{
-			widths[i] = Math.Max(Duration(i) * pxPerMs, minFrameWidth);
+			widths[i] = Math.Clamp(Duration(i) * pxPerMs, minFrameWidth, maxFrameWidth);
 			totalWidth += widths[i];
 		}
 		var maxScrollX = Math.Max(0, GoMath.RoundToInt(totalWidth + 2 * u - inner.Dx));
@@ -162,6 +205,7 @@ public sealed partial class ForgeEditor
 			view.FrameDragX = stripPos.X;
 		}
 
+		(_thumbsMade, _thumbsUntil) = (0, Stopwatch.GetTimestamp() + Stopwatch.Frequency / 200);
 		c.WithClip(inner, () =>
 		{
 			var cx = baseX;
@@ -184,9 +228,9 @@ public sealed partial class ForgeEditor
 				}
 				else if (TimelinePreviews)
 				{
-					var image = GaniRenderer.RenderImage(animation, i, GaniEffectiveDir(animation, view.Dir), 1);
-					var b = image.Bounds;
-					if (!b.IsEmpty && b.Dx > 1 && b.Dy > 1 && !clip.IsEmpty)
+					var image = FrameThumb(c, animation, view, i, GaniEffectiveDir(animation, view.Dir));
+					var b = image?.Bounds ?? default;
+					if (image is not null && !b.IsEmpty && b.Dx > 1 && b.Dy > 1 && !clip.IsEmpty)
 					{
 						var scale = Math.Min((clip.Dx - (int)(4 * u)) / (double)b.Dx, (clip.Dy - (int)(4 * u)) / (double)b.Dy);
 						if (scale > 0.5 * u)
@@ -197,6 +241,8 @@ public sealed partial class ForgeEditor
 							c.DrawImage(image, Rc(clip.Min.X + (clip.Dx - dw) / 2, clip.Min.Y + (clip.Dy - dh) / 2, clip.Min.X + (clip.Dx - dw) / 2 + dw, clip.Min.Y + (clip.Dy - dh) / 2 + dh), false);
 					}
 				}
+				if (!movie)
+					DrawMarkDots(c, new PointI(card.Min.X + (int)(6 * u), cardY + (int)(5 * u)), animation.Frames[i]);
 				c.TextFont(Rc(card.Min.X, cardY, card.Max.X, cardY + (int)(16 * u)), i.ToString(CultureInfo.InvariantCulture), 12, "Arial", IconWhite, TextAlign.Center);
 				c.TextFont(Rc(card.Min.X, cardY + cardHeight - (int)(19 * u), card.Max.X, cardY + cardHeight - (int)(5 * u)), Duration(i).ToString(CultureInfo.InvariantCulture) + " ms", 12, "Arial", IconWhite, TextAlign.Center);
 				cx += w;

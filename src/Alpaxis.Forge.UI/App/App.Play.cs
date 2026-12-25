@@ -42,6 +42,8 @@ public sealed partial class ForgeEditor
 	private double _playZoom = 1;
 	private int _playDir = 2;
 	private double _playNickTimer;
+	private double _playEventTimer;
+	private string _playEvent = "";
 	private string _playEmoticon = "";
 	private DateTime _playEmoticonUntil;
 	private readonly Dictionary<string, List<(PixelImage Frame, int DelayMilliseconds)>> _emoticonFrames = [];
@@ -187,6 +189,7 @@ public sealed partial class ForgeEditor
 		if (PlayingLevel is null)
 			return;
 		level = PlayingLevel;
+		StepLayerFades(c, level);
 		var (standX, standY) = (PlayX, PlayY);
 		(PlayX, PlayY) = ShownPlayPosition();
 		var zoom = _playZoom <= 0 ? 1 : _playZoom;
@@ -204,6 +207,7 @@ public sealed partial class ForgeEditor
 			ShowNpcs = true,
 			Selection = default,
 			Void = VoidColor,
+			TileTime = (c.Frame.Now - DateTime.UnixEpoch).Ticks / TimeSpan.TicksPerMillisecond,
 			PlayFlowers = PlayFlowers,
 			FlowerTime = _playFlowersTime,
 			GifAnimations = GifAnimations,
@@ -216,6 +220,7 @@ public sealed partial class ForgeEditor
 			Live = PlayActors(c, r, level, zoom),
 			Hides = item => item.Type == LevelObjectKind.Baddy && _scripts?.Worlds.Any(world => world.Corner == ((int)item.X / 64, (int)item.Y / 64)) == true,
 			Opened = _playOpened.Contains,
+			AbovePlayers = LayerSolid,
 			Actor = () =>
 			{
 				level.PanY -= raise;
@@ -234,6 +239,8 @@ public sealed partial class ForgeEditor
 			DrawPlayChatMessage(c, r, zoom);
 		DrawPlayEmoticon(c, r, level, zoom, raise);
 		DrawPlayNpcSays(c, r, level, zoom);
+		if (level.SettingsAt(PlayX / 16, PlayY / 16).Light is < 1 and var light)
+			c.Fill(r, new Rgba(0, 0, 0, (byte)Math.Round((1 - light) * 255)));
 		if (ShowHud)
 			DrawPlayHud(c, r);
 		DrawPlayStatus(c, r, level, zoom);
@@ -524,6 +531,8 @@ public sealed partial class ForgeEditor
 		}
 		if (_playNickTimer > 0)
 			_playNickTimer -= dt;
+		if (_playEventTimer > 0)
+			_playEventTimer -= dt;
 		if (_playWarpCooldown > 0)
 			_playWarpCooldown -= dt;
 		if (_playChatTimer > 0)
@@ -555,7 +564,7 @@ public sealed partial class ForgeEditor
 		var sy = canvas.Min.Y + level.PanY + (int)((PlayY - 25) * zoom);
 		_playSignTop = sy + LevelDocument.Scaled(48, zoom);
 		_playDrawer ??= new GaniDrawer(new GaniRenderer(Assets));
-		_playDrawer.RenderAt(c, sx, sy, animation, _playFrame, _playDir, zoom, skip);
+		_playDrawer.RenderAt(c, sx, sy, animation, _playFrame, _playDir, zoom, skip, PlayFramePart(animation));
 		if (_playHidden)
 		{
 			var shake = 0;
@@ -608,19 +617,23 @@ public sealed partial class ForgeEditor
 		var name = _playGani;
 		Animation? animation = null;
 		if (Human2Terrain && PlayingLevel?.Terrain() is not null && !name.StartsWith("human2_", StringComparison.Ordinal) && Assets.ReadAnimation("human2_" + name) is { } human)
-			animation = Animation.Parse(human);
+			animation = Assets.ParseAnimation(human);
 		else if (Assets.ReadAnimation(name) is { } data)
-			animation = Animation.Parse(data);
+			animation = Assets.ParseAnimation(data);
 		if (animation is null && name != "idle" && Assets.ReadAnimation("idle") is { } fallback)
-			animation = Animation.Parse(fallback);
+			animation = Assets.ParseAnimation(fallback);
 		_playGaniCache[_playGani] = animation;
 		return animation;
 	}
+
+	private double PlayFramePart(Animation animation) => animation.Smooth && _playFrame >= 0 && _playFrame < animation.Frames.Count ? Math.Clamp(_playFrameTimer * 1000 / Math.Max(1, animation.Frames[_playFrame].Duration), 0, 1) : 0;
 
 	private void PlayFrameSounds(Animation? animation)
 	{
 		if (animation is null || _playFrame < 0 || _playFrame >= animation.Frames.Count)
 			return;
+		if (string.Join(", ", animation.Frames[_playFrame].Marks.Where(mark => mark.Kind == FrameMarkKind.Event).Select(mark => mark.Name)) is { Length: > 0 } events)
+			(_playEvent, _playEventTimer) = (events, 1);
 		foreach (var sound in animation.Frames[_playFrame].Sounds)
 			PlaySoundNamed(sound.FileName.StartsWith("PARAM", StringComparison.Ordinal) && int.TryParse(sound.FileName[5..], out var number) ? number > 0 && number <= _playGaniParameters.Length ? _playGaniParameters[number - 1] : "" : sound.FileName, 1);
 	}

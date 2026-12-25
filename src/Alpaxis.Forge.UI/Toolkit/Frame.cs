@@ -36,6 +36,9 @@ public sealed class Frame
 	/// <summary>The time of the frame.</summary>
 	public DateTime Now { get; }
 
+	/// <summary>When the pointer or the keyboard was used last.</summary>
+	public DateTime LastInput { get; init; }
+
 	/// <summary>Device pixels per device-independent pixel.</summary>
 	public double PixelsPerDp { get; }
 
@@ -50,6 +53,9 @@ public sealed class Frame
 
 	/// <summary>Whether another frame was asked for.</summary>
 	public bool InvalidateRequested { get; set; }
+
+	/// <summary>How long after this frame the next one is due when none is asked for sooner; null for not at all.</summary>
+	public TimeSpan? NextDue { get; set; }
 
 	/// <summary>Gives the focus to a part, or takes it away with null.</summary>
 	public void Focus(object? tag)

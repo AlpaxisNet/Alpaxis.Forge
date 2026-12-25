@@ -9,6 +9,7 @@ using Alpaxis.Forge.Scripting.Semantics;
 using Alpaxis.Forge.Scripts;
 using Alpaxis.Forge.Text;
 using Alpaxis.Forge.Theme;
+using Alpaxis.Forge.UI.Keys;
 using Alpaxis.Forge.UI.Toolkit;
 
 namespace Alpaxis.Forge.UI.App;
@@ -43,8 +44,23 @@ internal sealed class ScriptAssist
 	/// <summary>The help that is shown for the pointer; null when none.</summary>
 	public HoverContent? Hover { get; set; }
 
-	/// <summary>Where the pointer was when the help appeared.</summary>
+	/// <summary>Where the help is shown.</summary>
 	public PointI Anchor { get; set; }
+
+	/// <summary>Where the pointer was at that time; the help goes away when it moves on.</summary>
+	public PointI Pointed { get; set; }
+
+	/// <summary>The first of two keys that belong together, while the second is waited for.</summary>
+	public KeyStroke? Chord { get; set; }
+
+	/// <summary>The modes of the Neovim keys; null with other keys.</summary>
+	public VimMode? Vim { get; set; }
+
+	/// <summary>Whether the script is closed as soon as it is saved.</summary>
+	public bool Closing { get; set; }
+
+	/// <summary>Whether the text of the key pressed last is not written, because the key ended a pair of keys.</summary>
+	public bool DropsText { get; set; }
 
 	/// <summary>The character the pointer has rested on.</summary>
 	public int Resting { get; set; } = -1;
@@ -82,6 +98,15 @@ internal sealed class ScriptAssist
 	/// <summary>A definition that was not found yet, looked for again when a script arrives from the server.</summary>
 	public (int Offset, int Caret, int Version, DateTime Until)? Wanted { get; set; }
 
+	/// <summary>The text version and caret the framed brackets were found for.</summary>
+	public (int Version, int Caret) Paired { get; set; } = (-1, -1);
+
+	/// <summary>The text version and the text it was compared with to mark the changed lines.</summary>
+	public (int Version, string Original) Compared { get; set; } = (-1, "");
+
+	/// <summary>When the lines may be compared again.</summary>
+	public DateTime CompareDue { get; set; }
+
 	/// <summary>A message for the status bar.</summary>
 	public string Note { get; set; } = "";
 
@@ -106,6 +131,12 @@ internal sealed class ScriptAssist
 	/// <summary>The placeholder that is selected.</summary>
 	public int Stop { get; set; }
 
+	/// <summary>The text version the blocks to fold were found in.</summary>
+	public int Folded { get; set; } = -1;
+
+	/// <summary>The steps the selection was grown in, to go back on.</summary>
+	public List<(TextSelection From, TextSelection To)> Grown { get; } = [];
+
 	/// <summary>The length of the text when the placeholders were last adjusted.</summary>
 	public int StopLength { get; set; }
 }
@@ -125,9 +156,11 @@ public sealed partial class ForgeEditor
 		var editor = sd.Editor.Editor;
 		var ctrl = (key.Modifiers & KeyModifiers.Ctrl) != 0;
 		var shift = (key.Modifiers & KeyModifiers.Shift) != 0;
+		if (MappedKey(sd, key, false))
+			return true;
 		if (LevelKeyIs(key, "save"))
 		{
-			SaveActive();
+			SaveScript(sd);
 			return true;
 		}
 		if (sd.Plain)
@@ -184,12 +217,6 @@ public sealed partial class ForgeEditor
 			case "F8":
 				NextProblem(sd);
 				return true;
-			case "F12" when shift:
-				FindUses(sd);
-				return true;
-			case "F12":
-				GoToDefinition(sd, editor.Caret, DateTime.Now);
-				return true;
 		}
 		return false;
 	}
@@ -242,6 +269,7 @@ public sealed partial class ForgeEditor
 			}
 			text.Append(')');
 		}
+		assist.Vim?.OnCompleted();
 		editor.Replace(found.ReplaceStart, end, text.ToString(), false);
 		assist.Stops = stops;
 		assist.Stop = 0;
@@ -260,9 +288,18 @@ public sealed partial class ForgeEditor
 		var state = sd.Editor;
 		var editor = state.Editor;
 		state.KeyHook = key => ScriptKey(sd, key);
+		state.TypeHook = text => assist.DropsText || VimOf(sd)?.OnText(text) == true;
+		state.PasteHook = text => assist.DropsText || VimOf(sd)?.OnPaste(text) == true;
+		if (VimOf(sd) is { } vim)
+			vim.Editor.Keys = c.Frame.Keys;
 		var before = editor.Version;
 		var caretBefore = editor.Caret;
 		var lengthBefore = editor.Text.Length;
+		area = DrawFind(c, area, sd);
+		FitScriptEditor(state);
+		MarkScript(c, sd);
+		var map = Shared.On("minimap") && area.Dx > c.Dp(360) ? RectI.From(area.Max.X - c.Dp(120), area.Min.Y, area.Max.X, area.Max.Y) : default;
+		area = map.IsEmpty ? area : RectI.From(area.Min.X, area.Min.Y, map.Min.X, area.Max.Y);
 		c.WithClip(area, () => c.CodeEditor(state, area));
 		var changed = editor.Version != before;
 		var moved = changed || editor.Caret != caretBefore;
@@ -281,10 +318,17 @@ public sealed partial class ForgeEditor
 		if (state.ContentHeight > area.Dy)
 		{
 			sd.Scroll.Offset = state.ScrollY;
-			ScrollBar(c, "codeScroll", area, sd.Scroll, state.ContentHeight, false);
+			ScrollBar(c, sd.Window + "codeScroll", area, sd.Scroll, state.ContentHeight, false);
 			if (sd.Scroll.Offset != state.ScrollY)
 				state.ScrollY = sd.Scroll.Offset;
 		}
+		if (!map.IsEmpty)
+		{
+			c.MarkRect(sd.Window + "minimap", map);
+			c.CodeMinimap(state, map);
+		}
+		if (sd.Plain && changed)
+			state.Tokens = TextColors(sd.Path, editor.Text);
 		if (sd.Plain)
 			return changed;
 		if (moved)
@@ -328,6 +372,11 @@ public sealed partial class ForgeEditor
 	{
 		var assist = sd.Assist;
 		var editor = sd.Editor.Editor;
+		if (sd.Editor.More.Count > 0)
+		{
+			assist.Found = null;
+			return;
+		}
 		if (typed != "")
 		{
 			var last = typed[^1];
@@ -356,10 +405,16 @@ public sealed partial class ForgeEditor
 	{
 		var assist = sd.Assist;
 		var editor = sd.Editor.Editor;
+		if (!Shared.On("lsp"))
+		{
+			assist.Found = null;
+			return;
+		}
 		LoadReference();
-		var context = HelpContext(sd, trigger == CompletionTrigger.UserRequested && !members);
-		assist.Later = context is null ? (trigger, members, editor.Caret) : null;
-		var found = !members ? new CompletionEngine(_api).Propose(editor.Text, editor.Caret, _server?.Names.Players, trigger, context) : context is null ? null : ScriptIntelligence.Complete(context, editor.Caret, trigger);
+		var fits = Shared.On("lspcontext");
+		var context = fits ? HelpContext(sd, trigger == CompletionTrigger.UserRequested && !members) : null;
+		assist.Later = fits && context is null ? (trigger, members, editor.Caret) : null;
+		var found = !members ? new CompletionEngine(_api).Propose(editor.Text, editor.Caret, TabOf(sd)?.Connection.Names.Players, trigger, context) : context is null ? null : ScriptIntelligence.Complete(context, editor.Caret, trigger);
 		assist.Found = found is { Items.Count: > 0 } ? found : null;
 		assist.Trigger = trigger;
 		assist.Selected = Math.Clamp(selected, 0, Math.Max(0, (found?.Items.Count ?? 1) - 1));
@@ -377,7 +432,7 @@ public sealed partial class ForgeEditor
 	private void FindCall(ScriptDoc sd)
 	{
 		var assist = sd.Assist;
-		assist.Call = SignatureHelp.At(sd.Editor.Text, sd.Editor.Editor.Caret, _api, null, HelpContext(sd, false));
+		assist.Call = SignatureHelp.At(sd.Editor.Text, sd.Editor.Editor.Caret, _api, null, Shared.On("lspsignature") ? HelpContext(sd, false) : null);
 		assist.Calling = assist.Call is not null;
 	}
 
@@ -394,7 +449,7 @@ public sealed partial class ForgeEditor
 		var assist = sd.Assist;
 		var state = sd.Editor;
 		var pointer = state.Area.LastPos;
-		if (assist.Hover is not null && (Math.Abs(pointer.X - assist.Anchor.X) > c.Dp(24) || Math.Abs(pointer.Y - assist.Anchor.Y) > c.Dp(10)))
+		if (assist.Hover is not null && (Math.Abs(pointer.X - assist.Pointed.X) > c.Dp(24) || Math.Abs(pointer.Y - assist.Pointed.Y) > c.Dp(10)))
 			assist.Hover = null;
 		var index = state.PointerIndex;
 		if (index != assist.Resting)
@@ -411,9 +466,11 @@ public sealed partial class ForgeEditor
 			return;
 		}
 		assist.Looked = true;
-		assist.Hover = HoverInfo.At(state.Text, index, assist.Problems, _api, null, HelpContext(sd, false)) is { Blocks.Count: > 0 } content ? content : null;
-		assist.Anchor = pointer;
+		assist.Hover = HelpAt(sd, index);
+		assist.Anchor = assist.Pointed = pointer;
 	}
+
+	private HoverContent? HelpAt(ScriptDoc sd, int index) => HoverInfo.At(sd.Editor.Text, index, sd.Assist.Problems, _api, null, Shared.On("lsphover") ? HelpContext(sd, false) : null) is { Blocks.Count: > 0 } content ? content : null;
 
 	private (Rgba Background, Rgba Foreground, Rgba Border, Rgba Selected) PopupColors(UiContext c)
 	{
@@ -431,11 +488,11 @@ public sealed partial class ForgeEditor
 		if (assist.UsesOpen)
 			DrawUses(c, area, sd, background, foreground, border, selected);
 		else
-			Area("scriptUses").Reset();
+			Area(sd.Window + "scriptUses").Reset();
 		if (assist.Found is not null)
 			caret = DrawCompletionList(c, area, sd, background, foreground, border, selected) is var list && list.Min.Y < caret.Min.Y ? list : caret;
 		else
-			Area("scriptComplete").Reset();
+			Area(sd.Window + "scriptComplete").Reset();
 		if (assist.Call is { } call)
 			DrawCall(c, area, sd, call, caret, background, foreground, border);
 		if (assist.Hover is not null && assist.Found is null && !assist.UsesOpen)
@@ -476,7 +533,7 @@ public sealed partial class ForgeEditor
 		var rowH = c.Measure("Ag", 12, face, 1 << 20, TextAlign.Start).Y + c.Dp(8);
 		var width = Math.Min(c.Dp(480), area.Dx);
 		var item = items[assist.Selected];
-		var details = c.Wrap(string.Join('\n', item.Summary.Split('\n').Where(line => line.Trim() != "").Take(4)), 12, face, width - c.Dp(16)).Take(4).ToList();
+		var details = Shared.On("lspdetails") ? c.Wrap(string.Join('\n', item.Summary.Split('\n').Where(line => line.Trim() != "").Take(4)), 12, face, width - c.Dp(16)).Take(4).ToList() : [];
 		var lineH = rowH - c.Dp(5);
 		var detailH = details.Count == 0 ? 0 : details.Count * lineH + c.Dp(8);
 		var shown = Math.Max(1, Math.Min(items.Count, Math.Min(12, (area.Dy / 2 - detailH) / rowH)));
@@ -493,7 +550,7 @@ public sealed partial class ForgeEditor
 			assist.Top = assist.Selected;
 		if (assist.Selected >= assist.Top + shown)
 			assist.Top = assist.Selected - shown + 1;
-		var info = Area("scriptComplete").Update(c.Frame, box, PointerCursor.Default);
+		var info = Area(sd.Window + "scriptComplete").Update(c.Frame, box, PointerCursor.Default);
 		assist.Top = Math.Max(0, Math.Min(items.Count - shown, assist.Top + info.ScrollSteps));
 		if (info.ScrollSteps != 0)
 			assist.Selected = Math.Clamp(assist.Selected, assist.Top, assist.Top + shown - 1);
@@ -533,7 +590,7 @@ public sealed partial class ForgeEditor
 		var color = KindColor(item.Kind, foreground);
 		var side = line.Dy - c.Dp(6);
 		var badge = RectI.From(line.Min.X + c.Dp(5), line.Min.Y + c.Dp(3), line.Min.X + c.Dp(5) + side, line.Min.Y + c.Dp(3) + side);
-		c.FillRounded(badge, c.Dp(4), color.WithAlpha(0x38));
+		c.Fill(badge, color.WithAlpha(0x38));
 		c.TextMid(badge, KindLetter(item.Kind), 11, color, TextAlign.Center);
 		var type = item.Definition?.Returns is { Length: > 0 } returns ? returns : item.Info.Split('\n').FirstOrDefault(text => text.StartsWith("Type: ", StringComparison.Ordinal)) is { } named ? named[6..] : item.KindLabel;
 		var about = (type + "  " + item.Scope).Trim().ToLowerInvariant();
@@ -610,7 +667,7 @@ public sealed partial class ForgeEditor
 		var x = Math.Max(area.Min.X, Math.Min(caret.Min.X, area.Max.X - size.X));
 		var box = RectI.From(x, y, x + size.X, y + size.Y);
 		c.MarkRect("scriptUses", box);
-		var info = Area("scriptUses").Update(c.Frame, box, PointerCursor.Default);
+		var info = Area(sd.Window + "scriptUses").Update(c.Frame, box, PointerCursor.Default);
 		assist.UseTop = Math.Clamp(assist.UseTop, assist.Use - shown + 1, assist.Use);
 		assist.UseTop = Math.Max(0, Math.Min(assist.Uses.Count - shown, assist.UseTop + info.ScrollSteps));
 		if (info.ScrollSteps != 0)

@@ -87,7 +87,7 @@ public sealed partial class ForgeEditor
 		if (layer < lv.Layers.Count)
 			return;
 		if (t.Ed.GMap is not null)
-			throw McpToolError.Failf("A gmap has layers 0-{0}; got {1}.", lv.Layers.Count - 1, layer);
+			throw McpToolError.Failf("A map has layers 0-{0}; got {1}.", lv.Layers.Count - 1, layer);
 		if (lv.SourceFormat is LegacyFormat.Classic or "zelda")
 			throw McpToolError.Failf("{0} is a .{1} level, which only has layer 0.", t.Name, lv.SourceFormat);
 		if (layer >= McpMaxLayers)
@@ -101,20 +101,26 @@ public sealed partial class ForgeEditor
 			throw McpToolError.Failf("{0} has layers 0-{1}; got {2}.", t.Label, t.Ed.Level.Layers.Count - 1, layer);
 	}
 
-	private static List<List<int>> McpRows(McpLevelTarget t, int layer, int x, int y, int w, int h)
+	private static List<List<int>> McpRows(McpLevelTarget t, int layer, int x, int y, int w, int h, bool turned = false)
 	{
 		var rows = new List<List<int>>(h);
 		for (var row = 0; row < h; row++)
 		{
 			var line = new List<int>(w);
 			for (var column = 0; column < w; column++)
-				line.Add(t.Tile(layer, x + column, y + row));
+				line.Add(turned ? t.Turned(layer, x + column, y + row) : t.Tile(layer, x + column, y + row));
 			rows.Add(line);
 		}
 		return rows;
 	}
 
-	private static int McpTilesPerRow(LevelDocument? ed) => ed is null || ed.Tileset is null ? Level.TilesPerRow : ed.TileColumns();
+	private static int McpTilesPerRow(LevelDocument? ed) => ed?.TileColumns(ed.MainTileset) ?? Level.TilesPerRow;
+
+	private static void McpNeedsOwn(McpLevelTarget t, string what)
+	{
+		if (!t.Own)
+			throw McpToolError.Failf("{0} cannot hold {1}. Only .apx levels do: convert it first.", t.Label, what);
+	}
 
 	private static int McpTileId(int tile, int columns)
 	{
@@ -122,12 +128,18 @@ public sealed partial class ForgeEditor
 		return column / 16 * 512 + column % 16 + tile / columns * 16;
 	}
 
-	private static SortedDictionary<string, object?> McpDescribeTile(int tile, int table, int columns)
+	private static SortedDictionary<string, object?> McpDescribeTile(int tile, int table, int columns, TilesetRules? rules = null)
 	{
 		var id = McpTileId(tile, columns);
 		LevelDocument.TileTypeNames.TryGetValue(LevelDocument.TileType(id, table), out var name);
 		if (string.IsNullOrEmpty(name))
 			name = "normal";
+		if (rules is not null)
+		{
+			var place = LevelDocument.PlaceOf(tile);
+			name = rules.TypeName(place) is var own && own == TilesetRules.BuiltIn[0] ? "normal" : own;
+			id = TilesetRules.FileNumber(place);
+		}
 		return Map(("tile", tile), ("column", tile % columns), ("row", tile / columns), ("tile_id", id), ("type", name));
 	}
 
@@ -156,7 +168,11 @@ public sealed partial class ForgeEditor
 			var (x, y, w, h) = McpRegion(t, args);
 			var layer = args.Int("layer");
 			McpHasLayer(t, layer);
-			return Map(("level", t.Label), ("layer", layer), ("x", x), ("y", y), ("width", w), ("height", h), ("tiles", McpRows(t, layer, x, y, w, h)));
+			var found = Map(("level", t.Label), ("layer", layer), ("x", x), ("y", y), ("width", w), ("height", h), ("tiles", McpRows(t, layer, x, y, w, h)));
+			var turns = McpRows(t, layer, x, y, w, h, true).Select(row => row.Select(TileTurn.Of).ToList()).ToList();
+			if (turns.Exists(row => row.Exists(turn => turn != 0)))
+				found["turns"] = turns;
+			return found;
 		});
 		r.Tool("level_set_tiles", args =>
 		{
@@ -166,6 +182,11 @@ public sealed partial class ForgeEditor
 			foreach (var row in rows)
 				w = Math.Max(w, row is JsonArray cells ? cells.Count : 0);
 			McpCheckRegion(t, x, y, w, h);
+			var turns = args.Has("turns") ? McpIntRows(args.Json["turns"]) ?? throw new McpToolError("turns must be rows of numbers from 0 to 7.") : [];
+			if (turns.Exists(row => row.Exists(turn => turn is < 0 or > 7)))
+				throw new McpToolError("turns must be rows of numbers from 0 to 7.");
+			if (turns.Exists(row => row.Exists(turn => turn != 0)))
+				McpNeedsOwn(t, "turned tiles");
 			var written = new List<(int X, int Y, int Tile)>();
 			for (var rowIndex = 0; rowIndex < rows.Count; rowIndex++)
 			{
@@ -176,7 +197,7 @@ public sealed partial class ForgeEditor
 					if (line[column] is null)
 						continue;
 					var tile = McpTileValue(line[column], "tiles[" + N(rowIndex) + "][" + N(column) + "]");
-					written.Add((t.Ox + x + column, t.Oy + y + rowIndex, tile));
+					written.Add((t.Ox + x + column, t.Oy + y + rowIndex, TileTurn.With(tile, rowIndex < turns.Count && column < turns[rowIndex].Count ? turns[rowIndex][column] : 0)));
 				}
 			}
 			var layer = args.Int("layer");
@@ -209,6 +230,9 @@ public sealed partial class ForgeEditor
 					McpTileValue(JsonValue.Create((double)pattern[rowIndex][column]), "pattern[" + N(rowIndex) + "][" + N(column) + "]");
 			}
 			var layer = args.Int("layer");
+			var turn = args.Int("turn");
+			if (turn != 0)
+				McpNeedsOwn(t, "turned tiles");
 			McpLayer(t, layer);
 			t.Ed.Snapshot();
 			for (var row = 0; row < h; row++)
@@ -218,7 +242,7 @@ public sealed partial class ForgeEditor
 				{
 					var value = source[column % source.Count];
 					if (value >= 0 || !args.Has("tile_object"))
-						t.Ed.Level.SetTile(layer, t.Ox + x + column, t.Oy + y + row, value);
+						t.Ed.Level.SetTile(layer, t.Ox + x + column, t.Oy + y + row, TileTurn.With(value, turn));
 				}
 			}
 			McpCommit(t, false);
@@ -244,7 +268,7 @@ public sealed partial class ForgeEditor
 			{
 				if (layer >= source.Ed.Level.Layers.Count)
 					throw McpToolError.Failf("{0} has no layer {1}.", source.Label, layer);
-				copied[layer] = McpRows(source, layer, x, y, w, h);
+				copied[layer] = McpRows(source, layer, x, y, w, h, t.Own);
 			}
 			var objects = new List<LevelObject>();
 			if (args.Bool("include_objects"))
@@ -290,12 +314,13 @@ public sealed partial class ForgeEditor
 					throw new McpToolError("Give either tiles, or x and y, not both.");
 				var tiles = McpIntList(args.Json["tiles"]) ?? throw new McpToolError("tiles must be a list of tile indices.");
 				int table = 0, columns = Level.TilesPerRow;
+				TilesetRules? rules = null;
 				if (McpLevels().Count > 0)
 				{
 					var found = McpResolve(args.Str("level"));
-					(table, columns) = (found.Ed.Level.TilesetType, McpTilesPerRow(found.Ed));
+					(table, columns, rules) = (found.Ed.Level.TilesetType, McpTilesPerRow(found.Ed), Assets.Tileset(found.Ed.RulesFile));
 				}
-				return Map(("tiles", tiles.Select(tile => (object?)McpDescribeTile(tile, table, columns)).ToList()));
+				return Map(("tiles", tiles.Select(tile => (object?)McpDescribeTile(tile, table, columns, rules)).ToList()));
 			}
 			if (!args.Has("x") || !args.Has("y"))
 				throw new McpToolError("Give tiles, or x and y.");
@@ -307,7 +332,9 @@ public sealed partial class ForgeEditor
 			{
 				var info = Map(("tile", -1));
 				if (t.Tile(layer, x, y) is var tile && tile >= 0)
-					info = McpDescribeTile(tile, t.Ed.Level.TilesetType, McpTilesPerRow(t.Ed));
+					info = McpDescribeTile(tile, t.Ed.TypeAt(layer, t.Ox + x, t.Oy + y), t.Ed.TileColumns(t.Ed.PictureAt(layer, t.Ox + x, t.Oy + y)), t.Ed.RulesAt(layer, t.Ox + x, t.Oy + y));
+				if (TileTurn.Of(t.Turned(layer, x, y)) is var turn && turn != 0)
+					info["turn"] = turn;
 				info["layer"] = layer;
 				layers.Add(info);
 			}
@@ -359,6 +386,63 @@ public sealed partial class ForgeEditor
 			}
 			return Map(("level", t.Label), ("x", x), ("y", y), ("width", w), ("height", h), ("legend", McpWalkLegend), ("note", "Row 0 of `rows` is tile row y; character 0 of each row is tile column x. A player takes up 2x2 tiles, so it needs a 2x2 walkable block to stand in and passages 2 tiles wide."), ("rows", rows));
 		});
+		r.Tool("level_resize", args =>
+		{
+			var t = McpUse(args.Str("level"));
+			if (t.Ed.GMap is not null)
+				throw McpToolError.Failf("{0} is on a map, and the levels of a map are {1}x{1} tiles.", t.Label, LevelDocument.MemberSize);
+			McpNeedsOwn(t, "another size than 64x64");
+			var (width, height) = (args.IntOr("width", t.W), args.IntOr("height", t.H));
+			if (width is < 1 or > Level.LargestSize || height is < 1 or > Level.LargestSize)
+				throw McpToolError.Failf("A level is 1 to {0} tiles wide and high.", Level.LargestSize);
+			t.Ed.Snapshot();
+			var gone = t.Ed.Resize(width, height);
+			McpCommit(t, true);
+			return Map(("level", t.Label), ("width", t.Ed.Level.Width), ("height", t.Ed.Level.Height), ("objects_removed", gone));
+		});
+		r.Tool("map_set_floor", args =>
+		{
+			var t = McpUse(args.Str("level"));
+			if (t.Ed.GMap is not { } map || t.Member >= 0)
+				throw McpToolError.Failf("{0} is not a map. Floors belong to maps.", t.Label);
+			if (!map.Own)
+				throw McpToolError.Failf("{0} cannot hold floors. Only .apm maps do: convert it first.", t.Label);
+			var (action, floor) = (args.Str("action"), args.IntOr("floor", t.Ed.Floor));
+			if (Math.Abs(floor) > MostFloors)
+				throw McpToolError.Failf("Floors go from -{0} to {0}.", MostFloors);
+			var known = t.Ed.Floors().Contains(floor);
+			if (known == (action == "add"))
+				throw McpToolError.Failf(known ? "{0} has floor {1} already." : "{0} has no floor {1}. Add it with action add.", t.Label, floor);
+			if (action == "remove" && floor == 0)
+				throw new McpToolError("Floor 0 is the usual ground of the map and cannot be removed.");
+			if (action is "add_level" or "remove_level" && floor == 0)
+				throw new McpToolError("The levels of floor 0 are set with map_new and map_from_levels.");
+			ResetLevelSelection();
+			string? file = null;
+			if (action == "add")
+			{
+				t.Ed.AddFloor(floor);
+			}
+			else if (action == "remove")
+			{
+				t.Ed.RemoveFloor(floor);
+			}
+			else
+			{
+				t.Ed.ShowFloor(floor);
+				var (column, row) = (args.Int("column"), args.Int("row"));
+				if (action == "add_level")
+					file = t.Ed.AddToFloor(column, row) ?? throw McpToolError.Failf("Column {0}, row {1} lies outside the map or has a level.", column, row);
+				else if (action == "remove_level" && !t.Ed.RemoveFromFloor(column, row))
+					throw McpToolError.Failf("Floor {0} has no level at column {1}, row {2}.", floor, column, row);
+			}
+			LeaveFloor(FloorName(t.Ed.Floor));
+			SyncDocTitles();
+			var result = Map(("level", t.Name), ("floor", t.Ed.Floor), ("floors", t.Ed.Floors()), ("members", map.Grid(t.Ed.Floor)));
+			if (file is not null)
+				result["added"] = file;
+			return result;
+		});
 		r.Tool("level_set_layers", args =>
 		{
 			var t = McpUse(args.Str("level"));
@@ -383,13 +467,11 @@ public sealed partial class ForgeEditor
 						if (to < 0 || to >= lv.Layers.Count || to == layer)
 							throw McpToolError.Failf("Give to: a position from 0 to {0} other than {1}.", lv.Layers.Count - 1, layer);
 						if ((layer == 0 || to == 0) && ed.GMap is { HasTerrain: true })
-							throw new McpToolError("In a gmap with heightmap terrain the ground layer is drawn by the terrain and cannot be moved.");
+							throw new McpToolError("In a map with heightmap terrain the ground layer is drawn by the terrain and cannot be moved.");
 						ed.ClearHistory();
-						var moved = lv.Layers[layer];
 						var visible = ed.Visible.ToList();
 						var shown = visible[layer];
-						lv.Layers.RemoveAt(layer);
-						lv.Layers.Insert(to, moved);
+						ed.MoveLayer(layer, to);
 						visible.RemoveAt(layer);
 						visible.Insert(to, shown);
 						visible.CopyTo(ed.Visible, 0);
@@ -399,16 +481,42 @@ public sealed partial class ForgeEditor
 						break;
 					case "remove":
 						if (ed.GMap is not null)
-							throw new McpToolError("A gmap always has three layers.");
+							throw new McpToolError("A map always has three layers.");
 						if (layer == 0)
 							throw new McpToolError("Layer 0 is the ground and cannot be removed. To clear it, fill it with level_fill_rect.");
 						ed.ClearHistory();
-						lv.Layers.RemoveAt(layer);
+						ed.RemoveLayer(layer);
 						var remaining = ed.Visible.ToList();
 						remaining.RemoveAt(layer);
 						remaining.Add(true);
 						remaining.CopyTo(ed.Visible, 0);
 						ed.Layer = Math.Min(ed.Layer, lv.Layers.Count - 1);
+						McpCommit(t, false);
+						break;
+					case "look":
+						if (!ed.AnyOwn)
+							throw McpToolError.Failf("{0} cannot hold the look of a layer. Only .apx levels do: convert it first.", t.Label);
+						if (layer == 0 && (args.Bool("above") || args.Bool("fade")))
+							throw new McpToolError("Layer 0 is the ground and cannot lie above players.");
+						var color = args.Has("color") ? args.List("color").Select(part => part!.GetValue<double>()).ToArray() : null;
+						if (color is { Length: not 3 })
+							throw new McpToolError("Give color as three numbers: red, green and blue.");
+						var tileset = args.Has("tileset") ? args.Str("tileset") : ed.ExtraOf(layer)?.Name ?? "";
+						if (tileset != "" && Assets.Image("images/" + tileset) is null)
+							throw McpToolError.Failf("Tileset image \"{0}\" was not found among the bundled tilesets or in the workspace folder.", tileset);
+						ed.Snapshot();
+						ed.SetLook(layer, old => old with
+						{
+							Name = args.Has("name") ? args.Str("name").Trim() : old.Name,
+							Above = args.BoolOr("above", old.Above) || args.Bool("fade"),
+							Fade = args.BoolOr("fade", old.Fade) && args.BoolOr("above", true),
+							Opacity = args.NumOr("opacity", old.Opacity),
+							Red = color?[0] ?? old.Red,
+							Green = color?[1] ?? old.Green,
+							Blue = color?[2] ?? old.Blue,
+						});
+						if (args.Has("tileset") || args.Has("tileset_type"))
+							ed.SetLayerTileset(layer, tileset, args.IntOr("tileset_type", ed.ExtraOf(layer)?.Type ?? 0));
 						McpCommit(t, false);
 						break;
 					default:
@@ -420,7 +528,7 @@ public sealed partial class ForgeEditor
 			}
 			var layers = new List<object?>();
 			for (var i = 0; i < lv.Layers.Count; i++)
-				layers.Add(Map(("layer", i), ("visible", i >= ed.Visible.Length || ed.Visible[i])));
+				layers.Add(McpLook(Map(("layer", i), ("visible", i >= ed.Visible.Length || ed.Visible[i])), ed.LookOf(i), ed.ExtraOf(i)));
 			var result = Map(("level", t.Label), ("layers", layers));
 			if (warning != "")
 				result["warning"] = warning;

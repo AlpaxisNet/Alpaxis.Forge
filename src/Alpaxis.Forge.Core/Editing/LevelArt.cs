@@ -182,8 +182,12 @@ public sealed partial class LevelArt(AssetCatalog assets)
 		{
 			case LevelObjectKind.Link:
 				return RectI.From(0, 0, Tiles(item.Width, 2), Tiles(item.Height, 2));
+			case LevelObjectKind.Area:
+				return RectI.From(0, 0, Tiles(item.Width, 1), Tiles(item.Height, 1));
 			case LevelObjectKind.Sign:
 				return RectI.From(0, 0, 32, 16);
+			case LevelObjectKind.Spot:
+				return RectI.From(0, 0, 48, 48);
 			case LevelObjectKind.Baddy:
 				if (TryBaddy(item.BaddyType, out _, out var sprite))
 					return sprite.Sub(sprite.Min);
@@ -312,6 +316,9 @@ public sealed partial class LevelArt(AssetCatalog assets)
 		return result;
 	}
 
+	/// <summary>Reads the animations of characters again when they are drawn next, because other files are there now.</summary>
+	public void ForgetAnimations() => _characterAnis.Clear();
+
 	private Animation? CharacterAnimation(string name)
 	{
 		name = FileTypes.AnimationName(name);
@@ -319,7 +326,7 @@ public sealed partial class LevelArt(AssetCatalog assets)
 			return cached;
 		Animation? animation = null;
 		if (Assets.ReadAnimation(name) is { } data)
-			animation = Animation.Parse(data);
+			animation = Assets.ParseAnimation(data);
 		if (animation is null && name != "idle")
 			animation = CharacterAnimation("idle");
 		_characterAnis[name] = animation;

@@ -15,10 +15,11 @@ public sealed partial class ForgeEditor
 		[DocKind.Gani] = "gani",
 		[DocKind.Particle] = "particleemu",
 		[DocKind.LevelGen] = "levelgen",
-		[DocKind.GmapGen] = "gmapgen",
+		[DocKind.MapGen] = "mapgen",
 		[DocKind.Setshape] = "setshape",
 		[DocKind.Beautify] = "beautify",
 		[DocKind.Script] = "script",
+		[DocKind.Tileset] = "tileset",
 		[DocKind.Motion] = "motion",
 	};
 
@@ -96,7 +97,7 @@ public sealed partial class ForgeEditor
 	/// <param name="doc">The document.</param>
 	public void McpForgetDoc(Doc doc) => _mcpIds.Remove(doc);
 
-	/// <summary>The name agents use for the type of a document: level, gani, particleemu, levelgen, gmapgen, setshape, beautify or script.</summary>
+	/// <summary>The name agents use for the type of a document: level, gani, particleemu, levelgen, mapgen, setshape, beautify or script.</summary>
 	/// <param name="doc">The document.</param>
 	public static string McpDocType(Doc doc) => McpTabTypes.GetValueOrDefault(doc.Kind, "");
 

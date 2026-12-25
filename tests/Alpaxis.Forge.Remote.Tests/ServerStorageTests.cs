@@ -1,3 +1,4 @@
+using System.Text;
 using Alpaxis.Forge.Protocol.Session;
 using Alpaxis.Forge.Protocol.Testing;
 
@@ -28,6 +29,27 @@ public sealed class ServerStorageTests : IAsyncLifetime
 		_session.Dispose();
 		_server.Dispose();
 		return Task.CompletedTask;
+	}
+
+	[Fact]
+	public async Task Reads_and_writes_the_options_like_a_file()
+	{
+		_server.ServerOptions = "name=Test\nmaxplayers=64";
+		Assert.Equal("name=Test\nmaxplayers=64", Encoding.UTF8.GetString((await _storage.ReadAsync("Server Options"))!));
+		await _storage.WriteAsync("Server Options", "name=Test\nmaxplayers=32"u8.ToArray());
+		Assert.Equal("name=Test\nmaxplayers=32", _server.ServerOptions);
+		_server.ServerOptions = "name=Other";
+		await Assert.ThrowsAsync<ServerFileChangedException>(() => _storage.WriteAsync("Server Options", "name=Mine"u8.ToArray()));
+		await _storage.WriteAsync("Server Options", "name=Mine"u8.ToArray(), true);
+		Assert.Equal("name=Mine", _server.ServerOptions);
+	}
+
+	[Fact]
+	public async Task Says_when_the_server_does_not_send_a_text()
+	{
+		_server.DenyTexts = true;
+		Assert.Contains("did not send Server Flags", (await Assert.ThrowsAsync<IOException>(() => _storage.ReadAsync("Server Flags"))).Message, StringComparison.Ordinal);
+		Assert.Contains("can only be read", (await Assert.ThrowsAsync<IOException>(() => _storage.WriteAsync("start.nw - NPCs", []))).Message, StringComparison.Ordinal);
 	}
 
 	[Fact]
@@ -113,6 +135,28 @@ public sealed class ServerStorageTests : IAsyncLifetime
 		var error = await Assert.ThrowsAsync<ServerFileChangedException>(() => _storage.WriteAsync("levels/start.nw", [1]));
 		Assert.True(error.Deleted);
 		Assert.False(_server.Files.ContainsKey("levels/start.nw"));
+	}
+
+	[Fact]
+	public async Task Reads_many_files_and_finds_those_in_other_folders()
+	{
+		var big = Enumerable.Range(0, 90_000).Select(index => (byte)index).ToArray();
+		for (var index = 0; index < 12; index++)
+			_server.Files[$"levels/part{index}.nw"] = [(byte)index, .. big];
+		_server.Files["levels/images/part12.nw"] = "far"u8.ToArray();
+		_server.Files["levels/images/part1.nw"] = "hidden by the one in levels"u8.ToArray();
+		_server.Files["config/part13.nw"] = "no level"u8.ToArray();
+		var read = await _storage.ReadManyAsync("levels", [.. Enumerable.Range(0, 14).Select(index => $"Part{index}.nw"), "empty.txt"]);
+		Assert.Equal(["levels/empty.txt", "levels/images/part12.nw", .. Enumerable.Range(0, 12).Select(index => $"levels/part{index}.nw").Order(StringComparer.Ordinal)], read.Select(file => file.Path).Order(StringComparer.Ordinal));
+		Assert.All(read.Where(file => file.Content.Length > 90_000), file => Assert.Equal($"levels/part{file.Content[0]}.nw", file.Path));
+		Assert.Equal("far"u8.ToArray(), read.Single(file => file.Path == "levels/images/part12.nw").Content);
+		_server.Files["levels/part3.nw"] = "changed by somebody"u8.ToArray();
+		await Assert.ThrowsAsync<ServerFileChangedException>(() => _storage.WriteAsync("levels/part3.nw", "mine"u8.ToArray()));
+		await _storage.ReadManyAsync("levels", ["part3.nw"]);
+		await Assert.ThrowsAsync<ServerFileChangedException>(() => _storage.WriteAsync("levels/part3.nw", "mine"u8.ToArray()));
+		_storage.Renew("levels/part3.nw");
+		await _storage.WriteAsync("levels/part3.nw", "mine"u8.ToArray());
+		Assert.Equal("mine"u8.ToArray(), _server.Files["levels/part3.nw"]);
 	}
 
 	[Fact]

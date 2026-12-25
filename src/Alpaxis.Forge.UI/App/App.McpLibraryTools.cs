@@ -8,6 +8,7 @@ using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using Alpaxis.Forge.Editing;
 using Alpaxis.Forge.Imaging;
+using Alpaxis.Forge.Levels;
 using Alpaxis.Forge.Mcp;
 using Alpaxis.Forge.Text;
 using static Alpaxis.Forge.UI.App.McpLevelSupport;
@@ -456,12 +457,14 @@ public sealed partial class ForgeEditor
 			var t = McpUse(args.Str("level"));
 			EnsureTilesets();
 			var name = args.Str("tileset");
+			if (AptFormat.Is(name) && !(t.Ed.GMap?.Own ?? t.Ed.Level.Own))
+				throw McpToolError.Failf("Only .apx levels and .apm maps can use a tileset file; {0} needs an image.", t.Name);
 			if (!t.Ed.SetTileset(name))
-				throw McpToolError.Failf("Tileset image \"{0}\" was not found among the bundled tilesets or in the workspace folder.", name);
+				throw McpToolError.Failf("Tileset \"{0}\" was not found among the bundled tilesets or in the workspace folder.", name);
 			if (args.Has("tileset_type"))
 				(t.Ed.Level.TilesetType, t.Ed.TilesetType) = (args.Int("tileset_type"), args.Int("tileset_type"));
 			McpCommit(t, false);
-			var size = t.Ed.Tileset!;
+			var size = t.Ed.MainTileset!;
 			return Map(("level", t.Name), ("tileset", name), ("tileset_type", t.Ed.Level.TilesetType), ("image_size", N(size.Width) + "x" + N(size.Height)));
 		});
 		r.Tool("level_list_tilesets", _ =>

@@ -82,6 +82,9 @@ internal sealed class McpToolRunner(IMcpHost host, Func<McpToolOptions> options,
 		}
 	}
 
+	/// <summary>The log of the calls.</summary>
+	public string AuditFile => auditFile;
+
 	private void Audit(McpToolOptions now, string tool, string outcome)
 	{
 		if (!now.McpAudit || auditFile.Length == 0) return;

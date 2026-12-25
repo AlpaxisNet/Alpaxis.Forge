@@ -14,7 +14,7 @@ public sealed partial class LevelDocument
 	private PixelImage? _terrainStraight;
 
 	/// <summary>The map terrain when the open document has generated height data; otherwise null.</summary>
-	public GMap? Terrain() => GMap is { HasTerrain: true } map && map.Ready ? map : null;
+	public GMap? Terrain() => GMap is { HasTerrain: true } map && Floor == 0 && map.Ready ? map : null;
 
 	/// <summary>Empties a selected cell, leaving a hole in the terrain surface.</summary>
 	public void ClearTile(int x, int y, int fill)
@@ -38,7 +38,7 @@ public sealed partial class LevelDocument
 			if (tile >= 0)
 				Holes.Remove(y * Level.Width + x);
 		}
-		Level.SetTile(layer, x, y, tile);
+		Level.SetTile(layer, x, y, Held(tile, x, y));
 	}
 
 	/// <summary>Draws one member of the terrain, or returns the one drawn before when nothing changed.</summary>
@@ -61,27 +61,27 @@ public sealed partial class LevelDocument
 		}
 		var key = memberY * map.Width + memberX;
 		var field = map.FieldOf(memberX, memberY);
-		if (_terrainCache.TryGetValue(key, out var cached) && ReferenceEquals(cached.Field, field) && ReferenceEquals(cached.Tileset, Tileset) && cached.Tiles.AsSpan().SequenceEqual(tiles))
+		if (_terrainCache.TryGetValue(key, out var cached) && ReferenceEquals(cached.Field, field) && ReferenceEquals(cached.Tileset, _mainTileset) && cached.Tiles.AsSpan().SequenceEqual(tiles))
 			return cached;
 		tiles = (int[])tiles.Clone();
 		var (image, top) = TerrainTiles.RenderMember(map, StraightTileset(), tiles, memberX, memberY);
 		image.Retained = true;
-		var member = new TerrainMember(field, Tileset, tiles, image, top);
+		var member = new TerrainMember(field, _mainTileset, tiles, image, top);
 		_terrainCache[key] = member;
 		return member;
 	}
 
 	private PixelImage StraightTileset()
 	{
-		if (!ReferenceEquals(_terrainSource, Tileset) || _terrainStraight is null)
+		if (!ReferenceEquals(_terrainSource, _mainTileset) || _terrainStraight is null)
 		{
-			var source = Tileset!;
+			var source = _mainTileset!;
 			var straight = new PixelImage(source.Width, source.Height);
 			for (var y = 0; y < source.Height; y++)
 				for (var x = 0; x < source.Width; x++)
 					straight.Set(x, y, source.At(x, y));
 			_terrainStraight = straight;
-			_terrainSource = Tileset;
+			_terrainSource = _mainTileset;
 		}
 		return _terrainStraight;
 	}

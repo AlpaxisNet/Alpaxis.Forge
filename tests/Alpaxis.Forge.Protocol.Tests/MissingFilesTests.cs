@@ -12,7 +12,7 @@ public sealed class MissingFilesTests
 
     private static async Task<(List<MissingFilesEventArgs> Events, List<string> Log, RcSession Session, FakeConnection Client, FakeGameServer Server)> StartAsync()
     {
-        var server = new FakeGameServer();
+        var server = new FakeGameServer { Silent = true };
         var log = new List<string>();
         (RcSession session, FakeConnection client) = await ConnectAsync(server, Options(log: line => { lock (log) log.Add(line); }));
         var events = new List<MissingFilesEventArgs>();
@@ -233,7 +233,7 @@ public sealed class MissingFilesTests
     [Fact]
     public async Task The_servers_refusal_of_a_folder_makes_the_next_upload_change_the_folder_again()
     {
-        await using var server = new FakeGameServer();
+        await using var server = new FakeGameServer { Silent = true };
         (RcSession session, FakeConnection client) = await ConnectAsync(server);
         using (session)
         {

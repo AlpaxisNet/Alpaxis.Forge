@@ -27,6 +27,7 @@ public sealed partial class ForgeEditor
 		DocKind.Level => doc.Level is { Dirty: true },
 		DocKind.Gani => doc.GaniDirty,
 		DocKind.Script => doc.Script is { Dirty: true },
+		DocKind.Tileset => doc.Tileset is { Dirty: true },
 		_ => false,
 	};
 
@@ -125,7 +126,7 @@ public sealed partial class ForgeEditor
 		ShowObject = false;
 		NpcModal = null;
 		ShowPlayer = false;
-		ShowConfirm = false;
+		RefuseConfirm();
 		ShowParticleExport = false;
 		ShowGaniImport = false;
 		ShowGaniImages = false;
@@ -134,6 +135,7 @@ public sealed partial class ForgeEditor
 		McpOpen = false;
 		ShowBackup = false;
 		ShowConvert = false;
+		ShowPrompt = false;
 		DropdownId = "";
 		Menu = "";
 	}
@@ -154,7 +156,7 @@ public sealed partial class ForgeEditor
 					var entry = McpAppMap();
 					entry["index"] = levels.Count;
 					entry["name"] = McpAppDocName(doc);
-					entry["kind"] = doc.Level.GMap is not null ? "gmap" : "level";
+					entry["kind"] = doc.Level.GMap is not null ? "map" : "level";
 					entry["path"] = doc.Level.Path;
 					entry["unsaved"] = doc.Level.Dirty;
 					entry["active"] = i == Active;
@@ -297,16 +299,16 @@ public sealed partial class ForgeEditor
 			var dialogs = new List<object?>();
 			foreach (var (open, id) in new (bool, string)[]
 			{
-				(ShowAbout, "about"), (ShowSettings, "settings"), (ShowNewFile, "newFile"), (ShowDefaults, "openDefault"), (ShowGmap, "gmapGenerator"), (ShowPlayer, "player"), (ShowConfirm, "confirm"),
+				(ShowAbout, "about"), (ShowSettings, "settings"), (ShowNewFile, "newFile"), (ShowDefaults, "openDefault"), (ShowMapGen, "mapGen"), (ShowPlayer, "player"), (ShowConfirm, "confirm"),
 				(ShowParticleExport, "particleExport"), (ShowGaniImport, "ganiImport"), (ShowGaniImages, "ganiImages"), (ShowGaniExport, "ganiExport"), (ShowObject, "levelObject"), (_shotOpen, "screenshotOptions"),
-				(McpOpen, "mcpServer"), (ShowBackup, "serverBackup"), (ShowConvert, "convertFiles"), (NpcModal is not null, "npcEditor"), (_cssEditor is not null, "customCSS"), (_tsDlg is not null, "tilesets"), (_tileDlg != TileDlgNone, "tileObject"), (_ref.Open, "gscriptReference"),
+				(McpOpen, "mcpServer"), (ShowBackup, "serverBackup"), (ShowConvert, "convertFiles"), (ShowPrompt, "textPrompt"), (NpcModal is not null, "npcEditor"), (_cssEditor is not null, "customCSS"), (_tsDlg is not null, "tilesets"), (_tileDlg != TileDlgNone, "tileObject"), (_ref.Open, "gscriptReference"),
 			})
 			{
 				if (!open)
 					continue;
 				var entry = McpAppMap();
 				entry["id"] = id;
-				entry["text"] = id == "confirm" ? _confirmMsg : "";
+				entry["text"] = id switch { "confirm" => _confirmMsg, "textPrompt" => _promptTitle, _ => "" };
 				dialogs.Add(entry);
 			}
 			var dismissed = 0;

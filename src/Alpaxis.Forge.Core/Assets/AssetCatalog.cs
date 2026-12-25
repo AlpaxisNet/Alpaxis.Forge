@@ -5,7 +5,9 @@ using System.Linq;
 using System.Text.Json;
 using System.Threading;
 using Alpaxis.Forge.Formats;
+using Alpaxis.Forge.Gani;
 using Alpaxis.Forge.Imaging;
+using Alpaxis.Forge.Levels;
 using Alpaxis.Forge.Text;
 using Alpaxis.Forge.Theme;
 
@@ -16,11 +18,16 @@ namespace Alpaxis.Forge.Assets;
 public sealed class AssetCatalog(IAssetSource data)
 {
 	private const int WorkspaceLimit = 50000;
+	private const string OwnIcons = "icons/";
 	private static readonly TimeSpan MissingMemory = TimeSpan.FromSeconds(5);
 
 	private readonly object _lock = new();
 	private readonly Dictionary<string, PixelImage> _images = [];
 	private readonly Dictionary<string, (string Error, DateTime At)> _missing = [];
+
+	private readonly Dictionary<string, TilesetRules> _tilesets = new(StringComparer.OrdinalIgnoreCase);
+
+	private readonly Dictionary<string, (TilesetRules Rules, string Image)> _open = new(StringComparer.OrdinalIgnoreCase);
 	private readonly Dictionary<string, GifAnimation?> _gifs = [];
 	private readonly Dictionary<(string Name, int Size, Rgba Color, bool Tinted), PixelImage?> _icons = [];
 	private readonly Dictionary<string, byte[]> _customImages = [];
@@ -29,6 +36,7 @@ public sealed class AssetCatalog(IAssetSource data)
 	private Dictionary<string, string>? _workspaceIndex;
 	private List<string> _workspaceFiles = [];
 	private bool _cacheRead;
+	private bool _refreshing;
 
 	/// <summary>The folder whose files are searched by name when the program's data has none; empty for none.</summary>
 	public string Workspace
@@ -66,6 +74,21 @@ public sealed class AssetCatalog(IAssetSource data)
 
 	/// <summary>Reads an animation of the workspace by the name scripts use for it, or null.</summary>
 	public byte[]? ReadWorkspaceAnimation(string name) => FileTypes.AnimationFiles(name).Select(ReadWorkspace).FirstOrDefault(found => found is not null);
+
+	/// <summary>Reads an animation together with the sprites it shares with other ones.</summary>
+	/// <param name="content">The bytes of the file.</param>
+	/// <returns>The animation.</returns>
+	public Animation ParseAnimation(byte[] content)
+	{
+		var animation = Animation.Parse(content);
+		animation.Share(ReadShared);
+		return animation;
+	}
+
+	/// <summary>Reads an animation file another one shares sprites with, by its file name, or null.</summary>
+	/// <param name="name">The file name.</param>
+	/// <returns>The bytes of the file.</returns>
+	public byte[]? ReadShared(string name) => ReadWorkspace(name) ?? Read("ganis/" + name);
 
 	/// <summary>Lists the files of a data folder and of the workspace folders with that path.</summary>
 	public IReadOnlyList<string> ListFiles(string folder)
@@ -122,6 +145,29 @@ public sealed class AssetCatalog(IAssetSource data)
 				_gifs.Remove(key);
 		}
 		ForgetImages(name);
+	}
+
+	/// <summary>Takes files that were given to the catalog away and gives it others, in one step.</summary>
+	/// <param name="leaving">The names of the files that go.</param>
+	/// <param name="coming">The files that come, by name.</param>
+	public void SwapCustomImages(IEnumerable<string> leaving, IReadOnlyDictionary<string, byte[]> coming)
+	{
+		lock (_lock)
+		{
+			var changed = new HashSet<string>(coming.Keys, StringComparer.OrdinalIgnoreCase);
+			foreach (var name in leaving)
+			{
+				changed.Add(name);
+				_customImages.Remove(name.ToLowerInvariant());
+			}
+			foreach (var (name, content) in coming)
+				_customImages[name.ToLowerInvariant()] = content;
+			foreach (var key in _gifs.Keys.Where(key => changed.Contains(Path.GetFileName(key))).ToList())
+				_gifs.Remove(key);
+			foreach (var key in _images.Keys.Where(key => changed.Contains(Path.GetFileName(key))).ToList())
+				_images.Remove(key);
+			_missing.Clear();
+		}
 	}
 
 	/// <summary>The path of the workspace file with the file name of the given path, if there is one.</summary>
@@ -208,19 +254,117 @@ public sealed class AssetCatalog(IAssetSource data)
 		}
 	}
 
+	/// <summary>Takes files that appeared or went below the workspace folder into the list; false when the list is being read just now and the caller has to try again.</summary>
+	/// <param name="changes">Each path with whether it is there now; null to read the whole folder again.</param>
+	/// <returns>True when the list is up to date.</returns>
+	public bool UpdateWorkspace(IReadOnlyDictionary<string, bool>? changes)
+	{
+		var came = new List<string>();
+		foreach (var (path, there) in changes ?? new Dictionary<string, bool>())
+			if (there && Directory.Exists(path))
+				came.AddRange(ScanFolder(path));
+			else if (there && File.Exists(path))
+				came.Add(path);
+		lock (_lock)
+		{
+			if (_refreshing)
+				return false;
+			_missing.Clear();
+			if (_workspaceIndex is null)
+				return true;
+			if (changes is null)
+			{
+				_workspaceIndex = null;
+				return true;
+			}
+			var known = _workspaceFiles.ToHashSet(StringComparer.Ordinal);
+			var gone = changes.Where(change => !change.Value && !known.Remove(change.Key)).Select(change => change.Key + Path.DirectorySeparatorChar).ToList();
+			var kept = _workspaceFiles.Where(file => known.Contains(file) && !gone.Exists(folder => file.StartsWith(folder, StringComparison.Ordinal))).ToList();
+			kept.AddRange(came.Where(file => !known.Contains(file)).Distinct(StringComparer.Ordinal).Take(Math.Max(0, WorkspaceLimit - kept.Count)));
+			UseWorkspaceFiles(kept);
+			return true;
+		}
+	}
+
+	/// <summary>Reads and keeps what the tiles of a sheet do; null when the file is missing or cannot be read.</summary>
+	/// <param name="name">The file name of an .apt.</param>
+	/// <returns>The tileset.</returns>
+	public TilesetRules? Tileset(string name)
+	{
+		if (!AptFormat.Is(name))
+			return null;
+		lock (_lock)
+			if (_open.TryGetValue(name, out var open))
+				return open.Rules;
+			else if (_tilesets.TryGetValue(name, out var known))
+				return known;
+		var path = "images/" + name;
+		lock (_lock)
+			if (_missing.TryGetValue(path, out var miss) && Clock() - miss.At < MissingMemory)
+				return null;
+		var error = $"tileset \"{name}\" not found";
+		if (Read(path) is { } content)
+			try
+			{
+				var rules = AptFormat.Read(content);
+				lock (_lock)
+					_tilesets[name] = rules;
+				return rules;
+			}
+			catch (LevelFormatException failure)
+			{
+				error = failure.Message;
+			}
+		lock (_lock)
+			_missing[path] = (error, Clock());
+		return null;
+	}
+
+	/// <summary>Why a tileset could not be read.</summary>
+	/// <param name="name">The file name of an .apt.</param>
+	/// <returns>The reason; empty when it was read.</returns>
+	public string TilesetError(string name)
+	{
+		if (Tileset(name) is not null)
+			return "";
+		lock (_lock)
+			return _missing.TryGetValue("images/" + name, out var miss) ? miss.Error : "";
+	}
+
+	/// <summary>Uses the tilesets that are open in an editor in place of their files.</summary>
+	/// <param name="open">Their file names and what is open; files that are not named are used again.</param>
+	/// <returns>Whether a level may look different now.</returns>
+	public bool UseTilesets(IEnumerable<(string Name, TilesetRules Rules)> open)
+	{
+		lock (_lock)
+		{
+			var before = _open.Select(item => (item.Key, item.Value.Image)).ToHashSet();
+			_open.Clear();
+			foreach (var (name, rules) in open)
+				_open[name] = (rules, rules.Image);
+			return !before.SetEquals(_open.Select(item => (item.Key, item.Value.Image)));
+		}
+	}
+
+	/// <summary>The picture of a tileset.</summary>
+	/// <param name="name">The file name of a picture or of an .apt.</param>
+	/// <returns>The picture; null when there is none.</returns>
+	public PixelImage? TilesetPicture(string name) => name == "" ? null : !AptFormat.Is(name) ? Image(GoPath.Join("images", name)) : Tileset(name) is { } rules ? Image(GoPath.Join("images", rules.Image)) : null;
+
 	/// <summary>Drops the decoded pictures with a file name so they load again; an empty name drops only the memory of misses.</summary>
 	public void ForgetImages(string name)
 	{
 		lock (_lock)
 		{
 			_missing.Clear();
+			_tilesets.Remove(name);
 			foreach (var key in _images.Keys.ToList())
 				if (name != "" && string.Equals(Path.GetFileName(key), name, StringComparison.OrdinalIgnoreCase))
 					_images.Remove(key);
 		}
 	}
 
-	/// <summary>Decodes and keeps a picture; a path without an extension resolves to the first matching file. Null when there is none.</summary>
+	/// <summary>Decodes and keeps a picture; a path without an extension resolves to the first matching file, and the program's own icons never come from the working folder. Null when there is none.</summary>
 	public PixelImage? Image(string name)
 	{
 		name = Normalize(name);
@@ -235,7 +379,7 @@ public sealed class AssetCatalog(IAssetSource data)
 		var candidates = extension == "" ? new[] { name + ".png", name + ".gif", name + ".jpg", name + ".bmp" } : extension == ".png" ? [name, Path.ChangeExtension(name, ".gif")] : [name];
 		foreach (var candidate in candidates)
 		{
-			var bytes = data.Read(candidate) ?? ReadWorkspace(candidate);
+			var bytes = data.Read(candidate) ?? (name.StartsWith(OwnIcons, StringComparison.OrdinalIgnoreCase) ? null : ReadWorkspace(candidate));
 			if (bytes is null)
 				continue;
 			var picture = ImageCodec.Decode(bytes);
@@ -377,8 +521,22 @@ public sealed class AssetCatalog(IAssetSource data)
 		var kept = _cacheRead ? null : Cache?.Load(_workspace);
 		_cacheRead = true;
 		UseWorkspaceFiles(kept is { Count: > 0 } ? [.. kept.Select(entry => entry.File)] : ScanFolder(_workspace));
-		if (Cache is { } cache && Directory.Exists(_workspace))
-			new Thread(() => RefreshCache(cache, _workspace, _workspaceFiles, kept is { Count: > 0 })) { IsBackground = true }.Start();
+		if (Cache is not { } cache || !Directory.Exists(_workspace))
+			return;
+		var (folder, files) = (_workspace, _workspaceFiles);
+		_refreshing = true;
+		new Thread(() =>
+		{
+			try
+			{
+				RefreshCache(cache, folder, files, kept is { Count: > 0 });
+			}
+			finally
+			{
+				lock (_lock)
+					_refreshing = false;
+			}
+		}) { IsBackground = true }.Start();
 	}
 
 	private void UseWorkspaceFiles(List<string> files)

@@ -107,6 +107,9 @@ public sealed partial class ForgeEditor
 	/// <summary>Whether signs can be selected.</summary>
 	public bool FilterSigns { get; set; } = true;
 
+	/// <summary>Whether spots and notes can be selected.</summary>
+	public bool FilterSpots { get; set; } = true;
+
 	/// <summary>Whether NPCs are visible.</summary>
 	public bool VisNpcs { get; set; } = true;
 
@@ -118,6 +121,9 @@ public sealed partial class ForgeEditor
 
 	/// <summary>Whether signs are visible.</summary>
 	public bool VisSigns { get; set; } = true;
+
+	/// <summary>Whether spots and notes are visible.</summary>
+	public bool VisSpots { get; set; } = true;
 
 	/// <summary>Whether layer 0 is visible.</summary>
 	public bool VisLayer0 { get; set; } = true;

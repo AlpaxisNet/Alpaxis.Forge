@@ -114,7 +114,7 @@ public sealed partial class ForgeEditor
 	{
 		"Level Editor" => new Rgba(0x4a, 0x9e, 0xff),
 		"Gani Editor" => new Rgba(0x56, 0xd3, 0x64),
-		"Gmap Generator" => new Rgba(0xff, 0xa6, 0x57),
+		"Gmap Generator" or "Map Gen" => new Rgba(0xff, 0xa6, 0x57),
 		"Setshape2" => new Rgba(0xff, 0x7b, 0x72),
 		_ => new Rgba(0xc7, 0x92, 0xea),
 	};
@@ -240,7 +240,7 @@ public sealed partial class ForgeEditor
 		}
 		string[] paragraphTexts =
 		[
-			"The content editor for Alpaxis — includes a .gani animation editor, level editor, Gmap Generator, and Setshape2 editor.",
+			"The content editor for Alpaxis — includes an animation editor, level editor, Map Gen, and Setshape2 editor.",
 		];
 		for (var index = 0; index < paragraphTexts.Length; index++)
 		{

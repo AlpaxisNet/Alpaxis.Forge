@@ -5,6 +5,7 @@ using System.Linq;
 using Alpaxis.Forge.Editing;
 using Alpaxis.Forge.Geometry;
 using Alpaxis.Forge.Levels;
+using Alpaxis.Forge.UI.Drawing;
 using Alpaxis.Forge.UI.Toolkit;
 
 namespace Alpaxis.Forge.UI.App;
@@ -101,6 +102,8 @@ public sealed partial class ForgeEditor
 
 	private void DrawTiles(UiContext c, LevelDocument level, int[] tiles, int width, int x, int y, PointI origin)
 	{
+		if (level.Tileset is not { } picture)
+			return;
 		var cell = LevelDocument.Scaled(16, level.Scale);
 		for (var index = 0; index < tiles.Length; index++)
 		{
@@ -109,21 +112,72 @@ public sealed partial class ForgeEditor
 			double tx = x + index % width;
 			double ty = y + index / width;
 			var point = origin + level.SurfacePoint(tx, ty, tx + 0.5, ty + 0.5);
-			c.DrawSubImage(level.Tileset, level.TileRect(tiles[index]), RectI.From(point.X, point.Y, point.X + cell, point.Y + cell), true);
+			LevelRenderer.DrawTile(c, level, tiles[index], picture, LayerLook.Plain, RectI.From(point.X, point.Y, point.X + cell, point.Y + cell));
 		}
 	}
 
-	private int[] StampTiles(LevelDocument level)
+	/// <summary>The tiles chosen in the tileset, turned as they get placed.</summary>
+	private (int[] Tiles, int Width) StampTiles(LevelDocument level)
 	{
 		var columns = level.TileColumns();
 		var tiles = new List<int>(PaletteSel.Dx * PaletteSel.Dy);
 		for (var y = 0; y < PaletteSel.Dy; y++)
 			for (var x = 0; x < PaletteSel.Dx; x++)
 				tiles.Add(level.Selected + x + y * columns);
-		return [.. tiles];
+		return TileTurn.Whole([.. tiles], PaletteSel.Dx, level.Turn);
 	}
 
-	private void StartFloatingStamp(LevelDocument level, int tileX, int tileY) => FloatTiles(level, StampTiles(level), PaletteSel.Dx, tileX, tileY);
+	private void StartFloatingStamp(LevelDocument level, int tileX, int tileY)
+	{
+		var (tiles, width) = StampTiles(level);
+		FloatTiles(level, tiles, width, tileX, tileY);
+	}
+
+	/// <summary>Mirrors or turns the selected tiles, or without a selection the tiles that are placed next.</summary>
+	/// <param name="level">The level.</param>
+	/// <param name="step"><see cref="TileTurn.Mirror"/>, <see cref="TileTurn.Flip"/> or <see cref="TileTurn.Rotate"/>.</param>
+	public void TurnTiles(LevelDocument level, int step)
+	{
+		if (!level.AnyOwn)
+		{
+			_status = "Turned tiles need " + ApxFormat.Extension;
+			return;
+		}
+		var word = step switch { TileTurn.Mirror => "Mirrored", TileTurn.Flip => "Flipped", _ => "Turned" };
+		if (!Selection.Active || _movingSel || _resizingSel)
+		{
+			level.Turn = TileTurn.Then(level.Turn, step);
+			_status = level.Turn == 0 ? "Tiles are placed as they are" : word + " the tiles to place";
+			return;
+		}
+		var (x1, y1, x2, y2) = Selection.Normalized();
+		if (ReferenceEquals(_floatEd, level) && _moveTiles is not null)
+		{
+			(_moveTiles, _moveW) = TileTurn.Block(_moveTiles, _moveW, step);
+			_moveH = _moveTiles.Length / _moveW;
+			Selection = new TileSelection { Active = true, X1 = x1, Y1 = y1, X2 = x1 + _moveW - 1, Y2 = y1 + _moveH - 1 };
+		}
+		else
+		{
+			CaptureMoveTiles(level);
+			var (tiles, width) = TileTurn.Block(_moveTiles!, _moveW, step);
+			_moveTiles = null;
+			level.Snapshot();
+			var fill = Math.Max(0, level.Primary);
+			bool Inside(int x, int y) => x >= 0 && y >= 0 && x < level.Level.Width && y < level.Level.Height;
+			for (var y = y1; y <= y2; y++)
+				for (var x = x1; x <= x2; x++)
+					if (Inside(x, y))
+						level.ClearTile(x, y, fill);
+			for (var index = 0; index < tiles.Length; index++)
+				if (Inside(x1 + index % width, y1 + index / width))
+					level.PlaceTile(x1 + index % width, y1 + index / width, tiles[index]);
+			level.Dirty = true;
+			level.Touch();
+			Selection = new TileSelection { Active = true, X1 = x1, Y1 = y1, X2 = Math.Min(level.Level.Width, x1 + width) - 1, Y2 = Math.Min(level.Level.Height, y1 + tiles.Length / width) - 1 };
+		}
+		_status = word + " the selected tiles";
+	}
 
 	private void FloatTiles(LevelDocument level, int[] tiles, int width, int tileX, int tileY)
 	{
@@ -194,7 +248,8 @@ public sealed partial class ForgeEditor
 			return;
 		var at = PaletteDragPos - canvas.Min;
 		var (tileX, tileY, _) = level.SelectedTileCoords(at.X, at.Y);
-		c.WithClip(canvas, () => c.WithOpacity(0.7, () => DrawTiles(c, level, StampTiles(level), PaletteSel.Dx, tileX, tileY, canvas.Min + new PointI(level.PanX, level.PanY))));
+		var (tiles, width) = StampTiles(level);
+		c.WithClip(canvas, () => c.WithOpacity(0.7, () => DrawTiles(c, level, tiles, width, tileX, tileY, canvas.Min + new PointI(level.PanX, level.PanY))));
 	}
 
 	private void DrawSelectionTiles(UiContext c, RectI canvas, LevelDocument level)
@@ -362,17 +417,24 @@ public sealed partial class ForgeEditor
 			}
 			SelectedObjects.Clear();
 			SelectedObject = -1;
+			var left = 0;
 			foreach (var item in _objClipboard)
 			{
 				var placed = item.Clone();
 				placed.X = Math.Max(0, Math.Min(level.Level.Width - 1, baseX + (item.X - _objClipOX)));
 				placed.Y = Math.Max(0, Math.Min(level.Level.Height - 1, baseY + (item.Y - _objClipOY)));
+				if (LevelSpots.NeedsOwn(placed) && !level.OwnAt(placed.X, placed.Y))
+				{
+					left++;
+					if (!LevelSpots.Reduce(placed))
+						continue;
+				}
 				level.AddObject(placed);
 				var index = level.Level.Objects.Count - 1;
 				SelectedObjects.Add(index);
 				SelectedObject = index;
 			}
-			_status = "Pasted objects";
+			_status = left == 0 ? "Pasted objects" : "Pasted in part. " + LevelSpots.OwnThings + " need " + ApxFormat.Extension;
 			return;
 		}
 		if (_clipboard is null)

@@ -1,21 +1,24 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Alpaxis.Forge.Protocol.ListServer;
 using Alpaxis.Forge.Protocol.Session;
+using Alpaxis.Forge.Protocol.Wire;
 using Alpaxis.Forge.Remote.Intelligence;
 using Alpaxis.Forge.Remote.Tools;
 
 namespace Alpaxis.Forge.Remote;
 
 /// <summary>A game server the user is signed in to: its files, scripts, players and messages. Events come on the context it was made for.</summary>
-public sealed class ServerConnection : IDisposable
+public sealed partial class ServerConnection : IDisposable
 {
 	private const int KeptLines = 5000;
 	private static readonly TimeSpan Answer = TimeSpan.FromSeconds(30);
+	private static readonly string[] AwayWords = ["away", "dnd", "do not disturb", "busy"];
 
 	private readonly RcSession _session;
 	private readonly List<OutputLine> _output = [];
@@ -23,13 +26,31 @@ public sealed class ServerConnection : IDisposable
 	private readonly string _account;
 	private readonly SemaphoreSlim _scripts = new(1, 1);
 	private readonly CancellationTokenSource _closing = new();
+	private readonly ChatLog _log;
 	private volatile bool _scriptsOff;
+	private volatile bool _scriptsLost;
+	private SharedOptions _options;
+	private string _logFile = "";
+	private string _nickname = "";
+	private bool _greeted;
+	private bool _away;
+	private bool? _playing;
 
-	private ServerConnection(string name, string account, RcSession session)
+	private ServerConnection(string name, string account, RcSession session, SynchronizationContext? context, SharedOptions options, string folder)
 	{
 		Name = name;
 		_account = account;
 		_session = session;
+		_options = options;
+		_log = new ChatLog(text =>
+		{
+			if (context is null)
+				Report(text);
+			else
+				context.Post(_ => Report(text), null);
+		});
+		_history = new MessageHistory(_log);
+		Use(options, folder);
 		Files = new ServerStorage(session, session.FileBrowser);
 		Names = new SessionGameNames(() => session);
 		Tools = new McpSessionTarget(name, session, new McpSessionJournal());
@@ -38,20 +59,35 @@ public sealed class ServerConnection : IDisposable
 		session.RcChatReceived += (_, e) => Add(OutputSource.Rc, e.Text);
 		session.NcChatReceived += (_, e) => Add(OutputSource.Nc, e.Text);
 		session.AdminMessageReceived += (_, e) => Add(OutputSource.Message, e.Text);
-		session.PrivateMessageReceived += (_, e) => Add(OutputSource.Message, e.Text);
+		session.ToAllReceived += (_, e) => Add(OutputSource.Message, "Toall from " + e.Text);
+		session.PrivateMessageReceived += (_, e) => Receive(e);
+		session.PmServerPlayersReceived += (_, e) => Receive(e);
+		session.PmServersUpdated += (_, _) => Changed?.Invoke();
+		session.PmGuildsUpdated += (_, _) => Changed?.Invoke();
+		session.ServerDataReceived += (_, e) =>
+		{
+			if (e.Kind == "statuslist")
+				_statuses = [.. e.Content.Split(',').Select(status => status.Trim().ToLowerInvariant()).Where(status => status != "")];
+		};
+		session.PlayerPropertiesChanged += (_, e) => Follow(e);
 		session.IrcMessageReceived += (_, e) => Hear(e.Channel, e.Line);
 		session.ChannelsChanged += (_, _) => Changed?.Invoke();
 		session.FileBrowserMessageReceived += (_, e) =>
 		{
-			if (!e.Text.StartsWith("Folder changed to ", StringComparison.Ordinal) && !(BackingUp && e.Text.StartsWith("Downloaded file ", StringComparison.Ordinal)))
+			if (!e.Text.StartsWith("Folder changed to ", StringComparison.Ordinal) && !((BackingUp || Synchronizing) && e.Text.StartsWith("Downloaded file ", StringComparison.Ordinal)))
 				Add(OutputSource.Files, e.Text);
 		};
 		session.NcConnected += (_, _) =>
 		{
-			Add(OutputSource.Studio, "Connected to the scripts of " + name);
+			_scriptsLost = false;
+			Add(OutputSource.Studio, "Connected to the NPC server of " + name);
 			_ = session.RequestWeaponListAsync();
 		};
-		session.NcDisconnected += (_, e) => Add(OutputSource.Studio, "The scripts are disconnected: " + e.Reason);
+		session.NcDisconnected += (_, e) =>
+		{
+			_scriptsLost = true;
+			Add(OutputSource.Studio, "NC disconnected: " + e.Reason);
+		};
 		session.Disconnected += (_, e) =>
 		{
 			Add(OutputSource.Studio, "Disconnected: " + e.Reason);
@@ -72,6 +108,9 @@ public sealed class ServerConnection : IDisposable
 
 	/// <summary>Whether the files are being backed up; the many downloads are then not reported one by one.</summary>
 	public bool BackingUp { get; set; }
+
+	/// <summary>Whether the files of the server are being synchronised; each download is then not told in the output.</summary>
+	public bool Synchronizing { get; set; }
 
 	/// <summary>Its files.</summary>
 	public ServerStorage Files { get; }
@@ -109,6 +148,12 @@ public sealed class ServerConnection : IDisposable
 	/// <summary>The players on this server, by name.</summary>
 	public IReadOnlyList<RcPlayer> Players => [.. _session.Players.Where(player => !player.IsExternal && !player.IsChannel && !player.IsNpcServer).OrderBy(player => player.Account, StringComparer.OrdinalIgnoreCase)];
 
+	/// <summary>The answers that tools of an agent wait for.</summary>
+	internal ClaimedAnswers Claims { get; } = new();
+
+	/// <summary>The types of bans the server offers, once they were asked for.</summary>
+	internal IReadOnlyList<BanType> BanTypes { get; set; } = [];
+
 	/// <summary>The scripts open in the editor, as they are being edited.</summary>
 	internal OpenScriptRegistry OpenScripts { get; } = new();
 
@@ -118,8 +163,17 @@ public sealed class ServerConnection : IDisposable
 	/// <summary>The names of the players, scripts and levels of the server.</summary>
 	internal SessionGameNames Names { get; }
 
+	/// <summary>The connection itself, for requests that need nothing from here.</summary>
+	public IRcSession Session => _session;
+
+	/// <summary>The account that is signed in.</summary>
+	public string Account => _account;
+
 	/// <summary>Raised when a list or the output changed.</summary>
 	public event Action? Changed;
+
+	/// <summary>Raised when something arrived that the options want to be heard: a private message or an alert of the staff chat.</summary>
+	public event Action? Alerted;
 
 	/// <summary>Raised once when the connection ended, with the reason.</summary>
 	public event Action<string>? Ended;
@@ -142,10 +196,13 @@ public sealed class ServerConnection : IDisposable
 	/// <param name="account">The account.</param>
 	/// <param name="password">The password.</param>
 	/// <param name="context">The context events come on; null for one of its own.</param>
+	/// <param name="options">The options of the user.</param>
+	/// <param name="folder">The folder a relative path in the options starts in; empty when nothing is written.</param>
+	/// <param name="name">The name of the connection; empty for the one of the server.</param>
 	/// <param name="cancel">Ends the wait.</param>
-	public static async Task<ServerConnection> ConnectAsync(ServerInfo server, string account, string password, SynchronizationContext? context, CancellationToken cancel = default)
+	public static async Task<ServerConnection> ConnectAsync(ServerInfo server, string account, string password, SynchronizationContext? context, SharedOptions options, string folder, string name = "", CancellationToken cancel = default)
 	{
-		var connection = new ServerConnection(server.DisplayName, account, new RcSession(new RcSessionOptions { Account = account, Password = password, SynchronizationContext = context }));
+		var connection = new ServerConnection(name == "" ? server.DisplayName : name, account, new RcSession(new RcSessionOptions { Account = account, Password = password, SynchronizationContext = context }), context, options, folder);
 		try
 		{
 			var result = await connection._session.ConnectAsync(server, cancel).ConfigureAwait(false);
@@ -157,9 +214,42 @@ public sealed class ServerConnection : IDisposable
 			connection.Dispose();
 			throw;
 		}
-		_ = connection._session.IrcLoginAsync();
+		_ = connection.GreetAsync();
 		_ = connection.KeepScriptsConnectedAsync(connection._closing.Token);
 		return connection;
+	}
+
+	/// <summary>Uses other options; the server is told what it has to know of them.</summary>
+	/// <param name="options">The options of the user.</param>
+	/// <param name="folder">The folder a relative path in the options starts in; empty when nothing is written.</param>
+	public void Use(SharedOptions options, string folder)
+	{
+		var changed = options.Differences(_options);
+		_options = options;
+		_history.Folder = folder;
+		_session.UseNewBanProtocol = options.On("usenewbantype");
+		_logFile = folder != "" && options.On("logrcchat") && options["chatlogfile"].Trim() is { Length: > 0 } file ? Path.Combine(folder, file) : "";
+		if (options["nickname"].Trim() is { Length: > 0 } nickname)
+			_nickname = nickname;
+		if (!_greeted)
+			return;
+		if (_away && (changed.Contains("nickname") || !options.On("afkenabled")))
+			_ = ShowAwayAsync(false);
+		else if (changed.Contains("nickname") && _nickname != "")
+			_ = _session.SetNicknameAsync(_nickname);
+		if (changed.Contains("nomassmessages") || changed.Contains("nomassifclienton"))
+			_ = SendMassAcceptanceAsync();
+		if (changed.Contains("globalpms") || changed.Contains("buddytracking") || changed.Contains("showbuddies"))
+			_ = SendMessageOptionsAsync();
+	}
+
+	/// <summary>Shows this account as away once the program was not used for the time the options name, and as back when it is used again.</summary>
+	/// <param name="unused">How long the program was not used.</param>
+	public void Rest(TimeSpan unused)
+	{
+		var away = _options.On("afkenabled") && unused >= TimeSpan.FromMinutes(_options.Number("afktimeout", 1, 1440));
+		if (away != _away && IsOpen && _nickname != "" && (!away || !AwayWords.Any(word => _nickname.Contains(word, StringComparison.OrdinalIgnoreCase))))
+			_ = ShowAwayAsync(away);
 	}
 
 	/// <summary>Reads a script. Throws <see cref="IOException"/> when the server does not send it.</summary>
@@ -251,9 +341,9 @@ public sealed class ServerConnection : IDisposable
 	/// <param name="text">The line.</param>
 	public void Report(string text) => Add(OutputSource.Studio, text);
 
-	/// <summary>Empties the output, or a channel.</summary>
-	/// <param name="channel">The channel; null for the output.</param>
-	public void ClearOutput(ChatChannel? channel = null) => (channel?.Kept ?? _output).Clear();
+	/// <summary>Takes lines out of the output.</summary>
+	/// <param name="which">Tells whether a line goes.</param>
+	public void ClearOutput(Predicate<OutputLine> which) => _output.RemoveAll(which);
 
 	/// <summary>The connection as the tools of agents use it.</summary>
 	internal McpSessionTarget Tools { get; }
@@ -264,10 +354,10 @@ public sealed class ServerConnection : IDisposable
 	{
 		switch (line.Trim().ToLowerInvariant())
 		{
-			case "/nc connect":
-				_scriptsOff = false;
+			case "/nc connect" or "/nc c" or "/nc rc":
+				_scriptsOff = _scriptsLost = false;
 				return _session.IsNcConnected || await _session.ConnectNcAsync(_closing.Token).ConfigureAwait(true);
-			case "/nc disconnect":
+			case "/nc disconnect" or "/nc dc":
 				_scriptsOff = true;
 				return _session.DisconnectNc();
 			default:
@@ -285,18 +375,89 @@ public sealed class ServerConnection : IDisposable
 		_session.Dispose();
 	}
 
+	/// <summary>Tells the server who is here and which messages are wanted.</summary>
+	private async Task GreetAsync()
+	{
+		_greeted = true;
+		if (_nickname != "")
+			await _session.SetNicknameAsync(_nickname).ConfigureAwait(false);
+		await _session.IrcLoginAsync().ConfigureAwait(false);
+		await SendMassAcceptanceAsync().ConfigureAwait(false);
+		await SendMessageOptionsAsync().ConfigureAwait(false);
+	}
+
+	private Task<bool> SendMassAcceptanceAsync() =>
+		_session.SendRawPacketAsync((int)ClientPacketId.PlayerProps, new[] { (byte)'A', _options.On("nomassmessages") || (_options.On("nomassifclienton") && _playing == false) ? (byte)'!' : (byte)' ' });
+
+	private Task<bool> SendMessageOptionsAsync()
+	{
+		string Flag(string name) => _options.On(name) ? "true" : "false";
+		return _session.SendRawPacketAsync((int)ClientPacketId.SendText, new PacketWriter().WriteText("\u0047raalEngine,lister,options,globalpms=" + Flag("globalpms") + ",buddytracking=" + Flag("buddytracking") + ",showbuddies=" + Flag("showbuddies")).ToArray());
+	}
+
+	private async Task ShowAwayAsync(bool away)
+	{
+		_away = away;
+		await _session.SetNicknameAsync(_nickname + (away ? " - Away" : "")).ConfigureAwait(false);
+		await SendStatusAsync().ConfigureAwait(false);
+	}
+
+	/// <summary>Notes whether this account has a game client on, which decides about mass messages.</summary>
+	private void Follow(PlayerPropertiesChangedEventArgs e)
+	{
+		if (Playing(e.Properties) is not { } playing || playing == _playing || _session.Players.FirstOrDefault(player => player.Id == e.PlayerId) is not { } player || !player.Account.Equals(_account, StringComparison.OrdinalIgnoreCase))
+			return;
+		_playing = playing;
+		_ = SendMassAcceptanceAsync();
+	}
+
+	/// <summary>Reads from the properties of a player whether a game client is on; null when they do not say.</summary>
+	private static bool? Playing(byte[] properties)
+	{
+		bool? playing = null;
+		for (var at = 0; at + 1 < properties.Length;)
+		{
+			var (property, next) = ((char)properties[at], properties[at + 1]);
+			if (property == 'q')
+				playing = ((next - 32) & 1) != 0;
+			at += property is '#' or 'l' ? 4 : property is ' ' or 'R' or 'T' or 'r' || (property is >= 'V' and <= 'k') ? 2 + Math.Max(0, next - 32) : 2;
+		}
+		return playing;
+	}
+
 	private void Add(OutputSource source, string text)
 	{
-		Append(_output, source, text);
+		var alert = Append(_output, source, text);
+		if (alert && _options.On("notificationsounds"))
+			Alerted?.Invoke();
+		if (_logFile != "" && (source is OutputSource.Rc or OutputSource.Message || (source == OutputSource.Nc && !_options.On("separatenc"))))
+			_ = _log.Append(_logFile, (_options.On("rctimestamps") ? DateTime.Now.ToString("[yyyy-MM-dd HH:mm:ss] ", CultureInfo.InvariantCulture) : "") + OutputLine.Read(DateTime.Now, source, text).Text);
 		Changed?.Invoke();
 	}
 
-	private static void Append(List<OutputLine> lines, OutputSource source, string text)
+	/// <summary>Adds the lines of a text and tells whether one of them is an alert.</summary>
+	private static bool Append(List<OutputLine> lines, OutputSource source, string text)
 	{
-		foreach (var line in text.Split('\n'))
-			lines.Add(OutputLine.Read(DateTime.Now, source, line.TrimEnd('\r')));
+		var added = text.Split('\n').Select(line => OutputLine.Read(DateTime.Now, source, line.TrimEnd('\r'))).ToList();
+		if (source == OutputSource.Nc)
+			LinkMessages(lines, added);
+		lines.AddRange(added);
 		if (lines.Count > KeptLines)
 			lines.RemoveRange(0, lines.Count - KeptLines);
+		return added.Exists(line => line.Alert);
+	}
+
+	/// <summary>Links the messages of the compiler to the lines of the script they are about, which the line before them names.</summary>
+	private static void LinkMessages(List<OutputLine> before, List<OutputLine> added)
+	{
+		for (var index = 0; index < added.Count; index++)
+		{
+			if (!OutputLink.IsCompilerOutput(added[index].Text))
+				continue;
+			var head = added.Take(index).Reverse().Concat(before.AsEnumerable().Reverse()).Where(line => line.Source == OutputSource.Nc).SkipWhile(line => OutputLink.IsCompilerOutput(line.Text)).FirstOrDefault();
+			if (head is { Links: [{ Kind: OutputLinkKind.Script } script] } && OutputLink.StartsCompilerOutput(head.Text) && OutputLink.InScript(added[index].Text, script) is { } link)
+				added[index] = added[index] with { Links = [link] };
+		}
 	}
 
 	/// <summary>Puts a line of the network chat in the channel it was said in, or in the private chat with who said it.</summary>
@@ -325,7 +486,7 @@ public sealed class ServerConnection : IDisposable
 		Changed?.Invoke();
 	}
 
-	/// <summary>Connects to the NPC server once the game server has named it, and again when that connection was lost.</summary>
+	/// <summary>Connects to the NPC server once the game server has named it, and again when that connection was lost, unless the options say no.</summary>
 	private async Task KeepScriptsConnectedAsync(CancellationToken closing)
 	{
 		try
@@ -333,7 +494,7 @@ public sealed class ServerConnection : IDisposable
 			while (!closing.IsCancellationRequested)
 			{
 				var wait = TimeSpan.FromMilliseconds(250);
-				if (_session.IsNcConnected || _scriptsOff)
+				if (_session.IsNcConnected || _scriptsOff || (_scriptsLost && !_options.On("autoreconnectnc")))
 					wait = TimeSpan.FromSeconds(2);
 				else if (_session.HasNcServer && !await _session.ConnectNcAsync(closing).ConfigureAwait(false))
 					wait = TimeSpan.FromSeconds(15);
@@ -346,10 +507,47 @@ public sealed class ServerConnection : IDisposable
 		}
 	}
 
+	/// <summary>Asks the server which files its scripts, NPCs and weapons name although it does not have them.</summary>
+	/// <param name="progress">Told when the server searches and how much of the answer is there.</param>
+	/// <param name="cancel">Ends the wait.</param>
+	/// <returns>The files. Throws <see cref="IOException"/> with the reason when the server gives none.</returns>
+	public async Task<IReadOnlyList<MissingFile>> FindMissingAsync(Action<string> progress, CancellationToken cancel)
+	{
+		ArgumentNullException.ThrowIfNull(progress);
+		var (first, answer) = (new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously), new TaskCompletionSource<IReadOnlyList<MissingFile>>(TaskCreationOptions.RunContinuationsAsynchronously));
+		void Hears(object? sender, MissingFilesProgressEventArgs e)
+		{
+			first.TrySetResult();
+			progress(e.Searching ? "The server searches..." : FormattableString.Invariant($"Part {e.Part} of {e.Parts} is here"));
+		}
+		void Received(object? sender, MissingFilesEventArgs e) => _ = e.Error is { } error ? answer.TrySetException(new IOException(error)) : answer.TrySetResult(e.Files);
+		void Lost(object? sender, DisconnectedEventArgs e) => answer.TrySetException(new IOException("The connection ended: " + e.Reason));
+		_session.MissingFilesProgress += Hears;
+		_session.MissingFilesReceived += Received;
+		_session.Disconnected += Lost;
+		try
+		{
+			if (!await _session.RequestMissingFilesAsync().ConfigureAwait(false))
+				throw new IOException("The search could not be requested.");
+			await Task.WhenAny(first.Task, answer.Task).WaitAsync(Answer, cancel).ConfigureAwait(false);
+			return await answer.Task.WaitAsync(cancel).ConfigureAwait(false);
+		}
+		catch (TimeoutException)
+		{
+			throw new IOException("The server did not answer; it may be too old for this search.");
+		}
+		finally
+		{
+			_session.MissingFilesProgress -= Hears;
+			_session.MissingFilesReceived -= Received;
+			_session.Disconnected -= Lost;
+		}
+	}
+
 	private async Task<ServerScriptText> FetchAsync(ServerScript script, CancellationToken cancel)
 	{
 		if (!HasScripts)
-			throw new IOException($"The scripts of {Name} are not connected.");
+			throw new IOException($"NC of {Name} is not connected.");
 		var answer = new TaskCompletionSource<ServerScriptText>(TaskCreationOptions.RunContinuationsAsynchronously);
 		void Received(object? sender, ScriptReceivedEventArgs e)
 		{

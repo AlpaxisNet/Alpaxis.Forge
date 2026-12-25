@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using Alpaxis.Forge.Levels;
 using Alpaxis.Forge.Text;
@@ -27,7 +28,7 @@ public static class FileTypes
 	public static string[] Levels { get; } = [ApxFormat.Extension, OldLevel, LegacyFormat.ClassicExtension, ".zelda"];
 
 	/// <summary>Every extension the editors open.</summary>
-	public static string[] All { get; } = [.. Levels, Map, OldMap, Animation, OldAnimation];
+	public static string[] All { get; } = [.. Levels, Map, OldMap, Animation, OldAnimation, AptFormat.Extension];
 
 	/// <summary>Tells whether a file is a level.</summary>
 	/// <param name="name">Its name or path.</param>
@@ -53,6 +54,15 @@ public static class FileTypes
 	/// <param name="name">The file name.</param>
 	/// <returns>The name.</returns>
 	public static string AnimationName(string name) => IsAnimation(name) ? name[..^GoPath.Ext(name).Length] : name;
+
+	/// <summary>The file types a file can be saved as, the one it has now first; none for files of other kinds.</summary>
+	/// <param name="name">The name it would be saved under.</param>
+	/// <returns>What each type is called, and its extension.</returns>
+	public static IReadOnlyList<(string Label, string Extension)> SaveChoices(string name)
+	{
+		(string Label, string Extension)[] choices = IsAnimation(name) ? [("Alpaxis animation", Animation), ("Older animation", OldAnimation)] : IsMap(name) ? [("Alpaxis map", Map), ("Older map", OldMap)] : IsLevel(name) ? [("Alpaxis level", ApxFormat.Extension), ("Older level", OldLevel)] : [];
+		return [.. choices.OrderBy(choice => !choice.Extension.Equals(GoPath.Ext(name), StringComparison.OrdinalIgnoreCase))];
+	}
 
 	/// <summary>The format a level is written in under a name.</summary>
 	/// <param name="name">The name or path of the file.</param>

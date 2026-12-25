@@ -420,12 +420,12 @@ public sealed partial class ForgeEditor
 		foreach (var candidate in new[] { key, key.StartsWith("cn_", StringComparison.Ordinal) ? key[3..] : key })
 		{
 			if (animation is null && Assets.ReadWorkspaceAnimation(candidate) is { } data)
-				animation = Animation.Parse(data);
+				animation = Assets.ParseAnimation(data);
 		}
 		if (animation is null && Assets.ReadAnimation(key) is { } bundled)
-			animation = Animation.Parse(bundled);
+			animation = Assets.ParseAnimation(bundled);
 		if (animation is null && key.StartsWith("cn_", StringComparison.Ordinal) && Assets.ReadAnimation(key[3..]) is { } trimmed)
-			animation = Animation.Parse(trimmed);
+			animation = Assets.ParseAnimation(trimmed);
 		_movieGanis[key] = animation;
 		return animation;
 	}

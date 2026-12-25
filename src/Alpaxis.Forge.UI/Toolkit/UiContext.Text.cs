@@ -20,7 +20,7 @@ public sealed partial class UiContext
 	}
 
 	/// <summary>Where a line of a height starts so that its capital letters are in the middle of a rectangle.</summary>
-	internal int MidTop(RectI rect, int height, double size) => rect.Min.Y + (int)Math.Round((rect.Dy - height) / 2.0 - Painter.CapOffset(new FontSpec(Metrics.FontName, Math.Max(1, Sp(size)))), MidpointRounding.AwayFromZero);
+	internal int MidTop(RectI rect, int height, double size, string? typeface = null) => rect.Min.Y + (int)Math.Round((rect.Dy - height) / 2.0 - Painter.CapOffset(FontOf(typeface ?? Metrics.FontName, size)), MidpointRounding.AwayFromZero);
 
 	/// <summary>Draws text in a rectangle, honouring the alignment, and returns the size it takes.</summary>
 	public PointI Text(RectI rect, string text, double size, Rgba color, TextAlign align)
@@ -184,6 +184,43 @@ public sealed partial class UiContext
 			lines.Add(current);
 		}
 		return lines;
+	}
+
+	/// <summary>Where the rows of a text begin and how long they are when it is wrapped to a width; all spaces inside a row stay.</summary>
+	public List<(int At, int Length)> WrapSpans(string text, double size, string typeface, int width)
+	{
+		var font = new FontSpec(typeface, Math.Max(1, Sp(size)));
+		int WidthOf(int from, int to)
+		{
+			var total = 0;
+			foreach (var rune in text.AsSpan(from, to - from).EnumerateRunes())
+				total += (int)Math.Floor(Painter.Advance(rune.Value, font) + 0.5);
+			return total;
+		}
+		var rows = new List<(int At, int Length)>();
+		var (start, end, used) = (0, 0, 0);
+		while (end < text.Length)
+		{
+			var word = end;
+			while (word < text.Length && char.IsWhiteSpace(text[word]))
+				word++;
+			var next = word;
+			while (next < text.Length && !char.IsWhiteSpace(text[next]))
+				next++;
+			var (gap, wide) = (WidthOf(end, word), WidthOf(word, next));
+			if (end > start && next > word && used + gap + wide > width)
+			{
+				rows.Add((start, end - start));
+				(start, used) = (word, wide);
+			}
+			else
+			{
+				used += gap + wide;
+			}
+			end = next;
+		}
+		rows.Add((start, end - start));
+		return rows;
 	}
 
 	private PointI DrawRaw(string text, double size, string typeface, Rgba color, int maxWidth, TextAlign align)

@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using Alpaxis.Forge.Editing;
+using Alpaxis.Forge.Levels;
 using Alpaxis.Forge.UI.Toolkit;
 
 namespace Alpaxis.Forge.UI.App;
@@ -22,6 +23,7 @@ public sealed partial class ForgeEditor
 		new("delete", "Delete", "Delete"), new("playMode", "Play Mode", "F4"), new("about", "About", "F1"), new("settings", "Settings", "F2"),
 		new("selectTool", "Select Tool", "s"), new("drawTool", "Draw Tool", "d"), new("eraseTool", "Erase Tool", "e"), new("fillTool", "Flood Fill Tool", "f"),
 		new("toggleGrid", "Toggle Grid", "g"), new("centerView", "Center View", "c"), new("snapGrid", "Snap to Grid", "m"), new("swapTiles", "Swap Primary/Secondary Tile", "x"),
+		new("mirrorTiles", "Mirror Tiles", "h"), new("flipTiles", "Flip Tiles", "v"), new("turnTiles", "Turn Tiles", "r"),
 		new("", "Play Mode", ""),
 		new("openChat", "Open Chat", "Enter"), new("debugInfo", "Debug Info", "1"), new("debugOverlay", "Debug Overlay", "2"), new("editBypass", "Edit Bypass", "3"), new("grab", "Grab/Interact", "e"), new("hide", "Hide/Unhide", "e"), new("qmenu", "Weapon Menu", "q"),
 	];
@@ -181,6 +183,9 @@ public sealed partial class ForgeEditor
 			["centerView"] = () => level.CenterPending = true,
 			["snapGrid"] = () => level.Snap = !level.Snap,
 			["swapTiles"] = () => SwapSelectedTiles(level),
+			["mirrorTiles"] = () => TurnTiles(level, TileTurn.Mirror),
+			["flipTiles"] = () => TurnTiles(level, TileTurn.Flip),
+			["turnTiles"] = () => TurnTiles(level, TileTurn.Rotate),
 		};
 		foreach (var definition in LevelKeyDefs)
 		{

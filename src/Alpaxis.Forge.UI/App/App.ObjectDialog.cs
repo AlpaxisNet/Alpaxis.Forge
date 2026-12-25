@@ -7,6 +7,7 @@ using Alpaxis.Forge.Imaging;
 using Alpaxis.Forge.Levels;
 using Alpaxis.Forge.Text;
 using Alpaxis.Forge.Theme;
+using Alpaxis.Forge.UI.Drawing;
 using Alpaxis.Forge.UI.Toolkit;
 
 namespace Alpaxis.Forge.UI.App;
@@ -24,6 +25,8 @@ public sealed partial class ForgeEditor
 	private Dictionary<string, InputState> _objInputs = [];
 	private bool _objSignInit;
 	private CodeEditorState? _objSign;
+	private string[] _spotDraft = ["", "", "", "", ""];
+	private int _objMore;
 
 	/// <summary>Whether the dialog of a link, sign, chest or baddy is open.</summary>
 	public bool ShowObject { get; set; }
@@ -46,6 +49,8 @@ public sealed partial class ForgeEditor
 		var item = level.Level.Objects[index];
 		if (item.Type == LevelObjectKind.Chest && item.ItemName == "")
 			item.ItemName = "greenrupee";
+		(_spotDraft, _objMore) = ([LevelSpots.NameOf(item), GoNumber.FormatPlain(item.X), GoNumber.FormatPlain(item.Y), item.Width.ToString(CultureInfo.InvariantCulture), item.Height.ToString(CultureInfo.InvariantCulture)], 0);
+		_targetSpots.Clear();
 		level.Snapshot();
 		ShowObject = true;
 	}
@@ -61,13 +66,19 @@ public sealed partial class ForgeEditor
 		var item = level.Level.Objects[ObjIndex];
 		ModalBlockOnly(c, window);
 		int w = c.Dp(420);
-		int h = c.Dp(220);
+		int h = c.Dp(248) + _objMore;
 		int titleH = c.Dp(34);
 		int footerH = c.Dp(42);
 		switch (item.Type)
 		{
-			case LevelObjectKind.Sign:
+			case LevelObjectKind.Sign or LevelObjectKind.Note:
 				(w, h, footerH) = (c.Dp(500), c.Dp(276), c.Dp(38));
+				break;
+			case LevelObjectKind.Spot:
+				(w, h, footerH) = (c.Dp(380), c.Dp(190), c.Dp(38));
+				break;
+			case LevelObjectKind.Area:
+				(w, h, footerH) = (c.Dp(380), c.Dp(216), c.Dp(38));
 				break;
 			case LevelObjectKind.Chest:
 				(w, h, footerH) = (c.Dp(380), c.Dp(134), c.Dp(38));
@@ -89,6 +100,9 @@ public sealed partial class ForgeEditor
 			LevelObjectKind.Sign => "Sign Text",
 			LevelObjectKind.Chest => "Chest Properties",
 			LevelObjectKind.Baddy => "Edit Baddy",
+			LevelObjectKind.Spot => "Spot",
+			LevelObjectKind.Note => "Note",
+			LevelObjectKind.Area => "Area",
 			_ => "",
 		};
 		var iconX = title.Min.X + 12;
@@ -104,6 +118,15 @@ public sealed partial class ForgeEditor
 				break;
 			case LevelObjectKind.Sign:
 				icon = Assets.Image("images/sign.png");
+				break;
+			case LevelObjectKind.Spot:
+				icon = Icon("map-pin", LevelRenderer.SpotColor);
+				break;
+			case LevelObjectKind.Note:
+				icon = Icon("note", LevelRenderer.NoteColor);
+				break;
+			case LevelObjectKind.Area:
+				icon = Icon("object-group", LevelRenderer.AreaColor);
 				break;
 			case LevelObjectKind.Chest:
 				icon = Assets.Image("chest.png") ?? Assets.Image("images/chest.png");
@@ -158,9 +181,30 @@ public sealed partial class ForgeEditor
 						item.Width = widthValue;
 					if (int.TryParse(height, NumberStyles.Integer, CultureInfo.InvariantCulture, out var heightValue) && heightValue > 0)
 						item.Height = heightValue;
+					_objMore = DrawLinkSpot(c, level, item, RectI.From(labelX, y, r.Max.X - 2 - 12, y + c.Dp(28)), ink);
 					break;
 				}
-			case LevelObjectKind.Sign:
+			case LevelObjectKind.Spot:
+				{
+					_spotDraft[0] = Field("spot", "Name", _spotDraft[0], c.Dp(28), c.Dp(20), false).Trim();
+					var labelW = c.Measure("Looks", 12, "chevyray", 1 << 20, TextAlign.Start).X;
+					c.TextMid(RectI.From(labelX, y, labelX + labelW, y + c.Dp(30)), "Looks", 12, ink, TextAlign.Start);
+					string[] looks = ["as before", .. LevelSpots.Directions];
+					var look = Array.IndexOf(LevelSpots.Directions, item.Direction) + 1;
+					DropdownButton(c, "objSpotLooks", RectI.From(labelX + labelW + 8, y + 4, r.Max.X - 2 - 12, y + 4 + c.Dp(22)), looks[look], looks, look, index => item.Direction = index == 0 ? "" : looks[index]);
+					y += c.Dp(30);
+					_spotDraft[1] = Field("spotX", "X (tiles)", _spotDraft[1], c.Dp(28), c.Dp(20), false);
+					_spotDraft[2] = Field("spotY", "Y (tiles)", _spotDraft[2], c.Dp(28), c.Dp(20), false);
+					break;
+				}
+			case LevelObjectKind.Area:
+				{
+					string[] labels = ["Name", "X (tiles)", "Y (tiles)", "Width (tiles)", "Height (tiles)"];
+					for (var index = 0; index < labels.Length; index++)
+						_spotDraft[index] = Field("area" + index.ToString(CultureInfo.InvariantCulture), labels[index], _spotDraft[index], c.Dp(28), c.Dp(20), true).Trim();
+					break;
+				}
+			case LevelObjectKind.Sign or LevelObjectKind.Note:
 				{
 					var signR = RectI.From(r.Min.X + 2, y, r.Max.X - 2, y + c.Dp(200));
 					c.MarkRect("objectText", signR);
@@ -289,10 +333,21 @@ public sealed partial class ForgeEditor
 				return;
 			}
 		}
-		if (Button("objSave", "Save", saveR, blue, IconWhite, new Rgba(0x30, 0x60, 0xa0), null))
+		var wrong = item.Type is LevelObjectKind.Spot or LevelObjectKind.Area ? WrongSpot(level, item) : "";
+		if (wrong != "")
 		{
-			if (item.Type == LevelObjectKind.Sign && _objSign is not null)
+			var note = RectI.From(r.Min.X + 2 + 12, saveR.Min.Y, cancelR.Min.X - 8, saveR.Max.Y);
+			c.MarkRect("object.wrong", note);
+			OneLine(c, note, wrong, c.Metrics.SmallSize, Warning);
+		}
+		if (Button("objSave", "Save", saveR, wrong == "" ? blue : gray, IconWhite, wrong == "" ? new Rgba(0x30, 0x60, 0xa0) : edge, null) && wrong == "")
+		{
+			if (item.Type is LevelObjectKind.Sign or LevelObjectKind.Note && _objSign is not null)
 				item.Text = _objSign.Text.TrimEnd('\n');
+			if (item.Type == LevelObjectKind.Area)
+				(item.Name, item.X, item.Y, item.Width, item.Height) = (_spotDraft[0], GoNumber.ParseFloat(_spotDraft[1]), GoNumber.ParseFloat(_spotDraft[2]), GoNumber.Atoi(_spotDraft[3]), GoNumber.Atoi(_spotDraft[4]));
+			if (item.Type == LevelObjectKind.Spot)
+				(item.Spot, item.X, item.Y) = (_spotDraft[0], GoNumber.ParseFloat(_spotDraft[1]), GoNumber.ParseFloat(_spotDraft[2]));
 			level.Dirty = true;
 			level.Touch();
 			ShowObject = false;

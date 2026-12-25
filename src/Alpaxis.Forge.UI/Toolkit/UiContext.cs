@@ -41,6 +41,10 @@ public sealed partial class UiContext
 	/// <summary>Asks for another frame.</summary>
 	public void Invalidate() => Frame.InvalidateRequested = true;
 
+	/// <summary>Asks for another frame after a while; the shortest wait asked for counts.</summary>
+	/// <param name="wait">How long after this frame.</param>
+	public void InvalidateIn(TimeSpan wait) => Frame.NextDue = Frame.NextDue is { } due && due < wait ? due : wait;
+
 	/// <summary>The rectangles of named controls drawn so far, for automation.</summary>
 	public Dictionary<string, RectI> DebugRects { get; } = [];
 
@@ -207,13 +211,6 @@ public sealed partial class UiContext
 		Painter.FillRounded(rect, radius, Map(color));
 	}
 
-	/// <summary>Paints a rounded rectangle that runs from one colour at its top to another at its bottom.</summary>
-	public void FillRounded(RectI rect, int radius, Rgba top, Rgba bottom)
-	{
-		if (!rect.IsEmpty)
-			Painter.FillRounded(rect, radius, Map(top), Map(bottom));
-	}
-
 	/// <summary>Paints a rounded border inside a rectangle over a background.</summary>
 	public void StrokeRounded(RectI rect, int radius, int width, Rgba color, Rgba background)
 	{
@@ -239,6 +236,15 @@ public sealed partial class UiContext
 			Fill(RectI.From(rect.Min.X - index, rect.Max.Y, rect.Max.X + index, rect.Max.Y + index), color);
 			Fill(RectI.From(rect.Max.X, rect.Min.Y + index, rect.Max.X + index, rect.Max.Y + index), color);
 		}
+	}
+
+	/// <summary>Paints a wide, soft shadow around a window that lies above everything else; the window is drawn over it.</summary>
+	/// <param name="rect">The window.</param>
+	public void DropShadow(RectI rect)
+	{
+		var down = Dp(6);
+		for (var reach = Dp(18); reach > 0; reach -= Dp(2))
+			FillRounded(RectI.From(rect.Min.X - reach, rect.Min.Y - reach + down, rect.Max.X + reach, rect.Max.Y + reach + down), reach, new Rgba(0, 0, 0, 20));
 	}
 
 	private void DrawIconIn(PixelImage? image, RectI rect, bool nearest)

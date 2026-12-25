@@ -5,6 +5,7 @@ using System.Linq;
 using System.Text;
 using Alpaxis.Forge.Formats;
 using Alpaxis.Forge.Geometry;
+using Alpaxis.Forge.Levels;
 using Alpaxis.Forge.Text;
 
 namespace Alpaxis.Forge.Gani;
@@ -19,6 +20,9 @@ public sealed class Animation
 	/// <summary>Whether the file is written in the Alpaxis format.</summary>
 	public bool Own { get; set; }
 
+	/// <summary>Who made the animation and what it is; only the Alpaxis format holds this.</summary>
+	public FileAbout About { get; set; } = FileAbout.None;
+
 	/// <summary>Whether the file is a movie.</summary>
 	public bool Movie { get; set; }
 
@@ -27,6 +31,12 @@ public sealed class Animation
 
 	/// <summary>The sprite indices in file order.</summary>
 	public List<int> Order { get; set; } = [];
+
+	/// <summary>The animation files whose sprites this one may place too; the first file that has a number counts. Only the Alpaxis format holds them.</summary>
+	public List<string> Uses { get; set; } = [];
+
+	/// <summary>What is wrong with the files of <see cref="Uses"/>, found by <see cref="Share"/>.</summary>
+	public List<string> UseProblems { get; set; } = [];
 
 	/// <summary>The DEFAULT image names by type.</summary>
 	public Dictionary<string, string> Defaults { get; set; } = [];
@@ -39,6 +49,9 @@ public sealed class Animation
 
 	/// <summary>Whether the animation is continuous.</summary>
 	public bool Continuous { get; set; }
+
+	/// <summary>Whether sprites slide from one frame to the next; only the Alpaxis format holds it.</summary>
+	public bool Smooth { get; set; }
 
 	/// <summary>Whether only one direction is stored.</summary>
 	public bool SingleDir { get; set; }
@@ -213,6 +226,8 @@ public sealed class Animation
 		var copy = (Animation)MemberwiseClone();
 		copy.Sprites = Sprites.ToDictionary(pair => pair.Key, pair => pair.Value.Clone());
 		copy.Order = [.. Order];
+		copy.Uses = [.. Uses];
+		copy.UseProblems = [.. UseProblems];
 		copy.Defaults = new Dictionary<string, string>(Defaults);
 		copy.DefaultOrder = [.. DefaultOrder];
 		copy.Frames = [.. Frames.Select(frame => frame.Clone())];
@@ -220,6 +235,75 @@ public sealed class Animation
 		copy.MovieActors = [.. MovieActors];
 		copy.MovieItems = [.. MovieItems.Select(item => item.Clone())];
 		return copy;
+	}
+
+	/// <summary>Takes the sprites of the files of <see cref="Uses"/> anew; a sprite of the animation itself is never replaced, and files that those files use do not count.</summary>
+	/// <param name="read">Reads an animation file by its name; null when there is none.</param>
+	public void Share(Func<string, byte[]?> read)
+	{
+		var shared = Sprites.Values.Where(sprite => sprite.From != "").Select(sprite => sprite.Index).ToHashSet();
+		foreach (var index in shared)
+			Sprites.Remove(index);
+		Order.RemoveAll(shared.Contains);
+		UseProblems = [];
+		foreach (var name in Uses)
+		{
+			if (!GoPath.Ext(name).Equals(FileTypes.Animation, StringComparison.OrdinalIgnoreCase))
+			{
+				UseProblems.Add($"{name}: only sprites of an {FileTypes.Animation} can be shared");
+				continue;
+			}
+			if (read(name) is not { } data)
+			{
+				UseProblems.Add(name + " was not found");
+				continue;
+			}
+			try
+			{
+				var source = Parse(data);
+				foreach (var index in source.Order)
+				{
+					var sprite = source.Sprites[index];
+					sprite.From = name;
+					if (Sprites.TryAdd(index, sprite))
+						Order.Add(index);
+				}
+			}
+			catch (LevelFormatException failure)
+			{
+				UseProblems.Add($"{name}: {failure.Message}");
+			}
+		}
+	}
+
+	/// <summary>Replaces a shared sprite by a copy of its number that belongs to the animation itself.</summary>
+	/// <param name="index">The number of the sprite.</param>
+	public void MakeOwn(int index)
+	{
+		if (Sprites.TryGetValue(index, out var sprite) && sprite.From != "")
+			Sprites[index] = sprite.CloneOwn();
+	}
+
+	/// <summary>Names what a file of this animation would leave out.</summary>
+	/// <param name="name">The name of the file; its extension decides the format.</param>
+	/// <returns>One phrase for each kind of thing; none when nothing is lost.</returns>
+	public List<string> Lost(string name)
+	{
+		var lost = new List<string>();
+		if (OwnFor(name))
+			return lost;
+		if (UseProblems.Count > 0)
+			lost.Add($"the shared sprites that could not be read ({string.Join(", ", UseProblems)})");
+		if (Smooth)
+			lost.Add("the smooth movement");
+		if (!About.IsEmpty)
+			lost.Add("what it says about itself");
+		foreach (var (kind, things) in new[] { (FrameMarkKind.Hit, "the hit boxes"), (FrameMarkKind.Point, "the points"), (FrameMarkKind.Event, "the events") })
+			if (Frames.Exists(frame => frame.Marks.Exists(mark => mark.Kind == kind)))
+				lost.Add(things);
+		if (Frames.Exists(frame => frame.Duration % ApaFormat.Tick != 0))
+			lost.Add($"frame times that are not a multiple of {ApaFormat.Tick} ms");
+		return lost;
 	}
 
 	/// <summary>Lists the image paths to try for a sprite, in order; an empty list means the sprite has no image. Paths are relative to the asset roots.</summary>
@@ -353,12 +437,44 @@ public sealed class Animation
 		return Frames.Count - 1;
 	}
 
+	/// <summary>How long the frame shown at a time stays.</summary>
+	/// <param name="milliseconds">The time since the start.</param>
+	/// <returns>The milliseconds until the next frame; 0 when none follows.</returns>
+	public int LeftAt(int milliseconds)
+	{
+		var total = TotalDuration();
+		if (Loop && total > 0)
+			milliseconds %= total;
+		foreach (var frame in Frames)
+		{
+			if (milliseconds < frame.Duration)
+				return frame.Duration - milliseconds;
+			milliseconds -= frame.Duration;
+		}
+		return 0;
+	}
+
+	private bool OwnFor(string name) => FileTypes.IsAnimation(name) ? GoPath.Ext(name).Equals(FileTypes.Animation, StringComparison.OrdinalIgnoreCase) : Own;
+
 	/// <summary>Takes the format that belongs to a file name; false when it has it already.</summary>
 	public bool FormatFor(string name)
 	{
-		var own = FileTypes.IsAnimation(name) ? GoPath.Ext(name).Equals(FileTypes.Animation, StringComparison.OrdinalIgnoreCase) : Own;
+		var own = OwnFor(name);
 		var changed = own != Own;
 		Own = own;
+		if (own)
+			return changed;
+		Uses = [];
+		UseProblems = [];
+		Smooth = false;
+		foreach (var frame in Frames)
+		{
+			frame.Marks = [];
+			if (changed)
+				frame.Duration = Math.Max(1, (frame.Duration + ApaFormat.Tick / 2) / ApaFormat.Tick) * ApaFormat.Tick;
+		}
+		foreach (var index in Sprites.Keys.ToList())
+			MakeOwn(index);
 		return changed;
 	}
 

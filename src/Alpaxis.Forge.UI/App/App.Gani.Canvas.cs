@@ -156,8 +156,8 @@ public sealed partial class ForgeEditor
 	}
 
 	/// <summary>Draws a frame zoomed about a point.</summary>
-	private void RenderGaniZoomed(UiContext c, int x, int y, Animation animation, int frame, int dir, double z)
-		=> c.WithOffset(x, y, () => c.WithScale(z, () => GaniDraw.RenderAt(c, 0, 0, animation, frame, dir, 1, null)));
+	private void RenderGaniZoomed(UiContext c, int x, int y, Animation animation, int frame, int dir, double z, double part = 0)
+		=> c.WithOffset(x, y, () => c.WithScale(z, () => GaniDraw.RenderAt(c, 0, 0, animation, frame, dir, 1, null, part)));
 
 	private void DrawGaniCanvas(UiContext c, RectI outer, Animation animation, GaniView view)
 	{
@@ -179,8 +179,9 @@ public sealed partial class ForgeEditor
 					c.WithOpacity(0.3, () => RenderGaniZoomed(c, x, y, animation, frame, dir, view.Zoom));
 			}
 			Ghost(view.Frame - 1);
-			RenderGaniZoomed(c, x, y, animation, view.Frame, dir, view.Zoom);
+			RenderGaniZoomed(c, x, y, animation, view.Frame, dir, view.Zoom, view.Playing ? view.FramePart : 0);
 			Ghost(view.Frame + 1);
+			DrawGaniMarks(c, new PointI(x, y), animation, view, dir);
 		}
 		if (animation.Movie)
 		{
@@ -282,6 +283,8 @@ public sealed partial class ForgeEditor
 			view.Mirror = !view.Mirror;
 		if (Overlay("gGrid", "grid", "Pixel Grid", view.PixelGrid))
 			view.PixelGrid = !view.PixelGrid;
+		if (animation is { Own: true, Movie: false } && Overlay("gMarks", "object-group", "Hit Boxes and Points", view.ShowMarks))
+			view.ShowMarks = !view.ShowMarks;
 		var zoomBox = Rc(outer.Max.X - 118, outer.Max.Y - 38, outer.Max.X - 12, outer.Max.Y - 8);
 		c.Fill(zoomBox, new Rgba(0x1a, 0x1a, 0x1a, 240));
 		c.Stroke(zoomBox, 1, c.Th.Border);
@@ -452,14 +455,27 @@ public sealed partial class ForgeEditor
 				GaniInsertPiece(animation, view, info.Position + r.Min);
 			return;
 		}
+		if (view.MarkGrab != 0)
+		{
+			if (info.Dragging)
+				DragMark(animation, view, info.Position + r.Min);
+			if (info.Released)
+				view.MarkGrab = 0;
+			return;
+		}
 		if (info.Started)
 		{
 			var pos = info.Position + r.Min;
 			var mode = HandleHit(pos);
+			if (mode == 0 && GrabMark(animation, view, dir, pos, center))
+				return;
+			SelectMark(animation, view, null);
 			if (mode != 0 && view.PieceSel >= 0 && view.PieceSel < pieces.Count)
 			{
 				var sprite = animation.ResolvePiece(pieces[view.PieceSel]);
 				var box = PieceRect(pieces[view.PieceSel]);
+				if (sprite is not null && !box.IsEmpty && RefuseShared(animation, sprite.Index))
+					return;
 				if (sprite is not null && !box.IsEmpty)
 				{
 					GaniSnapshot(animation, view);

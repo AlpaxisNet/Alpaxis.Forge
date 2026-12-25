@@ -5,7 +5,9 @@ using System.Text.Json;
 using System.Threading.Tasks;
 using Alpaxis.Forge.Editing;
 using Alpaxis.Forge.Geometry;
+using Alpaxis.Forge.Levels;
 using Alpaxis.Forge.Theme;
+using Alpaxis.Forge.UI.Drawing;
 using Alpaxis.Forge.UI.Toolkit;
 
 namespace Alpaxis.Forge.UI.App;
@@ -266,7 +268,7 @@ public sealed partial class ForgeEditor
 	private void DrawTileObjectPreview(UiContext c, RectI r, LevelDocument level, TileObject? stamp)
 	{
 		c.Fill(r, new Rgba(0, 0, 0));
-		if (stamp is null || level.Tileset is null || stamp.Width <= 0 || stamp.Height <= 0)
+		if (stamp is null || level.Tileset is not { } picture || stamp.Width <= 0 || stamp.Height <= 0)
 			return;
 		var scale = Math.Max(1, Math.Min(r.Dx / stamp.Width, r.Dy / stamp.Height));
 		var width = stamp.Width * scale;
@@ -282,7 +284,7 @@ public sealed partial class ForgeEditor
 					var index = 0;
 					if (y < stamp.Tiles.Count && x < stamp.Tiles[y].Count)
 						index = Math.Max(0, stamp.Tiles[y][x]);
-					c.DrawSubImage(level.Tileset, level.TileRect(index), RectI.From(art.Min.X + x * scale, art.Min.Y + y * scale, art.Min.X + (x + 1) * scale, art.Min.Y + (y + 1) * scale), true);
+					LevelRenderer.DrawTile(c, level, index, picture, LayerLook.Plain, RectI.From(art.Min.X + x * scale, art.Min.Y + y * scale, art.Min.X + (x + 1) * scale, art.Min.Y + (y + 1) * scale));
 				}
 			}
 		});

@@ -44,9 +44,6 @@ public sealed partial class ForgeEditor
 	private string _account = "";
 	private string _password = "";
 
-	/// <summary>The saved accounts and list servers; null where none can be kept.</summary>
-	public SavedLogins? Logins { get; set; }
-
 	/// <summary>Whether the sign-in dialog is open.</summary>
 	public bool ShowSignIn { get; set; }
 
@@ -105,7 +102,7 @@ public sealed partial class ForgeEditor
 	{
 		_signAttempt++;
 		(_signPage, _signBusy, _signError, _signFocus) = (SignPage.Account, "", "", true);
-		(_signId, _signDirect, _signRemember) = (account?.Id ?? 0, account is { Direct: true }, account is null || account.HasPassword);
+		(_signId, _signDirect, _signRemember) = (account?.Id ?? 0, account is { Direct: true }, account is null ? !Shared.On("dontsavepassword") : account.HasPassword);
 		_signPlace = account is null ? _signPlace : Logins!.PlaceOf(account);
 		_signAccount.SetText(account?.Name ?? "");
 		_signPassword.SetText("");
@@ -149,8 +146,8 @@ public sealed partial class ForgeEditor
 		var button = RectI.From(footer.Max.X - c.Dp(120), footer.Min.Y, footer.Max.X, footer.Max.Y);
 		var ready = _signBusy == "" && (_signPage != SignPage.Servers || _signPicked is not null);
 		var label = _signPage switch { SignPage.Account => "Sign In", SignPage.Places => _placeEdited == "" ? "Add" : "Save", _ => "Connect" };
-		submit |= RoundButton(c, "signin.go", button, label, null, true, ready);
-		if (_signPage == SignPage.Places && RoundButton(c, "signin.back", RectI.From(button.Min.X - c.Dp(98), footer.Min.Y, button.Min.X - c.Dp(8), footer.Max.Y), "Back", null, false, true))
+		submit |= FormButton(c, "signin.go", button, label, null, true, ready);
+		if (_signPage == SignPage.Places && FormButton(c, "signin.back", RectI.From(button.Min.X - c.Dp(98), footer.Min.Y, button.Min.X - c.Dp(8), footer.Max.Y), "Back", null, false, true))
 			(_signPage, _signError, _signFocus) = (_signBack, "", true);
 		var note = RectI.From(footer.Min.X, footer.Min.Y, button.Min.X - c.Dp(_signPage == SignPage.Places ? 106 : 12), footer.Max.Y);
 		if (_signBusy != "" || _signError != "")
@@ -173,7 +170,7 @@ public sealed partial class ForgeEditor
 		if (c.Button(Bs("signin.add"), RectI.From(header.Max.X - c.Dp(26), header.Min.Y, header.Max.X, header.Max.Y), "", new ButtonOptions { Kind = ButtonKind.Flat, Icon = Icon("plus", c.Th.Text), IconSize = 12, Tooltip = "Add an account" }))
 			EditAccount(null);
 		var bottom = RectI.From(r.Min.X + c.Dp(8), r.Max.Y - c.Dp(44), r.Max.X - c.Dp(8), r.Max.Y - c.Dp(14));
-		if (Logins is not null && RoundButton(c, "signin.places", bottom, "List Servers", "gear", _signPage == SignPage.Places, true))
+		if (Logins is not null && FormButton(c, "signin.places", bottom, "List Servers", "gear", _signPage == SignPage.Places, true))
 			EditPlace(null);
 		var list = RectI.From(r.Min.X + 1, header.Max.Y + c.Dp(6), r.Max.X - 1, bottom.Min.Y - c.Dp(10));
 		var row = c.Dp(50);
@@ -198,12 +195,12 @@ public sealed partial class ForgeEditor
 		var info = Area("signin.account:" + id).Update(c.Frame, rect.Intersect(view), PointerCursor.Pointer);
 		c.MarkRect("signin.account:" + account.Name, rect);
 		var plate = RectI.From(rect.Min.X + c.Dp(6), rect.Min.Y + c.Dp(2), rect.Max.X - c.Dp(6), rect.Max.Y - c.Dp(2));
+		if (active || info.Hover)
+			c.Fill(plate, active ? c.Th.PanelDark.Mix(c.Th.Accent, 0.28f) : c.Th.PanelRaised);
 		if (active)
-			c.StrokeRounded(plate, c.Dp(8), 1, c.Th.Accent, c.Th.PanelDark.Mix(c.Th.Accent, 0.28f));
-		else if (info.Hover)
-			c.FillRounded(plate, c.Dp(8), c.Th.PanelRaised);
+			c.Stroke(plate, 1, c.Th.Accent);
 		var place = Logins!.PlaceOf(account);
-		DrawBadge(c, RectI.From(rect.Min.X + c.Dp(13), rect.Min.Y + c.Dp(9), rect.Min.X + c.Dp(45), rect.Min.Y + c.Dp(41)), account.Name, c.Dp(16), PlaceColor(place));
+		DrawBadge(c, RectI.From(rect.Min.X + c.Dp(13), rect.Min.Y + c.Dp(9), rect.Min.X + c.Dp(45), rect.Min.Y + c.Dp(41)), account.Name, PlaceColor(place));
 		var right = rect.Max.X - c.Dp(active ? 64 : 12);
 		OneLine(c, RectI.From(rect.Min.X + c.Dp(54), rect.Min.Y + c.Dp(8), right, rect.Min.Y + c.Dp(26)), account.Name, c.Metrics.BodySize, c.Th.Text);
 		OneLine(c, RectI.From(rect.Min.X + c.Dp(54), rect.Min.Y + c.Dp(25), right, rect.Max.Y - c.Dp(8)), account.Direct ? place.Address : place.Name, c.Metrics.SmallSize, active ? c.Th.TextOn : c.Th.TextDim);
@@ -387,14 +384,16 @@ public sealed partial class ForgeEditor
 		c.MarkRect("signin.server:" + server.DisplayName, card);
 		if (info.Started)
 			_signPicked = server;
+		if (info.RightClick)
+			OpenServerMenu(c, info.Position + card.Intersect(view).Min, _signPicked = server);
 		var picked = server == _signPicked;
 		var (kind, color) = KindOf(server);
 		var body = picked ? c.Th.Panel.Mix(c.Th.Accent, 0.16f) : info.Hover ? c.Th.PanelRaised : c.Th.Panel.Mix(c.Th.PanelRaised, 0.35f);
 		var edge = c.Dp(picked ? 2 : 1);
-		c.FillRounded(card, c.Dp(10), picked ? c.Th.Accent : info.Hover ? c.Th.BorderHover : c.Th.Panel.Mix(c.Th.BorderLight, 0.55f));
-		c.FillRounded(card.Inset(edge), c.Dp(10) - edge, body.Mix(new Rgba(0xff, 0xff, 0xff), 0.04f), body.Mix(new Rgba(0, 0, 0), 0.12f));
+		c.Fill(card, body);
+		c.Stroke(card, edge, picked ? c.Th.Accent : info.Hover ? c.Th.BorderHover : c.Th.Border);
 		var badge = RectI.From(card.Min.X + c.Dp(14), card.Min.Y + c.Dp(14), card.Min.X + c.Dp(60), card.Min.Y + c.Dp(60));
-		DrawBadge(c, badge, server.DisplayName, c.Dp(12), color);
+		DrawBadge(c, badge, server.DisplayName, color);
 		var left = badge.Max.X + c.Dp(14);
 		var top = card.Min.Y + c.Dp(11);
 		var right = card.Max.X - c.Dp(12);
@@ -405,7 +404,7 @@ public sealed partial class ForgeEditor
 			var ink = server.Players > 0 ? c.Th.Success : c.Th.TextFaint;
 			end = right - c.Measure(players, c.Metrics.SmallSize, c.Metrics.FontName, 1 << 20, TextAlign.Start).X - c.Dp(30);
 			var pill = RectI.From(end, top, right, top + c.Dp(20));
-			c.FillRounded(pill, c.Dp(10), body.Mix(ink, 0.16f));
+			c.Fill(pill, body.Mix(ink, 0.16f));
 			c.DrawIconSmooth(Icon("user", ink), RectI.From(pill.Min.X + c.Dp(8), pill.Min.Y + c.Dp(5), pill.Min.X + c.Dp(18), pill.Min.Y + c.Dp(15)));
 			c.TextMid(RectI.From(pill.Min.X + c.Dp(22), pill.Min.Y, pill.Max.X, pill.Max.Y), players, c.Metrics.SmallSize, ink, TextAlign.Start);
 		}
@@ -416,12 +415,14 @@ public sealed partial class ForgeEditor
 			OneLine(c, RectI.From(left, top + c.Dp(24 + line * 15), right, top + c.Dp(39 + line * 15)), line == 1 && lines.Count > 2 ? lines[line].TrimEnd() + "..." : lines[line], c.Metrics.SmallSize, about == "" ? c.Th.TextFaint : c.Th.TextDim);
 		var foot = card.Max.Y - c.Dp(29);
 		var next = left;
-		foreach (var (label, tint) in _signDirect ? [(_signPlace.Address, c.Th.TextDim)] : new[] { (kind, color.Mix(new Rgba(0xff, 0xff, 0xff), 0.35f)), (server.Language, c.Th.TextDim) })
+		var open = _servers.Where(tab => tab.Connection.IsOpen && (tab.Info.DisplayName, tab.Info.Host, tab.Info.Port) == (server.DisplayName, server.Host, server.Port)).ToList();
+		var connected = open.Count == 0 ? "" : open.Exists(tab => tab.Connection.Account.Equals(_account, StringComparison.OrdinalIgnoreCase)) ? "Connected" : "Connected as " + open[0].Connection.Account;
+		foreach (var (label, tint) in connected != "" ? [(connected, c.Th.Success)] : _signDirect ? [(_signPlace.Address, c.Th.TextDim)] : new[] { (kind, color.Mix(new Rgba(0xff, 0xff, 0xff), 0.35f)), (server.Language, c.Th.TextDim) })
 		{
 			if (label == "" || next >= right - c.Dp(30))
 				continue;
 			var pill = RectI.From(next, foot, Math.Min(right, next + c.Measure(label, c.Metrics.SmallSize, c.Metrics.FontName, 1 << 20, TextAlign.Start).X + c.Dp(18)), foot + c.Dp(18));
-			c.FillRounded(pill, c.Dp(9), body.Mix(tint, 0.2f));
+			c.Fill(pill, body.Mix(tint, 0.2f));
 			OneLine(c, RectI.From(pill.Min.X + c.Dp(9), pill.Min.Y, pill.Max.X - c.Dp(7), pill.Max.Y), label, c.Metrics.SmallSize, tint);
 			next = pill.Max.X + c.Dp(6);
 		}
@@ -445,7 +446,7 @@ public sealed partial class ForgeEditor
 		return index < 0 ? colors[^1] : colors[index % (colors.Length - 1)];
 	}
 
-	/// <summary>Draws a rounded filter with a count and returns its width.</summary>
+	/// <summary>Draws a filter with a count and returns its width.</summary>
 	private int Chip(UiContext c, string id, PointI at, string label, int count, bool active, Action pick)
 	{
 		var number = count.ToString(CultureInfo.InvariantCulture);
@@ -453,7 +454,8 @@ public sealed partial class ForgeEditor
 		var rect = RectI.From(at.X, at.Y, at.X + wide + c.Measure(number, c.Metrics.SmallSize, c.Metrics.FontName, 1 << 20, TextAlign.Start).X + c.Dp(28), at.Y + c.Dp(22));
 		var info = Area(id).Update(c.Frame, rect, PointerCursor.Pointer);
 		c.MarkRect(id, rect);
-		c.FillRounded(rect, c.Dp(11), active ? c.Th.AccentDark : info.Hover ? c.Th.PanelRaised : c.Th.Panel.Mix(c.Th.PanelRaised, 0.5f));
+		c.Fill(rect, active ? c.Th.AccentDark : info.Hover ? c.Th.PanelRaised : c.Th.Panel.Mix(c.Th.PanelRaised, 0.5f));
+		c.Stroke(rect, 1, active ? c.Th.Accent : c.Th.Border);
 		c.TextMid(RectI.From(rect.Min.X + c.Dp(11), rect.Min.Y, rect.Max.X, rect.Max.Y), label, c.Metrics.SmallSize, active ? c.Th.TextOn : c.Th.Text, TextAlign.Start);
 		c.TextMid(RectI.From(rect.Min.X + c.Dp(17) + wide, rect.Min.Y, rect.Max.X, rect.Max.Y), number, c.Metrics.SmallSize, active ? c.Th.TextOn : c.Th.TextFaint, TextAlign.Start);
 		if (info.Clicked)
@@ -461,15 +463,16 @@ public sealed partial class ForgeEditor
 		return rect.Dx;
 	}
 
-	/// <summary>Draws a rounded button and tells whether it was clicked.</summary>
-	private bool RoundButton(UiContext c, string id, RectI r, string label, string? icon, bool strong, bool enabled)
+	/// <summary>Draws a button of a form and tells whether it was clicked.</summary>
+	private bool FormButton(UiContext c, string id, RectI r, string label, string? icon, bool strong, bool enabled)
 	{
 		var info = Area(id).Update(c.Frame, r, enabled ? PointerCursor.Pointer : PointerCursor.Default);
 		c.MarkRect(id, r);
 		var fill = !enabled || !strong ? c.Th.PanelRaised : c.Th.AccentDark;
 		if (enabled && info.Hover)
 			fill = fill.Mix(new Rgba(0xff, 0xff, 0xff), 0.1f);
-		c.FillRounded(r, c.Dp(8), fill.Mix(new Rgba(0xff, 0xff, 0xff), 0.06f), fill.Mix(new Rgba(0, 0, 0), 0.1f));
+		c.Fill(r, fill);
+		c.Stroke(r, 1, enabled && strong ? c.Th.Accent : c.Th.Border);
 		var ink = !enabled ? c.Th.TextFaint : strong ? c.Th.TextOn : c.Th.Text;
 		var wide = c.Measure(label, c.Metrics.BodySize, c.Metrics.FontName, 1 << 20, TextAlign.Start).X;
 		var left = r.Min.X + (r.Dx - wide - (icon is null ? 0 : c.Dp(20))) / 2;
@@ -483,9 +486,9 @@ public sealed partial class ForgeEditor
 		return enabled && info.Clicked;
 	}
 
-	private static void DrawBadge(UiContext c, RectI r, string name, int radius, Rgba color)
+	private static void DrawBadge(UiContext c, RectI r, string name, Rgba color)
 	{
-		c.FillRounded(r, radius, color.Mix(new Rgba(0xff, 0xff, 0xff), 0.2f), color.Mix(new Rgba(0, 0, 0), 0.22f));
+		c.Fill(r, color);
 		c.TextMid(r, name == "" ? "" : StringInfo.GetNextTextElement(name).ToUpperInvariant(), r.Dy * 0.45, c.Th.TextOn, TextAlign.Center);
 	}
 
@@ -529,6 +532,8 @@ public sealed partial class ForgeEditor
 					return;
 				}
 				var (name, password, server, direct) = (_account, _signRemember ? _password : "", _signPlace, _signDirect);
+				if (saved is null && _signRemember == Shared.On("dontsavepassword"))
+					KeepOption("dontsavepassword", _signRemember ? "false" : "true");
 				FetchServers(() => Logins is { Problem: "" } logins ? logins.Save(_signId, name, password, server, direct) : _signId);
 				break;
 			default:
@@ -568,25 +573,69 @@ public sealed partial class ForgeEditor
 		});
 	}
 
-	private void ConnectTo(ServerInfo info, bool hidden = false) => RunSignIn("Connecting to " + info.DisplayName + "...", async attempt =>
+	/// <summary>Connects to a server, or shows its tab when the account is on it already. Without an account it is the one that is signed in.</summary>
+	private void ConnectTo(ServerInfo info, bool hidden = false, (string Account, string Password)? login = null)
 	{
-		var server = await ServerConnection.ConnectAsync(info, _account, _password, SynchronizationContext.Current).ConfigureAwait(true);
-		if (attempt != _signAttempt || (!hidden && !ShowSignIn && _server is null))
+		var (account, password) = login ?? (_account, _password);
+		var known = TabFor(info, account);
+		if (known is { Connection.IsOpen: true })
 		{
-			server.Dispose();
+			ShowSignIn = false;
+			ShowServer(known);
 			return;
 		}
-		Attach(server, info);
-		ShowSignIn = false;
-		LastServer = info.Name;
-		SaveSettings();
-	});
+		var name = known?.Name ?? FreeName(info, account);
+		RunSignIn("Connecting to " + info.DisplayName + "...", async attempt =>
+		{
+			var server = await ServerConnection.ConnectAsync(info, account, password, SynchronizationContext.Current, ReadShared(), OptionFolder, name).ConfigureAwait(true);
+			if (attempt != _signAttempt || (!hidden && !ShowSignIn))
+			{
+				server.Dispose();
+				return;
+			}
+			Attach(server, info, password, !hidden);
+			ShowSignIn = false;
+			LastServer = info.Name;
+			SaveSettings();
+		});
+	}
 
-	/// <summary>Connects again to the server whose connection was lost.</summary>
-	private void Reconnect()
+	/// <summary>The tab an account has for a server. The same server can be connected with several accounts, but with each only once.</summary>
+	private ServerTab? TabFor(ServerInfo info, string account) => _servers.Find(tab => (tab.Info.DisplayName, tab.Info.Host) == (info.DisplayName, info.Host) && (tab.Info.Port == info.Port || !tab.Connection.IsOpen)
+		&& tab.Connection.Account.Equals(account, StringComparison.OrdinalIgnoreCase));
+
+	/// <summary>The name of a new tab: the one of the server, with the account or a number when another tab has it.</summary>
+	private string FreeName(ServerInfo info, string account)
 	{
-		if (_serverInfo is { } info && _signBusy == "")
-			ConnectTo(info);
+		var plain = info.DisplayName.Replace('/', '-');
+		return new[] { plain, plain + " (" + account.Replace('/', '-') + ")" }.Concat(Enumerable.Range(2, _servers.Count + 1).Select(number => string.Create(CultureInfo.InvariantCulture, $"{plain} ({number})"))).First(name => TabNamed(name) is null);
+	}
+
+	/// <summary>The menu of a server in the list: to connect with the account that is signed in or with another saved one of the same list.</summary>
+	private void OpenServerMenu(UiContext c, PointI at, ServerInfo server)
+	{
+		_explorerItems.Clear();
+		AddItem("Connect", () => ConnectTo(server));
+		if (Logins is { } logins)
+			foreach (var account in logins.Accounts.Where(saved => saved.HasPassword && saved.Direct == _signDirect && !saved.Name.Equals(_account, StringComparison.OrdinalIgnoreCase)
+				&& (logins.PlaceOf(saved).Host, logins.PlaceOf(saved).Port) == (_signPlace.Host, _signPlace.Port)).DistinctBy(saved => saved.Name, StringComparer.OrdinalIgnoreCase))
+				AddItem("Connect as " + account.Name, () => ConnectTo(server, false, (account.Name, logins.Password(account.Id))));
+		ShowItems(c, at);
+	}
+
+	/// <summary>Connects again to a server whose connection was lost, with the account it had.</summary>
+	private void Reconnect(ServerTab tab)
+	{
+		if (_signBusy != "")
+			return;
+		RunSignIn("Connecting to " + tab.Name + "...", async attempt =>
+		{
+			var server = await ServerConnection.ConnectAsync(tab.Info, tab.Connection.Account, tab.Password, SynchronizationContext.Current, ReadShared(), OptionFolder, tab.Name).ConfigureAwait(true);
+			if (attempt == _signAttempt && _servers.Contains(tab))
+				Attach(server, tab.Info, tab.Password, false);
+			else
+				server.Dispose();
+		}, tab.Connection);
 	}
 
 	/// <summary>Changes the saved accounts or list servers and shows why when that fails.</summary>
@@ -605,7 +654,7 @@ public sealed partial class ForgeEditor
 	}
 
 	/// <summary>Runs a step of the sign-in; a later step takes the place of one that has not ended.</summary>
-	private void RunSignIn(string busy, Func<int, Task> work)
+	private void RunSignIn(string busy, Func<int, Task> work, ServerConnection? again = null)
 	{
 		var attempt = ++_signAttempt;
 		(_signBusy, _signError) = (busy, "");
@@ -620,7 +669,7 @@ public sealed partial class ForgeEditor
 				if (attempt != _signAttempt)
 					return;
 				_signError = failure.Message;
-				_server?.Report(failure.Message);
+				again?.Report(failure.Message);
 			}
 			finally
 			{

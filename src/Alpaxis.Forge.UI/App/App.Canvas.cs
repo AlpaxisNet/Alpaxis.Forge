@@ -39,6 +39,11 @@ public sealed partial class ForgeEditor
 			stroke = new Rgba(255, 215, 0);
 			fill = new Rgba(255, 215, 0, 64);
 		}
+		else if (item.Type is LevelObjectKind.Spot or LevelObjectKind.Note or LevelObjectKind.Area)
+		{
+			stroke = item.Type switch { LevelObjectKind.Spot => LevelRenderer.SpotColor, LevelObjectKind.Note => LevelRenderer.NoteColor, _ => LevelRenderer.AreaColor };
+			fill = stroke.WithAlpha((byte)(item.Type == LevelObjectKind.Area ? 24 : 64));
+		}
 		void Mark(RectI rect)
 		{
 			c.Fill(rect, fill);
@@ -53,7 +58,7 @@ public sealed partial class ForgeEditor
 			return;
 		}
 		Mark(area);
-		if (item.Type != LevelObjectKind.Link)
+		if (item.Type is not (LevelObjectKind.Link or LevelObjectKind.Area))
 			return;
 		var mx = (area.Min.X + area.Max.X) / 2;
 		var my = (area.Min.Y + area.Max.Y) / 2;
@@ -70,6 +75,7 @@ public sealed partial class ForgeEditor
 	{
 		LevelObjectKind.Link => level.ShowLinks && FilterLinks,
 		LevelObjectKind.Sign => level.ShowSigns && FilterSigns,
+		LevelObjectKind.Spot or LevelObjectKind.Note or LevelObjectKind.Area => level.ShowSpots && FilterSpots,
 		LevelObjectKind.Baddy => level.ShowNpcs && FilterNpcs,
 		LevelObjectKind.Npc => level.ShowNpcs && FilterNpcs && (VisChars || !Art.IsCharacter(item.Code)),
 		_ => true,
@@ -84,7 +90,13 @@ public sealed partial class ForgeEditor
 			SelectedObject = -1;
 	}
 
-	private int ObjectIndexAt(LevelDocument level, PointI p, RectI r, double zoom)
+	/// <summary>The object under a point, or -1.</summary>
+	/// <param name="level">The level.</param>
+	/// <param name="p">The point in the window.</param>
+	/// <param name="r">Where the level is drawn.</param>
+	/// <param name="zoom">Its zoom.</param>
+	/// <param name="edges">Whether an area counts only at its edge, for what is meant for the tiles in it.</param>
+	private int ObjectIndexAt(LevelDocument level, PointI p, RectI r, double zoom, bool edges = false)
 	{
 		var reach = LevelDocument.Scaled(2048, zoom);
 		var past = LevelDocument.Scaled(128, zoom);
@@ -93,7 +105,9 @@ public sealed partial class ForgeEditor
 		for (var index = level.Level.Objects.Count - 1; index >= 0; index--)
 		{
 			var item = level.Level.Objects[index];
-			if (!ObjectShown(level, item) || !level.ObjectOrigin(item, r.Min, zoom).In(near) || !p.In(ObjectScreenRect(level, item, r, zoom)))
+			if (!ObjectShown(level, item) || (item.Type is not (LevelObjectKind.Link or LevelObjectKind.Area) && !level.ObjectOrigin(item, r.Min, zoom).In(near)) || !p.In(ObjectScreenRect(level, item, r, zoom)))
+				continue;
+			if (edges && item.Type == LevelObjectKind.Area && p.In(ObjectScreenRect(level, item, r, zoom).Inset(AreaEdge)))
 				continue;
 			if (best < 0)
 			{
@@ -109,6 +123,7 @@ public sealed partial class ForgeEditor
 		return best;
 	}
 
+	private const int AreaEdge = 7;
 	private (int X, int Y)? _linkResize;
 	private (double X, double Y, int Width, int Height) _linkOrigin;
 
@@ -120,8 +135,9 @@ public sealed partial class ForgeEditor
 		var mx = (area.Min.X + area.Max.X) / 2;
 		var my = (area.Min.Y + area.Max.Y) / 2;
 		(int X, int Y, int Sx, int Sy)[] handles = [(area.Min.X, area.Min.Y, -1, -1), (mx, area.Min.Y, 0, -1), (area.Max.X, area.Min.Y, 1, -1), (area.Max.X, my, 1, 0), (area.Max.X, area.Max.Y, 1, 1), (mx, area.Max.Y, 0, 1), (area.Min.X, area.Max.Y, -1, 1), (area.Min.X, my, -1, 0)];
+		var reach = Math.Clamp(Math.Min(area.Dx, area.Dy) / 4, 3, 7);
 		foreach (var (x, y, sx, sy) in handles)
-			if (Math.Abs(absolute.X - x) <= 7 && Math.Abs(absolute.Y - y) <= 7)
+			if (Math.Abs(absolute.X - x) <= reach && Math.Abs(absolute.Y - y) <= reach)
 				return (sx, sy);
 		return null;
 	}
@@ -131,14 +147,15 @@ public sealed partial class ForgeEditor
 		var (px, py) = level.LevelPoint(position.X, position.Y);
 		var (handleX, handleY) = _linkResize!.Value;
 		double left = _linkOrigin.X, top = _linkOrigin.Y, right = left + _linkOrigin.Width, bottom = top + _linkOrigin.Height;
+		var edges = link.Type == LevelObjectKind.Area ? level.LevelEdges(_linkOrigin.X, _linkOrigin.Y) : RectI.From(0, 0, level.Level.Width, level.Level.Height);
 		if (handleX < 0)
-			left = Math.Clamp(Math.Round(px), 0, right - 1);
+			left = Math.Clamp(Math.Round(px), edges.Min.X, right - 1);
 		else if (handleX > 0)
-			right = Math.Clamp(Math.Round(px), left + 1, level.Level.Width);
+			right = Math.Clamp(Math.Round(px), left + 1, edges.Max.X);
 		if (handleY < 0)
-			top = Math.Clamp(Math.Round(py), 0, bottom - 1);
+			top = Math.Clamp(Math.Round(py), edges.Min.Y, bottom - 1);
 		else if (handleY > 0)
-			bottom = Math.Clamp(Math.Round(py), top + 1, level.Level.Height);
+			bottom = Math.Clamp(Math.Round(py), top + 1, edges.Max.Y);
 		(link.X, link.Y, link.Width, link.Height) = (left, top, (int)(right - left), (int)(bottom - top));
 		level.Dirty = true;
 		level.Touch();
@@ -174,7 +191,7 @@ public sealed partial class ForgeEditor
 			if (inside && tx >= x1 && tx <= x2 && ty >= y1 && ty <= y2)
 				return PointerCursor.Move;
 		}
-		if (SelectedObject >= 0 && SelectedObject < level.Level.Objects.Count && level.Level.Objects[SelectedObject] is { Type: LevelObjectKind.Link } link && (_linkResize ?? LinkHandleAt(level, canvas, link, info.Position + canvas.Min)) is var (sx, sy))
+		if (SelectedObject >= 0 && SelectedObject < level.Level.Objects.Count && level.Level.Objects[SelectedObject] is { Type: LevelObjectKind.Link or LevelObjectKind.Area } link && (_linkResize ?? LinkHandleAt(level, canvas, link, info.Position + canvas.Min)) is var (sx, sy))
 			return sx != 0 && sy != 0 ? (sx == sy ? PointerCursor.ResizeNwse : PointerCursor.ResizeNesw) : sx != 0 ? PointerCursor.ColResize : PointerCursor.RowResize;
 		if (ObjectIndexAt(level, info.Position + canvas.Min, canvas, level.Scale) >= 0)
 			return PointerCursor.Pointer;
@@ -286,7 +303,7 @@ public sealed partial class ForgeEditor
 				HoverTileX = tx;
 				HoverTileY = ty;
 				_canvasConsumed = false;
-				if (StampArmed && (level.Tool != EditTool.Select || (level.Tileset is not null && !GrabsSelection(level, info.Position, tx, ty) && ObjectIndexAt(level, info.Position + canvas.Min, canvas, level.Scale) < 0)))
+				if (StampArmed && (level.Tool != EditTool.Select || (level.Tileset is not null && !GrabsSelection(level, info.Position, tx, ty) && ObjectIndexAt(level, info.Position + canvas.Min, canvas, level.Scale, true) < 0)))
 				{
 					if (level.Tool == EditTool.Select)
 					{
@@ -331,7 +348,10 @@ public sealed partial class ForgeEditor
 		if (info.Released && _objDragActive)
 		{
 			if (_objDragMoved)
+			{
 				_status = "Moved objects";
+				ReturnMisplaced(level);
+			}
 			_objDragActive = false;
 			_objDragStart = [];
 		}
@@ -503,7 +523,7 @@ public sealed partial class ForgeEditor
 	private void SelectPress(UiContext c, LevelDocument level, RectI canvas, ClickInfo info, int tx, int ty)
 	{
 		var absolute = info.Position + canvas.Min;
-		if (SelectedObject >= 0 && SelectedObject < level.Level.Objects.Count && level.Level.Objects[SelectedObject] is { Type: LevelObjectKind.Link } link && LinkHandleAt(level, canvas, link, absolute) is { } handle)
+		if (SelectedObject >= 0 && SelectedObject < level.Level.Objects.Count && level.Level.Objects[SelectedObject] is { Type: LevelObjectKind.Link or LevelObjectKind.Area } link && LinkHandleAt(level, canvas, link, absolute) is { } handle)
 		{
 			level.Snapshot();
 			_linkResize = handle;
@@ -512,7 +532,7 @@ public sealed partial class ForgeEditor
 			_placedPress = true;
 			return;
 		}
-		var index = ObjectIndexAt(level, absolute, canvas, level.Scale);
+		var index = ObjectIndexAt(level, absolute, canvas, level.Scale, GrabsSelection(level, info.Position, tx, ty));
 		if (index < 0)
 		{
 			SelectedObject = -1;
@@ -719,6 +739,7 @@ public sealed partial class ForgeEditor
 			ShowGrid = level.ShowGrid,
 			ShowLinks = level.ShowLinks,
 			ShowSigns = level.ShowSigns,
+			ShowSpots = level.ShowSpots && !bypass,
 			ShowNpcs = level.ShowNpcs,
 			Fade = level.Fade,
 			HoverX = HoverTileX,
@@ -758,8 +779,14 @@ public sealed partial class ForgeEditor
 		});
 		if (PendingBuiltin != "" && HoverTileOk && PendingObject(PendingBuiltin, HoverTileX, HoverTileY) is { } pending)
 		{
-			c.WithClip(canvas, () => c.WithOpacity(0.6, () => Renderer.DrawObject(c, level.ObjectOrigin(pending, canvas.Min, level.Scale), pending, level.Scale, new RenderOptions { ShowLinks = true, ShowSigns = true, ShowNpcs = true, ShowPlaceholders = true, NickSize = NickFontSize, ChatSize = ChatFontSize })));
+			c.WithClip(canvas, () => c.WithOpacity(0.6, () => Renderer.DrawObject(c, level.ObjectOrigin(pending, canvas.Min, level.Scale), pending, level.Scale, new RenderOptions { ShowLinks = true, ShowSigns = true, ShowSpots = true, ShowNpcs = true, ShowPlaceholders = true, NickSize = NickFontSize, ChatSize = ChatFontSize })));
 		}
+		if (!bypass)
+			c.WithClip(canvas, () =>
+			{
+				DrawZones(c, level, canvas);
+				DrawSpotWarnings(c, level, canvas, info.Position + canvas.Min);
+			});
 		if (LinkPickIsDragging && LinkPickIsOwnedBy(Active))
 			c.WithClip(canvas, () => DrawLinkDrag(c, canvas, level));
 		if (_pasteActive && _clipboard is { } clip && level.Tileset is not null)
@@ -805,6 +832,7 @@ public sealed partial class ForgeEditor
 		{
 			level.Tool = EditTool.Select;
 		}
+		DrawFloorButtons(c, level, ox + size + 4, oy, size);
 	}
 
 	private void DrawCanvasControls(UiContext c, RectI r, LevelDocument level)
@@ -841,7 +869,7 @@ public sealed partial class ForgeEditor
 		}
 		Label(8, "Width:");
 		NumberBox("brushW", 53, () => level.BrushW, value => level.BrushW = value, 1, 64);
-		Label(160, "Height:");
+		Label(172, "Height:");
 		NumberBox("brushH", 226, () => level.BrushH, value => level.BrushH = value, 1, 64);
 		var zoomRect = RectI.From(r.Min.X + 367, r.Min.Y + 12, r.Min.X + 496, r.Min.Y + 20);
 		c.MarkRect("level.control:zoom", zoomRect);

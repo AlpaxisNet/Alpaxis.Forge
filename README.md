@@ -22,17 +22,28 @@ One program with its own title bar and toolkit, built in layers so that the edit
 
 | Tool | What it does |
 | --- | --- |
-| Explorer | Browse the working folder and, once signed in, a server's files, weapons, classes, NPCs and players; double-click to open one |
-| Server connection | Edit levels, animations, scripts and text files on a server in the same tabs as local ones, with staff and NPC server chat in the Output and a tab for each chat channel; saving asks first when someone else changed the file or script |
+| Explorer | Browse the working folder and, once signed in, a server's files, weapons, classes, NPCs and players; double-click to open one, drop files on a folder to upload them, drag them between folders, right-click to rename, copy, move or delete them or use the keys (arrows, Enter, F2, Delete, F5, Ctrl+C, Ctrl+X, Ctrl+V; typing searches), rest on a picture to see it, or choose Show Thumbnails on a folder to see all of its pictures; drag its tab to put it at the other side of the window |
+| Live files | A level, map, animation, script or picture that another program changes is loaded again in its open tab, in place; a tab with unsaved changes asks first. With Auto Save on, files on your computer are saved 3 seconds after the last change; new files and those of a server are not |
+| Servers | Stay connected to several servers at once, or to one with several accounts (right click it in the server list); each has a tab with its own files, scripts, players, chat and script help, and files are copied between servers by dragging them over a tab |
+| Server connection | Edit levels, animations, scripts, text files, options, flags and the folder config of a server in the same tabs as local ones, with staff and NPC server chat in the Output and a tab for each chat channel; saving asks first when someone else changed the file or script; files that scripts name but the server misses can be found and uploaded |
 | Gani editor | Edit `.apa` and `.gani` animations, sprites, effects, sounds and Movie Mode scenes, and export GIF or video previews |
 | Level editor | Build `.apx`, `.nw` and binary levels with layers, NPC scripts, tiles and objects, and try them in play mode |
+| Tileset editor | Draw on a tileset picture what each tile does, and save it as an `.apt`: own tile types with their speed, moving tiles, and things that break or can be lifted |
 | Level generator | Paint a terrain map, then generate linked `.nw` levels and a `.gmap` |
 | Format converter | Turn `.nw`, `.gani` and `.gmap` files into the Alpaxis formats `.apx`, `.apa` and `.apm`, one file or a whole folder at a time; [FORMATS.md](FORMATS.md) describes them |
-| GMAP generator | Assemble and save connected world maps |
+| Map Gen | Makes connected levels (`.apx`) and their map (`.apm`), with terrain when wanted |
 | ParticleEmu | Preview GS2 particle effects with raw code, visual and node graph editors |
 | Setshape2 / setimgpart editor | Build tile shapes and generate GS1 or GS2 output |
+| Output | Click a web address, a found file or the line of a script error to open it; commands and players are suggested after `/`, `/find` answers in a tab of its own, and `/rchelp` lists the commands of the program itself |
 | Script help | Completion, call help, error marks, go to definition (F12) and uses (Shift+F12) across the scripts of the connected server |
+| Script editing | Find and replace (Ctrl+F, Ctrl+H, F3) with whole words and regular expressions, go to line (Ctrl+G), move, copy, delete, indent and comment lines, several carets (Ctrl+D, Ctrl+Shift+L, Alt+click), names of parameters in calls, folding, a minimap with the mistakes, the keys of VS Code, JetBrains, Sublime Text or Neovim (with its modes, registers, macros and `:` commands) or your own ones |
+| Debug information | The menu of a server tab shows its connection, the session and the program as text to copy; it holds no password |
+| Extensions | Programs in a folder of their own add buttons above or below the script editor and write to a tab of the output (Settings > Script; see [EXTENSIONS.md](EXTENSIONS.md)) |
+| External editor | Open a script or text of a server in another program; what is saved there is saved on the server, and what is saved in the studio is written to its file |
+| Sync and git backups | Keep the scripts, files and settings of a server in a folder, down only or both ways, with a list of conflicts; the folder can be a git repository that commits, pulls and pushes |
 | Code beautifier | Format GameScript code |
+| Tray icon | While a server is connected, an icon beside the clock shows its players, blinks for unread messages and opens the latest one; its menu changes and ends connections |
+| Global hotkey | A key combination shows and hides the window from any program (Settings > Server); not on Wayland or macOS |
 | Theme editor | Restyle the editor with custom CSS |
 | GameScript reference | Look up GameScript functions and search your own script folders |
 | MCP server | Let AI agents drive the desktop app to build content and view the results; it serves HTTP and stdio (`--mcp-stdio`). On the connected server agents read and, where allowed, write scripts, files, players and settings; each change is asked about first and the old version is kept |

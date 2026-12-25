@@ -151,7 +151,7 @@ public sealed partial class FormatConversion(IForgeStorage storage, Func<string,
 		Say(string.Create(CultureInfo.InvariantCulture, $"Done: {Converted} converted, {Skipped} left as they are, {Failed} failed"));
 	}
 
-	private static bool IsOwn(string name) => GoPath.Ext(name).ToLowerInvariant() is ApxFormat.Extension or FileTypes.Map or FileTypes.Animation;
+	private static bool IsOwn(string name) => GoPath.Ext(name).ToLowerInvariant() is ApxFormat.Extension or FileTypes.Map or FileTypes.Animation or AptFormat.Extension;
 
 	private bool Wanted(string name) => CanConvert(name) && (FileTypes.IsMap(name) ? options.Maps : FileTypes.IsAnimation(name) ? options.Animations : options.Levels);
 

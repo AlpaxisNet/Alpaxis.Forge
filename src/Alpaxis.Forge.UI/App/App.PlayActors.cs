@@ -40,7 +40,7 @@ public sealed partial class ForgeEditor
 	}
 
 	/// <summary>The packed tile number scripts use for a tile of the level, and back.</summary>
-	private static int PackTile(int tile) => tile is < 0 or >= 4096 ? Math.Max(0, tile) : tile % 128 / 16 * 512 + tile % 16 + tile / 128 * 16;
+	private static int PackTile(int turned) => TileTurn.Index(turned) is var tile && tile is < 0 or >= 4096 ? Math.Max(0, tile) : tile % 128 / 16 * 512 + tile % 16 + tile / 128 * 16;
 
 	private static int UnpackTile(int tile) => tile >= 4096 ? tile : tile / 512 * 16 + tile % 16 + tile % 512 / 16 * 128;
 
@@ -158,19 +158,24 @@ public sealed partial class ForgeEditor
 				_playSaidLock = true;
 		}
 		while (world.Warps.TryDequeue(out var warp))
-			TriggerPlayLink(new LevelObject { Type = LevelObjectKind.Link, NextLevel = warp.Level, NextX = warp.X.ToString(System.Globalization.CultureInfo.InvariantCulture), NextY = warp.Y.ToString(System.Globalization.CultureInfo.InvariantCulture) });
+		{
+			var (place, spot) = LevelSpots.Split(warp.Level);
+			TriggerPlayLink(new LevelObject { Type = LevelObjectKind.Link, NextLevel = place, Spot = spot, NextX = warp.X.ToString(System.Globalization.CultureInfo.InvariantCulture), NextY = warp.Y.ToString(System.Globalization.CultureInfo.InvariantCulture) });
+		}
 	}
 
-	/// <summary>Breaks the bush or sign at a point of the level, to grow back later.</summary>
-	private bool BreakPlayLift(double x, double y)
+	/// <summary>Breaks the bush or sign at a point of the level, to grow back later; with an .apt the things of every layer.</summary>
+	internal bool BreakPlayLift(double x, double y, int from = 0)
 	{
-		var (found, type) = FindPlayLift(x, y, false);
-		if (found is null || type is not ("bush" or "sign"))
+		var (found, type) = FindPlayLift(x, y, BreakBy.Bomb, from);
+		if (found is null || (type is not ("bush" or "sign") && !IsOwnThing(type)))
 			return false;
+		if (PlayingLevel!.HasRulesAt(x / 16, y / 16))
+			BreakPlayLift(x, y, found.Layer + 1);
 		var lift = found with { At = _playNow.AddSeconds(12) };
 		ApplyPlayLift(lift, lift.Replacement);
 		_playLifts.Add(lift);
-		SpawnPlayLeaps(lift.X * 16 + 16, lift.Y * 16 + 16, type);
+		SpawnPlayLeaps(lift.X * 16 + lift.Tiles.Length / lift.Rows * 8, lift.Y * 16 + lift.Rows * 8, type);
 		PlaySoundNamed("crush.wav", 1);
 		return true;
 	}

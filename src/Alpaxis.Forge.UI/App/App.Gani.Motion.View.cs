@@ -170,7 +170,7 @@ public sealed partial class ForgeEditor
 			x += c.Dp(width + 4);
 			return hit && !disabled;
 		}
-		if (Press("motionFile", "Choose File", 92, "A video of a person, a character as gani or image, or a saved setup", disabled: _motionBusy))
+		if (Press("motionFile", "Choose File", 92, "A video of a person, a character as animation or image, or a saved setup", disabled: _motionBusy))
 			Fire(() => MotionFileAsync(host));
 		if (Press("motionUndo", "Undo", 48, "Undo (Ctrl+Z)", disabled: _motionBusy || _motionUndo.Count == 0))
 			StepMotionHistory(_motionUndo, _motionRedo);
@@ -178,11 +178,11 @@ public sealed partial class ForgeEditor
 			StepMotionHistory(_motionRedo, _motionUndo);
 		if (Press("motionSave", "Save Setup", 84, "Save the video, links, fixes and settings to go on later (Ctrl+S)", disabled: _motionBusy))
 			Fire(SaveMotionSetupAsync);
-		if (Press("motionCreate", "Create Gani", 92, "Save the gani and open it in a tab", disabled: _motionBusy || _motionAnimation is null))
+		if (Press("motionCreate", "Create Animation", 124, "Save the animation and open it in a tab", disabled: _motionBusy || _motionAnimation is null))
 			Fire(MotionCreateAsync);
 		x = third;
 		var linked = _motionLinked;
-		if (_motionSprites is not null && Press("motionLinked", "Link Sprites", 104, "Links whole sprites of the gani, or your own cuts, to the limbs", linked))
+		if (_motionSprites is not null && Press("motionLinked", "Link Sprites", 104, "Links whole sprites of the animation, or your own cuts, to the limbs", linked))
 			linked = true;
 		if (Press("motionCut", "Auto Cut", 84, "Cuts one picture of the character into parts at its joints", !linked))
 			linked = false;
@@ -314,7 +314,7 @@ public sealed partial class ForgeEditor
 		var info = Area("motionJoints").Update(c.Frame, pane, _motionImage is null ? PointerCursor.Default : PointerCursor.Pointer);
 		if (_motionImage is not { } image)
 		{
-			MotionHint(c, pane, "Choose a gani or an image of a character");
+			MotionHint(c, pane, "Choose an animation or an image of a character");
 			return;
 		}
 		var scale = Math.Min((pane.Dx - 24.0) / image.Width, (pane.Dy - 24.0) / image.Height);
@@ -514,7 +514,7 @@ public sealed partial class ForgeEditor
 		c.TextMid(RectI.From(x + c.Dp(4), bar.Min.Y, bar.Max.X - c.Dp(4), bar.Max.Y), _motionName, c.Metrics.SmallSize, c.Th.Text, TextAlign.Start);
 		if (_motionAnimation is not { Frames.Count: > 0 } animation)
 		{
-			MotionHint(c, room, _motionImage is null ? "Choose a gani or an image of a character" : _motionBusy ? "Reading the video..." : "Choose a video to see the animation");
+			MotionHint(c, room, _motionImage is null ? "Choose an animation or an image of a character" : _motionBusy ? "Reading the video..." : "Choose a video to see the animation");
 			return;
 		}
 		if (_motionLinked && _motionSprites is { } rig)
@@ -563,11 +563,11 @@ public sealed partial class ForgeEditor
 			GoToMotion(_motionPose + 1);
 		if (Press("motionLast", ">|", 30, "To the end (End)", disabled: empty))
 			GoToMotion(MotionLast);
-		if (Press("motionSpeed", MotionSpeeds[_motionSpeed].ToString("0.##", CultureInfo.InvariantCulture) + "x", 46, "How fast it plays here; the gani keeps its own speed"))
+		if (Press("motionSpeed", MotionSpeeds[_motionSpeed].ToString("0.##", CultureInfo.InvariantCulture) + "x", 46, "How fast it plays here; the animation keeps its own speed"))
 			_motionSpeed = (_motionSpeed + 1) % MotionSpeeds.Length;
-		if (Press("motionTrimStart", "Start Here", 80, "The gani starts at this step (I)", disabled: empty || _motionPose > MotionLast))
+		if (Press("motionTrimStart", "Start Here", 80, "The animation starts at this step (I)", disabled: empty || _motionPose > MotionLast))
 			TrimMotion(_motionPose, MotionLast);
-		if (Press("motionTrimEnd", "End Here", 74, "The gani ends at this step (O)", disabled: empty || _motionPose < MotionFirst))
+		if (Press("motionTrimEnd", "End Here", 74, "The animation ends at this step (O)", disabled: empty || _motionPose < MotionFirst))
 			TrimMotion(MotionFirst, _motionPose);
 		if (Press("motionTrimAll", "Use All", 62, "Use the whole part that was read", disabled: empty || (MotionFirst == 0 && MotionLast == _motionPoses.Count - 1)))
 			TrimMotion(0, _motionPoses.Count - 1);

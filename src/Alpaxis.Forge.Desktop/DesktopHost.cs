@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using Alpaxis.Forge.Assets;
 using Alpaxis.Forge.Data;
@@ -21,7 +22,7 @@ public sealed class DesktopHost(Window window, ForgeSurface surface) : IForgeHos
 
 	public async System.Threading.Tasks.Task<string?> PickMotionFileAsync()
 	{
-		var options = new Avalonia.Platform.Storage.FilePickerOpenOptions { AllowMultiple = false, FileTypeFilter = [new Avalonia.Platform.Storage.FilePickerFileType("Videos, ganis, images and motion setups") { Patterns = ["*.motion", "*.rig", "*.apa", "*.gani", "*.mp4", "*.mov", "*.m4v", "*.webm", "*.mkv", "*.avi", "*.png", "*.gif", "*.jpg", "*.jpeg", "*.bmp"] }] };
+		var options = new Avalonia.Platform.Storage.FilePickerOpenOptions { AllowMultiple = false, FileTypeFilter = [new Avalonia.Platform.Storage.FilePickerFileType("Videos, animations, images and motion setups") { Patterns = ["*.motion", "*.rig", "*.apa", "*.gani", "*.mp4", "*.mov", "*.m4v", "*.webm", "*.mkv", "*.avi", "*.png", "*.gif", "*.jpg", "*.jpeg", "*.bmp"] }] };
 		var files = await window.StorageProvider.OpenFilePickerAsync(options).ConfigureAwait(true);
 		return files.Count == 0 ? null : files[0].TryGetLocalPath();
 	}
@@ -90,33 +91,9 @@ public sealed class DesktopHost(Window window, ForgeSurface surface) : IForgeHos
 		Close();
 	}
 
-	public async System.Threading.Tasks.Task<string> RegisterFileAssociationsAsync()
-	{
-		if (!OperatingSystem.IsWindows())
-			throw new NotSupportedException("file associations are only supported on Windows");
-		var program = Environment.ProcessPath ?? throw new InvalidOperationException("the program's path is not known");
-		var failed = new System.Collections.Generic.List<string>();
-		async System.Threading.Tasks.Task<bool> Add(string key, string value)
-		{
-			var info = new System.Diagnostics.ProcessStartInfo("reg") { CreateNoWindow = true, UseShellExecute = false };
-			foreach (var argument in new[] { "add", key, "/ve", "/d", value, "/f" })
-				info.ArgumentList.Add(argument);
-			using var process = System.Diagnostics.Process.Start(info) ?? throw new InvalidOperationException("reg could not be started");
-			await process.WaitForExitAsync().ConfigureAwait(true);
-			return process.ExitCode == 0;
-		}
-		foreach (var (extension, name) in new[] { ("apx", "Level"), ("apm", "Map"), ("apa", "Animation"), ("nw", "Level"), ("gmap", "Map"), ("gani", "Animation"), ("zelda", "Level (Zelda)"), (Alpaxis.Forge.Levels.LegacyFormat.Classic, "Level") })
-		{
-			var progId = "AlpaxisForge." + extension;
-			if (!await Add(@"HKCU\Software\Classes\." + extension, progId).ConfigureAwait(true)
-				|| !await Add(@"HKCU\Software\Classes\" + progId, name).ConfigureAwait(true)
-				|| !await Add(@"HKCU\Software\Classes\" + progId + @"\shell\open\command", "\"" + program + "\" \"%1\"").ConfigureAwait(true))
-				failed.Add(extension);
-		}
-		if (failed.Count != 0)
-			throw new InvalidOperationException("failed: " + string.Join(", ", failed));
-		return "Registered .apx .apm .apa and the older level and animation files";
-	}
+	public System.Threading.Tasks.Task<string> RegisterFileAssociationsAsync() => System.Threading.Tasks.Task.Run(() => OperatingSystem.IsWindows()
+		? FileAssociations.Register(Environment.ProcessPath ?? throw new InvalidOperationException("the program's path is not known"), Microsoft.Win32.Registry.CurrentUser)
+		: throw new NotSupportedException("file associations are only supported on Windows"));
 
 	public string CurrentFolder => Environment.CurrentDirectory;
 
@@ -135,18 +112,146 @@ public sealed class DesktopHost(Window window, ForgeSurface surface) : IForgeHos
 		using var shown = System.Diagnostics.Process.Start(OperatingSystem.IsWindows() ? new System.Diagnostics.ProcessStartInfo(path) { UseShellExecute = true } : new System.Diagnostics.ProcessStartInfo(OperatingSystem.IsMacOS() ? "open" : "xdg-open") { ArgumentList = { path } });
 	}
 
-	public async System.Threading.Tasks.Task<PickedFile?> SaveFileAsync(string suggestedName, Func<string, byte[]> content)
+	public System.Threading.Tasks.Task OpenFileAsync(string path, System.Collections.Generic.IReadOnlyList<string> command) => System.Threading.Tasks.Task.Run(() =>
 	{
-		var file = await window.StorageProvider.SaveFilePickerAsync(new Avalonia.Platform.Storage.FilePickerSaveOptions { SuggestedFileName = suggestedName }).ConfigureAwait(true);
+		var start = command.Count > 0 ? new System.Diagnostics.ProcessStartInfo(command[0], System.Linq.Enumerable.Skip(command, 1)) { CreateNoWindow = true }
+			: OperatingSystem.IsWindows() ? new System.Diagnostics.ProcessStartInfo(path) { UseShellExecute = true }
+			: new System.Diagnostics.ProcessStartInfo(OperatingSystem.IsMacOS() ? "open" : "xdg-open") { ArgumentList = { path } };
+		try
+		{
+			using var started = System.Diagnostics.Process.Start(start);
+		}
+		catch (System.ComponentModel.Win32Exception failure)
+		{
+			throw new System.IO.IOException(command.Count > 0 ? $"{command[0]} could not be started: {failure.Message}" : $"No program opens {System.IO.Path.GetExtension(path)} files here. Name one in Settings > Script > External editor.", failure);
+		}
+	});
+
+	public System.Threading.Tasks.Task OpenLinkAsync(Uri address, System.Collections.Generic.IReadOnlyList<string> browsers) => System.Threading.Tasks.Task.Run(() =>
+	{
+		var system = OperatingSystem.IsWindows() ? new System.Diagnostics.ProcessStartInfo(address.AbsoluteUri) { UseShellExecute = true } : new System.Diagnostics.ProcessStartInfo(OperatingSystem.IsMacOS() ? "open" : "xdg-open", [address.AbsoluteUri]);
+		System.ComponentModel.Win32Exception? last = null;
+		foreach (var start in System.Linq.Enumerable.Append(System.Linq.Enumerable.Select(browsers, browser => new System.Diagnostics.ProcessStartInfo(browser, [address.AbsoluteUri]) { UseShellExecute = OperatingSystem.IsWindows() }), system))
+		{
+			try
+			{
+				using var started = System.Diagnostics.Process.Start(start);
+				return;
+			}
+			catch (System.ComponentModel.Win32Exception failure)
+			{
+				last = failure;
+			}
+		}
+		throw new System.IO.IOException("No browser could be started: " + last?.Message, last);
+	});
+
+	private GlobalHotkey? _hotkey;
+
+	/// <summary>The state the window had before it was minimized.</summary>
+	private WindowState _shown = window.WindowState;
+
+	public bool HasGlobalHotkey => GlobalHotkey.IsSupported;
+
+	public System.Threading.Tasks.Task<string> UseGlobalHotkeyAsync(string keys)
+	{
+		if (_hotkey is null && keys != "")
+		{
+			FollowWindow();
+			_hotkey = new GlobalHotkey(() => Dispatcher.UIThread.Post(ShowOrHide));
+			window.Closed += (_, _) => _hotkey.End();
+		}
+		return _hotkey?.UseAsync(keys) ?? System.Threading.Tasks.Task.FromResult("");
+	}
+
+	private TrayMark? _tray;
+
+	/// <summary>The picture of the program.</summary>
+	public Alpaxis.Forge.Imaging.PixelImage? Picture { get; init; }
+
+	public void ShowTray(TrayContent? content)
+	{
+		if (content is null || Picture is null || !window.IsVisible)
+		{
+			_tray?.End();
+			_tray = null;
+			return;
+		}
+		if (_tray is null)
+		{
+			FollowWindow();
+			_tray = new TrayMark(Picture, ShowOrHide);
+		}
+		_tray.Show(content);
+	}
+
+	/// <summary>When the window was in front last; a click beside the clock takes it from there before it is reported.</summary>
+	private long _left = long.MinValue / 2;
+	private bool _followed;
+
+	private void FollowWindow()
+	{
+		if (_followed)
+			return;
+		_followed = true;
+		window.PropertyChanged += (_, change) =>
+		{
+			if (change.Property == Window.WindowStateProperty && window.WindowState == WindowState.Minimized)
+				_shown = change.GetOldValue<WindowState>();
+		};
+		window.Deactivated += (_, _) => _left = Environment.TickCount64;
+	}
+
+	/// <summary>Minimizes the window when it is in front, and brings it to the front when it is not.</summary>
+	private void ShowOrHide()
+	{
+		if (window.WindowState != WindowState.Minimized && (window.IsActive || Environment.TickCount64 - _left < 400))
+		{
+			window.WindowState = WindowState.Minimized;
+			return;
+		}
+		ShowWindow();
+	}
+
+	public void ShowWindow()
+	{
+		if (window.WindowState == WindowState.Minimized)
+			window.WindowState = _shown;
+		window.Activate();
+	}
+
+	public async System.Threading.Tasks.Task<PickedFile?> SaveFileAsync(string suggestedName, Func<string, System.Threading.Tasks.Task<byte[]?>> content)
+	{
+		var file = await window.StorageProvider.SaveFilePickerAsync(new Avalonia.Platform.Storage.FilePickerSaveOptions
+		{
+			SuggestedFileName = suggestedName,
+			DefaultExtension = System.IO.Path.GetExtension(suggestedName).TrimStart('.'),
+			FileTypeChoices = Alpaxis.Forge.Formats.FileTypes.SaveChoices(suggestedName) is { Count: > 0 } choices ? [.. System.Linq.Enumerable.Select(choices, choice => new Avalonia.Platform.Storage.FilePickerFileType(choice.Label) { Patterns = ["*" + choice.Extension] })] : null,
+		}).ConfigureAwait(true);
 		if (file is null)
 			return null;
-		var data = content(file.Name);
+		if (await content(file.Name).ConfigureAwait(true) is not { } data)
+			return null;
 		await using (var stream = await file.OpenWriteAsync().ConfigureAwait(true))
 		{
 			stream.SetLength(0);
 			await stream.WriteAsync(data).ConfigureAwait(true);
 		}
 		return new PickedFile(file.Name, file.TryGetLocalPath() ?? "", data);
+	}
+
+	public async System.Threading.Tasks.Task<IReadOnlyList<PickedFile>> PickFilesAsync()
+	{
+		var files = await window.StorageProvider.OpenFilePickerAsync(new Avalonia.Platform.Storage.FilePickerOpenOptions { AllowMultiple = true }).ConfigureAwait(true);
+		var picked = new List<PickedFile>();
+		foreach (var file in files)
+		{
+			await using var stream = await file.OpenReadAsync().ConfigureAwait(true);
+			using var memory = new System.IO.MemoryStream();
+			await stream.CopyToAsync(memory).ConfigureAwait(true);
+			picked.Add(new PickedFile(file.Name, file.TryGetLocalPath() ?? "", memory.ToArray()));
+		}
+		return picked;
 	}
 
 	public async System.Threading.Tasks.Task<PickedFile?> PickFileAsync(params string[] extensions)

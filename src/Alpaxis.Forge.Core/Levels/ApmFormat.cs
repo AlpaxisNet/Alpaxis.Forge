@@ -16,6 +16,18 @@ public static class ApmFormat
 	private static readonly (string Old, string New)[] Terrain = [("GENSEED", "seed"), ("GENBASE", "base"), ("GENEVENBORDERS", "evenborders"), ("GENHEIGHT", "height"), ("GENCHAOS", "chaos"), ("LEVHEIGHT", "levelheight"), ("LEVCHAOS", "levelchaos")];
 	private static readonly (string Old, string New)[] Tables = [("HEIGHTMAP", "heightmap"), ("RANDOMSEEDS", "seeds")];
 
+	/// <summary>Writes a map of levels that lie side by side.</summary>
+	/// <param name="levels">The file names, row by row; an empty name is a place without a level.</param>
+	/// <param name="tileset">The tileset of the whole map, or nothing.</param>
+	/// <returns>The bytes of the file.</returns>
+	public static byte[] Write(IReadOnlyList<IReadOnlyList<string>> levels, string tileset)
+	{
+		var text = ApxText.Begin(ApxText.MapHeader, AptFormat.Is(tileset) ? ApxText.Second : ApxText.First).Append(CultureInfo.InvariantCulture, $"size {levels[0].Count} {levels.Count}\n");
+		if (tileset != "")
+			text.Append("tileset").Value(tileset).Append('\n');
+		return ByteText.Encode(text.Append("levels").Block(levels.Select(row => row.Aggregate(new StringBuilder(), (line, name) => name == "" ? line.Append(" -") : line.Value(name)).ToString().Trim())).ToString());
+	}
+
 	/// <summary>Turns an Alpaxis map into the lines of the older format.</summary>
 	/// <param name="data">The bytes of the file.</param>
 	/// <returns>The bytes in the older format.</returns>
@@ -39,7 +51,7 @@ public static class ApmFormat
 						if (element.Text(name) is { Length: > 0 } value)
 							text.Append(old).Append(' ').Append(value).Append('\n');
 					break;
-				case "levels":
+				case "levels" when element.Whole("floor") == 0:
 					Section(text, "LEVELNAMES", Enumerable.Range(0, height).Select(row => row < rows.Count ? ApxText.Words(rows[row]) : []).Select(names => string.Join(',', Enumerable.Range(0, width).Select(column => column < names.Count && names[column] != "-" ? "\"" + names[column] + "\"" : "\"\""))));
 					break;
 				case "loadfirst":
@@ -63,12 +75,15 @@ public static class ApmFormat
 
 	/// <summary>Turns a map in the older format into an Alpaxis map.</summary>
 	/// <param name="data">The bytes in the older format.</param>
+	/// <param name="own">Lines the older format has no place for; they go before the levels.</param>
+	/// <param name="floors">The floors beside the usual one; they go to the end.</param>
+	/// <param name="type">The tile type table of the tileset.</param>
 	/// <returns>The bytes of the file.</returns>
-	public static byte[] FromOld(ReadOnlySpan<byte> data)
+	public static byte[] FromOld(ReadOnlySpan<byte> data, string own = "", string floors = "", int type = 0)
 	{
-		var text = ApxText.Begin(ApxText.MapHeader);
 		var lines = ByteText.Decode(data).Split('\n').Select(line => line.Trim()).ToArray();
 		string One(string key) => Array.Find(lines, line => Key(line) == key) is { } line ? line[key.Length..].Trim() : "";
+		var text = ApxText.Begin(ApxText.MapHeader, floors == "" && !AptFormat.Is(One("TILESET")) ? ApxText.First : ApxText.Second);
 		var (width, height) = Size(One("WIDTH"), One("HEIGHT"));
 		text.Append(CultureInfo.InvariantCulture, $"size {width} {height}\n");
 		var terrain = false;
@@ -77,7 +92,7 @@ public static class ApmFormat
 			var key = Key(lines[index]);
 			var value = lines[index][key.Length..].Trim();
 			if (Array.Find(Texts, pair => pair.Old == key).New is { } word)
-				text.Append(word).Value(value).Append('\n');
+				text.Append(word).Value(value).Named("type", word == "tileset" && !AptFormat.Is(value) ? type : 0, 0).Append('\n');
 			else if (Array.Find(Flags, pair => pair.Old == key).New is { } flag && !value.Equals("false", StringComparison.OrdinalIgnoreCase))
 				text.Append(flag).Append('\n');
 			else if (Array.Find(Tables, pair => pair.Old == key).New is { } table)
@@ -101,15 +116,29 @@ public static class ApmFormat
 			else if (key == "LEVELNAMES")
 			{
 				var rows = Body(lines, ref index, key);
-				text.Append("levels").Block(Enumerable.Range(0, height).Select(row => Names(row < rows.Count ? rows[row] : "", width)));
+				text.Append(own).Append("levels").Block(Enumerable.Range(0, height).Select(row => Names(row < rows.Count ? rows[row] : "", width)));
+				own = "";
 			}
 			else if (key == "LOADATSTART")
 				text.Append("loadfirst").Block(Body(lines, ref index, key).Where(row => row != "").Select(row => Names(row)));
 			else if (key == "HEIGHTS")
 				text.Append("heights").Value(Member(value)).Block(Body(lines, ref index, key).Select(row => string.Join(' ', NwFormat.SplitValues(row))));
 		}
-		return ByteText.Encode(text.ToString());
+		return ByteText.Encode(text.Append(own).Append(floors).ToString());
 	}
+
+	/// <summary>Reads the names of the levels of a floor.</summary>
+	/// <param name="rows">The lines of the block.</param>
+	/// <param name="width">The width of the map.</param>
+	/// <param name="height">The height of the map.</param>
+	/// <returns>The names, row by row; an empty name is a place without a level.</returns>
+	internal static List<List<string>> Floor(List<string> rows, int width, int height) => [.. Enumerable.Range(0, height).Select(row => row < rows.Count ? ApxText.Words(rows[row]) : []).Select(names => Enumerable.Range(0, width).Select(column => column < names.Count && names[column] != "-" ? names[column] : "").ToList())];
+
+	/// <summary>Writes the names of the levels of a floor.</summary>
+	/// <param name="text">The text to write to.</param>
+	/// <param name="floor">The number of the floor.</param>
+	/// <param name="names">The names, row by row.</param>
+	internal static void WriteFloor(StringBuilder text, int floor, List<List<string>> names) => text.Append("levels").Named("floor", floor).Block(names.Select(row => row.Aggregate(new StringBuilder(), (line, name) => name == "" ? line.Append(" -") : line.Value(name)).ToString().Trim()));
 
 	private static (int Width, int Height) Size(string width, string height) => (GoNumber.Atoi(width), GoNumber.Atoi(height)) is (> 0, > 0) and var size ? size : throw new LevelFormatException("the map has no size");
 

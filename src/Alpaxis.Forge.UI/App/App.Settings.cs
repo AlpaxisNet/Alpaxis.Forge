@@ -155,6 +155,10 @@ public sealed class SettingsData
 	[JsonPropertyName("showExplorer")]
 	public bool? ShowExplorer { get; set; }
 
+	/// <summary>Whether the explorer is at the right side.</summary>
+	[JsonPropertyName("explorerRight")]
+	public bool? ExplorerRight { get; set; }
+
 	/// <summary>The width of the explorer.</summary>
 	[JsonPropertyName("explorerWidth")]
 	public int? ExplorerWidth { get; set; }
@@ -167,9 +171,17 @@ public sealed class SettingsData
 	[JsonPropertyName("chatChannels")]
 	public List<string>? ChatChannels { get; set; }
 
+	/// <summary>The accounts whose private conversations are tabs of the output, by server.</summary>
+	[JsonPropertyName("pinnedTalks")]
+	public Dictionary<string, List<string>>? PinnedTalks { get; set; }
+
 	/// <summary>The folders servers were backed up to, by server.</summary>
 	[JsonPropertyName("backupFolders")]
 	public Dictionary<string, string>? BackupFolders { get; set; }
+
+	/// <summary>The options of connections and scripts that were changed, where they are not shared with another program.</summary>
+	[JsonPropertyName("options")]
+	public Dictionary<string, string>? Options { get; set; }
 
 	/// <summary>The server that was used last.</summary>
 	[JsonPropertyName("lastServer")]
@@ -492,12 +504,17 @@ public sealed partial class ForgeEditor
 		ShowMinimap = s.ShowMinimap ?? ShowMinimap;
 		SetDefaultTilesets(s.DefaultTileset ?? Assets.DefaultTileset, s.TerrainTileset ?? Assets.TerrainTileset);
 		ShowExplorer = s.ShowExplorer ?? ShowExplorer;
+		ExplorerRight = s.ExplorerRight ?? ExplorerRight;
 		ExplorerWidth = s.ExplorerWidth ?? ExplorerWidth;
 		OutputHeight = s.OutputHeight ?? OutputHeight;
 		LastServer = s.LastServer ?? LastServer;
+		foreach (var (name, value) in s.Options ?? [])
+			_ownOptions[name] = value;
 		foreach (var (server, folder) in s.BackupFolders ?? [])
 			BackupFolders[server] = folder;
 		ChatChannels.AddRange((s.ChatChannels ?? []).Except(ChatChannels).ToList());
+		foreach (var (server, accounts) in s.PinnedTalks ?? [])
+			PinnedTalks[server] = accounts;
 		_staffServersOnly = s.StaffServersOnly ?? _staffServersOnly;
 		OutputFolded = s.OutputFolded ?? OutputFolded;
 		Clock24 = s.Clock24 ?? Clock24;
@@ -573,11 +590,14 @@ public sealed partial class ForgeEditor
 			DefaultTileset = Assets.DefaultTileset,
 			TerrainTileset = Assets.TerrainTileset,
 			ShowExplorer = ShowExplorer,
+			ExplorerRight = ExplorerRight,
 			ExplorerWidth = ExplorerWidth,
 			OutputHeight = OutputHeight,
 			LastServer = LastServer,
+			Options = _ownOptions.Count == 0 ? null : new Dictionary<string, string>(_ownOptions),
 			BackupFolders = new Dictionary<string, string>(BackupFolders),
 			ChatChannels = [.. ChatChannels],
+			PinnedTalks = PinnedTalks.ToDictionary(pinned => pinned.Key, pinned => pinned.Value.ToList()),
 			StaffServersOnly = _staffServersOnly,
 			OutputFolded = OutputFolded,
 			Clock24 = Clock24,
@@ -631,9 +651,12 @@ public sealed partial class ForgeEditor
 		{
 			if (doc.Level is not { } level)
 				continue;
-			level.ShowGrid = ShowGrid;
-			level.Snap = SnapGrid;
-			level.Fade = FadeLayers;
+			if (ShowGrid != _canvasBefore.Grid)
+				level.ShowGrid = ShowGrid;
+			if (SnapGrid != _canvasBefore.Snap)
+				level.Snap = SnapGrid;
+			if (FadeLayers != _canvasBefore.Fade)
+				level.Fade = FadeLayers;
 		}
 		SaveSettings();
 	}

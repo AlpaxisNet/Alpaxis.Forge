@@ -18,12 +18,17 @@ public class ForgeSurface : Control
 	private readonly KeyInput _keys = new();
 	private readonly PaintCache _cache = new();
 	private bool _redrawQueued;
-	private bool _animationQueued;
+	private IDisposable? _animationTimer;
+	private DateTime _animationDue;
+	private DateTime _lastInput = DateTime.UtcNow;
 	private DateTime _frameStarted;
 	private static readonly TimeSpan AnimationPace = TimeSpan.FromSeconds(1.0 / 60);
 
 	/// <summary>Raised with the local paths of files dropped on the surface.</summary>
-	public event Action<IReadOnlyList<string>>? FilesDropped;
+	public event Action<IReadOnlyList<string>, PointI>? FilesDropped;
+
+	/// <summary>Raised while files are dragged over the control, with the place; null when they left it.</summary>
+	public event Action<PointI?>? FilesOver;
 
 	/// <summary>The latest press of a pointer button, for moving the window.</summary>
 	public PointerPressedEventArgs? LastPointerPressed { get; private set; }
@@ -56,21 +61,23 @@ public class ForgeSurface : Control
 		}, DispatcherPriority.Render);
 	}
 
-	/// <summary>Asks for the next frame of an animation, no sooner than the animation pace after the last frame began.</summary>
-	private void RequestAnimationFrame()
+	/// <summary>Asks for the next frame of an animation, a while after the last frame began.</summary>
+	private void RequestAnimationFrame(TimeSpan after)
 	{
-		var wait = _frameStarted + AnimationPace - DateTime.UtcNow;
+		var due = _frameStarted + after;
+		var wait = due - DateTime.UtcNow;
 		if (wait <= TimeSpan.Zero)
 		{
 			RequestFrame();
 			return;
 		}
-		if (_animationQueued)
+		if (_animationTimer is not null && _animationDue <= due)
 			return;
-		_animationQueued = true;
-		DispatcherTimer.RunOnce(() =>
+		_animationTimer?.Dispose();
+		_animationDue = due;
+		_animationTimer = DispatcherTimer.RunOnce(() =>
 		{
-			_animationQueued = false;
+			_animationTimer = null;
 			RequestFrame();
 		}, wait, DispatcherPriority.Render);
 	}
@@ -88,7 +95,7 @@ public class ForgeSurface : Control
 			_router.BeginFrame();
 			_keys.BeginFrame();
 			var painter = new AvaloniaPainter(context, _cache);
-			var frame = new Frame(painter, _router, _keys, DateTime.UtcNow, scale, window);
+			var frame = new Frame(painter, _router, _keys, DateTime.UtcNow, scale, window) { LastInput = _lastInput };
 			if (Screen is IThemedScreen themed)
 				(Palette, Metrics, Remap) = (themed.Theme, themed.Metrics, themed.Remap);
 			var ui = new UiContext(frame, Palette, Metrics, Remap);
@@ -102,10 +109,14 @@ public class ForgeSurface : Control
 				if (clipboard is not null)
 					_ = Avalonia.Input.Platform.ClipboardExtensions.SetTextAsync(clipboard, outgoing);
 			}
+			if (_keys.PasteWanted)
+				_ = PasteAsync();
 			if (_router.HasPending || _keys.HasPending)
 				RequestFrame();
 			else if (frame.InvalidateRequested)
-				RequestAnimationFrame();
+				RequestAnimationFrame(AnimationPace);
+			else if (frame.NextDue is { } due)
+				RequestAnimationFrame(due > AnimationPace ? due : AnimationPace);
 		}
 	}
 
@@ -114,7 +125,12 @@ public class ForgeSurface : Control
 	{
 		Focusable = true;
 		DragDrop.SetAllowDrop(this, true);
-		AddHandler(DragDrop.DragOverEvent, (_, e) => e.DragEffects = DragDropEffects.Copy);
+		AddHandler(DragDrop.DragOverEvent, (_, e) =>
+		{
+			e.DragEffects = DragDropEffects.Copy;
+			FilesOver?.Invoke(PlaceOf(e));
+		});
+		AddHandler(DragDrop.DragLeaveEvent, (_, _) => FilesOver?.Invoke(null));
 		AddHandler(DragDrop.DropEvent, (_, e) =>
 		{
 			var paths = new List<string>();
@@ -124,14 +140,24 @@ public class ForgeSurface : Control
 					paths.Add(path);
 			}
 			if (paths.Count > 0)
-				FilesDropped?.Invoke(paths);
+				FilesDropped?.Invoke(paths, PlaceOf(e));
+			else
+				FilesOver?.Invoke(null);
 		});
+	}
+
+	private PointI PlaceOf(DragEventArgs e)
+	{
+		var scale = TopLevel.GetTopLevel(this)?.RenderScaling ?? 1.0;
+		var place = e.GetPosition(this);
+		return new PointI((int)(place.X * scale), (int)(place.Y * scale));
 	}
 
 	/// <inheritdoc/>
 	protected override void OnKeyDown(KeyEventArgs e)
 	{
 		base.OnKeyDown(e);
+		_lastInput = DateTime.UtcNow;
 		var modifiers = Convert(e.KeyModifiers);
 		if ((modifiers & KeyModifiers.Ctrl) != 0 && e.Key == Key.V)
 		{
@@ -259,6 +285,8 @@ public class ForgeSurface : Control
 
 	private void Post(PointerKinds kind, PointerEventArgs e, PointerButtons pressed, double scrollX, double scrollY)
 	{
+		if (kind != PointerKinds.Leave)
+			_lastInput = DateTime.UtcNow;
 		var scale = TopLevel.GetTopLevel(this)?.RenderScaling ?? 1.0;
 		var point = e.GetPosition(this);
 		var modifiers = KeyModifiers.None;

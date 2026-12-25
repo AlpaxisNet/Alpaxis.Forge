@@ -57,7 +57,7 @@ public sealed partial class ForgeEditor
 	private sealed record PlayPattern(string Type, int[] Pattern, int[] Replacement);
 
 	/// <summary>An object lifted off the level, to be put back after a while.</summary>
-	private sealed record PlayLiftRecord(int Layer, int X, int Y, int[] Tiles, int[] Replacement, DateTime At);
+	private sealed record PlayLiftRecord(int Layer, int X, int Y, int[] Tiles, int[] Replacement, DateTime At, int Rows = 2);
 
 	private void OpenPlayChat()
 	{
@@ -413,15 +413,25 @@ public sealed partial class ForgeEditor
 		return [(bx, by), (bx + sx, by + sy), (bx - sx, by - sy)];
 	}
 
-	private (PlayLiftRecord? Lift, string Type) FindPlayLift(double wx, double wy, bool bushesOnly)
+	private (PlayLiftRecord? Lift, string Type) FindPlayLift(double wx, double wy, BreakBy by, int from = 0)
 	{
 		var level = PlayingLevel;
 		if (level is null)
 			return (null, "");
 		var tx = (int)(wx / 16);
 		var ty = (int)(wy / 16);
-		for (var layer = 0; layer < level.Level.Layers.Count; layer++)
+		var deeper = by == BreakBy.Bomb && level.HasRulesAt(tx, ty);
+		for (var layer = from; layer < level.Level.Layers.Count; layer++)
 		{
+			var rules = level.RulesAt(layer, tx, ty);
+			if (level.ThingAt(layer, tx, ty) is { } thing)
+			{
+				if (!thing.Thing.By.HasFlag(by) || (by == BreakBy.Lift && thing.Thing.Glove > Math.Max(1, _scriptWorld?.Self.Glove ?? 1)))
+					continue;
+				return (OwnLift(layer, thing), string.Create(CultureInfo.InvariantCulture, $"{thing.Thing.Carry}:{thing.Thing.Leaps}"));
+			}
+			if (rules is { Like: null } || (rules is not null && layer > 0))
+				continue;
 			for (var ox = 0; ox < 2; ox++)
 			{
 				for (var oy = 0; oy < 2; oy++)
@@ -433,9 +443,9 @@ public sealed partial class ForgeEditor
 					int[] tiles = [level.Level.GetTile(layer, x, y), level.Level.GetTile(layer, x, y + 1), level.Level.GetTile(layer, x + 1, y), level.Level.GetTile(layer, x + 1, y + 1)];
 					foreach (var pattern in PlayPatterns)
 					{
-						if (bushesOnly && pattern.Type != "bush")
+						if ((by == BreakBy.Sword && pattern.Type != "bush") || (deeper && pattern.Type is not ("bush" or "sign")))
 							continue;
-						if (tiles.AsSpan().SequenceEqual(pattern.Pattern))
+						if (tiles.SequenceEqual(pattern.Pattern))
 							return (new PlayLiftRecord(layer, x, y, tiles, pattern.Replacement, default), pattern.Type);
 					}
 				}
@@ -444,16 +454,24 @@ public sealed partial class ForgeEditor
 		return (null, "");
 	}
 
+	/// <summary>How a thing of an .apt is lifted: its tiles column by column, as the built-in things have them.</summary>
+	private static PlayLiftRecord OwnLift(int layer, PlacedThing found)
+	{
+		var (columns, rows) = (found.Area.Dx, found.Area.Dy);
+		int[] ByColumn(int[] tiles) => [.. Enumerable.Range(0, tiles.Length).Select(cell => tiles[cell % rows * columns + cell / rows])];
+		return new PlayLiftRecord(layer, found.Area.Min.X, found.Area.Min.Y, ByColumn(found.Tiles), ByColumn(found.Remains), default, rows);
+	}
+
 	private void ApplyPlayLift(PlayLiftRecord lift, int[] tiles)
 	{
 		var level = PlayingLevel;
 		if (level is null)
 			return;
-		for (var cell = 0; cell < 4; cell++)
+		for (var cell = 0; cell < tiles.Length; cell++)
 			if (lift.Layer == 0)
-				SetPlayTile(level, lift.X + cell / 2, lift.Y + cell % 2, tiles[cell]);
+				SetPlayTile(level, lift.X + cell / lift.Rows, lift.Y + cell % lift.Rows, tiles[cell]);
 			else
-				level.Level.SetTile(lift.Layer, lift.X + cell / 2, lift.Y + cell % 2, tiles[cell]);
+				level.Level.SetTile(lift.Layer, lift.X + cell / lift.Rows, lift.Y + cell % lift.Rows, tiles[cell]);
 		level.Touch();
 	}
 
@@ -463,7 +481,7 @@ public sealed partial class ForgeEditor
 			return false;
 		foreach (var (x, y) in PlayActionPoints())
 		{
-			var (found, type) = FindPlayLift(x, y, false);
+			var (found, type) = FindPlayLift(x, y, BreakBy.Lift);
 			if (found is null)
 				continue;
 			var lift = found with { At = _playNow.AddSeconds(12) };
@@ -483,13 +501,13 @@ public sealed partial class ForgeEditor
 	{
 		foreach (var (x, y) in PlayActionPoints())
 		{
-			var (found, _) = FindPlayLift(x, y, true);
+			var (found, type) = FindPlayLift(x, y, BreakBy.Sword);
 			if (found is null)
 				continue;
 			var lift = found with { At = _playNow.AddSeconds(12) };
 			ApplyPlayLift(lift, lift.Replacement);
 			_playLifts.Add(lift);
-			SpawnPlayLeaps(lift.X * 16 + 16, lift.Y * 16 + 16, "bush");
+			SpawnPlayLeaps(lift.X * 16 + lift.Tiles.Length / lift.Rows * 8, lift.Y * 16 + lift.Rows * 8, type);
 			PlaySoundNamed("crush.wav", 1);
 			return;
 		}
@@ -502,14 +520,15 @@ public sealed partial class ForgeEditor
 			return;
 		var x = PlayTileX + 1.5 + PlaySteps[_playDir].X;
 		var y = PlayTileY + 2 + PlaySteps[_playDir].Y;
+		var (wide, high) = PlayLevelSize(level);
 		var next = new HashSet<int>();
 		for (var index = 0; index < level.Level.Objects.Count; index++)
 		{
 			var item = level.Level.Objects[index];
 			if (item.Type != LevelObjectKind.Link || x < item.X || y < item.Y || x > item.X + Math.Max(1, item.Width) || y > item.Y + Math.Max(1, item.Height))
 				continue;
-			var (left, top) = (Math.Floor(item.X / Board.Size) * Board.Size, Math.Floor(item.Y / Board.Size) * Board.Size);
-			if ((y - top <= 1 && _playDir != 0) || (x - left <= 1 && _playDir != 1) || (y - top >= Board.Size - 1 && _playDir != 2) || (x - left >= Board.Size - 1 && _playDir != 3))
+			var (left, top) = (Math.Floor(item.X / wide) * wide, Math.Floor(item.Y / high) * high);
+			if ((y - top <= 1 && _playDir != 0) || (x - left <= 1 && _playDir != 1) || (y - top >= high - 1 && _playDir != 2) || (x - left >= wide - 1 && _playDir != 3))
 				continue;
 			next.Add(index);
 			if (_playLinkActive.Contains(index))
@@ -519,6 +538,9 @@ public sealed partial class ForgeEditor
 		}
 		_playLinkActive = next;
 	}
+
+	/// <summary>The size of the level the player walks in: that of one level of a map, or of the level itself.</summary>
+	private static (int Wide, int High) PlayLevelSize(LevelDocument level) => level.GMap is null ? (level.Level.Width, level.Level.Height) : (LevelDocument.MemberSize, LevelDocument.MemberSize);
 
 	private void TriggerPlayLink(LevelObject link)
 	{
@@ -642,16 +664,17 @@ public sealed partial class ForgeEditor
 
 	private void ArriveAt(LevelObject link, LevelDocument target, int targetIndex, PointI member)
 	{
-		static double Arrive(string to, double current, int cell)
+		static double Arrive(string to, double current, int cell, int from)
 		{
 			to = to.Trim();
 			if (to.Equals("playerx", StringComparison.OrdinalIgnoreCase) || to.Equals("playery", StringComparison.OrdinalIgnoreCase))
-				return current % (LevelDocument.MemberSize * 16) + cell * 16;
+				return current % (from * 16) + cell * 16;
 			double.TryParse(to, NumberStyles.Float, CultureInfo.InvariantCulture, out var value);
 			return (value + cell) * 16;
 		}
 		var left = _scripts;
 		var moved = target != PlayingLevel;
+		var (wide, high) = PlayLevelSize(PlayingLevel ?? target);
 		if (moved)
 		{
 			RestorePlayLifts();
@@ -666,8 +689,16 @@ public sealed partial class ForgeEditor
 				_scripts?.Carry(left);
 			_playCarried = left is not null;
 		}
-		PlayX = Arrive(link.NextX, PlayX - 24, member.X) + 24;
-		PlayY = Arrive(link.NextY, PlayY - 25, member.Y) + 25;
+		if (target.OwnAt(member.X, member.Y) && LevelSpots.Find(target.ObjectsBeside(member.X, member.Y), link.Spot) is { } spot)
+		{
+			(PlayX, PlayY) = (spot.X * 16 + 24, spot.Y * 16 + 25);
+			_playDir = spot.Direction == "" ? _playDir : Array.IndexOf(LevelSpots.Directions, spot.Direction);
+		}
+		else
+		{
+			PlayX = Arrive(link.NextX, PlayX - 24, member.X, wide) + 24;
+			PlayY = Arrive(link.NextY, PlayY - 25, member.Y, high) + 25;
+		}
 		PlayX = Math.Clamp(PlayX, 16, target.Level.Width * 16 - 16);
 		PlayY = Math.Clamp(PlayY, 9, target.Level.Height * 16 - 23);
 		(_playFromX, _playFromY) = (PlayX, PlayY);

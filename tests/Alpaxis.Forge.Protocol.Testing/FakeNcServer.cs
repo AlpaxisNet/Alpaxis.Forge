@@ -92,6 +92,9 @@ public sealed class FakeNcServer : LoopbackServer
             case ClientPacketId.NcWeaponDelete:
                 Weapons.TryRemove(packet.Text, out _);
                 break;
+            case ClientPacketId.NcClassDelete:
+                Classes.TryRemove(packet.Text, out _);
+                break;
             case ClientPacketId.NcClassEdit:
                 if (Classes.TryGetValue(packet.Text, out string? script))
                 {
@@ -111,6 +114,19 @@ public sealed class FakeNcServer : LoopbackServer
                 if (added) _ = connection.SendTextAsync(ServerPacketId.NcClassAdd, name);
                 break;
             }
+            case ClientPacketId.NcNpcFlagsGet:
+                if (packet.Reader().TryReadGInt3(out int asked))
+                    _ = connection.SendAsync(ServerPacketId.NcNpcFlags, new PacketWriter().WriteGInt3(asked).WriteText(CommaText.Tokenize(NpcFlags.GetValueOrDefault(asked, ""))));
+                break;
+            case ClientPacketId.NcNpcGet:
+                _ = connection.SendAsync(ServerPacketId.NcNpcAttributes, RcText.GetBytes(CommaText.Tokenize("Variables dump from npc Guard\n\nGuard.type: OBJECT")));
+                break;
+            case ClientPacketId.NcLevelListGet:
+                _ = connection.SendAsync(ServerPacketId.NcLevelList, RcText.GetBytes(CommaText.Tokenize("start.nw\ncave one.nw")));
+                break;
+            case ClientPacketId.NcLocalNpcsGet:
+                _ = connection.SendAsync(ServerPacketId.NcLevelDump, RcText.GetBytes(CommaText.Tokenize("Variables dump from level " + packet.Text + "\n\nLocalNpc (in level " + packet.Text + " at pos (30, 30))")));
+                break;
             case ClientPacketId.NcNpcFlagsSet:
             {
                 var reader = packet.Reader();

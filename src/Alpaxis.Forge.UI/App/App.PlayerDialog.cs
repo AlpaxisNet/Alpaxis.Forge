@@ -232,6 +232,6 @@ public sealed partial class ForgeEditor
 		if (_playerPreviews.TryGetValue(file, out var cached))
 			return cached;
 		var bytes = Assets.ReadWorkspaceAnimation(file) ?? Assets.ReadAnimation(file);
-		return _playerPreviews[file] = bytes is null ? null : Animation.Parse(bytes);
+		return _playerPreviews[file] = bytes is null ? null : Assets.ParseAnimation(bytes);
 	}
 }
