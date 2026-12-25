@@ -205,7 +205,7 @@ public sealed partial class ForgeEditor
 					Image = script.Opened?.Image ?? "", Plain = script.Plain, Returns = script.Returns, Owner = script.Owner is null ? null : Docs.IndexOf(script.Owner), Npc = script.Npc,
 				};
 			}
-			if (index == Active)
+			if (index == Active || (Active < 0 && doc == _behind))
 				session.Active = index;
 			session.Tabs.Add(tab);
 		}
@@ -276,7 +276,7 @@ public sealed partial class ForgeEditor
 			}
 			finally
 			{
-				_sessionRestoring = false;
+				_sessionRestoring = _compactSettled = false;
 			}
 		});
 	}

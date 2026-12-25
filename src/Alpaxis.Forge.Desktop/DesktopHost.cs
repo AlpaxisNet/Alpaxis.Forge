@@ -308,6 +308,26 @@ public sealed class DesktopHost(Window window, ForgeSurface surface) : IForgeHos
 		window.Height = height / scale;
 	});
 
+	private (double Width, double Height, WindowState State) _full = (1280, 800, WindowState.Normal);
+
+	public void FitWindow(bool small, int width, int height) => Dispatcher.UIThread.Post(() =>
+	{
+		var state = window.WindowState;
+		window.WindowState = WindowState.Normal;
+		Dispatcher.UIThread.Post(() =>
+		{
+			var scale = window.RenderScaling;
+			if (small)
+				_full = (window.Width, window.Height, state);
+			(window.MinWidth, window.MinHeight) = small ? (ForgeEditor.MinCompactWidth, ForgeEditor.MinCompactHeight) : (900, 600);
+			(window.Width, window.Height) = !small ? (_full.Width, _full.Height) : width > 0 && height > 0 ? (width / scale, height / scale) : (760, 500);
+			if (window.Screens.ScreenFromWindow(window)?.WorkingArea is { } area)
+				window.Position = new PixelPoint(Math.Max(area.X, Math.Min(window.Position.X, area.Right - (int)(window.Width * scale))), Math.Max(area.Y, Math.Min(window.Position.Y, area.Bottom - (int)(window.Height * scale))));
+			if (!small)
+				window.WindowState = _full.State;
+		}, DispatcherPriority.Background);
+	});
+
 	public void BeginMove() => window.BeginMoveDrag(surface.LastPointerPressed!);
 
 	public void RequestFrame() => Dispatcher.UIThread.Post(surface.RequestFrame);

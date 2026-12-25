@@ -143,6 +143,8 @@ public sealed partial class ForgeEditor
 	private List<UtilityButton> UtilityButtons()
 	{
 		PixelImage? Bitmap(string name) => Assets.Image("icons/" + name + ".png") ?? Icon(name, _theme.ChromeText);
+		if (Compact)
+			return [new("tbExplorer", Icon("list", IconWhite), "Explorer", 14, true, ToggleExplorer), new("tbSettings", Icon("gear", IconWhite), "Settings", 14, true, ToggleSettings)];
 		return
 		[
 			new("tbParticle", Bitmap("particleemu"), "Particle Emulator", 20, false, () => OpenUtility(DocKind.Particle, "Particle Emulator")),
@@ -156,6 +158,13 @@ public sealed partial class ForgeEditor
 			new("tbBeautify", Icon("code", IconWhite), "Code Beautify", 14, true, () => OpenUtility(DocKind.Beautify, "Code Beautify")),
 			new("tbReference", Icon("book-outline", IconWhite), "GameScript Reference", 14, true, () => OpenReference()),
 		];
+	}
+
+	private void ToggleSettings()
+	{
+		var was = ShowSettings;
+		CloseModals();
+		(ShowSettings, SettingsTab) = (!was, 0);
 	}
 
 	private void ToggleAbout()
@@ -219,29 +228,32 @@ public sealed partial class ForgeEditor
 	{
 		c.MarkRect("tabs", r);
 		_tabsBottom = r.Max.Y;
-		var items = new List<TabItem>(Docs.Count);
-		foreach (var doc in Docs)
-			items.Add(new TabItem(TabTitle(doc), DocIcon(doc), true));
-		var action = c.TabBar(_tabBar, r, items, Active, Icon("times", c.Th.TextDim));
+		var shown = TabbedDocs();
+		var items = new List<TabItem>(shown.Count);
+		foreach (var index in shown)
+			items.Add(new TabItem(TabTitle(Docs[index]), DocIcon(Docs[index]), true));
+		var action = -1;
+		var place = Compact ? RectI.From(r.Min.X, r.Min.Y, DrawCompactTools(c, r), r.Max.Y) : r;
+		c.WithClip(place, () => action = c.TabBar(_tabBar, place, items, shown.IndexOf(Active), Icon("times", c.Th.TextDim)));
 		if (_tabBar.Asked >= 0)
-			OpenTabMenu(c, Docs[_tabBar.Asked], _tabBar.AskedAt);
+			OpenTabMenu(c, Docs[shown[_tabBar.Asked]], _tabBar.AskedAt);
 		if (action == -1)
 			return;
 		if (action >= 0)
 		{
-			Active = action;
+			Active = shown[action];
 			_status = "";
 		}
 		else if (action <= -1000)
 		{
 			var n = -action - 1000;
-			MoveDoc(n / 100, n % 100);
+			MoveDoc(shown[n / 100], shown[n % 100]);
 		}
 		else
 		{
 			var index = -2 - action;
-			if (index < Docs.Count)
-				CloseDocs([Docs[index]]);
+			if (index < shown.Count)
+				CloseDocs([Docs[shown[index]]]);
 		}
 	}
 

@@ -65,7 +65,7 @@ public sealed partial class ServerTests
 		Assert.DoesNotContain("thumbnail.picture:broken.png", _studio.Rects.Keys);
 		Assert.DoesNotContain("thumbnail:pic39.png", _studio.Rects.Keys);
 		Assert.DoesNotContain(client.Received, packet => packet.Id == (int)ClientPacketId.FileBrowserDown && packet.Text == "pic39.png");
-		_studio.Wheel("thumbnail:pic00.png", 3000);
+		_studio.Wheel("thumbnail:pic00.png", 60);
 		await _studio.ShownAsync("thumbnail.picture:pic39.png");
 		_studio.Click("thumbnails.search");
 		_studio.Type("pic07");
@@ -112,7 +112,7 @@ public sealed partial class ServerTests
 		_studio.Picture("322-emotes");
 		var row = _studio.Rects["emote:Kappa"];
 		OpenSettings("Server");
-		_studio.Wheel("settings.panel", 2000);
+		_studio.Wheel("settings.panel", 60);
 		_studio.Picture("323-server-settings");
 		Fill("chatfontfamily", "Arial");
 		Fill("chatfontsize", "15");

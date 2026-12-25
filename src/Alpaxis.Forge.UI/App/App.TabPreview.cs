@@ -15,8 +15,8 @@ public sealed partial class ForgeEditor
 	/// <summary>Takes a picture of the document being dragged by its tab, once per drag.</summary>
 	private void CaptureTabPreview(UiContext c, PointI size)
 	{
-		var index = _tabBar.DragFrom;
-		if (index < 0 || index >= Docs.Count || _snapDoc == Docs[index] || size.X <= 0 || size.Y <= 0)
+		var index = DocOfTab(_tabBar.DragFrom);
+		if (index < 0 || _snapDoc == Docs[index] || size.X <= 0 || size.Y <= 0)
 			return;
 		_snapDoc = Docs[index];
 		_snapImage = null;
@@ -52,8 +52,8 @@ public sealed partial class ForgeEditor
 	/// <summary>Paints the floating tab and scaled document picture that follow the pointer during a tab drag.</summary>
 	private void DrawTabDragPreview(UiContext c)
 	{
-		var index = _tabBar.DragFrom;
-		if (!_tabBar.DragActive || index < 0 || index >= Docs.Count || _snapDoc != Docs[index])
+		var index = DocOfTab(_tabBar.DragFrom);
+		if (!_tabBar.DragActive || index < 0 || _snapDoc != Docs[index])
 			return;
 		var doc = Docs[index];
 		int Px(int value) => c.Dp(value);

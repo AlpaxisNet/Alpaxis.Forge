@@ -22,7 +22,7 @@ internal sealed class TestHost(ForgeSurface surface) : IForgeHost, IForgeMcpHost
 	public int Installed { get; private set; }
 	public string CurrentFolder => "";
 	public bool CanChooseFolder => true;
-	public bool CanResize => false;
+	public bool CanResize { get; set; }
 	public byte[]? ReadStore(string name) => Stored.GetValueOrDefault(name);
 	public bool WriteStore(string name, byte[]? content)
 	{
@@ -90,6 +90,12 @@ internal sealed class TestHost(ForgeSurface surface) : IForgeHost, IForgeMcpHost
 	public void Close() => Closed = true;
 	public void RequestFrame() => surface.RequestFrame();
 	public void ResizeWindow(int width, int height) => surface.RequestFrame();
+	public void FitWindow(bool small, int width, int height) => Dispatcher.UIThread.Post(() =>
+	{
+		if (Avalonia.Controls.TopLevel.GetTopLevel(surface) is Avalonia.Controls.Window window)
+			(window.Width, window.Height) = !small ? (1500, 900) : width > 0 ? (width, height) : (760, 500);
+		surface.RequestFrame();
+	});
 	public void BeginMove() => surface.RequestFrame();
 	public void PlaySound(byte[] wav, double rate) => surface.RequestFrame();
 	public Task<byte[]> FetchAsync(string url) => throw new InvalidOperationException("The tests use no web address.");

@@ -192,6 +192,7 @@ public sealed partial class ForgeEditor : IThemedScreen
 		var window = c.Frame.Window;
 		_winW = window.Dx;
 		_winH = window.Dy;
+		KeepCompact();
 		c.Fill(window, _theme.WindowBg);
 		SyncTitle();
 		var titleHeight = 0;
@@ -250,7 +251,7 @@ public sealed partial class ForgeEditor : IThemedScreen
 
 	private void DrawDocument(UiContext c, RectI body)
 	{
-		if (Docs.Count == 0)
+		if (Active < 0 || Active >= Docs.Count)
 		{
 			var barHeight = c.Dp(52);
 			DrawMainToolbar(c, RectI.From(body.Min.X, body.Min.Y, body.Max.X, body.Min.Y + barHeight));

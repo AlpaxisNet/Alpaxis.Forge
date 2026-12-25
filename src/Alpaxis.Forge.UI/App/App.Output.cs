@@ -43,13 +43,17 @@ public sealed partial class ForgeEditor
 		c.Fill(header, c.Th.PanelHeader);
 		c.Fill(RectI.From(header.Min.X, header.Max.Y - 1, header.Max.X, header.Max.Y), c.Th.Border);
 		var fold = RectI.From(header.Max.X - c.Dp(30), header.Min.Y + 2, header.Max.X - 4, header.Max.Y - 3);
-		c.MarkRect("output.fold", fold);
-		if (c.Button(Bs("outputFold"), fold, "", new ButtonOptions { Kind = ButtonKind.Toolbar, Icon = Icon(OutputFolded ? "chevron-up" : "chevron-down", c.Th.Text), IconSize = 12, Tooltip = OutputFolded ? "Show the output" : "Hide the output" }))
+		if (Compact && Active < 0)
+			fold = RectI.From(fold.Max.X + 3, fold.Min.Y, fold.Max.X + 3, fold.Max.Y);
+		else
+			c.MarkRect("output.fold", fold);
+		if (!fold.IsEmpty && c.Button(Bs("outputFold"), fold, "", new ButtonOptions { Kind = ButtonKind.Toolbar, Icon = Icon(OutputFolded ? "chevron-up" : "chevron-down", c.Th.Text), IconSize = 12, Tooltip = OutputFolded ? "Show the output" : "Hide the output" }))
 		{
 			OutputFolded = !OutputFolded;
 			SaveSettings();
 		}
-		var clear = RectI.From(fold.Min.X - c.Dp(29), fold.Min.Y, fold.Min.X - 3, fold.Max.Y);
+		var compact = DrawCompactButton(c, fold);
+		var clear = RectI.From(compact.Min.X - c.Dp(29), fold.Min.Y, compact.Min.X - 3, fold.Max.Y);
 		var apart = Shared.On("separatenc");
 		var found = Shared.On("separatefindresults") && server.Output.Any(line => line.Source == OutputSource.Found);
 		(string Name, string Label, OutputSource? Source)[] own = [("", "Output", null), .. apart ? [(NcTab, "NC", OutputSource.Nc)] : Array.Empty<(string, string, OutputSource?)>(), (FilesTab, "Files", OutputSource.Files), .. found ? [(FoundTab, "Find Results", OutputSource.Found)] : Array.Empty<(string, string, OutputSource?)>()];
@@ -78,7 +82,7 @@ public sealed partial class ForgeEditor
 				OpenTalk(server, server.Conversations.Last(talk => talk.Unread > 0));
 		}
 		DrawOutputTabs(c, RectI.From(header.Min.X, header.Min.Y, tabs, header.Max.Y - 1), server, own, pinned, extensions);
-		if (OutputFolded || r.Dy <= header.Dy)
+		if (Folded || r.Dy <= header.Dy)
 			return;
 		if (talk is not null)
 		{

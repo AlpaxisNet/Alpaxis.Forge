@@ -311,6 +311,18 @@ public sealed class SettingsData
 	[JsonPropertyName("useCustomCSS")]
 	public bool? UseCustomCss { get; set; }
 
+	/// <summary>Whether the window is the small one for servers and scripts.</summary>
+	[JsonPropertyName("compact")]
+	public bool? Compact { get; set; }
+
+	/// <summary>The width of the small window in device pixels.</summary>
+	[JsonPropertyName("compactWidth")]
+	public int? CompactWidth { get; set; }
+
+	/// <summary>The height of the small window in device pixels.</summary>
+	[JsonPropertyName("compactHeight")]
+	public int? CompactHeight { get; set; }
+
 	/// <summary>The working folder.</summary>
 	[JsonPropertyName("workingDir")]
 	public string? WorkingDir { get; set; }
@@ -562,6 +574,7 @@ public sealed partial class ForgeEditor
 		SetUiFont(s.UiFont ?? "", s.UiFontStyle ?? UiFontStyle, s.UiFontSize ?? 0);
 		CustomCss = s.CustomCss ?? CustomCss;
 		UseCustomCss = s.UseCustomCss ?? true;
+		LoadCompact(s);
 		SkipUpdate = s.SkipUpdate ?? SkipUpdate;
 		_tutorialsSeen.UnionWith(s.Tutorials ?? [.. Tutorials.Keys]);
 		if (!string.IsNullOrEmpty(s.WorkingDir) && System.IO.Directory.Exists(s.WorkingDir))
@@ -638,6 +651,9 @@ public sealed partial class ForgeEditor
 			TerrainPlayer = TerrainPlayer,
 			CustomCss = CustomCss,
 			UseCustomCss = UseCustomCss,
+			Compact = Compact,
+			CompactWidth = _compactSize.Width,
+			CompactHeight = _compactSize.Height,
 			WorkingDir = Assets.Workspace,
 			SkipUpdate = SkipUpdate,
 			Tutorials = [.. _tutorialsSeen],

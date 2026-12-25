@@ -55,6 +55,7 @@ public sealed partial class ForgeEditor
 			new("Configuration", "Server options, server flags and folder config, each in a tab.", "explorer:Configuration"),
 			new("Output", "Staff chat, script messages, channels and file transfers. Drag a conversation onto these tabs to keep it here.", "output"),
 			new("Write and commands", "Write to the staff, or type a command that starts with a slash.", "output.command"),
+			new("Compact", "Makes Forge a small window with the server, its chat and your scripts. The same button brings the editor back.", "output.compact"),
 			new("Sync and git", "Keeps the scripts, files and settings of the server in a folder of yours and in a git repository.", "explorer.sync"),
 			new("Backup", "Downloads the files of the server to your computer.", "explorer.backup"),
 		],

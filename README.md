@@ -44,7 +44,8 @@ One program with its own title bar and toolkit, built in layers so that the edit
 | Code beautifier | Format GameScript code |
 | Tray icon | While a server is connected, an icon beside the clock shows its players, blinks for unread messages and opens the latest one; its menu changes and ends connections |
 | Global hotkey | A key combination shows and hides the window from any program (Settings > Server); not on Wayland or macOS |
-| Theme editor | Restyle the editor with custom CSS |
+| Compact window | A small window with only the server, its chat and open scripts; the button is in the output |
+| Theme editor | Restyle the editor and the colors of scripts with custom CSS |
 | GameScript reference | Look up GameScript functions and search your own script folders |
 | MCP server | Let AI agents drive the desktop app to build content and view the results; it serves HTTP and stdio (`--mcp-stdio`). On the connected server agents read and, where allowed, write scripts, files, players and settings; each change is asked about first and the old version is kept |
 
