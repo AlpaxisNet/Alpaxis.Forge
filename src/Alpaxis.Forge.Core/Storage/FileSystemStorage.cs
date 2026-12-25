@@ -15,7 +15,19 @@ public sealed class FileSystemStorage(Action<string>? recycle = null) : IOwnFile
 	public bool Recycles(string path) => recycle is not null && (!OperatingSystem.IsWindows() || (Path.GetPathRoot(Path.GetFullPath(path)) is { Length: > 0 } root && !root.StartsWith(@"\\", StringComparison.Ordinal) && new DriveInfo(root).DriveType == DriveType.Fixed));
 
 	/// <inheritdoc/>
-	public async Task<byte[]?> ReadAsync(string path, CancellationToken cancel = default) => File.Exists(path) ? await File.ReadAllBytesAsync(path, cancel).ConfigureAwait(false) : null;
+	/// <remarks>Other programs can replace or delete the file meanwhile.</remarks>
+	public async Task<byte[]?> ReadAsync(string path, CancellationToken cancel = default)
+	{
+		if (!File.Exists(path))
+			return null;
+		var stream = new FileStream(path, new FileStreamOptions { Share = FileShare.Read | FileShare.Delete, Options = FileOptions.Asynchronous | FileOptions.SequentialScan });
+		await using (stream.ConfigureAwait(false))
+		{
+			var content = new byte[stream.Length];
+			await stream.ReadExactlyAsync(content, cancel).ConfigureAwait(false);
+			return content;
+		}
+	}
 
 	/// <inheritdoc/>
 	public async Task WriteAsync(string path, byte[] content, CancellationToken cancel = default)
