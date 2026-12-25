@@ -73,6 +73,7 @@ public sealed partial class ForgeEditor
 		var r = Centered(window, w, h).Add(m.Offset);
 		Area("npcModalBlock").Update(c.Frame, window, PointerCursor.Default);
 		c.MarkRect("npcDialog", r);
+		c.DropShadow(r);
 		c.Fill(r, new Rgba(0x2b, 0x2b, 0x2b));
 		c.Stroke(r, 2, new Rgba(0x1a, 0x1a, 0x1a));
 		var title = RectI.From(r.Min.X + 2, r.Min.Y + 2, r.Max.X - 2, r.Min.Y + 2 + c.Dp(34));

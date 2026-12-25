@@ -137,6 +137,7 @@ public sealed partial class ForgeEditor
 	private void DrawNewFile(UiContext c, RectI window)
 	{
 		var r = Centered(window, 223, 208);
+		c.DropShadow(r);
 		c.Fill(r, c.Th.DialogBg);
 		c.Stroke(r, 2, new Rgba(0x40, 0x40, 0x40));
 		c.Text(RectI.From(r.Min.X + 30, r.Min.Y + 26, r.Max.X - 30, r.Min.Y + 46), "New File", 13, c.Th.Text, TextAlign.Start);
@@ -206,6 +207,7 @@ public sealed partial class ForgeEditor
 		var valid = (DefaultTab == 0 ? _defaultGanis : _defaultLevels).Where(file => GoPath.Base(file).Contains(filter, StringComparison.OrdinalIgnoreCase)).ToList();
 		var contentH = Math.Clamp(window.Dy - 140, 120, 420);
 		var r = Centered(window, 420, contentH + 127);
+		c.DropShadow(r);
 		c.Fill(r, c.Th.DialogBg);
 		c.Stroke(r, 2, c.Th.PanelDark);
 		var title = RectI.From(r.Min.X + 2, r.Min.Y + 2, r.Max.X - 2, r.Min.Y + 42);
@@ -355,6 +357,7 @@ public sealed partial class ForgeEditor
 		var h = (_confirmClear ? 190 : 172) + more;
 		var r = Centered(window, 400, h);
 		c.MarkRect("confirm.box", r);
+		c.DropShadow(r);
 		c.Fill(r, c.Th.DialogBg);
 		c.Stroke(r, 2, c.Th.Border);
 		var title = RectI.From(r.Min.X, r.Min.Y, r.Max.X, r.Min.Y + 38);

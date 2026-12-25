@@ -49,6 +49,7 @@ public sealed partial class ForgeEditor
 		s.Pos = new PointI(Clamp(s.Pos.X, window.Min.X, Math.Max(window.Min.X, window.Max.X - size.X)), Clamp(s.Pos.Y, window.Min.Y, Math.Max(window.Min.Y, window.Max.Y - size.Y)));
 		var r = RectI.From(s.Pos.X, s.Pos.Y, s.Pos.X + size.X, s.Pos.Y + size.Y);
 		c.MarkRect("ref.dialog", r);
+		c.DropShadow(r);
 		Area("ref.box").Update(c.Frame, r, PointerCursor.Default);
 		c.Fill(r, Hex(0x252525));
 		c.Stroke(r, 1, Hex(0x3a3a3a));

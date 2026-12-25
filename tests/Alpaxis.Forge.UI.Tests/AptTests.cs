@@ -25,7 +25,7 @@ public sealed class AptTests : IDisposable
 		Put("plain.apx", "APXLEVEL 1\ntileset valley.png\n");
 		Put("old.nw", "GLEVNW01\n");
 		_files.Files["w/valley.png"] = Sheet();
-		_studio = new Studio(_files, "{\"tutorials\":[\"forge\",\"level\",\"play\"]}");
+		_studio = new Studio(_files, "{\"tutorials\":[\"forge\",\"explorer\",\"server\",\"sync\",\"players\",\"tileset\",\"apx\",\"apm\",\"apa\",\"editor\",\"level\",\"play\"]}");
 		_studio.Assets.SetCustomImage("valley.png", Sheet());
 		_studio.Assets.SetCustomImage("valley.apt", _files.Files["w/valley.apt"]);
 		if (_studio.Editor.ShowConfirm)

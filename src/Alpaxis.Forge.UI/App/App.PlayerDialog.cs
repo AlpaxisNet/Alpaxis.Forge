@@ -50,6 +50,7 @@ public sealed partial class ForgeEditor
 		var h = Math.Min(c.Dp(500), window.Dy - 20);
 		var left0 = window.Min.X + (window.Dx - w) / 2;
 		var r = RectI.From(left0, window.Min.Y + 80, left0 + w, window.Min.Y + 80 + h);
+		c.DropShadow(r);
 		c.Fill(r, c.Th.DialogBg);
 		c.Stroke(r, 2, c.Th.PanelDark);
 		var title = RectI.From(r.Min.X + 2, r.Min.Y + 2, r.Max.X - 2, r.Min.Y + 36);

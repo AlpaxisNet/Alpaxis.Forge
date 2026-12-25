@@ -21,7 +21,7 @@ public sealed class SpotTests : IDisposable
 	{
 		foreach (var (name, text) in new[] { ("town.apx", Town), ("house.apx", House), ("old.nw", Old), ("world.apm", World) })
 			_files.Files["w/" + name] = Encoding.UTF8.GetBytes(text);
-		_studio = new Studio(_files, "{\"tutorials\":[\"forge\",\"level\",\"play\"]}");
+		_studio = new Studio(_files, "{\"tutorials\":[\"forge\",\"explorer\",\"server\",\"sync\",\"players\",\"tileset\",\"apx\",\"apm\",\"apa\",\"editor\",\"level\",\"play\"]}");
 		if (_studio.Editor.ShowConfirm)
 			_studio.Click("confirm.no");
 	}

@@ -21,7 +21,7 @@ public sealed class LayerLookTests : IDisposable
 	{
 		foreach (var (name, text) in new[] { ("house.apx", "APXLEVEL 1\n" + Roofs + "layer 3:\n\t1 1 Ha\nend\n"), ("yard.apx", "APXLEVEL 1\nlayer 1:\n\t1 1 Ha\nend\n"), ("old.nw", "GLEVNW01\n"), ("world.apm", "APXMAP 1\nsize 3 1\nlevels:\n\thouse.apx yard.apx old.nw\nend\n") })
 			_files.Files["w/" + name] = Encoding.UTF8.GetBytes(text);
-		_studio = new Studio(_files, "{\"tutorials\":[\"forge\",\"level\",\"play\"]}");
+		_studio = new Studio(_files, "{\"tutorials\":[\"forge\",\"explorer\",\"server\",\"sync\",\"players\",\"tileset\",\"apx\",\"apm\",\"apa\",\"editor\",\"level\",\"play\"]}");
 		if (_studio.Editor.ShowConfirm)
 			_studio.Click("confirm.no");
 	}

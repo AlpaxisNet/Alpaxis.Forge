@@ -64,6 +64,7 @@ public sealed partial class ForgeEditor
 		var r = RectI.From(window.Min.X + (window.Dx - w) / 2, window.Min.Y + (window.Dy - h) / 2, window.Min.X + (window.Dx - w) / 2 + w, window.Min.Y + (window.Dy - h) / 2 + h);
 		Area("peExpBlock").Update(c.Frame, window, PointerCursor.Default);
 		c.MarkRect("peExpDialog", r);
+		c.DropShadow(r);
 		c.Fill(r, new Rgba(0x24, 0x24, 0x24));
 		c.Stroke(r, 1, new Rgba(0x0a, 0x0a, 0x0a));
 		var title = RectI.From(r.Min.X, r.Min.Y, r.Max.X, r.Min.Y + 39);

@@ -18,6 +18,7 @@ public sealed partial class ForgeEditor
 		var h = Math.Min(c.Dp(520), window.Dy - 40);
 		var r = Rc(window.Min.X + (window.Dx - w) / 2, window.Min.Y + (window.Dy - h) / 2, window.Min.X + (window.Dx - w) / 2 + w, window.Min.Y + (window.Dy - h) / 2 + h);
 		c.MarkRect("ganiImportDialog", r);
+		c.DropShadow(r);
 		c.Fill(r, c.Th.DialogBg);
 		c.Stroke(r, 2, c.Th.Border);
 		var title = Rc(r.Min.X, r.Min.Y, r.Max.X, r.Min.Y + 34);
@@ -108,6 +109,7 @@ public sealed partial class ForgeEditor
 		var h = Math.Min(c.Dp(540), window.Dy - 40);
 		var r = Rc(window.Min.X + (window.Dx - w) / 2, window.Min.Y + (window.Dy - h) / 2, window.Min.X + (window.Dx - w) / 2 + w, window.Min.Y + (window.Dy - h) / 2 + h);
 		c.MarkRect("ganiImagesDialog", r);
+		c.DropShadow(r);
 		c.Fill(r, c.Th.DialogBg);
 		c.Stroke(r, 2, c.Th.Border);
 		var title = Rc(r.Min.X, r.Min.Y, r.Max.X, r.Min.Y + 34);

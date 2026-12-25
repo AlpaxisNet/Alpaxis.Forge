@@ -66,6 +66,7 @@ public sealed partial class ForgeEditor
 		var h = c.Dp(384);
 		var r = Rc(window.Min.X + (window.Dx - w) / 2, window.Min.Y + (window.Dy - h) / 2, window.Min.X + (window.Dx - w) / 2 + w, window.Min.Y + (window.Dy - h) / 2 + h);
 		c.MarkRect("geDialog", r);
+		c.DropShadow(r);
 		c.Fill(r, c.Th.DialogBg);
 		c.Stroke(r, 2, c.Th.Border);
 		var title = Rc(r.Min.X, r.Min.Y, r.Max.X, r.Min.Y + 40);

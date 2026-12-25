@@ -1,5 +1,17 @@
 [
   {
+    "version": "1.0.49",
+    "date": "2026-12-25",
+    "tag": "Forge",
+    "changes": [
+      "The explorer has a Sync button with an icon of its own; it opens Sync and Git Backups and shows how far a sync is or how many changes wait for you",
+      "Commit, pull and push also work while the server is not connected",
+      "The sync window shows how far the current file is and how long it still takes",
+      "The tutorial covers what is new: the explorer, servers, sync and git, the player list, tilesets, the .apx, .apm and .apa formats and the script editor; those who saw the earlier one get only the new parts",
+      "Windows, dialogs, menus and lists all have a shadow"
+    ]
+  },
+  {
     "version": "1.0.48",
     "date": "2026-12-25",
     "tag": "Forge",

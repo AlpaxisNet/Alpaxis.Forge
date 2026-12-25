@@ -124,7 +124,7 @@ public sealed partial class ForgeEditor
 		var r = Centered(window, c.Dp(900), c.Dp(580));
 		c.MarkRect("signin.box", r);
 		c.Fill(window, new Rgba(0, 0, 0, 110));
-		c.Shadow(r);
+		c.DropShadow(r);
 		c.Fill(r, c.Th.DialogBg);
 		c.Stroke(r, 1, c.Th.BorderLight);
 		var title = RectI.From(r.Min.X, r.Min.Y, r.Max.X, r.Min.Y + c.Dp(30));

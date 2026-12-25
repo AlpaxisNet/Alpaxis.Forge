@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.IO.Enumeration;
 using System.Linq;
 using Alpaxis.Forge.Geometry;
 using Alpaxis.Forge.Theme;
@@ -10,7 +11,7 @@ namespace Alpaxis.Forge.UI.App;
 /// <summary>One callout of a tutorial.</summary>
 /// <param name="Title">The heading.</param>
 /// <param name="Text">What it explains.</param>
-/// <param name="Targets">The names of the controls it points at; empty for a callout in the middle of the window.</param>
+/// <param name="Targets">The names of the controls it points at, with * for any text; empty for a callout in the middle of the window.</param>
 internal sealed record TutorialStep(string Title, string Text, params string[] Targets)
 {
 	/// <summary>The tab of the right panel that has to be open, or -1.</summary>
@@ -28,13 +29,50 @@ public sealed partial class ForgeEditor
 		["forge"] =
 		[
 			new("Welcome to Forge", "A quick look at where everything is. Each editor shows its own tips the first time you open it."),
-			new("Start with your files", "Click this folder and choose the one that holds your images, ganis, sounds and levels. Forge finds everything in it by name.", FolderStep),
-			new("New and Open", "Make a blank level or gani, open a single file, or pick any gani or level from your folder with the book.", "mainToolbar:new", "mainToolbar:open", "mainToolbar:defaults"),
-			new("Save", "Save, Save As and Save All.", "mainToolbar:save", "mainToolbar:saveAs", "mainToolbar:saveAll"),
-			new("Tabs", "Everything you open gets a tab. Drag tabs to reorder them.", "tabs"),
+			new("Start with your files", "Click this folder and choose the one that holds your images, animations, sounds and levels. Forge finds everything in it by name.", FolderStep),
+			new("New and Open", "Make a blank level, animation, tileset or script, open a single file, or pick any level or animation from your folder with the book.", "mainToolbar:new", "mainToolbar:open", "mainToolbar:defaults"),
+			new("Save", "Save, Save As and Save All. Auto Save in the settings does it for files on your computer.", "mainToolbar:save", "mainToolbar:saveAs", "mainToolbar:saveAll"),
+			new("Tabs", "Everything you open gets a tab. Drag tabs to reorder them, or right-click one to rename it, compare it or close the others.", "tabs"),
 			new("More tools", "Particles, Level Generator, Setshape2, Map Gen, Code Beautify and the GameScript Reference.", "titlebar:tbParticle", "titlebar:tbLevelGen", "titlebar:tbShapes", "titlebar:tbMapGen", "titlebar:tbBeautify", "titlebar:tbReference"),
-			new("Import Motion", "Turns a video of a person into a gani.", "mainToolbar:importMotion"),
-			new("Settings", "Fonts, canvas options and every shortcut. You can start this tutorial again from here.", "mainToolbar:settings"),
+			new("Import Motion", "Turns a video of a person into an animation.", "mainToolbar:importMotion"),
+			new("Settings", "Fonts, canvas options, script keys, extensions and every shortcut. You can start this tutorial again from here.", "mainToolbar:settings"),
+			new("Updates", "Looks for a new version of Forge.", "mainToolbar:update"),
+		],
+		["explorer"] =
+		[
+			new("Explorer", "Your files, and those of a server once you are connected. Double-click opens a file, and right-click has rename, copy, move, convert, thumbnails and more. Rest the pointer on a picture to see it.", "explorer"),
+			new("Search", "Finds files by a part of their name. In the list, the arrow keys, Enter, F2 and Delete work too.", "explorer.search"),
+			new("Show or hide it", "Opens and closes the explorer.", "mainToolbar:explorer"),
+			new("Connect to a server", "Sign in and choose a server to edit its files and scripts here. Without one, everything works on your own files.", "explorer.connect", "mainToolbar:server"),
+			new("New formats", "Turns levels, maps and animations into .apx, .apm and .apa, which can hold more. The older formats still open and save.", "mainToolbar:convert"),
+		],
+		["server"] =
+		[
+			new("Your servers", "Each connection has a tab. The plus connects to another server, and dragging a tab moves the explorer to the other side.", "server.tab:*", "server.add"),
+			new("Files and scripts", "They open in tabs like your own files, and saving one saves it on the server. Drop files on a folder to upload them.", "explorer:Server Files", "explorer:Weapons", "explorer:Classes", "explorer:NPCs"),
+			new("Staff and players", "Double-click someone to write to them. Right-click has rights, attributes, comments, profile and more.", "explorer:Staff", "explorer:Players"),
+			new("Player list", "Everyone on this server, your guilds, other servers and channels.", "explorer.players"),
+			new("Configuration", "Server options, server flags and folder config, each in a tab.", "explorer:Configuration"),
+			new("Output", "Staff chat, script messages, channels and file transfers. Drag a conversation onto these tabs to keep it here.", "output"),
+			new("Write and commands", "Write to the staff, or type a command that starts with a slash.", "output.command"),
+			new("Sync and git", "Keeps the scripts, files and settings of the server in a folder of yours and in a git repository.", "explorer.sync"),
+			new("Backup", "Downloads the files of the server to your computer.", "explorer.backup"),
+		],
+		["sync"] =
+		[
+			new("Folder", "Choose where the server is kept. Each server gets its own folder in it.", "settings.option:sync.workspace@*"),
+			new("Direction", "Only down to your computer, or both ways.", "dd:settings.option:sync.direction@*"),
+			new("What is kept", "Scripts, files and the settings of the server. Start when connected runs it by itself.", "settings.option:sync.scripts@*", "settings.option:sync.files@*", "settings.option:sync.config@*", "settings.option:sync.auto@*"),
+			new("Start", "Sync Now goes through everything once. Start keeps both sides the same from then on.", "sync.go:*", "sync.once:*"),
+			new("Changes", "What was changed on both sides or deleted waits here for you to decide.", "sync.tab:*:Changes*"),
+			new("Git", "Enter the address of your repository and click Initialize. Then commit, pull and push here, or let each sync do it.", "sync.tab:*:Git"),
+			new("Activity", "What came down, what went up and what failed.", "sync.tab:*:Activity"),
+		],
+		["players"] =
+		[
+			new("Player list", "Everyone on this server, your guilds, other servers and channels to join.", "players.tab:*"),
+			new("Search", "Finds players by account, nickname or level.", "players.search"),
+			new("Write to several", "Mark players, then send all of them one message.", "players.mass"),
 		],
 		["level"] =
 		[
@@ -42,23 +80,53 @@ public sealed partial class ForgeEditor
 			new("Draw them", "Select, Draw, Eraser and Flood Fill.", "levelToolbar:toolSelect", "levelToolbar:toolDraw", "levelToolbar:toolEraser", "levelToolbar:toolFill"),
 			new("Brush size", "How many tiles wide and high you draw at once.", "level.control:brushW", "level.control:brushHDown"),
 			new("Your level", "Scroll to zoom and drag with the middle button to move around. Double-click an NPC, link or sign to edit it.", "canvas"),
-			new("Move and copy", "With Select, drag a box over tiles, then drag it to move them or use these to cut, copy, paste or delete.", "levelToolbar:cut", "levelToolbar:copy", "levelToolbar:paste", "levelToolbar:delete"),
+			new("Move and copy", "With Select, drag a box over tiles, then drag it from anywhere inside to move them, or use these to cut, copy, paste or delete.", "levelToolbar:cut", "levelToolbar:copy", "levelToolbar:paste", "levelToolbar:delete"),
 			new("Place objects", "Click a baddy, NPC, character, chest, sign or link, then click where it goes in your level. Right-click cancels.", "builtin.group") { RightTab = 2 },
 			new("Links and signs", "Links lead to another level. Select an area, then click Add Link or Add Sign to put one there.", "levelToolbar:editLinks", "levelToolbar:newLink", "levelToolbar:editSigns", "levelToolbar:newSign"),
 			new("Tile objects", "Keep tiles you use often, such as a tree or a house. Select them in your level, then click the plus.", "tile.objectAdd") { RightTab = 1 },
 			new("Layers", "Add makes a new layer. Click a layer to draw on it.", "layers.add", "layers.list") { RightTab = 3 },
-			new("Saved objects", "The .npc files from the objects folder of your files.", "left"),
+			new("Check Level", "In this menu: finds links that lead nowhere, missing pictures and places nobody can reach.", "levelToolbar:functions"),
+			new("Saved objects", "The .npc files from the objects folder of your files.", "left", "column:objects"),
 			new("Try it", "Walk around in your level. F4 starts and stops it too.", "mainToolbar:play"),
+		],
+		["apx"] =
+		[
+			new("Spots, areas and notes", "Links can lead to a named spot. Areas give a part of the level a name, and notes are only for you and other builders.", "placeSpot", "placeNote", "placeArea") { RightTab = 2 },
+			new("Turned tiles", "Mirror, flip or turn the tiles you draw with.", "tileset.mirrorTiles", "tileset.flipTiles", "tileset.turnTiles") { RightTab = 0 },
+			new("Look of a layer", "Its name, opacity, tint and own tileset. A layer above the first can lie over players and fade out when they walk under it.", "look.panel") { RightTab = 3 },
+			new("Settings of the level", "Size, music, light, weather, PK, sparring and zoom, and who made it.", "right.content") { RightTab = LevelSettingsTab },
+		],
+		["apm"] =
+		[
+			new("Settings of the map", "Music, light, weather and more for the whole map, one zone or one level.", "right.content") { RightTab = LevelSettingsTab },
+			new("Zones and marks", "A zone gives a block of levels a name and settings. A mark shows a place such as a shop on the map screen.", "settings.newZone", "settings.newMark") { RightTab = LevelSettingsTab },
+			new("Floors", "Add floors above and basements below, then click the plan to put a level there.", "settings.floor", "settings.floorAbove", "settings.floorBelow") { RightTab = LevelSettingsTab },
+		],
+		["tileset"] =
+		[
+			new("The tiles", "Your picture, colored by what each tile does.", "sheet.view"),
+			new("Types", "Pick what tiles do, such as blocking or water, then paint it over the picture.", "tiles.side"),
+			new("Tools", "Paint tile by tile, a rectangle or all that touch, take the type of a tile, or choose the tile shown outside levels.", "sheet.Brush", "sheet.Rectangle", "sheet.Fill", "sheet.Pipette", "sheet.Outside"),
+			new("Your own types", "Make a type with its own name, speed and color.", "type.new"),
+			new("Moving tiles", "Tiles that change in steps, such as water or a torch.", "tiles.part:Moving Tiles"),
+			new("Breakable things", "What a sword, bomb or horse breaks or a player lifts, and what is left of it.", "tiles.part:Breakable"),
+			new("Check", "Looks for what does not work.", "tiles.check"),
 		],
 		["gani"] =
 		[
-			new("Sprites", "The pieces your gani is made of. Add them from an image or import them from another gani.", "gani.left"),
+			new("Sprites", "The pieces your animation is made of. Add them from an image or import them from another animation.", "gani.left"),
 			new("Pose a frame", "Drag pieces to move them. Scroll to zoom.", "gani.canvas"),
 			new("Direction", "Each direction has its own pose.", "ganiDirectionBar"),
 			new("Timeline", "Your frames in order. Click one to edit it, drag it to move it.", "gani.timeline"),
-			new("Details", "Settings for the gani, the selected piece and the frame, with its sounds.", "gani.right"),
+			new("Details", "Settings for the animation, the selected piece and the frame, with its sounds. Layer moves the selected pieces up and down.", "gani.right"),
 			new("Export", "Save it as a GIF or video.", "mainToolbar:exportAnim"),
 			new("Movie Mode", "Make a scene with characters, texts, sprites and sounds instead. Switching removes the sprites of your frames.", "movieMode"),
+		],
+		["apa"] =
+		[
+			new("Shared sprites", "Name other .apa files here to use their sprites. A change there shows in every animation that uses them.", "gani.uses") { Inside = "gani.right" },
+			new("Smooth", "Slides the sprites from one frame to the next.", "gSmooth") { Inside = "gani.right" },
+			new("Hit boxes, points and events", "Where a frame hits or can be hit, places for hats and weapons, and events that tell scripts when it begins.", "gani.marks") { Inside = "gani.right" },
 		],
 		["movie"] =
 		[
@@ -75,12 +143,12 @@ public sealed partial class ForgeEditor
 		],
 		["motion"] =
 		[
-			new("Choose a file", "Pick a video of one person, then a gani or image to use as the character.", "motionFile"),
+			new("Choose a file", "Pick a video of one person, then an animation or image to use as the character.", "motionFile"),
 			new("Your video", "The lines show how the person was read.", "motionVideoPane"),
-			new("Result", "The gani as it will look.", "motionResult"),
+			new("Result", "The animation as it will look.", "motionResult"),
 			new("Sprites and cuts", "Link your own sprites to the limbs, or let Auto Cut cut up one picture.", "motionLinked", "motionCut"),
 			new("Timeline", "Step through the video, trim it, and move or remove your changes.", "motionStrip"),
-			new("Finish", "Saves the gani and opens it in a tab.", "motionCreate"),
+			new("Finish", "Saves the animation and opens it in a tab.", "motionCreate"),
 		],
 		["particle"] =
 		[
@@ -113,7 +181,14 @@ public sealed partial class ForgeEditor
 			new("Beautify", "Tidies up the spacing of your script.", "scriptBeautify"),
 			new("GameScript Reference", "Look up any function.", "scriptReference"),
 			new("Copy All", "Copies the whole script.", "scriptCopy"),
-			new("Save", "Puts the script back in its NPC.", "scriptSave"),
+			new("Save", "Puts the script back in its file, its NPC or on its server.", "mainToolbar:save"),
+		],
+		["editor"] =
+		[
+			new("Suggestions and mistakes", "They include the classes, weapons and NPCs of the server the script is from. Ctrl+D selects the next match too, and Alt+click adds a caret.", "script.editor"),
+			new("Find and replace", "Ctrl+F, Ctrl+H and F3. Ctrl+G goes to a line.", "scriptFind"),
+			new("Compare", "Right-click the tab for Show Changes, which compares with the server, a file or a backup, or to use an editor of yours.", "tabs"),
+			new("Make it yours", "Under Script: a minimap, folding, an external editor and extensions. Under Script Keys: the keys of VS Code, JetBrains, Sublime Text or Neovim.", "mainToolbar:settings"),
 		],
 		["beautify"] =
 		[
@@ -129,7 +204,7 @@ public sealed partial class ForgeEditor
 			new("Links and terrain", "Add links between neighboring levels, or let Terrain make a landscape.", "gmLinks", "gmTerrain"),
 			new("Level names", "Number the levels or use letters.", "gmNumbered", "gmLettered"),
 			new("Template", "Pick a level to copy into every level of the map.", "gmTemplate", "gmBrowse", "gmClear"),
-			new("Generate", "Makes the levels and the .apm file.", "gmGenerate"),
+			new("Generate", "Makes the .apx levels and the .apm map.", "gmGenerate"),
 		],
 		["reference"] =
 		[
@@ -161,13 +236,26 @@ public sealed partial class ForgeEditor
 	private readonly object _tutorialTag = new();
 	private readonly HashSet<string> _tutorialsSeen = [];
 	private string _tutorial = "";
+	private string _tutorialTitle = "";
 	private int _tutorialStep;
 	private string _tutorialFolder = "";
 	private int _tutorialRightTab;
 	private object? _tutorialFocus;
+	private TutorialStep? _tutorialScrolled;
 
 	/// <summary>Whether a tutorial callout is on screen.</summary>
 	public bool TutorialShown { get; private set; }
+
+	/// <summary>The names of all tutorials.</summary>
+	public static IReadOnlyCollection<string> TutorialNames => Tutorials.Keys;
+
+	/// <summary>The headings of the callouts of a tutorial.</summary>
+	/// <param name="name">The name of the tutorial.</param>
+	/// <returns>The headings in their order.</returns>
+	public static IReadOnlyList<string> TutorialTitles(string name) => [.. Tutorials[name].Select(step => step.Title)];
+
+	/// <summary>The tutorial on screen and the heading of its callout, or two empty texts.</summary>
+	public (string Name, string Title) TutorialNow => TutorialShown ? (_tutorial, _tutorialTitle) : ("", "");
 
 	/// <summary>Shows every tutorial again, beginning with the first.</summary>
 	public void RestartTutorials()
@@ -185,26 +273,41 @@ public sealed partial class ForgeEditor
 			return SmallDialogOpen() || ToolWindow() != "" ? "" : "forge";
 		if (ToolWindow() is { Length: > 0 } tool)
 			return _tutorialsSeen.Contains(tool) ? "" : tool;
-		if (Active < 0 || Active >= Docs.Count)
-			return "";
-		var name = PlayMode ? "play" : Docs[Active].Kind switch
+		return DueTutorials().FirstOrDefault(name => !_tutorialsSeen.Contains(name)) ?? "";
+	}
+
+	/// <summary>The tutorials of what is open, the one to show first at the front.</summary>
+	private IEnumerable<string> DueTutorials()
+	{
+		var doc = Active >= 0 && Active < Docs.Count ? Docs[Active] : null;
+		if (PlayMode && doc is not null)
+			return ["play"];
+		List<string> due = [];
+		if (ShowExplorer)
+			due.Add("explorer");
+		if (ShowExplorer && Server is { IsOpen: true })
+			due.Add("server");
+		if (_floats.LastOrDefault()?.Kind is "sync" or "players")
+			due.Add(_floats[^1].Kind);
+		due.AddRange(doc?.Kind switch
 		{
-			DocKind.Level => "level",
-			DocKind.Gani when Docs[Active].Gani is { } animation => animation.Movie ? "movie" : "gani",
-			DocKind.Motion => "motion",
-			DocKind.Particle => "particle",
-			DocKind.LevelGen => "levelgen",
-			DocKind.Setshape => "setshape",
-			DocKind.Script => "script",
-			DocKind.Beautify => "beautify",
-			_ => "",
-		};
-		return name == "" || _tutorialsSeen.Contains(name) ? "" : name;
+			DocKind.Level => ["level", .. ActiveLevel() is not { } level ? [] : level.GMap is { } map ? map.Own ? ["apm"] : Array.Empty<string>() : level.AnyOwn ? ["apx"] : []],
+			DocKind.Gani when doc.Gani is { } animation => animation.Movie ? ["movie"] : animation.Own ? ["gani", "apa"] : ["gani"],
+			DocKind.Motion => ["motion"],
+			DocKind.Particle => ["particle"],
+			DocKind.LevelGen => ["levelgen"],
+			DocKind.Setshape => ["setshape"],
+			DocKind.Tileset => ["tileset"],
+			DocKind.Script => ["script", "editor"],
+			DocKind.Beautify => ["beautify"],
+			_ => Array.Empty<string>(),
+		});
+		return due;
 	}
 
 	private void EndTutorial(UiContext c, bool all)
 	{
-		if (_tutorial == "level")
+		if (_tutorial is "level" or "apx" or "apm")
 			RightTab = _tutorialRightTab;
 		_tutorialsSeen.UnionWith(all ? Tutorials.Keys : [_tutorial]);
 		_tutorial = "";
@@ -213,16 +316,37 @@ public sealed partial class ForgeEditor
 		c.Invalidate();
 	}
 
+	private static IEnumerable<RectI> PlacesOf(UiContext c, string target) => target.Contains('*', StringComparison.Ordinal) ? c.DebugRects.Where(place => FileSystemName.MatchesSimpleExpression(target, place.Key, false)).Select(place => place.Value) : c.DebugRects.TryGetValue(target, out var rect) ? [rect] : [];
+
+	private ScrollState? TutorialScroll(string area) => area switch
+	{
+		"gani.right" when Docs[Active].GaniView is { } view => Docs[Active].Gani is { Movie: true } ? view.MovieScroll : view.SettingsScroll,
+		"mcp.body" => _mcpScroll,
+		_ => null,
+	};
+
+	/// <summary>Scrolls the panel a callout is about until all of its controls that fit are in view; true when it had to.</summary>
+	private bool ScrollToTutorial(UiContext c, TutorialStep step)
+	{
+		var places = step.Targets.SelectMany(name => PlacesOf(c, name)).ToList();
+		if (TutorialScroll(step.Inside) is not { } scroll || places.Count == 0 || !c.DebugRects.TryGetValue(step.Inside, out var area))
+			return false;
+		var (top, bottom, before) = (places.Min(place => place.Min.Y) - c.Dp(8), places.Max(place => place.Max.Y) + c.Dp(8), scroll.Offset);
+		var move = bottom > area.Max.Y ? Math.Min(bottom - area.Max.Y, top - area.Min.Y) : top < area.Min.Y ? top - area.Min.Y : 0;
+		if (move == 0 || _tutorialScrolled == step)
+			return false;
+		(_tutorialScrolled, scroll.Offset) = (step, Math.Max(0, before + move));
+		return scroll.Offset != before;
+	}
+
 	private static RectI TutorialTarget(UiContext c, TutorialStep step, RectI window)
 	{
 		var found = default(RectI);
 		if (step.Inside != "")
 			window = c.DebugRects.GetValueOrDefault(step.Inside);
-		foreach (var name in step.Targets)
+		foreach (var place in step.Targets.SelectMany(name => PlacesOf(c, name)))
 		{
-			if (!c.DebugRects.TryGetValue(name, out var rect))
-				continue;
-			rect = rect.Intersect(window);
+			var rect = place.Intersect(window);
 			if (rect.Dx <= 0 || rect.Dy <= 0)
 				continue;
 			found = found.Dx == 0 ? rect : RectI.From(Math.Min(found.Min.X, rect.Min.X), Math.Min(found.Min.Y, rect.Min.Y), Math.Max(found.Max.X, rect.Max.X), Math.Max(found.Max.Y, rect.Max.Y));
@@ -245,10 +369,10 @@ public sealed partial class ForgeEditor
 		{
 			if (!c.Frame.IsFocused(_tutorialTag))
 				_tutorialFocus = c.Frame.Keys.Focus ?? this;
-			(_tutorial, _tutorialStep, _tutorialFolder, _tutorialRightTab) = (next, 0, Assets.Workspace, RightTab);
+			(_tutorial, _tutorialStep, _tutorialFolder, _tutorialRightTab, _tutorialScrolled) = (next, 0, Assets.Workspace, RightTab, null);
 		}
 		var all = Tutorials[next];
-		var steps = all.Where(step => step.Targets.Length == 0 || (step.RightTab >= 0 && c.DebugRects.ContainsKey("right.bar")) || TutorialTarget(c, step, window).Dx > 0).ToList();
+		var steps = all.Where(step => step.Targets.Length == 0 || (step.RightTab >= 0 && c.DebugRects.ContainsKey("right.bar")) || TutorialTarget(c, step, window).Dx > 0 || (TutorialScroll(step.Inside) is not null && step.Targets.Any(name => PlacesOf(c, name).Any()))).ToList();
 		var at = steps.FindIndex(step => Array.IndexOf(all, step) >= _tutorialStep);
 		if (at < 0)
 		{
@@ -256,9 +380,16 @@ public sealed partial class ForgeEditor
 			return;
 		}
 		var shown = steps[at];
+		_tutorialTitle = shown.Title;
 		if (shown.RightTab >= 0 && shown.RightTab != RightTab)
 		{
 			RightTab = shown.RightTab;
+			TutorialShown = true;
+			c.Invalidate();
+			return;
+		}
+		if (ScrollToTutorial(c, shown))
+		{
 			TutorialShown = true;
 			c.Invalidate();
 			return;
@@ -314,7 +445,7 @@ public sealed partial class ForgeEditor
 		var box = PlaceTutorial(target.Dx == 0 ? target : hole, window, width, pad * 2 + titleSize + c.Dp(8) + textSize + c.Dp(16) + line, c.Dp(14), out var tip);
 		c.MarkRect("tutorial", box);
 		c.MarkRect("tutorial.target", target);
-		c.Shadow(box);
+		c.DropShadow(box);
 		c.Fill(box, c.Th.DialogBg);
 		c.Stroke(box, 2, gold);
 		if (tip.Length > 0)

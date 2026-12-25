@@ -135,9 +135,9 @@ public sealed partial class ForgeEditor
 			c.MarkRect("explorer.backup", keep);
 		if (offers && c.Button(Bs("explorerBackup"), keep, runs ? "Backup " + (_backupProgress.FoldersTotal == 0 ? 0 : 100 * _backupProgress.FoldersDone / _backupProgress.FoldersTotal).ToString(CultureInfo.InvariantCulture) + "%" : "", new ButtonOptions { Kind = ButtonKind.Toolbar, Icon = runs ? null : Icon("save", c.Th.Text), IconSize = 12, Tooltip = "Back up the server's files" }))
 			OpenBackup();
-		var sync = offers && CanSync ? RectI.From(keep.Min.X - 4 - c.Dp(24), keep.Min.Y, keep.Min.X - 4, keep.Max.Y) : keep;
+		var sync = CanSync ? SyncButtonPlace(c, RectI.From(r.Min.X + 6, keep.Min.Y, offers ? keep.Min.X - 4 : keep.Min.X, keep.Max.Y)) : keep;
 		if (sync != keep)
-			DrawSyncButton(c, sync, Server!);
+			DrawSyncButton(c, sync, Server);
 		var people = RectI.From(sync.Min.X - 4 - c.Dp(24), keep.Min.Y, sync.Min.X - 4, keep.Max.Y);
 		if (Server is { IsOpen: true } open)
 		{

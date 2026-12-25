@@ -22,7 +22,7 @@ public sealed class SharedSpriteTests : IDisposable
 		Write("deeper.apa", "APXANI 1\nsprite 9 SPRITES at=0,0 size=8,8\nframe:\n\tup 9 0,0\nend\n");
 		Write("run.apa", Run);
 		Write("old.gani", Old);
-		_studio = new Studio(new FileSystemStorage(), "{\"tutorials\":[\"forge\",\"level\",\"script\",\"gani\",\"mcp\",\"npc\"],\"workingDir\":" + JsonValue.Create(_folder).ToJsonString() + "}");
+		_studio = new Studio(new FileSystemStorage(), "{\"tutorials\":[\"forge\",\"explorer\",\"server\",\"sync\",\"players\",\"tileset\",\"apx\",\"apm\",\"apa\",\"editor\",\"level\",\"script\",\"gani\",\"mcp\",\"npc\"],\"workingDir\":" + JsonValue.Create(_folder).ToJsonString() + "}");
 	}
 
 	public void Dispose()

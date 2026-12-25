@@ -130,6 +130,7 @@ public sealed partial class ForgeEditor
 		_perfPos = new PointI(Math.Clamp(_perfPos.X, 0, Math.Max(0, window.Dx - size.X)), Math.Clamp(_perfPos.Y, 0, Math.Max(0, window.Dy - size.Y)));
 		var panel = RectI.From(_perfPos.X, _perfPos.Y, _perfPos.X + size.X, _perfPos.Y + size.Y);
 		c.MarkRect("perf.panel", panel);
+		c.Shadow(panel);
 		Area("perfPanel").Update(c.Frame, panel, PointerCursor.Default);
 		c.Fill(panel, new Rgba(8, 12, 18, 252));
 		var header = RectI.From(panel.Min.X, panel.Min.Y, panel.Max.X, panel.Min.Y + Dp(24));

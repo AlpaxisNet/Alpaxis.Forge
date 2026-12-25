@@ -20,7 +20,7 @@ internal sealed class Studio : IDisposable
 	private readonly ForgeSurface _surface = new();
 	private readonly MemoryStorage _memory = new();
 
-	public Studio(IForgeStorage? storage = null, string settings = "{\"tutorials\":[\"forge\",\"level\",\"script\",\"gani\",\"mcp\",\"npc\"]}", byte[]? session = null)
+	public Studio(IForgeStorage? storage = null, string settings = "{\"tutorials\":[\"forge\",\"explorer\",\"server\",\"sync\",\"players\",\"tileset\",\"apx\",\"apm\",\"apa\",\"editor\",\"level\",\"script\",\"gani\",\"mcp\",\"npc\"]}", byte[]? session = null)
 	{
 		Host = new TestHost(_surface);
 		Host.Stored["settings.json"] = System.Text.Encoding.UTF8.GetBytes(settings);
@@ -260,6 +260,21 @@ internal sealed class Studio : IDisposable
 	public Task SetClipboardAsync(string text) => Avalonia.Input.Platform.ClipboardExtensions.SetTextAsync(_window.Clipboard!, text);
 
 	public Task<string?> ClipboardAsync() => Avalonia.Input.Platform.ClipboardExtensions.TryGetTextAsync(_window.Clipboard!);
+
+	/// <summary>The mean brightness of a strip of the window, from 0 to 255.</summary>
+	public double Light(RectI strip)
+	{
+		Draw();
+		using var frame = _window.CaptureRenderedFrame()!;
+		using var pixels = frame.Lock();
+		var (row, sum) = (new byte[strip.Dx * 4], 0.0);
+		for (var y = strip.Min.Y; y < strip.Max.Y; y++)
+		{
+			System.Runtime.InteropServices.Marshal.Copy(pixels.Address + y * pixels.RowBytes + strip.Min.X * 4, row, 0, row.Length);
+			sum += row.Where((_, index) => index % 4 != 3).Sum(value => value);
+		}
+		return sum / (strip.Dx * strip.Dy * 3);
+	}
 
 	public void Picture(string name)
 	{

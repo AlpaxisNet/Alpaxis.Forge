@@ -92,6 +92,7 @@ public sealed partial class ForgeEditor
 		var shown = Math.Min(MostProposals, _proposals.Count);
 		var box = RectI.From(field.Min.X, field.Min.Y - 3 - shown * height - 2, Math.Min(field.Max.X, field.Min.X + c.Dp(560)), field.Min.Y - 3);
 		c.MarkRect("proposals", box);
+		c.Shadow(box);
 		c.Fill(box, c.Th.MenuBg);
 		c.Stroke(box, 1, c.Th.BorderHover);
 		var view = box.Inset(1);

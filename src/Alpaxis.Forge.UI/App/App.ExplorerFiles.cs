@@ -131,6 +131,7 @@ public sealed partial class ForgeEditor
 		var text = NameFiles(files) + (DropFolder(at) is { } folder && folder != files[0].Parent ? "  >  " + folder.Label : "");
 		var width = c.Measure(text, c.Metrics.SmallSize, c.Metrics.FontName, 1 << 20, TextAlign.Start).X;
 		var box = RectI.From(at.X + c.Dp(14), at.Y + c.Dp(6), at.X + c.Dp(30) + width, at.Y + c.Dp(28));
+		c.Shadow(box);
 		c.Fill(box, c.Th.DialogBg);
 		c.Stroke(box, 1, c.Th.Accent);
 		c.TextMid(RectI.From(box.Min.X + c.Dp(8), box.Min.Y, box.Max.X, box.Max.Y), text, c.Metrics.SmallSize, c.Th.Text, TextAlign.Start);

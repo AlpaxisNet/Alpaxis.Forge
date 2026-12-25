@@ -57,6 +57,7 @@ public sealed partial class ForgeEditor
 			return;
 		}
 		c.MarkRect("emoji", box);
+		c.Shadow(box);
 		c.Fill(box, c.Th.MenuBg);
 		c.Stroke(box, 1, c.Th.BorderHover);
 		Area("emoji").Update(c.Frame, box, PointerCursor.Default);

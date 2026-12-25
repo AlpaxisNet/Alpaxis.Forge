@@ -554,6 +554,7 @@ public sealed partial class ForgeEditor
 		assist.Top = Math.Max(0, Math.Min(items.Count - shown, assist.Top + info.ScrollSteps));
 		if (info.ScrollSteps != 0)
 			assist.Selected = Math.Clamp(assist.Selected, assist.Top, assist.Top + shown - 1);
+		c.Shadow(box);
 		c.Fill(box, background);
 		c.WithClip(box, () =>
 		{
@@ -649,6 +650,7 @@ public sealed partial class ForgeEditor
 			at = new PointI(at.X, sd.Assist.Found is null ? sd.Editor.CaretRect.Max.Y + c.Dp(3) : area.Min.Y);
 		var box = RectI.From(at.X, at.Y, at.X + size.X, at.Y + size.Y);
 		c.MarkRect("scriptCall", box);
+		c.Shadow(box);
 		c.Fill(box, background);
 		foreach (var part in placed)
 			c.TextMid(RectI.From(box.Min.X + pad + part.X, box.Min.Y + c.Dp(5) + part.Row * lineH, box.Max.X + 4096, box.Min.Y + c.Dp(5) + (part.Row + 1) * lineH), part.Text, 12, part.Color, TextAlign.Start);
@@ -667,6 +669,7 @@ public sealed partial class ForgeEditor
 		var x = Math.Max(area.Min.X, Math.Min(caret.Min.X, area.Max.X - size.X));
 		var box = RectI.From(x, y, x + size.X, y + size.Y);
 		c.MarkRect("scriptUses", box);
+		c.Shadow(box);
 		var info = Area(sd.Window + "scriptUses").Update(c.Frame, box, PointerCursor.Default);
 		assist.UseTop = Math.Clamp(assist.UseTop, assist.Use - shown + 1, assist.Use);
 		assist.UseTop = Math.Max(0, Math.Min(assist.Uses.Count - shown, assist.UseTop + info.ScrollSteps));
@@ -729,6 +732,7 @@ public sealed partial class ForgeEditor
 		at = new PointI(Math.Max(area.Min.X, Math.Min(at.X, area.Max.X - size.X)), at.Y);
 		var box = RectI.From(at.X, at.Y, at.X + size.X, at.Y + size.Y);
 		c.MarkRect("scriptHover", box);
+		c.Shadow(box);
 		c.Fill(box, background);
 		c.Stroke(box, 1, border);
 		c.WithClip(box, () =>

@@ -21,7 +21,7 @@ public sealed class AllFormatsTests : IDisposable
 	{
 		_files.Files["w/house.apx"] = Encoding.UTF8.GetBytes(House);
 		_files.Files["w/walk.apa"] = Encoding.UTF8.GetBytes("APXANI 1\n" + About + "sprite 1 SPRITES 0 0 24 12 shadow\nframe:\n\t1 0 0\nend\n");
-		_studio = new Studio(_files, "{\"tutorials\":[\"forge\",\"level\",\"play\",\"gani\"]}");
+		_studio = new Studio(_files, "{\"tutorials\":[\"forge\",\"explorer\",\"server\",\"sync\",\"players\",\"tileset\",\"apx\",\"apm\",\"apa\",\"editor\",\"level\",\"play\",\"gani\"]}");
 		if (_studio.Editor.ShowConfirm)
 			_studio.Click("confirm.no");
 	}

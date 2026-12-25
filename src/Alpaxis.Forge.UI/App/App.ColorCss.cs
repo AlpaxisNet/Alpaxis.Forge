@@ -134,6 +134,7 @@ public sealed partial class ForgeEditor
 	{
 		var bar = RectI.From(r.Min.X + 2, r.Min.Y + 2, r.Max.X - 2, r.Min.Y + c.Dp(34));
 		c.MarkRect(id, r);
+		c.DropShadow(r);
 		c.Fill(r, c.Th.DialogBg);
 		c.Stroke(r, 2, c.Th.Border);
 		c.Fill(bar, c.Th.DialogTitle);
@@ -206,6 +207,7 @@ public sealed partial class ForgeEditor
 		var d = _colorDlg!;
 		var r = Centered(window, 252, 300);
 		c.MarkRect("color.dialog", r);
+		c.DropShadow(r);
 		c.Fill(r, c.Th.Panel);
 		c.Stroke(r, 1, c.Th.Border);
 		c.TextMid(RectI.From(r.Min.X + 12, r.Min.Y + 4, r.Max.X - 12, r.Min.Y + 30), d.Title, c.Metrics.BodySize, c.Th.Text, TextAlign.Start);
@@ -303,6 +305,7 @@ public sealed partial class ForgeEditor
 		var ed = _cssEditor!;
 		var r = Centered(window, Math.Min(c.Dp(660), window.Dx - 20), Math.Max(c.Dp(280), window.Dy * 80 / 100));
 		c.MarkRect("cssDialog", r);
+		c.DropShadow(r);
 		c.Fill(r, c.Th.DialogBg);
 		c.Stroke(r, 2, c.Th.Border);
 		var title = RectI.From(r.Min.X + 2, r.Min.Y + 2, r.Max.X - 2, r.Min.Y + c.Dp(36));

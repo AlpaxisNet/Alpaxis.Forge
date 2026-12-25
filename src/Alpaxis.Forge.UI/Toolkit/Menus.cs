@@ -63,9 +63,9 @@ public sealed partial class UiContext
 		var pointer = info.Position + rect.Min;
 		var clicked = -1;
 		var body = RectI.From(rect.Min.X + 1, rect.Min.Y + 1, rect.Max.X - 1, rect.Max.Y - 1);
+		Shadow(rect);
 		if (kind == MenuKind.Scheme)
 		{
-			Shadow(RectI.From(rect.Min.X - 1, rect.Min.Y + 2, rect.Max.X + 1, rect.Max.Y + 5));
 			Fill(rect, Th.MenuBg);
 			Fill(RectI.From(rect.Min.X, rect.Min.Y, rect.Max.X, rect.Min.Y + 1), Th.BorderLight);
 			Fill(RectI.From(rect.Min.X, rect.Min.Y, rect.Min.X + 1, rect.Max.Y), Th.BorderLight);

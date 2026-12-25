@@ -473,6 +473,7 @@ public sealed partial class ForgeEditor
 		var box = RectI.From(0, 0, Width, height).Add(new PointI(r.Min.X + Math.Max(0, x), r.Min.Y + Math.Max(0, y)));
 		Area("peGraphEditor").Update(c.Frame, box, PointerCursor.Default);
 		c.MarkRect("peGraphEditor", box);
+		c.Shadow(box);
 		c.Fill(box, new Rgba(0x20, 0x24, 0x2b));
 		c.Stroke(box, 1, new Rgba(0x0a, 0x0a, 0x0a));
 		c.TextMid(RectI.From(box.Min.X + 10, box.Min.Y + 6, box.Max.X - 10, box.Min.Y + 28), "Edit " + n.Title, 13, c.Th.Text, TextAlign.Start);

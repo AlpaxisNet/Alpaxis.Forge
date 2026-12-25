@@ -492,6 +492,7 @@ public sealed partial class ForgeEditor
 		}
 		var r = Centered(window, width, height);
 		c.MarkRect("tile.prompt", r);
+		c.DropShadow(r);
 		c.Fill(r, new Rgba(0x2b, 0x2b, 0x2b));
 		c.Stroke(r, 1, new Rgba(0x40, 0x40, 0x40));
 		var title = _tileDlg switch

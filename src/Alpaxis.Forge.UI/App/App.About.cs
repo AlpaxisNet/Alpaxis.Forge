@@ -128,7 +128,7 @@ public sealed partial class ForgeEditor
 		h = Math.Min(h, window.Dy * 80 / 100);
 		var r = Centered(window, w, h);
 		c.MarkRect("about.box", r);
-		c.Shadow(r);
+		c.DropShadow(r);
 		c.Fill(r, c.Th.DialogBg);
 		c.Stroke(r, 2, c.Th.PanelDark);
 		var titleH = c.Dp(40);

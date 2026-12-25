@@ -113,7 +113,7 @@ public sealed partial class ForgeEditor
 		var r = window.Rect = RectI.From(left, top, left + wide, top + high);
 		Area("float:" + window.Id).Update(c.Frame, r);
 		c.MarkRect("float:" + window.Id, r);
-		c.Shadow(r);
+		c.DropShadow(r);
 		c.Fill(r, c.Th.DialogBg);
 		var bar = RectI.From(r.Min.X, r.Min.Y, r.Max.X, r.Min.Y + c.Dp(27));
 		c.Fill(bar, front ? c.Th.DialogTitle : c.Th.PanelHeader);

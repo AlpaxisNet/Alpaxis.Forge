@@ -145,6 +145,7 @@ public sealed partial class ForgeEditor
 		var textH = Math.Min(rows.Count * lineH + c.Dp(16), window.Dy - c.Dp(170));
 		var r = Centered(window, width, textH + c.Dp(108));
 		c.MarkRect("toolQuestion", r);
+		c.DropShadow(r);
 		c.Fill(r, c.Th.DialogBg);
 		c.Stroke(r, 1, c.Th.BorderHover);
 		var from = _servers.Count == 1 ? "An agent asks — " + _servers[0].Name : "An agent asks";

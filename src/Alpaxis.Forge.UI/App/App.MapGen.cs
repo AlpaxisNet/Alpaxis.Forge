@@ -215,6 +215,7 @@ public sealed partial class ForgeEditor
 			height += 106;
 		var r = Centered(window, 420, height).Add(g.Offset);
 		c.MarkRect("mapgen.dialog", r);
+		c.DropShadow(r);
 		c.Fill(r, new Rgba(0x25, 0x25, 0x25));
 		c.Stroke(r, 1, new Rgba(0x3a, 0x3a, 0x3a));
 		var title = RectI.From(r.Min.X + 1, r.Min.Y + 1, r.Max.X - 1, r.Min.Y + 35);
