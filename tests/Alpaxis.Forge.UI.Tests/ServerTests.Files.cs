@@ -125,6 +125,7 @@ public sealed partial class ServerTests
 		Answer("levels/houses");
 		await _studio.WaitAsync(() => _game.Files.ContainsKey("levels/houses/plans.txt"), "the moved file");
 		await _studio.WaitAsync(() => _studio.Editor.Status == "Moved plans.txt", "the end of the move");
+		await _studio.WaitAsync(() => _studio.Rects.TryGetValue("explorer:plans.txt", out var moved) && moved.Min.Y < _studio.Rects["explorer:inn.nw"].Min.Y, "the list with the moved file");
 		Pick("inn.nw", "Delete...");
 		Assert.True(_studio.Editor.ShowConfirm);
 		Assert.True(_game.Files.ContainsKey("levels/inn.nw"));

@@ -92,6 +92,7 @@ public sealed partial class ForgeEditor
 
 	private void MarkNode(ExplorerNode node, bool add, bool range, List<(ExplorerNode Node, int Depth)> rows)
 	{
+		Tree.Cursor = node;
 		var (from, to) = (range ? rows.FindIndex(row => row.Node == Tree.Picked) : -1, rows.FindIndex(row => row.Node == node));
 		if (from >= 0 && to >= 0)
 		{

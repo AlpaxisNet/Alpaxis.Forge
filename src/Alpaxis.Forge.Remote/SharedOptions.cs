@@ -34,6 +34,7 @@ public sealed class SharedOptions
 		["logrcchat"] = "false",
 		["chatlogfile"] = "logs/log.txt",
 		["dontsavepassword"] = "false",
+		["checkforupdates"] = "true",
 		["chatfontfamily"] = "Sans",
 		["chatfontsize"] = "9",
 		["filebrowserhoverpreview"] = "true",

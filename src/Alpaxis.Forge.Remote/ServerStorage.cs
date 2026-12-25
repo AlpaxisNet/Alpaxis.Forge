@@ -70,7 +70,9 @@ public sealed class ServerStorage : IForgeStorage, IDisposable
 		await _turn.WaitAsync(cancel).ConfigureAwait(false);
 		try
 		{
-			return await FindAsync(file, cancel).ConfigureAwait(false) is { } entry && entry.Size > 0 && entry.Size <= limit ? await _files.DownloadAsync(FolderOf(file) + entry.Name, cancel).ConfigureAwait(false) : null;
+			var folder = FolderOf(file);
+			var entries = _listed.Folder == folder && Environment.TickCount64 - _listed.At < ListedTime ? _listed.Entries : await EntriesAsync(folder, cancel).ConfigureAwait(false);
+			return Named(entries, file) is { } entry && entry.Size > 0 && entry.Size <= limit ? await _files.DownloadAsync(FolderOf(file) + entry.Name, cancel).ConfigureAwait(false) : null;
 		}
 		finally
 		{
@@ -357,21 +359,27 @@ public sealed class ServerStorage : IForgeStorage, IDisposable
 		return (await EntriesAsync(parent, cancel).ConfigureAwait(false)).Any(entry => entry.IsDirectory && string.Equals(entry.Name.TrimEnd('/'), name[parent.Length..], StringComparison.OrdinalIgnoreCase));
 	}
 
-	private async Task<FileBrowserEntry?> FindAsync(string file, CancellationToken cancel)
-	{
-		var folder = FolderOf(file);
-		return (await EntriesAsync(folder, cancel).ConfigureAwait(false)).FirstOrDefault(entry => !entry.IsDirectory && string.Equals(entry.Name, file[folder.Length..], StringComparison.OrdinalIgnoreCase));
-	}
+	private async Task<FileBrowserEntry?> FindAsync(string file, CancellationToken cancel) => Named(await EntriesAsync(FolderOf(file), cancel).ConfigureAwait(false), file);
+
+	private static FileBrowserEntry? Named(IReadOnlyList<FileBrowserEntry> entries, string file) =>
+		entries.FirstOrDefault(entry => !entry.IsDirectory && string.Equals(entry.Name, file[FolderOf(file).Length..], StringComparison.OrdinalIgnoreCase));
 
 	private async Task<IReadOnlyList<FileBrowserFolder>> RightsAsync(CancellationToken cancel) => _files.Folders.Count > 0
 		? _files.Folders
 		: (await AskAsync<ValueEventArgs<IReadOnlyList<FileBrowserFolder>>>(handler => _files.FoldersReceived += handler, handler => _files.FoldersReceived -= handler, _ => true, _files.StartAsync, "the folder list", cancel).ConfigureAwait(false)).Value;
 
+	/// <summary>How long a list of a folder is used again to show files, in milliseconds.</summary>
+	private const int ListedTime = 60_000;
+
+	private (string Folder, long At, IReadOnlyList<FileBrowserEntry> Entries) _listed = ("", 0, []);
+
 	private async Task<IReadOnlyList<FileBrowserEntry>> EntriesAsync(string folder, CancellationToken cancel)
 	{
 		if ((await RightsAsync(cancel).ConfigureAwait(false)).FirstOrDefault(right => string.Equals(right.Folder.Replace('\\', '/'), folder, StringComparison.OrdinalIgnoreCase)) is not { } right || folder.Length == 0)
 			return [];
-		return (await AskAsync<FileBrowserFilesEventArgs>(handler => _files.FilesReceived += handler, handler => _files.FilesReceived -= handler, answer => string.Equals(CleanFolder(answer.Folder), folder, StringComparison.OrdinalIgnoreCase), () => _files.ChangeFolderAsync(right.Folder), "the files of " + folder, cancel).ConfigureAwait(false)).Files;
+		var entries = (await AskAsync<FileBrowserFilesEventArgs>(handler => _files.FilesReceived += handler, handler => _files.FilesReceived -= handler, answer => string.Equals(CleanFolder(answer.Folder), folder, StringComparison.OrdinalIgnoreCase), () => _files.ChangeFolderAsync(right.Folder), "the files of " + folder, cancel).ConfigureAwait(false)).Files;
+		_listed = (folder, Environment.TickCount64, entries);
+		return entries;
 	}
 
 	private async Task UploadAsync(string folder, string name, byte[] content, CancellationToken cancel)

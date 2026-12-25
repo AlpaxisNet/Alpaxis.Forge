@@ -15,7 +15,7 @@ internal sealed class TestHost(ForgeSurface surface) : IForgeHost, IForgeMcpHost
 	public bool Closed { get; private set; }
 	public bool DrawsTitleBar => true;
 	public string SettingsFolder => "";
-	public bool CanCheckForUpdates => false;
+	public bool CanCheckForUpdates { get; set; }
 	public string CurrentFolder => "";
 	public bool CanChooseFolder => true;
 	public bool CanResize => false;
@@ -51,6 +51,10 @@ internal sealed class TestHost(ForgeSurface surface) : IForgeHost, IForgeMcpHost
 		return Task.CompletedTask;
 	}
 	public bool HasGlobalHotkey => true;
+	public TrayContent? Tray { get; private set; }
+	public int Raised { get; private set; }
+	public void ShowTray(TrayContent? content) => Tray = content;
+	public void ShowWindow() => Raised++;
 	public List<string> Hotkeys { get; } = [];
 	public string TakenHotkey { get; set; } = "";
 	public Task<string> UseGlobalHotkeyAsync(string keys)

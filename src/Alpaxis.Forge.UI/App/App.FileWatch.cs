@@ -42,6 +42,7 @@ public sealed partial class ForgeEditor
 		_filePollAt = now;
 		var changed = Assets.PollChanges();
 		PollTilesets(changed);
+		PollThumbnails();
 		var shared = changed.Where(FileTypes.IsAnimation).ToList();
 		foreach (var (path, known) in _sharedStamps.ToList())
 			if (StampOf(path) is var stamp && stamp != known)

@@ -54,7 +54,7 @@ internal sealed class DesktopApp : ForgeApplication
 			var surface = new ForgeSurface();
 			var catalog = new AssetCatalog(new EmbeddedAssets());
 			var window = new Window { Title = "Alpaxis Forge", Width = 1280, Height = 800, MinWidth = 900, MinHeight = 600, Content = surface, SystemDecorations = SystemDecorations.None, Icon = catalog.Read("favicon.png") is { } icon ? new WindowIcon(new System.IO.MemoryStream(icon)) : null };
-			var host = new DesktopHost(window, surface);
+			var host = new DesktopHost(window, surface) { Picture = catalog.Image("favicon.png") };
 			var editor = new ForgeEditor(host, new FileSystemStorage(RecycleBin.Put), catalog) { Logins = new SavedLogins(SavedLogins.UserFolder) };
 			surface.Screen = editor;
 			editor.StartMcp();
@@ -65,14 +65,13 @@ internal sealed class DesktopApp : ForgeApplication
 			_ = OpenRequests.ListenAsync(files => Dispatcher.UIThread.Post(() =>
 			{
 				editor.OpenFiles(files);
-				if (window.WindowState == WindowState.Minimized)
-					window.WindowState = WindowState.Normal;
-				window.Activate();
+				host.ShowWindow();
 			}), closed.Token);
 			window.Opened += (_, _) => WindowFrame.Round(window);
 			window.Closed += (_, _) =>
 			{
 				closed.Cancel();
+				host.ShowTray(null);
 				editor.SaveSession();
 				editor.StopMcp();
 				editor.EndExtensions();

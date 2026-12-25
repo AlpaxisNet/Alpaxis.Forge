@@ -1,0 +1,84 @@
+using Alpaxis.Forge.Imaging;
+using Alpaxis.Forge.Protocol.Testing;
+using Alpaxis.Forge.Theme;
+using Alpaxis.Forge.UI.App;
+using Alpaxis.Forge.UI.Toolkit;
+using Avalonia.Controls;
+using Avalonia.Headless;
+using Avalonia.Headless.XUnit;
+using Avalonia.VisualTree;
+using Entry = Avalonia.Controls.MenuItem;
+
+namespace Alpaxis.Forge.UI.Tests;
+
+public sealed partial class ServerTests
+{
+	[AvaloniaFact]
+	public async Task The_icon_beside_the_clock_follows_the_servers_and_their_messages()
+	{
+		TrayContent Tray() => _studio.Host.Tray!;
+		void Choose(string text) => Tray().Items.Single(item => item.Text == text).Chosen!();
+		Assert.Null(_studio.Host.Tray);
+		var client = await OpenPlayersAsync();
+		await _studio.WaitAsync(() => _studio.Host.Tray is { Hint: var hint } && hint.StartsWith("Test Land: ", StringComparison.Ordinal), "the icon");
+		Assert.Null(Tray().Waiting);
+		Assert.Equal(["Open", "", "Test Land", "Disconnect from Test Land", "", "Quit"], Tray().Items.Select(item => item.Text));
+		await FakeGameServer.SendPrivateMessageAsync(client, 3, "are you there?");
+		await _studio.WaitAsync(() => Tray().Waiting is not null, "the waiting message");
+		Assert.Equal("Latest Private Message", Tray().Items[1].Text);
+		Tray().Waiting!();
+		await _studio.ShownAsync("float:talk:Ann");
+		Assert.Equal(1, _studio.Host.Raised);
+		await _studio.WaitAsync(() => Tray().Waiting is null, "the message to be read");
+		Choose("Open");
+		Assert.Equal(2, _studio.Host.Raised);
+		Choose("Quit");
+		Assert.True(_studio.Host.Closed);
+		Choose("Disconnect from Test Land");
+		await _studio.WaitAsync(() => _studio.Editor.Connections.Count == 0, "the end of the connection");
+		Assert.Null(_studio.Host.Tray);
+	}
+
+	[AvaloniaFact]
+	public async Task The_look_for_a_new_version_can_be_switched_off()
+	{
+		_studio.Host.CanCheckForUpdates = true;
+		await ConnectAsync();
+		Assert.Contains("Check for Updates", _studio.Host.Tray!.Items.Select(item => item.Text));
+		OpenSettings("Server");
+		_studio.Wheel("settings.panel", 3000);
+		_studio.Click("settings.option:checkforupdates");
+		_studio.Click("settingsOK");
+		Assert.Contains("checkforupdates=false", File.ReadAllText(OptionFile), StringComparison.Ordinal);
+	}
+
+	[AvaloniaFact]
+	public void The_menu_of_the_icon_has_the_look_of_the_program()
+	{
+		MenuLook.Use(Avalonia.Application.Current!.Resources, Palette.Default);
+		var menu = new MenuFlyoutPresenter { ItemsSource = new Control[] { new Entry { Header = "Open" }, new Entry { Header = "-" }, new Entry { Header = "Test_Land" }, new Separator(), new Entry { Header = "Quit" } } };
+		var window = new Window { Content = menu, SizeToContent = SizeToContent.WidthAndHeight };
+		window.Show();
+		using var frame = window.CaptureRenderedFrame()!;
+		if (Environment.GetEnvironmentVariable("FORGE_TEST_PICTURES") is { Length: > 0 } folder)
+			frame.Save(Path.Combine(folder, "332-tray-menu.png"));
+		Assert.True(menu.Bounds.Width >= 180);
+		Assert.Equal(5, menu.GetRealizedContainers().Count());
+		Assert.All(menu.GetRealizedContainers(), row => Assert.True(row.Bounds.Height > 0));
+		Assert.Equal(["Open", "Test_Land", "Quit"], menu.GetVisualDescendants().OfType<TextBlock>().Select(text => text.Text));
+		window.Close();
+	}
+
+	[AvaloniaFact]
+	public void The_icon_with_a_dot_keeps_the_picture()
+	{
+		var picture = _studio.Assets.Image("favicon.png")!;
+		var marked = TrayContent.WithDot(picture);
+		Assert.Equal((picture.Width, picture.Height), (marked.Width, marked.Height));
+		var corner = ((picture.Height * 3 / 4 * picture.Width) + (picture.Width * 3 / 4)) * 4;
+		Assert.Equal([0xe5, 0x39, 0x35, 0xff], marked.Pixels[corner..(corner + 4)]);
+		Assert.Equal(picture.Pixels[..(picture.Width * picture.Height)], marked.Pixels[..(picture.Width * picture.Height)]);
+		if (Environment.GetEnvironmentVariable("FORGE_TEST_PICTURES") is { Length: > 0 } folder)
+			File.WriteAllBytes(Path.Combine(folder, "327-tray-icon.png"), ImageCodec.EncodePng(marked));
+	}
+}

@@ -65,7 +65,7 @@ public sealed partial class ForgeEditor
 			RestoreSession();
 			if (Assets.Workspace == "" && _tutorialsSeen.Contains("forge"))
 				AskConfirm("Forge ships without game art. Choose the folder that holds your own images, ganis, sounds and levels; it is scanned for every file the editor needs.", false, ChooseWorkingDirectory);
-			if (Host.CanCheckForUpdates)
+			if (Host.CanCheckForUpdates && Shared.On("checkforupdates"))
 				CheckUpdate(false, TimeSpan.FromSeconds(3));
 		}
 		foreach (var path in _openLater)

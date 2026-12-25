@@ -68,6 +68,13 @@ public interface IForgeHost
 	/// <returns>Why they can not be used, or an empty text.</returns>
 	Task<string> UseGlobalHotkeyAsync(string keys);
 
+	/// <summary>Shows an icon beside the clock of the system or changes what it shows, where the system has a place for it.</summary>
+	/// <param name="content">What it shows; null takes it away.</param>
+	void ShowTray(TrayContent? content);
+
+	/// <summary>Brings the window to the front.</summary>
+	void ShowWindow();
+
 	/// <summary>Looks for a newer version of the program; null when there is none. A failure is thrown.</summary>
 	Task<UpdateOffer?> CheckForUpdateAsync();
 

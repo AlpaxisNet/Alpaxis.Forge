@@ -150,6 +150,11 @@ public sealed partial class ForgeEditor
 		var search = RectI.From(r.Min.X + 6, y + 6, offers || people != keep ? people.Min.X - 4 : r.Max.X - 6, y + 6 + c.Dp(24));
 		c.MarkRect("explorer.search", search);
 		var (filter, _) = c.Input(Tree.Filter, search, "", "Search");
+		if (LeavesSearch(Tree.Filter))
+		{
+			Tree.Finds = true;
+			c.Frame.Focus(Tree);
+		}
 		var foot = RectI.From(r.Min.X, r.Max.Y - (ActiveLevel() is null ? c.Dp(22) : 0), r.Max.X, r.Max.Y);
 		c.Fill(foot, c.Th.PanelHeader);
 		c.WithClip(foot, () => c.TextMid(RectI.From(foot.Min.X + 8, foot.Min.Y, foot.Min.X + 4000, foot.Max.Y), _status, c.Metrics.SmallSize, c.Th.TextDim, TextAlign.Start));
@@ -183,6 +188,10 @@ public sealed partial class ForgeEditor
 		foreach (var root in Tree.Roots)
 			Add(root, 0);
 		var height = c.Dp(20);
+		if (Tree.Finds && rows.Count > 0)
+			GoToRow(rows, Math.Max(0, rows.FindIndex(row => filter == "" || (row.Depth > 0 && row.Node.Label.Contains(filter, StringComparison.OrdinalIgnoreCase)))), false, view, height);
+		Tree.Finds = false;
+		HandleExplorerKeys(c, rows, view, height);
 		Tree.Scroll.Offset += Area("explorer.scroll").UpdateScroll(c.Frame, view);
 		Tree.Scroll.Clamp(Math.Max(0, rows.Count * height - view.Dy));
 		var right = view.Max.X - (rows.Count * height > view.Dy ? c.BarWidth + 4 : 12);
@@ -232,6 +241,10 @@ public sealed partial class ForgeEditor
 				if (note != "")
 					c.TextMid(RectI.From(right - noteWidth, row.Min.Y, right, row.Max.Y), note, c.Metrics.SmallSize, Tree.Marked.Contains(node) ? c.Th.Text : c.Th.TextDim.Mix(c.Th.Text, 0.5f), TextAlign.End);
 				var several = info.Ctrl || info.Shift;
+				if (info.Started || info.RightClick)
+					c.Frame.Focus(Tree);
+				if (info.Started)
+					Tree.Cursor = node;
 				if (info.Started && (several || !Tree.Marked.Contains(node)))
 					MarkNode(node, info.Ctrl, info.Shift, rows);
 				if (info.RightClick && !Tree.Marked.Contains(node))
@@ -280,8 +293,10 @@ public sealed partial class ForgeEditor
 			act();
 		else if (toggled is not null)
 			ToggleNode(toggled);
-		if (opened is not null)
-			OpenNode(opened);
+		if (opened is null)
+			return;
+		c.Frame.Focus(this);
+		OpenNode(opened);
 	}
 
 	private PixelImage? NodeIcon(ExplorerNode node, Palette theme)

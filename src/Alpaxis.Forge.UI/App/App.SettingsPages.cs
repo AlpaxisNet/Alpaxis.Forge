@@ -14,7 +14,7 @@ public sealed partial class ForgeEditor
 {
 	private static readonly Dictionary<string, string[]> PageOptions = new()
 	{
-		["Server"] = ["afkenabled", "afktimeout", "attachaway", "globalhotkey", "nomassmessages", "nomassifclienton", "globalpms", "buddytracking", "nohtmlinpms", "nohtmlimages", "usenewbantype", "newpmalerts", "notificationsounds", "autoreconnectnc", "syncenabled", "separatenc", "separatefindresults", "rctimestamps", "logrcchat", "chatlogfile", "chatfontfamily", "chatfontsize", "filebrowserhoverpreview", "downloadfolder"],
+		["Server"] = ["afkenabled", "afktimeout", "attachaway", "globalhotkey", "nomassmessages", "nomassifclienton", "globalpms", "buddytracking", "nohtmlinpms", "nohtmlimages", "usenewbantype", "newpmalerts", "notificationsounds", "autoreconnectnc", "syncenabled", "separatenc", "separatefindresults", "rctimestamps", "logrcchat", "chatlogfile", "chatfontfamily", "chatfontsize", "filebrowserhoverpreview", "downloadfolder", "checkforupdates"],
 		["Script"] =
 		[
 			"syntaxhighlighting", "autoindenting", "smarthomeend", "showbrackets", "highlightchanges", "showlinenumbers", "scriptdiagnostics", "lsp", "lspcontext", "lspfinders", "lsphover", "lspsignature", "lspclasses", "lsplivetext",
@@ -88,6 +88,11 @@ public sealed partial class ForgeEditor
 			FolderRow(rows, "downloadfolder", "Downloads");
 		if (Host.HasGlobalHotkey)
 			HotkeySettings(c, rows, _sharedDraft!);
+		if (Host.CanCheckForUpdates)
+		{
+			rows.Gap("Updates");
+			rows.Options(("checkforupdates", "Look for a new version at the start"));
+		}
 	}
 
 	private void ScriptSettings(SettingsRows rows)

@@ -191,6 +191,10 @@ internal sealed partial class BrowserHost(ForgeSurface surface) : IForgeHost
 
 	public Task<string> UseGlobalHotkeyAsync(string keys) => Task.FromResult("");
 
+	public void ShowTray(TrayContent? content) => RequestFrame();
+
+	public void ShowWindow() => RequestFrame();
+
 	public async Task<string?> PickFolderAsync(Action<string>? report = null)
 	{
 		var count = await PickFolder(".png .gif .jpg .jpeg .bmp .apa .apx .apm .apt .gani .nw .\x67\x72\x61\x61\x6c .zelda .gmap .npc .txt .wav .mp3 .ogg .ttf .otf").ConfigureAwait(true);

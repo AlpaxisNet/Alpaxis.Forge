@@ -1,5 +1,6 @@
 using Alpaxis.Forge.Imaging;
 using Alpaxis.Forge.Protocol.Testing;
+using Alpaxis.Forge.Protocol.Wire;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
 
@@ -31,6 +32,55 @@ public sealed partial class ServerTests
 		_game.Files["levels/red.png"] = ImageCodec.EncodePng(new PixelImage(8, 8));
 		_studio.Open("explorer:red.png");
 		await _studio.WaitAsync(() => _studio.Editor.Docs.Any(doc => doc.Title == "red.png"), "the picture's tab");
+	}
+
+	[AvaloniaFact]
+	public async Task A_folder_is_shown_with_a_small_picture_of_each_file()
+	{
+		for (var number = 0; number < 40; number++)
+		{
+			var image = new PixelImage(16 + number * 8, 32);
+			for (var at = 0; at < image.Pixels.Length; at += 4)
+				(image.Pixels[at + number % 3], image.Pixels[at + 3]) = (0xff, 0xff);
+			_game.Files[$"levels/pic{number:00}.png"] = ImageCodec.EncodePng(image);
+		}
+		_game.Files["levels/broken.png"] = "no picture"u8.ToArray();
+		var accepted = new TaskCompletionSource<FakeConnection>();
+		var welcome = _game.OnLoggedIn!;
+		_game.OnLoggedIn = async connection =>
+		{
+			await welcome(connection);
+			accepted.TrySetResult(connection);
+		};
+		await ConnectAsync();
+		_studio.Click("explorer:Server Files");
+		await _studio.ShownAsync("explorer:levels");
+		_studio.Click("explorer:levels", MouseButton.Right);
+		_studio.Click("menu:Show Thumbnails");
+		await _studio.ShownAsync("thumbnail.picture:pic00.png");
+		await _studio.ShownAsync("thumbnail.picture:pic10.png");
+		_studio.Picture("328-thumbnails");
+		var client = await accepted.Task;
+		Assert.True(client.Received.Count(packet => packet.Id == (int)ClientPacketId.FileBrowserCd) <= 3);
+		Assert.DoesNotContain("thumbnail.picture:broken.png", _studio.Rects.Keys);
+		Assert.DoesNotContain("thumbnail:pic39.png", _studio.Rects.Keys);
+		Assert.DoesNotContain(client.Received, packet => packet.Id == (int)ClientPacketId.FileBrowserDown && packet.Text == "pic39.png");
+		_studio.Wheel("thumbnail:pic00.png", 3000);
+		await _studio.ShownAsync("thumbnail.picture:pic39.png");
+		_studio.Click("thumbnails.search");
+		_studio.Type("pic07");
+		await _studio.ShownAsync("thumbnail.picture:pic07.png");
+		Assert.DoesNotContain("thumbnail:pic08.png", _studio.Rects.Keys);
+		_studio.Click("thumbnail:pic07.png", MouseButton.Right);
+		Assert.Contains("menu:Copy Name", _studio.Rects.Keys);
+		_studio.Picture("329-thumbnail-menu");
+		_studio.Click("menu:Copy Name");
+		_studio.Open("thumbnail:pic07.png");
+		await _studio.WaitAsync(() => _studio.Editor.Docs.Any(doc => doc.Title == "pic07.png"), "the picture's tab");
+		_studio.Click("thumbnails.up");
+		await _studio.ShownAsync("thumbnail:levels");
+		_studio.Open("thumbnail:levels");
+		await _studio.ShownAsync("thumbnail.picture:pic00.png");
 	}
 
 	[AvaloniaFact]

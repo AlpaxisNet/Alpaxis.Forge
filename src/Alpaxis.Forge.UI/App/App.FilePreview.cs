@@ -21,7 +21,10 @@ public sealed partial class ForgeEditor
 	private static readonly string[] PictureTypes = [".png", ".jpg", ".jpeg", ".gif", ".webp", ".bmp"];
 
 	/// <summary>A picture file the pointer was on, made smaller when it is large; it is read again when it is older than <see cref="PictureTime"/>.</summary>
-	private sealed record PeekedPicture(DateTime At, PixelImage? Image, PointI Size);
+	private sealed record PeekedPicture(DateTime At, PixelImage? Image, PointI Size)
+	{
+		public FileStamp Stamp { get; init; }
+	}
 
 	private readonly Dictionary<string, PeekedPicture> _peeked = new(StringComparer.OrdinalIgnoreCase);
 	private readonly HashSet<string> _peeking = new(StringComparer.OrdinalIgnoreCase);
@@ -31,7 +34,7 @@ public sealed partial class ForgeEditor
 	/// <summary>Shows a picture of the explorer beside the pointer when it has rested on the file for a moment.</summary>
 	private void HoverPicture(UiContext c, ExplorerNode node, PointI at)
 	{
-		if (node.Kind != NodeKind.File || !PictureTypes.Contains(GoPath.Ext(node.Label).ToLowerInvariant()) || !Shared.On("filebrowserhoverpreview"))
+		if (!IsPicture(node) || !Shared.On("filebrowserhoverpreview"))
 			return;
 		if (_hovered.Path != node.Path)
 			_hovered = (node.Path, c.Frame.Now);
@@ -52,13 +55,7 @@ public sealed partial class ForgeEditor
 		var known = new PeekedPicture(DateTime.UtcNow, null, default);
 		try
 		{
-			var server = ServerPath.TryParse(path, out var name, out var file) ? ServerNamed(name) : null;
-			var data = server is not null ? await server.Files.PeekAsync(file, PeekLimit).ConfigureAwait(true) : ServerPath.IsServer(path) ? null : await Storage.ReadAsync(path).ConfigureAwait(true);
-			if (data is not null)
-				known = await Task.Run(() => Shrink(data)).ConfigureAwait(true);
-		}
-		catch (Exception failure) when (failure is IOException or UnauthorizedAccessException or OperationCanceledException)
-		{
+			known = await ReadPictureAsync(path, WidestPicture, HighestPicture).ConfigureAwait(true);
 		}
 		finally
 		{
@@ -70,11 +67,27 @@ public sealed partial class ForgeEditor
 		}
 	}
 
-	private static PeekedPicture Shrink(byte[] data)
+	/// <summary>Reads a picture file to show it no larger than a size; without a picture when it can not be read.</summary>
+	private async Task<PeekedPicture> ReadPictureAsync(string path, int widest, int highest)
+	{
+		try
+		{
+			var server = ServerPath.TryParse(path, out var name, out var file) ? ServerNamed(name) : null;
+			var data = server is not null ? await server.Files.PeekAsync(file, PeekLimit).ConfigureAwait(true) : ServerPath.IsServer(path) ? null : await Storage.ReadAsync(path).ConfigureAwait(true);
+			if (data is not null)
+				return await Task.Run(() => Shrink(data, widest, highest)).ConfigureAwait(true);
+		}
+		catch (Exception failure) when (failure is IOException or UnauthorizedAccessException or OperationCanceledException)
+		{
+		}
+		return new PeekedPicture(DateTime.UtcNow, null, default);
+	}
+
+	private static PeekedPicture Shrink(byte[] data, int widest, int highest)
 	{
 		if (ImageCodec.Decode(data) is not { } image)
 			return new PeekedPicture(DateTime.UtcNow, null, default);
-		var scale = Math.Min(1, Math.Min(WidestPicture / (double)image.Width, HighestPicture / (double)image.Height));
+		var scale = Math.Min(1, Math.Min(widest / (double)image.Width, highest / (double)image.Height));
 		return new PeekedPicture(DateTime.UtcNow, scale < 1 ? McpLevelSupport.Resize(image, scale, true, null) : image, new PointI(image.Width, image.Height));
 	}
 

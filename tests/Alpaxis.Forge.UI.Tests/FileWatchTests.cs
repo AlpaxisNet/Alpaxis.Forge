@@ -66,6 +66,19 @@ public sealed class FileWatchTests : IDisposable
 	}
 
 	[AvaloniaFact]
+	public async Task A_thumbnail_follows_the_picture_on_disk()
+	{
+		File.WriteAllBytes(In("door.png"), ImageCodec.EncodePng(new PixelImage(16, 16)));
+		var folder = Path.GetFileName(_folder);
+		await _studio.ShownAsync("explorer:" + folder);
+		_studio.Click("explorer:" + folder, MouseButton.Right);
+		_studio.Click("menu:Show Thumbnails");
+		await _studio.ShownAsync("thumbnail.picture:door.png");
+		File.WriteAllText(In("door.png"), "no picture");
+		await _studio.WaitAsync(() => !_studio.Rects.ContainsKey("thumbnail.picture:door.png"), "the picture to be read again");
+	}
+
+	[AvaloniaFact]
 	public async Task Unsaved_changes_are_only_replaced_after_a_question()
 	{
 		await OpenAsync("town.apx");

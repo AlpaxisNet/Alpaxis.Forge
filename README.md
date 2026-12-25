@@ -22,7 +22,7 @@ One program with its own title bar and toolkit, built in layers so that the edit
 
 | Tool | What it does |
 | --- | --- |
-| Explorer | Browse the working folder and, once signed in, a server's files, weapons, classes, NPCs and players; double-click to open one, drop files on a folder to upload them, drag them between folders, right-click to rename, copy, move or delete them, rest on a picture to see it; drag its tab to put it at the other side of the window |
+| Explorer | Browse the working folder and, once signed in, a server's files, weapons, classes, NPCs and players; double-click to open one, drop files on a folder to upload them, drag them between folders, right-click to rename, copy, move or delete them or use the keys (arrows, Enter, F2, Delete, F5, Ctrl+C, Ctrl+X, Ctrl+V; typing searches), rest on a picture to see it, or choose Show Thumbnails on a folder to see all of its pictures; drag its tab to put it at the other side of the window |
 | Live files | A level, map, animation, script or picture that another program changes is loaded again in its open tab, in place; a tab with unsaved changes asks first |
 | Servers | Stay connected to several servers at once; each has a tab with its own files, scripts, players, chat and script help, and files are copied between servers by dragging them over a tab |
 | Server connection | Edit levels, animations, scripts, text files, options, flags and the folder config of a server in the same tabs as local ones, with staff and NPC server chat in the Output and a tab for each chat channel; saving asks first when someone else changed the file or script; files that scripts name but the server misses can be found and uploaded |
@@ -42,6 +42,7 @@ One program with its own title bar and toolkit, built in layers so that the edit
 | External editor | Open a script or text of a server in another program; what is saved there is saved on the server, and what is saved in the studio is written to its file |
 | Sync and git backups | Keep the scripts, files and settings of a server in a folder, down only or both ways, with a list of conflicts; the folder can be a git repository that commits, pulls and pushes |
 | Code beautifier | Format GameScript code |
+| Tray icon | While a server is connected, an icon beside the clock shows its players, blinks for unread messages and opens the latest one; its menu changes and ends connections |
 | Global hotkey | A key combination shows and hides the window from any program (Settings > Server); not on Wayland or macOS |
 | Theme editor | Restyle the editor with custom CSS |
 | GameScript reference | Look up GameScript functions and search your own script folders |

@@ -23,8 +23,8 @@ public sealed partial class ForgeEditor
 	/// <summary>The line the suggestions were found for.</summary>
 	private (string Line, int Caret) _proposalBase = ("", 0);
 
-	/// <summary>The line as it was last looked at.</summary>
-	private string _proposalLine = "";
+	/// <summary>The line as it was last looked at; null when it has to be looked at again.</summary>
+	private string? _proposalLine = "";
 
 	/// <summary>What is typed in the line below the output.</summary>
 	public string CommandLine => _command.Text;
@@ -63,7 +63,7 @@ public sealed partial class ForgeEditor
 				return true;
 			case KeyNames.Return or KeyNames.Enter when _proposal >= 0 && _command.Text == _proposalBase.Line:
 				PutProposal(_proposal);
-				_proposalLine = "";
+				_proposalLine = null;
 				return true;
 			default:
 				return false;
@@ -126,7 +126,7 @@ public sealed partial class ForgeEditor
 		if (clicked < 0)
 			return;
 		PutProposal(clicked);
-		_proposalLine = "";
+		_proposalLine = null;
 		c.Frame.Focus(_command);
 		c.Invalidate();
 	}

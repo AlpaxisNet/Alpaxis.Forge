@@ -30,6 +30,12 @@ public sealed partial class ForgeEditor
 
 	private void OpenExplorerMenu(UiContext c, ExplorerNode node, PointI at)
 	{
+		FillExplorerMenu(node);
+		ShowItems(c, at);
+	}
+
+	private void FillExplorerMenu(ExplorerNode node)
+	{
 		_explorerItems.Clear();
 		_menuServer = Server;
 		void Add(string label, Action run) => AddItem(label, run);
@@ -58,7 +64,6 @@ public sealed partial class ForgeEditor
 				Add("Open", () => OpenNode(node));
 				break;
 		}
-		ShowItems(c, at);
 	}
 
 	/// <summary>Opens the menu with the entries that were added.</summary>
@@ -84,6 +89,12 @@ public sealed partial class ForgeEditor
 			return;
 		Menu = "";
 		_explorerItems[index].Run?.Invoke();
+		TakeCopied(c);
+	}
+
+	/// <summary>Puts what an entry copied on the clipboard.</summary>
+	private void TakeCopied(UiContext c)
+	{
 		if (_explorerCopied is { } copied)
 			(c.Frame.Keys.ClipboardOut, _explorerCopied) = (copied, null);
 	}
@@ -148,6 +159,7 @@ public sealed partial class ForgeEditor
 			folder.Open = true;
 			LoadNode(folder);
 		});
+		Add("Show Thumbnails", () => OpenThumbnails(folder));
 		Add("Convert Files in Here...", () => OpenConvert(folder.Path));
 		if (folder.Id == "files")
 			Add("Back Up All Files...", OpenBackup);

@@ -157,25 +157,64 @@ public sealed class DesktopHost(Window window, ForgeSurface surface) : IForgeHos
 	{
 		if (_hotkey is null && keys != "")
 		{
+			FollowWindow();
 			_hotkey = new GlobalHotkey(() => Dispatcher.UIThread.Post(ShowOrHide));
-			window.PropertyChanged += (_, change) =>
-			{
-				if (change.Property == Window.WindowStateProperty && window.WindowState == WindowState.Minimized)
-					_shown = change.GetOldValue<WindowState>();
-			};
 			window.Closed += (_, _) => _hotkey.End();
 		}
 		return _hotkey?.UseAsync(keys) ?? System.Threading.Tasks.Task.FromResult("");
 	}
 
+	private TrayMark? _tray;
+
+	/// <summary>The picture of the program.</summary>
+	public Alpaxis.Forge.Imaging.PixelImage? Picture { get; init; }
+
+	public void ShowTray(TrayContent? content)
+	{
+		if (content is null || Picture is null || !window.IsVisible)
+		{
+			_tray?.End();
+			_tray = null;
+			return;
+		}
+		if (_tray is null)
+		{
+			FollowWindow();
+			_tray = new TrayMark(Picture, ShowOrHide);
+		}
+		_tray.Show(content);
+	}
+
+	/// <summary>When the window was in front last; a click beside the clock takes it from there before it is reported.</summary>
+	private long _left = long.MinValue / 2;
+	private bool _followed;
+
+	private void FollowWindow()
+	{
+		if (_followed)
+			return;
+		_followed = true;
+		window.PropertyChanged += (_, change) =>
+		{
+			if (change.Property == Window.WindowStateProperty && window.WindowState == WindowState.Minimized)
+				_shown = change.GetOldValue<WindowState>();
+		};
+		window.Deactivated += (_, _) => _left = Environment.TickCount64;
+	}
+
 	/// <summary>Minimizes the window when it is in front, and brings it to the front when it is not.</summary>
 	private void ShowOrHide()
 	{
-		if (window.IsActive && window.WindowState != WindowState.Minimized)
+		if (window.WindowState != WindowState.Minimized && (window.IsActive || Environment.TickCount64 - _left < 400))
 		{
 			window.WindowState = WindowState.Minimized;
 			return;
 		}
+		ShowWindow();
+	}
+
+	public void ShowWindow()
+	{
 		if (window.WindowState == WindowState.Minimized)
 			window.WindowState = _shown;
 		window.Activate();

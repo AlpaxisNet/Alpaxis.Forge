@@ -36,6 +36,12 @@ public sealed partial class ForgeEditor
 		public Dictionary<string, ExplorerNode> Groups { get; } = [];
 		public HashSet<ExplorerNode> Marked { get; } = [];
 		public ExplorerNode? Picked { get; set; }
+
+		/// <summary>The row the keys go on from.</summary>
+		public ExplorerNode? Cursor { get; set; }
+
+		/// <summary>Whether the first row that was found gets marked.</summary>
+		public bool Finds { get; set; }
 		public string Folder { get; set; } = "\n";
 		public bool Stale { get; set; } = true;
 	}
@@ -140,6 +146,7 @@ public sealed partial class ForgeEditor
 				tab.Last = last;
 			}
 			KeepChannels(server);
+			UpdateTray();
 			Host.RequestFrame();
 		};
 		server.Alerted += PlayAlert;
@@ -162,6 +169,7 @@ public sealed partial class ForgeEditor
 			ShowExplorer = true;
 			_columnShowsObjects = false;
 		}
+		UpdateTray();
 		_status = "Connected to " + server.Name;
 		Host.RequestFrame();
 	}
@@ -173,6 +181,7 @@ public sealed partial class ForgeEditor
 		if (tab is not null)
 			tab.News = false;
 		_helpVersion++;
+		UpdateTray();
 		Host.RequestFrame();
 	}
 
@@ -192,6 +201,7 @@ public sealed partial class ForgeEditor
 		_servers.RemoveAt(at);
 		EndSync(tab.Name);
 		EndServer(tab);
+		UpdateTray();
 		(_explorerDrag, _dropAt) = (null, null);
 		if (_tab == tab)
 			ShowServer(_servers.Count == 0 ? null : _servers[Math.Min(at, _servers.Count - 1)]);
