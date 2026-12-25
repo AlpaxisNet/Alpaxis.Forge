@@ -190,6 +190,9 @@ public sealed class VersionTwoTests : IDisposable
 		await _studio.WaitAsync(() => Level.Members.All(member => member.Level is not null), "both levels");
 		Assert.Equal((1, "tiles1.png"), (Level.GMap!.TilesetType, Level.GMap.Tileset()));
 		Assert.Equal(Pair, Encoding.UTF8.GetString(Level.GMap.SaveText()));
+		Assert.Equal((1, 0), (Level.TypeAt(0, 5, 5), Level.TypeAt(0, 70, 5)));
+		Assert.Same(Level.MainTileset, Level.PictureAt(0, 5, 5));
+		Assert.Same(_studio.Assets.TilesetPicture("winter.png"), Level.PictureAt(0, 70, 5));
 		var (plain, snow) = (Saved("plain.apx"), Saved("snow.apx"));
 		Level.Level.SetTile(0, 5, 5, 3);
 		await Level.SaveAsync(_files);

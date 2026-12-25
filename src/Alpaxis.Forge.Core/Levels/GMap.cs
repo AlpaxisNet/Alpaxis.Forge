@@ -80,7 +80,7 @@ public sealed partial class GMap
 	/// <summary>The bytes the map was read from.</summary>
 	public byte[] Raw { get; set; } = [];
 
-	private (byte[] Raw, string Name) _rules = ([], "");
+	private (byte[] Raw, bool Own, string Name) _tileset = ([], false, "");
 
 	/// <summary>Whether the map carries terrain.</summary>
 	public bool HasTerrain { get; set; }
@@ -643,7 +643,9 @@ public sealed partial class GMap
 	}
 
 	/// <summary>The tileset image the map names, or an empty string.</summary>
-	public string Tileset()
+	public string Tileset() => (ReferenceEquals(_tileset.Raw, Raw) && _tileset.Own == Own ? _tileset : _tileset = (Raw, Own, ReadTileset())).Name;
+
+	private string ReadTileset()
 	{
 		foreach (var line in ByteText.Decode(Raw).Split('\n'))
 		{
@@ -658,7 +660,7 @@ public sealed partial class GMap
 	public int TilesetType { get; set; }
 
 	/// <summary>The .apt that a map in the Alpaxis format names; empty when it names none.</summary>
-	public string Rules => !Own ? "" : (ReferenceEquals(_rules.Raw, Raw) ? _rules : _rules = (Raw, Tileset() is var name && AptFormat.Is(name) ? name : "")).Name;
+	public string Rules => Own && AptFormat.Is(Tileset()) ? Tileset() : "";
 
 	/// <summary>Changes the tileset the map names.</summary>
 	/// <param name="name">The file name; empty for none.</param>

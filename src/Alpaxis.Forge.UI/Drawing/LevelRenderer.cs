@@ -424,7 +424,7 @@ public sealed class LevelRenderer(AssetCatalog assets, LevelArt art, GaniDrawer 
 					var rules = doc.RulesAt(layerIndex, tx, ty);
 					if ((look.Above && layerIndex > 0) || (look.Tileset != 0 && rules is null) || rules is { Like: null } || rules?.Animations.Exists(animation => LevelDocument.PlaceOf(index).In(animation.Area)) == true)
 						continue;
-					var sheet = rules is null ? tileset : doc.PictureAt(layerIndex, tx, ty) ?? tileset;
+					var sheet = doc.PictureAt(layerIndex, tx, ty) ?? tileset;
 					var frameTime = 0.14 + (tx * 17 + ty * 31) % 7 * 0.018;
 					var offset = (tx * 43 + ty * 19) % 23 * 0.037;
 					var frame = frames[(int)((time + offset) / frameTime) % 4];

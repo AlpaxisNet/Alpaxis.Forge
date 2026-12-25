@@ -37,11 +37,10 @@ public sealed partial class LevelDocument
 					return own;
 				continue;
 			}
-			var extra = ExtraAt(layer, tileX, tileY);
-			var type = extra?.Type ?? (GMap is { Own: true } map && Level.TilesetType != 5 && LevelAt(tileX, tileY) is { Own: true } level ? level.TilesetName != "" ? level.TilesetType : map.TilesetType : Level.TilesetType);
+			var type = TypeAt(layer, tileX, tileY);
 			if (index < 0 || type == 5)
 				continue;
-			var perRow = Math.Max(1, ((extra is null ? null : TilesetPicture(extra.Name)) ?? _mainTileset ?? Tileset).Width / 16);
+			var perRow = Math.Max(1, (PictureAt(layer, tileX, tileY) ?? Tileset).Width / 16);
 			var table = type != 0 ? TileTypeTables.Table1 : TileTypeTables.Table0;
 			var column = index % perRow;
 			var row = index / perRow;

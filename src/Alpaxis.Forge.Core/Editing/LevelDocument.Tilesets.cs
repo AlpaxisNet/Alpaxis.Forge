@@ -55,7 +55,14 @@ public sealed partial class LevelDocument
 	/// <param name="x">The tile, horizontally.</param>
 	/// <param name="y">The tile, vertically.</param>
 	/// <returns>The picture; that of the first tileset when the one of the layer cannot be read.</returns>
-	public PixelImage? PictureAt(int layer, double x, double y) => TilesetPicture(ExtraAt(layer, x, y)?.Name ?? (GMap is null && _loads.Count == 0 ? "" : RulesNameAt(x, y))) ?? _mainTileset;
+	public PixelImage? PictureAt(int layer, double x, double y) => TilesetPicture(ExtraAt(layer, x, y)?.Name ?? FirstNameAt(x, y)) ?? _mainTileset;
+
+	/// <summary>Which table tells the walls and water of a layer at a tile when no .apt does.</summary>
+	/// <param name="layer">The layer.</param>
+	/// <param name="x">The tile, horizontally.</param>
+	/// <param name="y">The tile, vertically.</param>
+	/// <returns>The type of the tileset that counts there.</returns>
+	public int TypeAt(int layer, double x, double y) => ExtraAt(layer, x, y)?.Type ?? (GMap is { } map && Level.TilesetType != 5 && LevelAt(x, y) is { Own: true } level ? level.TilesetName != "" ? level.TilesetType : map.Own ? map.TilesetType : Level.TilesetType : Level.TilesetType);
 
 	/// <summary>What the tiles of a layer do at a place; null when no .apt counts there and the built-in tables do.</summary>
 	/// <param name="layer">The layer.</param>
@@ -137,6 +144,14 @@ public sealed partial class LevelDocument
 
 	/// <summary>The .apt that counts for the whole document: the one of the level, or the one the map names.</summary>
 	public string RulesFile => GMap?.Rules ?? (Level.Own ? RulesName(Level, Name) : "");
+
+	private string FirstNameAt(double x, double y)
+	{
+		var rules = GMap is null && _loads.Count == 0 ? "" : RulesNameAt(x, y);
+		if (rules != "" || GMap is not { } map || _ownTileset is not null || Level.TilesetType == 5 || LevelAt(x, y) is not { Own: true } level || AptFormat.Is(level.TilesetName))
+			return rules;
+		return level.TilesetName != "" ? level.TilesetName : map.Own && TilesetName != "" && map.Tileset() == "" ? Assets.DefaultTileset : "";
+	}
 
 	private Level? LevelAt(double x, double y) => GMap is null ? Level : MemberAt(x, y) is >= 0 and var index ? Members[index].Level : null;
 

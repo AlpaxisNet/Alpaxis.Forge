@@ -25,7 +25,7 @@ public sealed partial class LevelDocument
 			if (!Draws(layerIndex, look, pass))
 				continue;
 			sum = unchecked((sum ^ (ulong)(layerIndex + 1)) * 1099511628211UL);
-			if (look.Tileset != 0 || ((GMap is not null || _loads.Count > 0) && RulesNameAt(tiles.Min.X, tiles.Min.Y) != ""))
+			if (look.Tileset != 0 || FirstNameAt(tiles.Min.X, tiles.Min.Y) != "")
 				sum = unchecked((sum ^ (ulong)(PictureAt(layerIndex, tiles.Min.X, tiles.Min.Y)?.Id ?? 0)) * 1099511628211UL);
 			if (look.Tints)
 				sum = unchecked((sum ^ (uint)HashCode.Combine(look.Opacity, look.Red, look.Green, look.Blue)) * 1099511628211UL);

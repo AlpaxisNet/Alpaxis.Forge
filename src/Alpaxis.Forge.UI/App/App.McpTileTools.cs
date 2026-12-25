@@ -332,7 +332,7 @@ public sealed partial class ForgeEditor
 			{
 				var info = Map(("tile", -1));
 				if (t.Tile(layer, x, y) is var tile && tile >= 0)
-					info = McpDescribeTile(tile, t.Ed.ExtraAt(layer, t.Ox + x, t.Oy + y)?.Type ?? t.Ed.TilesetType, t.Ed.TileColumns(t.Ed.PictureAt(layer, t.Ox + x, t.Oy + y)), t.Ed.RulesAt(layer, t.Ox + x, t.Oy + y));
+					info = McpDescribeTile(tile, t.Ed.TypeAt(layer, t.Ox + x, t.Oy + y), t.Ed.TileColumns(t.Ed.PictureAt(layer, t.Ox + x, t.Oy + y)), t.Ed.RulesAt(layer, t.Ox + x, t.Oy + y));
 				if (TileTurn.Of(t.Turned(layer, x, y)) is var turn && turn != 0)
 					info["turn"] = turn;
 				info["layer"] = layer;
