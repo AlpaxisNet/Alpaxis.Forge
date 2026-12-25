@@ -12,14 +12,20 @@ public sealed partial class LevelDocument
 	private PixelImage? _sheetSource;
 
 	/// <summary>Fingerprints the visible tiles inside a tile rectangle.</summary>
-	public ulong TileSum(RectI tiles)
+	/// <param name="tiles">The rectangle; on a map within one level.</param>
+	/// <param name="pass">What is shown: <see cref="EveryLayer"/>, <see cref="BelowPlayers"/> or the number of a layer above them.</param>
+	/// <returns>The fingerprint.</returns>
+	public ulong TileSum(RectI tiles, int pass = EveryLayer)
 	{
 		var sum = 14695981039346656037UL;
 		for (var layerIndex = 0; layerIndex < Level.Layers.Count; layerIndex++)
 		{
-			if (layerIndex < Visible.Length && !Visible[layerIndex])
+			var look = LookAt(layerIndex, tiles.Min.X, tiles.Min.Y);
+			if (!Draws(layerIndex, look, pass))
 				continue;
 			sum = unchecked((sum ^ (ulong)(layerIndex + 1)) * 1099511628211UL);
+			if (look.Tints)
+				sum = unchecked((sum ^ (uint)HashCode.Combine(look.Opacity, look.Red, look.Green, look.Blue)) * 1099511628211UL);
 			var layer = Level.Layers[layerIndex];
 			for (var y = tiles.Min.Y; y < tiles.Max.Y; y++)
 				for (var x = tiles.Min.X; x < tiles.Max.X; x++)
@@ -29,18 +35,23 @@ public sealed partial class LevelDocument
 	}
 
 	/// <summary>Composites the visible tile layers inside a tile rectangle, shrunk by a detail factor.</summary>
-	public PixelImage Bitmap(RectI tiles, int detail)
+	/// <param name="tiles">The rectangle; on a map within one level.</param>
+	/// <param name="detail">The factor.</param>
+	/// <param name="pass">What is shown: <see cref="EveryLayer"/>, <see cref="BelowPlayers"/> or the number of a layer above them.</param>
+	/// <returns>The picture.</returns>
+	public PixelImage Bitmap(RectI tiles, int detail, int pass = EveryLayer)
 	{
 		var size = 16 / detail;
 		var image = new PixelImage(tiles.Dx * size, tiles.Dy * size, new byte[tiles.Dx * size * tiles.Dy * size * 4], true);
 		if (Tileset is null)
 			return image;
-		var sheet = TileSheet(detail);
 		var bounds = Tileset.Bounds;
 		for (var layerIndex = 0; layerIndex < Level.Layers.Count; layerIndex++)
 		{
-			if (layerIndex < Visible.Length && !Visible[layerIndex])
+			var look = LookAt(layerIndex, tiles.Min.X, tiles.Min.Y);
+			if (!Draws(layerIndex, look, pass))
 				continue;
+			var sheet = TileSheet(detail, look);
 			var layer = Level.Layers[layerIndex];
 			for (var y = tiles.Min.Y; y < tiles.Max.Y; y++)
 			{
@@ -116,6 +127,7 @@ public sealed partial class LevelDocument
 		if (!ReferenceEquals(_sheetSource, Tileset))
 		{
 			_sheets.Clear();
+			_tinted.Clear();
 			_sheetSource = Tileset;
 		}
 		if (_sheets.TryGetValue(detail, out var cached))

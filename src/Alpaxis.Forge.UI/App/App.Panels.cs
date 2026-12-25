@@ -194,13 +194,13 @@ public sealed partial class ForgeEditor
 		}
 		if (c.Button(Bs("deleteLayer"), delete, "Delete", new ButtonOptions { Kind = ButtonKind.Small }) && level.Level.Layers.Count > 1 && level.Layer >= 0 && level.Layer < level.Level.Layers.Count)
 		{
-			level.Level.Layers.RemoveAt(level.Layer);
+			level.RemoveLayer(level.Layer);
 			if (level.Layer >= level.Level.Layers.Count)
 				level.Layer = level.Level.Layers.Count - 1;
 			level.Dirty = true;
 			level.Touch();
 		}
-		var list = RectI.From(r.Min.X, top.Max.Y, r.Max.X, r.Max.Y);
+		var list = DrawLayerLook(c, RectI.From(r.Min.X, top.Max.Y, r.Max.X, r.Max.Y), level);
 		c.Fill(list, c.Th.Panel);
 		c.MarkRect("layers.list", list);
 		var content = RectI.From(list.Min.X + 4, list.Min.Y + 4, list.Max.X - 4, list.Max.Y - 4);
@@ -273,7 +273,11 @@ public sealed partial class ForgeEditor
 		if (index < _thumbs.Count)
 			c.DrawImageRect(_thumbs[index], RectI.From(0, 0, 64, 64), thumb.Inset(1), true);
 		c.Stroke(thumb, 1, c.Th.PanelDark);
-		c.TextMid(RectI.From(thumb.Max.X + 6, row.Min.Y, row.Max.X - 35, row.Max.Y), "Layer " + number, c.Metrics.BodySize, c.Th.Text, TextAlign.Start);
+		var (name, about) = LayerLabel(level, index);
+		var label = RectI.From(thumb.Max.X + 6, row.Min.Y, row.Max.X - 35, row.Max.Y);
+		OneLine(c, about == "" ? label : RectI.From(label.Min.X, label.Min.Y + c.Dp(16), label.Max.X, label.Min.Y + c.Dp(40)), name, c.Metrics.BodySize, c.Th.Text);
+		if (about != "")
+			OneLine(c, RectI.From(label.Min.X, label.Min.Y + c.Dp(38), label.Max.X, label.Min.Y + c.Dp(58)), about, c.Metrics.SmallSize, c.Th.TextDim);
 		c.MarkRect("layers.label:" + number, RectI.From(thumb.Max.X + 6, row.Min.Y, row.Max.X - 35, row.Max.Y));
 		var up = RectI.From(row.Max.X - 29, row.Min.Y + 18, row.Max.X - 7, row.Min.Y + 38);
 		var down = RectI.From(row.Max.X - 29, row.Min.Y + 40, row.Max.X - 7, row.Min.Y + 60);
@@ -302,7 +306,7 @@ public sealed partial class ForgeEditor
 
 	private static void SwapLayers(LevelDocument level, int index, int other)
 	{
-		(level.Level.Layers[index], level.Level.Layers[other]) = (level.Level.Layers[other], level.Level.Layers[index]);
+		level.SwapLayers(index, other);
 		if (level.Layer == index)
 			level.Layer = other;
 		else if (level.Layer == other)

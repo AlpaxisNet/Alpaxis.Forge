@@ -204,7 +204,7 @@ public sealed partial class ForgeEditor
 						n++;
 				}
 			}
-			layers.Add(Map(("layer", layer), ("visible", layer >= t.Ed.Visible.Length || t.Ed.Visible[layer]), ("tiles", n)));
+			layers.Add(McpLook(Map(("layer", layer), ("visible", layer >= t.Ed.Visible.Length || t.Ed.Visible[layer]), ("tiles", n)), t.Member < 0 ? t.Ed.LookOf(layer) : t.Ed.LookAt(layer, t.Ox, t.Oy)));
 		}
 		string name = t.Name, kind = "level";
 		if (t.Member >= 0)
@@ -233,6 +233,21 @@ public sealed partial class ForgeEditor
 		var (owner, at) = McpSettingsOwner(t, "");
 		info["settings"] = McpSettings(t.Ed.SettingsOf(owner, at));
 		return info;
+	}
+
+	private static SortedDictionary<string, object?> McpLook(SortedDictionary<string, object?> layer, LayerLook look)
+	{
+		if (look.Name != "")
+			layer["name"] = look.Name;
+		if (look.Above)
+			layer["above"] = true;
+		if (look.Fade)
+			layer["fade"] = true;
+		if (look.Opacity != 1)
+			layer["opacity"] = look.Opacity;
+		if ((look.Red, look.Green, look.Blue) != (1, 1, 1))
+			layer["color"] = new List<object?> { look.Red, look.Green, look.Blue };
+		return layer;
 	}
 
 	private static string McpTypeName(LevelObjectKind kind) => kind switch

@@ -100,6 +100,7 @@ public sealed partial class LevelDocument
 		for (var layer = 0; layer < Level.Layers.Count; layer++)
 		{
 			sub.EnsureLayer(layer);
+			sub.Layers[layer].Look = LookIn(member.Level, layer);
 			for (var y = 0; y < MemberSize; y++)
 				for (var x = 0; x < MemberSize; x++)
 					sub.SetTile(layer, x, y, Level.GetTile(layer, originX + x, originY + y));
@@ -127,8 +128,9 @@ public sealed partial class LevelDocument
 			if (sub is null)
 				continue;
 			member.Level = sub;
-			for (var layer = 0; layer < Math.Min(3, sub.Layers.Count); layer++)
+			for (var layer = 0; layer < sub.Layers.Count; layer++)
 			{
+				Level.EnsureLayer(layer);
 				for (var y = 0; y < MemberSize; y++)
 				{
 					for (var x = 0; x < MemberSize; x++)

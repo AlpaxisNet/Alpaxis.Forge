@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -303,6 +304,9 @@ public sealed partial class LevelDocument
 		var lost = LevelSpots.Lost(Level.Objects.Where(item => LevelSpots.NeedsOwn(item) && !(own || (GMap is not null && Owner(item) is >= 0 and var index && Members[index].Level is { Own: true }))));
 		if (GMap is null && !own && !Level.Settings.IsEmpty)
 			lost.Add($"level settings ({Level.Settings})");
+		var looks = GMap is null && !own ? Enumerable.Range(0, Level.Layers.Count).Where(layer => !Level.Layers[layer].Look.IsPlain).Select(layer => Level.Layers[layer].Look.Name is { Length: > 0 } named ? named : layer.ToString(CultureInfo.InvariantCulture)).ToList() : [];
+		if (looks.Count > 0)
+			lost.Add("the look of " + LevelSpots.Phrase(looks, "layer", "layers"));
 		return [.. lost, .. MapLost(name)];
 	}
 
@@ -643,7 +647,7 @@ public sealed partial class LevelDocument
 		ApplyTiledefs();
 	}
 
-	private HistoryState State() => new(Level.Clone(), GMap?.Clone(), Selected, Layer, [.. Holes], [.. Members.Select(member => member.Level?.Settings)]);
+	private HistoryState State() => new(Level.Clone(), GMap?.Clone(), Selected, Layer, [.. Holes], [.. Members.Select(member => member.Level is { } level ? (level.Settings, level.Layers.Select(layer => layer.Look).ToList()) : ((LevelSettings, List<LayerLook>)?)null)]);
 
 	private void Restore(HistoryState snapshot)
 	{
@@ -652,9 +656,15 @@ public sealed partial class LevelDocument
 		Selected = snapshot.Selected;
 		Layer = snapshot.Layer;
 		Holes = snapshot.Holes;
-		for (var index = 0; index < Members.Count && index < snapshot.Settings.Count; index++)
-			if (Members[index].Level is { } member && snapshot.Settings[index] is { } settings)
-				member.Settings = settings;
+		for (var index = 0; index < Members.Count && index < snapshot.Members.Count; index++)
+		{
+			if (Members[index].Level is not { } member || snapshot.Members[index] is not { } old)
+				continue;
+			member.Settings = old.Settings;
+			member.EnsureLayer(old.Looks.Count - 1);
+			for (var layer = 0; layer < member.Layers.Count; layer++)
+				member.Layers[layer].Look = layer < old.Looks.Count ? old.Looks[layer] : LayerLook.Plain;
+		}
 		if (snapshot.Terrain is { } terrain)
 		{
 			terrain.Own = GMap?.Own ?? terrain.Own;
@@ -662,5 +672,5 @@ public sealed partial class LevelDocument
 		}
 	}
 
-	private sealed record HistoryState(Level Level, GMap? Terrain, int Selected, int Layer, HashSet<int> Holes, List<LevelSettings?> Settings);
+	private sealed record HistoryState(Level Level, GMap? Terrain, int Selected, int Layer, HashSet<int> Holes, List<(LevelSettings Settings, List<LayerLook> Looks)?> Members);
 }

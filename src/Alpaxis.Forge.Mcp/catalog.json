@@ -1337,8 +1337,8 @@
   },
   {
    "name": "level_set_layers",
-   "title": "Add, remove or hide layers",
-   "description": "Manage the layers of an .apx or .nw level: add a layer on top, remove one of the upper layers, move a layer to another position in the stack (objects keep the layer number they had), or show/hide a layer in the editor. Layer 0 is the ground and cannot be removed; tiles on higher layers draw over it. Painting tools create layers on demand, so this is mostly for removing and hiding. Adding or removing a layer cannot be undone, and removing one clears the level's undo history.",
+   "title": "Add, remove, hide or style layers",
+   "description": "Manage the layers of an .apx or .nw level: add a layer on top, remove one of the upper layers, move a layer to another position in the stack (objects keep the layer number they had), show/hide a layer in the editor, or give it a name and a look (action look: only what is given changes; only .apx levels hold it). Layer 0 is the ground and cannot be removed; tiles on higher layers draw over it. Painting tools create layers on demand, so this is mostly for removing and hiding. Adding or removing a layer cannot be undone, and removing one clears the level's undo history.",
    "inputSchema": {
     "type": "object",
     "properties": {
@@ -1353,19 +1353,49 @@
        "remove",
        "show",
        "hide",
-       "move"
+       "move",
+       "look"
       ],
       "description": "What to do"
      },
      "layer": {
       "type": "integer",
-      "description": "Layer to remove, show, hide or move",
+      "description": "Layer to remove, show, hide, move or style",
       "minimum": 0
      },
      "to": {
       "type": "integer",
       "description": "For move: the position the layer ends up at; the layers in between shift by one",
       "minimum": 0
+     },
+     "name": {
+      "type": "string",
+      "description": "For look: the name of the layer, e.g. \"roofs\"; empty for none"
+     },
+     "above": {
+      "type": "boolean",
+      "description": "For look: whether the layer is drawn above players and NPCs"
+     },
+     "fade": {
+      "type": "boolean",
+      "description": "For look: whether the layer fades out while the player stands under one of its tiles; this also puts it above players"
+     },
+     "opacity": {
+      "type": "number",
+      "description": "For look: how solid the layer is; 1 is solid",
+      "minimum": 0,
+      "maximum": 1
+     },
+     "color": {
+      "type": "array",
+      "description": "For look: red, green and blue from 0 to 1 that the tiles are multiplied with; [1,1,1] changes nothing",
+      "items": {
+       "type": "number",
+       "minimum": 0,
+       "maximum": 1
+      },
+      "minItems": 3,
+      "maxItems": 3
      }
     },
     "required": [
@@ -1374,7 +1404,7 @@
     "additionalProperties": false
    },
    "annotations": {
-    "title": "Add, remove or hide layers",
+    "title": "Add, remove, hide or style layers",
     "readOnlyHint": false,
     "destructiveHint": false,
     "idempotentHint": false,

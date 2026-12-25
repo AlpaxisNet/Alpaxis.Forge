@@ -11,6 +11,9 @@ public sealed class TileLayer
 	/// <summary>Whether the layer is drawn.</summary>
 	public bool Visible { get; set; }
 
+	/// <summary>The name of the layer and how it is drawn; only the Alpaxis format holds this.</summary>
+	public LayerLook Look { get; set; } = LayerLook.Plain;
+
 	/// <summary>Makes an independent copy.</summary>
-	public TileLayer Clone() => new() { Tiles = (int[])Tiles.Clone(), Visible = Visible };
+	public TileLayer Clone() => new() { Tiles = (int[])Tiles.Clone(), Visible = Visible, Look = Look };
 }

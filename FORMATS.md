@@ -20,7 +20,7 @@ layer 0:
 	0 0 f/f/f/f/
 	0 1 f/f/f/f/
 end
-layer 1:
+layer 1 name=roofs above=yes opacity=0.8 color=1,0.8,0.6 fade=yes:
 	12 7 HaHb//Hd
 end
 link x=30 y=63 width=4 height=1 to="old house.apx" newx=playerx newy=2
@@ -62,6 +62,18 @@ end
 | `heights:` | Nine rows of nine heights, divided by blanks |
 
 Positions are in tiles and may have a fraction. The order of signs in the file is the number a chest uses.
+
+### Looks of layers
+
+| Value of `layer` | Meaning |
+| --- | --- |
+| `name` | A name for people and scripts |
+| `opacity` | How solid the layer is, from 0 (not to be seen) to 1 (1) |
+| `color` | `red,green,blue` from 0 to 1. Every pixel of the layer is multiplied with it: `1,1,1` changes nothing, `0.5,0.5,0.8` looks like night (1,1,1) |
+| `above` | `yes`: the layer is drawn over players, NPCs and everything else in the level (`no`). Layer 0 is the ground and never lies above |
+| `fade` | `yes`: a layer above players fades out in a quarter of a second while the player's middle is under one of its tiles, and comes back after that (`no`). Each player sees this for themselves |
+
+A layer with one of these is written even when it has no tiles. These are the values a level starts with; scripts may change them.
 
 ### Settings
 
@@ -178,7 +190,7 @@ This map is three levels wide and two high, and it has a hole in the second row:
 
 ## Only in these formats
 
-Spots, notes, `settings` and links with `at` exist only in `.apx` files, `defaults` and `zone` only in `.apm` files, and shared sprites (`use`) only in `.apa` files. The first line of a file decides, not its name. In an `.nw` such a line is an unknown line and nothing reads it. The editor greys these things out in older files, and it lists what would be lost before it saves a file as one of them. An `.apa` saved as `.gani` gets copies of the sprites it shares.
+Spots, notes, `settings`, the looks of layers and links with `at` exist only in `.apx` files, `defaults` and `zone` only in `.apm` files, and shared sprites (`use`) only in `.apa` files. The first line of a file decides, not its name. In an `.nw` such a line is an unknown line and nothing reads it. The editor greys these things out in older files, and it lists what would be lost before it saves a file as one of them. An `.apa` saved as `.gani` gets copies of the sprites it shares.
 
 ## Names
 

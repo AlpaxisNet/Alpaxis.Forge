@@ -30,8 +30,8 @@ public static class ApxFormat
 		if (!level.Settings.IsEmpty)
 			level.Settings.Write(text.Append("settings")).Append('\n');
 		for (var index = 0; index < level.Layers.Count; index++)
-			if (index == 0 || Array.Exists(level.Layers[index].Tiles, tile => tile >= 0))
-				text.Append(CultureInfo.InvariantCulture, $"layer {index}").Block(Rows(level, index));
+			if (index == 0 || !level.Layers[index].Look.IsPlain || Array.Exists(level.Layers[index].Tiles, tile => tile >= 0))
+				level.Layers[index].Look.Write(text.Append(CultureInfo.InvariantCulture, $"layer {index}")).Block(Rows(level, index));
 		foreach (var item in level.Objects)
 			AppendObject(text, item);
 		if (level.Heights is { } heights)
@@ -58,6 +58,7 @@ public static class ApxFormat
 					break;
 				case "layer" when element.Block is { } rows && GoNumber.Atoi(element.Value(0)) is var layer and >= 0:
 					level.EnsureLayer(layer);
+					level.Layers[layer].Look = LayerLook.Read(element);
 					foreach (var row in rows)
 						ReadRow(level, layer, row);
 					break;

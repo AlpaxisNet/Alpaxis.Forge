@@ -97,6 +97,9 @@ public sealed class RenderOptions
 	/// <summary>When set, says which chests are drawn open.</summary>
 	public Func<LevelObject, bool>? Opened { get; set; }
 
+	/// <summary>When set, layers above players are drawn over the objects, as solid as this says from 0 to 1; else they lie with the others.</summary>
+	public Func<int, double>? AbovePlayers { get; set; }
+
 	/// <summary>The depth the actor is drawn at.</summary>
 	public double ActorDepth { get; set; }
 }

@@ -385,11 +385,9 @@ public sealed partial class ForgeEditor
 						if ((layer == 0 || to == 0) && ed.GMap is { HasTerrain: true })
 							throw new McpToolError("In a map with heightmap terrain the ground layer is drawn by the terrain and cannot be moved.");
 						ed.ClearHistory();
-						var moved = lv.Layers[layer];
 						var visible = ed.Visible.ToList();
 						var shown = visible[layer];
-						lv.Layers.RemoveAt(layer);
-						lv.Layers.Insert(to, moved);
+						ed.MoveLayer(layer, to);
 						visible.RemoveAt(layer);
 						visible.Insert(to, shown);
 						visible.CopyTo(ed.Visible, 0);
@@ -403,12 +401,33 @@ public sealed partial class ForgeEditor
 						if (layer == 0)
 							throw new McpToolError("Layer 0 is the ground and cannot be removed. To clear it, fill it with level_fill_rect.");
 						ed.ClearHistory();
-						lv.Layers.RemoveAt(layer);
+						ed.RemoveLayer(layer);
 						var remaining = ed.Visible.ToList();
 						remaining.RemoveAt(layer);
 						remaining.Add(true);
 						remaining.CopyTo(ed.Visible, 0);
 						ed.Layer = Math.Min(ed.Layer, lv.Layers.Count - 1);
+						McpCommit(t, false);
+						break;
+					case "look":
+						if (!ed.AnyOwn)
+							throw McpToolError.Failf("{0} cannot hold the look of a layer. Only .apx levels do: convert it first.", t.Label);
+						if (layer == 0 && (args.Bool("above") || args.Bool("fade")))
+							throw new McpToolError("Layer 0 is the ground and cannot lie above players.");
+						var color = args.Has("color") ? args.List("color").Select(part => part!.GetValue<double>()).ToArray() : null;
+						if (color is { Length: not 3 })
+							throw new McpToolError("Give color as three numbers: red, green and blue.");
+						ed.Snapshot();
+						ed.SetLook(layer, old => old with
+						{
+							Name = args.Has("name") ? args.Str("name").Trim() : old.Name,
+							Above = args.BoolOr("above", old.Above) || args.Bool("fade"),
+							Fade = args.BoolOr("fade", old.Fade) && args.BoolOr("above", true),
+							Opacity = args.NumOr("opacity", old.Opacity),
+							Red = color?[0] ?? old.Red,
+							Green = color?[1] ?? old.Green,
+							Blue = color?[2] ?? old.Blue,
+						});
 						McpCommit(t, false);
 						break;
 					default:
@@ -420,7 +439,7 @@ public sealed partial class ForgeEditor
 			}
 			var layers = new List<object?>();
 			for (var i = 0; i < lv.Layers.Count; i++)
-				layers.Add(Map(("layer", i), ("visible", i >= ed.Visible.Length || ed.Visible[i])));
+				layers.Add(McpLook(Map(("layer", i), ("visible", i >= ed.Visible.Length || ed.Visible[i])), ed.LookOf(i)));
 			var result = Map(("level", t.Label), ("layers", layers));
 			if (warning != "")
 				result["warning"] = warning;

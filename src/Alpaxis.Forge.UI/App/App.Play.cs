@@ -187,6 +187,7 @@ public sealed partial class ForgeEditor
 		if (PlayingLevel is null)
 			return;
 		level = PlayingLevel;
+		StepLayerFades(c, level);
 		var (standX, standY) = (PlayX, PlayY);
 		(PlayX, PlayY) = ShownPlayPosition();
 		var zoom = _playZoom <= 0 ? 1 : _playZoom;
@@ -216,6 +217,7 @@ public sealed partial class ForgeEditor
 			Live = PlayActors(c, r, level, zoom),
 			Hides = item => item.Type == LevelObjectKind.Baddy && _scripts?.Worlds.Any(world => world.Corner == ((int)item.X / 64, (int)item.Y / 64)) == true,
 			Opened = _playOpened.Contains,
+			AbovePlayers = LayerSolid,
 			Actor = () =>
 			{
 				level.PanY -= raise;
