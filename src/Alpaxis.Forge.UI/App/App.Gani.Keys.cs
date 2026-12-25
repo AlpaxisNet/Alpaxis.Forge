@@ -15,8 +15,6 @@ public sealed partial class ForgeEditor
 		var (animation, view, _) = ActiveGani();
 		if (animation is null || view is null)
 			return false;
-		var dir = GaniEffectiveDir(animation, view.Dir);
-		var pieces = view.Frame >= 0 && view.Frame < animation.Frames.Count ? animation.Frames[view.Frame].Dirs[dir] : [];
 		switch (action)
 		{
 			case "Save":
@@ -72,22 +70,10 @@ public sealed partial class ForgeEditor
 				view.PieceSelSet = [];
 				break;
 			case "Layer Up":
-				if (view.PieceSel >= 0 && view.PieceSel < pieces.Count - 1 && !animation.Movie)
-				{
-					GaniSnapshot(animation, view);
-					(pieces[view.PieceSel], pieces[view.PieceSel + 1]) = (pieces[view.PieceSel + 1], pieces[view.PieceSel]);
-					view.PieceSel++;
-					GaniDirtyNow();
-				}
+				MoveInStack(animation, view, 1);
 				break;
 			case "Layer Down":
-				if (view.PieceSel > 0 && view.PieceSel < pieces.Count && !animation.Movie)
-				{
-					GaniSnapshot(animation, view);
-					(pieces[view.PieceSel], pieces[view.PieceSel - 1]) = (pieces[view.PieceSel - 1], pieces[view.PieceSel]);
-					view.PieceSel--;
-					GaniDirtyNow();
-				}
+				MoveInStack(animation, view, -1);
 				break;
 			case "Previous Frame":
 				view.Frame = Clamp(view.Frame - 1, 0, Math.Max(0, animation.Frames.Count - 1));

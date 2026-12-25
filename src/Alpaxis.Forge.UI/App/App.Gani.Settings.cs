@@ -93,31 +93,36 @@ public sealed partial class ForgeEditor
 			Check("gRot", "Rotate Projectile", animation.RotateProjectile, v => animation.RotateProjectile = v);
 			Check("gSmooth", animation.Own ? "Smooth" : "Smooth (needs " + FileTypes.Animation + ")", animation.Smooth, v => animation.Smooth = v && animation.Own);
 			yy = group.Min.Y + 191;
-			c.Text(Rc(group.Min.X + 9, yy, group.Max.X - 8, yy + 18), "Layer:", c.Metrics.BodySize, c.Th.Text, TextAlign.Start);
+			c.Text(Rc(group.Min.X + 9, yy, group.Max.X - 8, yy + 18), view.PieceSel >= 0 ? "Sprite Layer:" : "Ani Layer:", c.Metrics.BodySize, c.Th.Text, TextAlign.Start);
 			yy += 26;
 			var layerRect = Rc(group.Min.X + 9, yy, group.Max.X - 9, yy + 30);
-			var layerText = c.Input(GaniField(view, "aniLayer", animation.Layer.ToString(CultureInfo.InvariantCulture)), layerRect, "", "").Text;
-			if (layerText != "" && TryInt(layerText, out var layer) && layer != animation.Layer)
+			c.MarkRect("ganiLayer", layerRect);
+			int Layer() => view.PieceSel >= 0 ? view.PieceSel : animation.Layer;
+			var layerField = GaniField(view, view.PieceSel >= 0 ? "spriteLayer" : "aniLayer");
+			void SetLayer(int value)
 			{
-				animation.Layer = layer;
-				animation.HasLayer = true;
+				if (view.PieceSel >= 0)
+				{
+					MoveInStack(animation, view, value - view.PieceSel);
+					return;
+				}
+				(animation.Layer, animation.HasLayer) = (value, true);
 				GaniDirtyNow();
 			}
+			SyncInput(c, layerField, Layer().ToString(CultureInfo.InvariantCulture));
+			var layerText = c.Input(layerField, layerRect, "", "").Text;
+			if (c.Focused(layerField) && TryInt(layerText, out var layer) && layer != Layer())
+				SetLayer(layer);
 			var up = Area("ganiLayerUp").Update(c.Frame, Rc(layerRect.Max.X - 60, layerRect.Min.Y + 4, layerRect.Max.X - 44, layerRect.Max.Y - 4), PointerCursor.Pointer);
 			c.TextMid(Rc(layerRect.Max.X - 60, layerRect.Min.Y, layerRect.Max.X - 44, layerRect.Max.Y), "▲", 8, c.Th.Text, TextAlign.Center);
 			var down = Area("ganiLayerDown").Update(c.Frame, Rc(layerRect.Max.X - 26, layerRect.Min.Y + 4, layerRect.Max.X - 10, layerRect.Max.Y - 4), PointerCursor.Pointer);
 			c.TextMid(Rc(layerRect.Max.X - 26, layerRect.Min.Y, layerRect.Max.X - 10, layerRect.Max.Y), "▼", 8, c.Th.Text, TextAlign.Center);
-			if (up.Clicked)
+			c.MarkRect("ganiLayerUp", Rc(layerRect.Max.X - 60, layerRect.Min.Y, layerRect.Max.X - 44, layerRect.Max.Y));
+			c.MarkRect("ganiLayerDown", Rc(layerRect.Max.X - 26, layerRect.Min.Y, layerRect.Max.X - 10, layerRect.Max.Y));
+			if (up.Clicked || (down.Clicked && Layer() > 0))
 			{
-				animation.HasLayer = true;
-				animation.Layer++;
-				GaniDirtyNow();
-			}
-			if (down.Clicked && animation.Layer > 0)
-			{
-				animation.HasLayer = true;
-				animation.Layer--;
-				GaniDirtyNow();
+				SetLayer(Layer() + (up.Clicked ? 1 : -1));
+				layerField.SetText(Layer().ToString(CultureInfo.InvariantCulture));
 			}
 			yy = layerRect.Max.Y + 8;
 			c.Text(Rc(group.Min.X + 9, yy, group.Max.X - 8, yy + 18), "Next Ani:", c.Metrics.BodySize, c.Th.Text, TextAlign.Start);
