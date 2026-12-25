@@ -32,7 +32,7 @@ public sealed partial class ForgeEditor
 			_levelFields.Clear();
 		}
 		var rowHeight = c.Dp(29);
-		var rows = level.AnyOwn ? layer == 0 ? 3 : 5 : 1;
+		var rows = level.AnyOwn ? layer == 0 ? 4 : 6 : 1;
 		var panel = RectI.From(r.Min.X, Math.Max(r.Min.Y, r.Max.Y - rows * rowHeight - c.Dp(9)), r.Max.X, r.Max.Y);
 		c.MarkRect("look.panel", panel);
 		c.Fill(panel, c.Th.PanelHeader);
@@ -61,6 +61,9 @@ public sealed partial class ForgeEditor
 		}
 		LevelField(c, "look.name", Row("Name"), look.Name, "Layer " + layer.ToString(CultureInfo.InvariantCulture), text => () => Change("look.name", old => old with { Name = text.Trim() }));
 		LevelField(c, "look.opacity", Row("Opacity"), GoNumber.FormatPlain(look.Opacity), "0 to 1", text => double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out var number) && number is >= 0 and <= 1 ? () => Change("look.opacity", old => old with { Opacity = number }) : null);
+		var extra = level.ExtraOf(layer);
+		List<string> tilesets = ["as the level", .. TilesetNames()];
+		DropdownButton(c, "look.tileset", Row("Tileset"), extra?.Name ?? tilesets[0], tilesets, extra is null ? 0 : tilesets.IndexOf(extra.Name), at => ChangeLayerTileset(level, layer, at == 0 ? "" : tilesets[at], extra?.Type ?? level.TilesetType));
 		var tint = Row("Tint");
 		var swatch = RectI.From(tint.Min.X, tint.Min.Y, tint.Min.X + c.Dp(46), tint.Max.Y);
 		var color = new Rgba(Channel(look.Red), Channel(look.Green), Channel(look.Blue));
@@ -91,7 +94,7 @@ public sealed partial class ForgeEditor
 	{
 		var number = layer.ToString(CultureInfo.InvariantCulture);
 		var look = level.LookOf(layer);
-		return (look.Name == "" ? "Layer " + number : number + " " + look.Name, string.Join(", ", new[] { look.Fade ? "above, fades" : look.Above ? "above" : "", look.Opacity < 1 ? GoNumber.FormatPlain(Math.Round(look.Opacity * 100)) + "%" : "", (look.Red, look.Green, look.Blue) == (1, 1, 1) ? "" : "tinted" }.Where(word => word != "")));
+		return (look.Name == "" ? "Layer " + number : number + " " + look.Name, string.Join(", ", new[] { look.Fade ? "above, fades" : look.Above ? "above" : "", look.Opacity < 1 ? GoNumber.FormatPlain(Math.Round(look.Opacity * 100)) + "%" : "", (look.Red, look.Green, look.Blue) == (1, 1, 1) ? "" : "tinted", level.ExtraOf(layer)?.Name ?? "" }.Where(word => word != "")));
 	}
 
 	/// <summary>How solid a layer above the player is drawn while playing.</summary>

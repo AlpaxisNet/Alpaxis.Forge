@@ -24,14 +24,23 @@ public static class ApxFormat
 	/// <returns>The bytes of the file.</returns>
 	public static byte[] Encode(Level level)
 	{
-		var text = ApxText.Begin(ApxText.LevelHeader);
+		var text = ApxText.Begin(ApxText.LevelHeader, level.HasOwnSize || level.Tilesets.Count > 0 || level.HasTurns ? ApxText.Second : ApxText.First);
+		level.About.Write(text);
+		if (level.HasOwnSize)
+			text.Append(CultureInfo.InvariantCulture, $"size {level.Width} {level.Height}\n");
 		if (level.TilesetName != "")
 			text.Append("tileset").Value(level.TilesetName).Named("type", level.TilesetType, 0).Append('\n');
+		foreach (var extra in level.Tilesets)
+			text.Append("tileset").Value(extra.Name).Named("id", extra.Id).Named("type", extra.Type, 0).Append('\n');
 		if (!level.Settings.IsEmpty)
 			level.Settings.Write(text.Append("settings")).Append('\n');
 		for (var index = 0; index < level.Layers.Count; index++)
+		{
 			if (index == 0 || !level.Layers[index].Look.IsPlain || Array.Exists(level.Layers[index].Tiles, tile => tile >= 0))
 				level.Layers[index].Look.Write(text.Append(CultureInfo.InvariantCulture, $"layer {index}")).Block(Rows(level, index));
+			if (Array.Exists(level.Layers[index].Tiles, tile => TileTurn.Of(tile) != 0))
+				text.Append(CultureInfo.InvariantCulture, $"turns {index}").Block(Turns(level, index));
+		}
 		foreach (var item in level.Objects)
 			AppendObject(text, item);
 		if (level.Heights is { } heights)
@@ -44,14 +53,27 @@ public static class ApxFormat
 	/// <returns>The level.</returns>
 	public static Level Decode(ReadOnlySpan<byte> data)
 	{
-		var level = Level.Create();
-		level.SourceFormat = Name;
-		foreach (var element in ApxText.Read(data, ApxText.LevelHeader))
+		var elements = ApxText.Read(data, ApxText.LevelHeader);
+		var level = new Level { SourceFormat = Name };
+		if (elements.Find(element => element.Name == "size") is { } size)
+		{
+			(level.Width, level.Height) = (GoNumber.Atoi(size.Value(0)), GoNumber.Atoi(size.Value(1)));
+			if (level.Width is < 1 or > Level.LargestSize || level.Height is < 1 or > Level.LargestSize)
+				throw new LevelFormatException(string.Create(CultureInfo.InvariantCulture, $"a level is 1 to {Level.LargestSize} tiles wide and high"));
+		}
+		level.EnsureLayer(0);
+		foreach (var element in elements)
 		{
 			switch (element.Name)
 			{
+				case "tileset" when element.Whole("id") is > 0 and var id:
+					level.Tilesets = [.. level.Tilesets.Where(extra => extra.Id != id), new ExtraTileset(id, element.Value(0), element.Whole("type"))];
+					break;
 				case "tileset":
 					(level.TilesetName, level.TilesetType) = (element.Value(0), element.Whole("type"));
+					break;
+				case FileAbout.Element:
+					level.About = FileAbout.Read(element);
 					break;
 				case "settings":
 					level.Settings = LevelSettings.Read(element);
@@ -74,7 +96,36 @@ public static class ApxFormat
 					break;
 			}
 		}
+		foreach (var element in elements)
+			if (element is { Name: "turns", Block: { } rows } && GoNumber.Atoi(element.Value(0)) is var layer and >= 0 && layer < level.Layers.Count)
+				foreach (var row in rows)
+					ReadTurns(level, layer, row);
 		return level;
+	}
+
+	private static IEnumerable<string> Turns(Level level, int layer)
+	{
+		for (var y = 0; y < level.Height; y++)
+		{
+			var turns = level.Layers[layer].Tiles.Skip(y * level.Width).Take(level.Width).Select(TileTurn.Of).ToList();
+			var (start, end) = (turns.FindIndex(turn => turn != 0), turns.FindLastIndex(turn => turn != 0));
+			if (start >= 0)
+				yield return string.Create(CultureInfo.InvariantCulture, $"{start} {y} {string.Concat(turns[start..(end + 1)])}");
+		}
+	}
+
+	private static void ReadTurns(Level level, int layer, string row)
+	{
+		var words = row.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+		if (words.Length < 3)
+			return;
+		var (x, y) = (GoNumber.Atoi(words[0]), GoNumber.Atoi(words[1]));
+		foreach (var digit in words[2])
+		{
+			if (digit is >= '0' and <= '7')
+				level.SetTile(layer, x, y, TileTurn.With(level.GetTile(layer, x, y), digit - '0'));
+			x++;
+		}
 	}
 
 	private static IEnumerable<string> Rows(Level level, int layer)

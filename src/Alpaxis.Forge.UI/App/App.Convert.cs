@@ -147,7 +147,7 @@ public sealed partial class ForgeEditor
 		var folder = path.Replace('\\', '/') is var full ? full[..Math.Max(0, full.LastIndexOf('/'))] : "";
 		var near = (await BrowseForConversionAsync(folder).ConfigureAwait(true)).Select(entry => entry.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
 		var files = new List<string> { path };
-		foreach (var name in map.Grid().SelectMany(row => row).Where(FormatConversion.CanConvert).Distinct(StringComparer.OrdinalIgnoreCase))
+		foreach (var name in map.Floors.Values.Prepend(map.Grid()).SelectMany(rows => rows).SelectMany(row => row).Where(FormatConversion.CanConvert).Distinct(StringComparer.OrdinalIgnoreCase))
 		{
 			if (near.Contains(name))
 				files.Add(folder + "/" + name);

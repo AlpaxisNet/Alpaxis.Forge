@@ -272,7 +272,8 @@ public sealed partial class ForgeEditor
 		var names = new List<string>();
 		try
 		{
-			foreach (var row in GMap.Parse(data).Grid())
+			var map = GMap.Parse(data);
+			foreach (var row in map.Floors.Values.Prepend(map.Grid()).SelectMany(rows => rows))
 			{
 				foreach (var name in row)
 				{

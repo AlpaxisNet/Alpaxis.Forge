@@ -31,8 +31,8 @@ public sealed partial class ForgeEditor
 	private void StartPlayScripts(LevelDocument doc)
 	{
 		var level = doc.Level;
-		var columns = Math.Max(1, level.Width / Board.Size);
-		var rows = Math.Max(1, level.Height / Board.Size);
+		var columns = Math.Max(1, (level.Width + Board.Size - 1) / Board.Size);
+		var rows = Math.Max(1, (level.Height + Board.Size - 1) / Board.Size);
 		var sections = new List<NwLevel>();
 		for (var column = 0; column < columns; column++)
 		{

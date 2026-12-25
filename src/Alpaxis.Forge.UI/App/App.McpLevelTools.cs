@@ -55,11 +55,20 @@ public sealed class McpLevelTarget
 	/// <param name="o">The object.</param>
 	public bool Holds(LevelObject o) => o.X >= Ox && o.X < Ox + W && o.Y >= Oy && o.Y < Oy + H;
 
-	/// <summary>Reads a tile at a position inside the target.</summary>
+	/// <summary>Whether the target can hold what only the Alpaxis formats have.</summary>
+	public bool Own => Ed.OwnAt(Ox, Oy);
+
+	/// <summary>Reads the index of a tile at a position inside the target.</summary>
 	/// <param name="layer">The layer.</param>
 	/// <param name="x">The column.</param>
 	/// <param name="y">The row.</param>
-	public int Tile(int layer, int x, int y) => Ed.Level.GetTile(layer, Ox + x, Oy + y);
+	public int Tile(int layer, int x, int y) => TileTurn.Index(Turned(layer, x, y));
+
+	/// <summary>Reads a tile together with how it is turned.</summary>
+	/// <param name="layer">The layer.</param>
+	/// <param name="x">The column.</param>
+	/// <param name="y">The row.</param>
+	public int Turned(int layer, int x, int y) => Ed.Level.GetTile(layer, Ox + x, Oy + y);
 }
 
 public sealed partial class ForgeEditor
@@ -139,6 +148,13 @@ public sealed partial class ForgeEditor
 		}
 		if (Find(doc => string.Equals(Stem(McpLevelDocName(doc)), reference, StringComparison.OrdinalIgnoreCase)) is { } byStem)
 			return byStem;
+		foreach (var doc in docs)
+		{
+			if (doc.Level is not { GMap: { } map } ed)
+				continue;
+			foreach (var floor in ed.Floors().Where(floor => map.Grid(floor).Exists(row => row.Exists(name => string.Equals(name, reference, StringComparison.OrdinalIgnoreCase) || string.Equals(Stem(name), reference, StringComparison.OrdinalIgnoreCase)))))
+				throw McpToolError.Failf("{0} is on floor {1} of {2}, and floor {3} is shown. Show that floor with map_set_floor.", reference, floor, McpLevelDocName(doc), ed.Floor);
+		}
 		var open = docs.Select((doc, i) => N(i) + ": " + McpLevelDocName(doc));
 		throw McpToolError.Failf("No open level matches \"{0}\". Open levels: {1}.", reference, string.Join(", ", open));
 	}
@@ -204,7 +220,7 @@ public sealed partial class ForgeEditor
 						n++;
 				}
 			}
-			layers.Add(McpLook(Map(("layer", layer), ("visible", layer >= t.Ed.Visible.Length || t.Ed.Visible[layer]), ("tiles", n)), t.Member < 0 ? t.Ed.LookOf(layer) : t.Ed.LookAt(layer, t.Ox, t.Oy)));
+			layers.Add(McpLook(Map(("layer", layer), ("visible", layer >= t.Ed.Visible.Length || t.Ed.Visible[layer]), ("tiles", n)), t.Member < 0 ? t.Ed.LookOf(layer) : t.Ed.LookAt(layer, t.Ox, t.Oy), t.Member < 0 ? t.Ed.ExtraOf(layer) : t.Ed.ExtraAt(layer, t.Ox, t.Oy)));
 		}
 		string name = t.Name, kind = "level";
 		if (t.Member >= 0)
@@ -219,12 +235,12 @@ public sealed partial class ForgeEditor
 		}
 		else if (t.Ed.GMap is { } map)
 		{
-			var grid = map.Grid();
+			var grid = map.Grid(t.Ed.Floor);
 			var columns = 0;
 			foreach (var row in grid)
 				columns = Math.Max(columns, row.Count);
 			var missing = t.Ed.Members.Where(m => m.Level is null).Select(m => m.Name).ToList();
-			info["map"] = Map(("columns", columns), ("rows", grid.Count), ("members", grid), ("missing_members", missing), ("terrain", map.HasTerrain), ("zones", McpZones(map)), ("marks", McpMarks(map)));
+			info["map"] = Map(("columns", columns), ("rows", grid.Count), ("members", grid), ("missing_members", missing), ("terrain", map.HasTerrain), ("zones", McpZones(map)), ("marks", McpMarks(map)), ("floor", t.Ed.Floor), ("floors", t.Ed.Floors()));
 		}
 		else
 		{
@@ -235,8 +251,10 @@ public sealed partial class ForgeEditor
 		return info;
 	}
 
-	private static SortedDictionary<string, object?> McpLook(SortedDictionary<string, object?> layer, LayerLook look)
+	private static SortedDictionary<string, object?> McpLook(SortedDictionary<string, object?> layer, LayerLook look, ExtraTileset? extra)
 	{
+		if (extra is not null)
+			(layer["tileset"], layer["tileset_type"]) = (extra.Name, extra.Type);
 		if (look.Name != "")
 			layer["name"] = look.Name;
 		if (look.Above)
@@ -449,7 +467,7 @@ public sealed partial class ForgeEditor
 				name += own ? ApxFormat.Extension : FileTypes.OldLevel;
 			McpUniqueLevelName(name);
 			if (!own && !text.StartsWith("GLEVNW01", StringComparison.Ordinal))
-				throw new McpToolError("The text is not a level: it must start with the line APXLEVEL 1 or GLEVNW01. See the guide \"level-format\".");
+				throw new McpToolError("The text is not a level: it must start with the line APXLEVEL 1, APXLEVEL 2 or GLEVNW01. See the guide \"level-format\".");
 			LevelDocument ed;
 			try
 			{

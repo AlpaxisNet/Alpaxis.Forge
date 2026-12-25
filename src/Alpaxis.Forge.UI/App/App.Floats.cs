@@ -40,6 +40,9 @@ public sealed partial class ForgeEditor
 		/// <summary>What gets the keys when it opens or is opened again.</summary>
 		public object? Field { get; init; }
 
+		/// <summary>The document it belongs to; it closes with the tab of that document.</summary>
+		public Doc? Doc { get; init; }
+
 		/// <summary>The conversation it shows.</summary>
 		public TalkView? Talk { get; init; }
 
@@ -78,7 +81,7 @@ public sealed partial class ForgeEditor
 
 	private void DrawFloats(UiContext c, RectI body)
 	{
-		_floats.RemoveAll(window => TabNamed(window.Server) is null);
+		_floats.RemoveAll(window => window.Doc is { } doc ? !Docs.Contains(doc) : TabNamed(window.Server) is null);
 		var (x, y) = c.Frame.Router.Position;
 		if (c.Frame.Router.PressedThisFrame && _floats.FindLast(window => new PointI((int)x, (int)y).In(window.Rect)) is { } pressed)
 			Raise(pressed);

@@ -103,6 +103,19 @@ public sealed class LayerLookTests : IDisposable
 		Assert.True(_studio.Rects.ContainsKey("look.needsOwn"));
 	}
 
+	[AvaloniaTheory]
+	[InlineData("old.gmap", "GRMAP001\nWIDTH 1\nHEIGHT 1\nLEVELNAMES\n\"five.nw\"\nLEVELNAMESEND\n")]
+	[InlineData("new.apm", "APXMAP 1\nsize 1 1\nlevels:\n\tfive.nw\nend\n")]
+	public async Task A_map_takes_three_layers_of_an_older_level(string name, string map)
+	{
+		_files.Files["w/" + name] = Encoding.UTF8.GetBytes(map);
+		_files.Files["w/five.nw"] = Encoding.UTF8.GetBytes("GLEVNW01\n" + string.Concat(Enumerable.Range(0, 5).Select(layer => $"BOARD 1 1 1 {layer} AB\n")));
+		await OpenAsync(name);
+		Assert.Equal([1, 1, 1], Level.Level.Layers.Select(layer => layer.Tiles[65]).Where(tile => tile >= 0));
+		await OpenAsync("five.nw");
+		Assert.Equal(5, Level.Level.Layers.Count);
+	}
+
 	[AvaloniaFact]
 	public void Layers_are_tinted_and_split_at_the_players()
 	{

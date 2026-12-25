@@ -51,6 +51,31 @@ public sealed partial class ForgeEditor
 	/// <summary>The height of the field with the files an animation shares sprites with.</summary>
 	private static int SharedHeight(Animation animation) => SharedFieldHeight + (animation.UseProblems.Count > 0 ? SharedProblemHeight : 0);
 
+	private static int AboutHeight(Animation animation) => animation.Own ? 72 : 0;
+
+	/// <summary>Draws the fields with who made the animation and what it is.</summary>
+	private void DrawGaniAbout(UiContext c, RectI r, Animation animation, GaniView view)
+	{
+		if (!animation.Own)
+			return;
+		var top = r.Min.Y;
+		foreach (var (key, label, now, hint) in new[] { ("author", "Author:", animation.About.Author, "who made it"), ("about", "About:", animation.About.Text, "what it is") })
+		{
+			var field = RectI.From(r.Min.X + 58, top, r.Max.X, top + 28);
+			c.TextMid(RectI.From(r.Min.X, field.Min.Y, field.Min.X, field.Max.Y), label, c.Metrics.BodySize, c.Th.Text, TextAlign.Start);
+			c.MarkRect("gani." + key, field);
+			var state = GaniField(view, key, now);
+			SyncInput(c, state, now);
+			var text = c.Input(state, field, now, hint).Text.Trim();
+			if (text != now)
+			{
+				animation.About = key == "author" ? animation.About with { Author = text } : animation.About with { Text = text };
+				GaniDirtyNow();
+			}
+			top = field.Max.Y + 6;
+		}
+	}
+
 	/// <summary>Draws the field with the files an animation shares sprites with.</summary>
 	private void DrawSharedField(UiContext c, RectI r, Animation animation, GaniView view)
 	{

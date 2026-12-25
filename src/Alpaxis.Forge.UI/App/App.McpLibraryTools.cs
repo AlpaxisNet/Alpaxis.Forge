@@ -461,7 +461,7 @@ public sealed partial class ForgeEditor
 			if (args.Has("tileset_type"))
 				(t.Ed.Level.TilesetType, t.Ed.TilesetType) = (args.Int("tileset_type"), args.Int("tileset_type"));
 			McpCommit(t, false);
-			var size = t.Ed.Tileset!;
+			var size = t.Ed.MainTileset!;
 			return Map(("level", t.Name), ("tileset", name), ("tileset_type", t.Ed.Level.TilesetType), ("image_size", N(size.Width) + "x" + N(size.Height)));
 		});
 		r.Tool("level_list_tilesets", _ =>

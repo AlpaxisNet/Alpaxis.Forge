@@ -46,6 +46,8 @@ public sealed partial class ForgeEditor
 				Active = Docs.IndexOf(doc);
 				SaveAsActive();
 			});
+		if (path != "" && doc.Kind != DocKind.Picture)
+			AddItem("Show Changes", () => OpenChanges(doc));
 		AddLine();
 		AddItem("Copy Name", () => CopyOut(NameOf(doc)));
 		if (path != "")

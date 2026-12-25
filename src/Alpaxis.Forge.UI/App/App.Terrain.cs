@@ -194,6 +194,7 @@ public sealed partial class ForgeEditor
 
 	private void PickTile(LevelDocument level, int tile)
 	{
+		(level.Turn, tile) = (TileTurn.Of(tile), TileTurn.Index(tile));
 		level.Primary = tile;
 		level.Selected = tile;
 		level.BrushW = 1;

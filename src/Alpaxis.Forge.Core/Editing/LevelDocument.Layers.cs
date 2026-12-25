@@ -16,7 +16,7 @@ public sealed partial class LevelDocument
 	public const int BelowPlayers = 0;
 
 	private const int TintedSheets = 12;
-	private readonly Dictionary<(int Detail, double Opacity, double Red, double Green, double Blue), PixelImage> _tinted = [];
+	private readonly Dictionary<(PixelImage Picture, int Detail, double Opacity, double Red, double Green, double Blue), PixelImage> _tinted = [];
 
 	/// <summary>How a layer looks at a tile; on a map the level there decides.</summary>
 	/// <param name="layer">The layer.</param>
@@ -50,7 +50,8 @@ public sealed partial class LevelDocument
 		foreach (var level in Layered().Where(level => level.Own))
 		{
 			level.EnsureLayer(layer);
-			level.Layers[layer].Look = change(level.Layers[layer].Look);
+			var look = level.Layers[layer].Look;
+			level.Layers[layer].Look = change(look) with { Tileset = look.Tileset };
 		}
 		Dirty = true;
 		Touch();
@@ -98,13 +99,14 @@ public sealed partial class LevelDocument
 	/// <summary>The tileset in the colors of a layer, shrunk by a detail factor.</summary>
 	/// <param name="detail">The factor.</param>
 	/// <param name="look">The look of the layer.</param>
+	/// <param name="picture">The picture of the tileset.</param>
 	/// <returns>The picture.</returns>
-	public PixelImage TileSheet(int detail, LayerLook look)
+	public PixelImage TileSheet(int detail, LayerLook look, PixelImage picture)
 	{
-		var plain = TileSheet(detail);
+		var plain = TileSheet(detail, picture);
 		if (!look.Tints)
 			return plain;
-		var key = (detail, look.Opacity, look.Red, look.Green, look.Blue);
+		var key = (picture, detail, look.Opacity, look.Red, look.Green, look.Blue);
 		if (_tinted.TryGetValue(key, out var known))
 			return known;
 		if (_tinted.Count >= TintedSheets)

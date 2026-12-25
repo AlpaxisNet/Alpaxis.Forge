@@ -20,6 +20,9 @@ public sealed class Animation
 	/// <summary>Whether the file is written in the Alpaxis format.</summary>
 	public bool Own { get; set; }
 
+	/// <summary>Who made the animation and what it is; only the Alpaxis format holds this.</summary>
+	public FileAbout About { get; set; } = FileAbout.None;
+
 	/// <summary>Whether the file is a movie.</summary>
 	public bool Movie { get; set; }
 
@@ -293,6 +296,8 @@ public sealed class Animation
 			lost.Add($"the shared sprites that could not be read ({string.Join(", ", UseProblems)})");
 		if (Smooth)
 			lost.Add("the smooth movement");
+		if (!About.IsEmpty)
+			lost.Add("what it says about itself");
 		foreach (var (kind, things) in new[] { (FrameMarkKind.Hit, "the hit boxes"), (FrameMarkKind.Point, "the points"), (FrameMarkKind.Event, "the events") })
 			if (Frames.Exists(frame => frame.Marks.Exists(mark => mark.Kind == kind)))
 				lost.Add(things);

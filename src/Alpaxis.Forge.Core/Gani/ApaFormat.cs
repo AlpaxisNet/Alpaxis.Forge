@@ -25,7 +25,7 @@ public static class ApaFormat
 	/// <returns>The bytes of the file.</returns>
 	public static byte[] Encode(Animation animation)
 	{
-		var text = ApxText.Begin(ApxText.AnimationHeader);
+		var text = animation.About.Write(ApxText.Begin(ApxText.AnimationHeader));
 		foreach (var (name, on) in new[] { ("loop", animation.Loop), ("continuous", animation.Continuous), ("onedirection", animation.SingleDir && !animation.Movie), ("antialias", animation.Antialias), ("rotateprojectile", animation.RotateProjectile), ("smooth", animation.Smooth && !animation.Movie) })
 			if (on)
 				text.Append(name).Append('\n');
@@ -72,6 +72,9 @@ public static class ApaFormat
 		{
 			switch (element.Name)
 			{
+				case FileAbout.Element:
+					animation.About = FileAbout.Read(element);
+					break;
 				case "loop":
 					animation.Loop = true;
 					break;

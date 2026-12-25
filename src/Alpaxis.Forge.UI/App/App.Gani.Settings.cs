@@ -55,7 +55,7 @@ public sealed partial class ForgeEditor
 			var tableHeight = 0;
 			if (view.DefaultsOpen)
 				tableHeight = GaniDefaultsHead + GaniDefaultKeys.Length * MovieRowHeight + 8;
-			var group = Rc(gx0, r.Min.Y + 55 - so, gx1, r.Min.Y + 55 - so + 399 + tableHeight + SharedHeight(animation));
+			var group = Rc(gx0, r.Min.Y + 55 - so, gx1, r.Min.Y + 55 - so + 399 + tableHeight + SharedHeight(animation) + AboutHeight(animation));
 			c.MarkRect("ganiAniGroup", group);
 			c.Fill(group, c.Th.Panel);
 			c.Stroke(group, 1, c.Th.Border);
@@ -137,6 +137,8 @@ public sealed partial class ForgeEditor
 			yy = nextRect.Max.Y + 8;
 			DrawSharedField(c, Rc(group.Min.X + 9, yy, group.Max.X - 9, yy + SharedHeight(animation)), animation, view);
 			yy += SharedHeight(animation);
+			DrawGaniAbout(c, Rc(group.Min.X + 9, yy, group.Max.X - 9, yy + AboutHeight(animation)), animation, view);
+			yy += AboutHeight(animation);
 			var defaultsRect = Rc(group.Min.X + 9, yy, group.Max.X - 9, yy + 33);
 			var arrow = view.DefaultsOpen ? "▼" : "▶";
 			c.MarkRect("ganiDefaultsButton", defaultsRect);

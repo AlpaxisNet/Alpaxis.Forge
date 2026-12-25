@@ -255,10 +255,26 @@ public sealed class LevelRenderer(AssetCatalog assets, LevelArt art, GaniDrawer 
 		Label(look.Nick, option.NickSize, at.Y + LevelDocument.Scaled(bounds.Max.Y, zoom) - 4);
 	}
 
+	/// <summary>Draws one tile, turned as it says, in the colors of a layer.</summary>
+	/// <param name="c">The context.</param>
+	/// <param name="doc">The level.</param>
+	/// <param name="tile">The tile.</param>
+	/// <param name="picture">The tileset picture.</param>
+	/// <param name="look">The look of the layer.</param>
+	/// <param name="to">Where on the screen.</param>
+	/// <param name="nearest">Whether the pixels stay sharp.</param>
+	public static void DrawTile(UiContext c, LevelDocument doc, int tile, PixelImage picture, LayerLook look, RectI to, bool nearest = true)
+	{
+		if (TileTurn.Of(tile) != 0)
+			c.DrawImage(doc.TurnedTile(tile, picture, look), to, nearest);
+		else
+			c.DrawSubImage(look.Tints ? doc.TileSheet(1, look, picture) : picture, doc.TileRect(tile, picture), to, nearest);
+	}
+
 	private void DrawTiles(UiContext c, LevelDocument doc, RectI view, PointI origin, double zoom, bool nearest, int pass)
 	{
 		var area = view.Sub(origin).Intersect(RectI.From(0, 0, LevelDocument.Scaled(doc.Level.Width * 16, zoom), LevelDocument.Scaled(doc.Level.Height * 16, zoom)));
-		if (doc.Tileset is null || area.IsEmpty)
+		if (doc.MainTileset is null || area.IsEmpty)
 			return;
 		var size = LevelDocument.Scaled(ChunkTiles * 16, zoom);
 		var detail = 1 << (BitOperations.Log2((uint)Math.Max(1, Math.Min(16, (int)(1 / zoom)))));
@@ -279,11 +295,11 @@ public sealed class LevelRenderer(AssetCatalog assets, LevelArt art, GaniDrawer 
 				{
 					var tiles = RectI.From(cx * ChunkTiles, cy * ChunkTiles, (cx + 1) * ChunkTiles, (cy + 1) * ChunkTiles).Intersect(RectI.From(0, 0, doc.Level.Width, doc.Level.Height));
 					var sum = doc.TileSum(tiles, pass);
-					if (!found || chunk!.Sum != sum || chunk.Detail != detail || !ReferenceEquals(chunk.Tileset, doc.Tileset))
+					if (!found || chunk!.Sum != sum || chunk.Detail != detail || !ReferenceEquals(chunk.Tileset, doc.MainTileset))
 					{
 						var image = doc.Bitmap(tiles, detail, pass);
 						image.Retained = true;
-						chunk = new Chunk(doc.Revision, detail, sum, doc.Tileset, image);
+						chunk = new Chunk(doc.Revision, detail, sum, doc.MainTileset, image);
 					}
 					else
 					{
@@ -299,7 +315,7 @@ public sealed class LevelRenderer(AssetCatalog assets, LevelArt art, GaniDrawer 
 
 	private void DrawTerrain(UiContext c, RectI r, LevelDocument doc, GMap map, double zoom, bool smooth)
 	{
-		if (doc.Tileset is null || doc.Level.Layers.Count == 0 || !doc.Visible[0])
+		if (doc.MainTileset is null || doc.Level.Layers.Count == 0 || !doc.Visible[0])
 			return;
 		var (low, high) = map.Extents();
 		var reach = (int)Math.Ceiling(Math.Max(Math.Abs(low), Math.Abs(high)) * 16) + 32;
@@ -320,11 +336,11 @@ public sealed class LevelRenderer(AssetCatalog assets, LevelArt art, GaniDrawer 
 
 	private void DrawLayer(UiContext c, RectI r, LevelDocument doc, int layer, int minX, int minY, int maxX, int maxY, double zoom, int pass)
 	{
-		if (layer < 0 || layer >= doc.Level.Layers.Count || doc.Tileset is null)
+		if (layer < 0 || layer >= doc.Level.Layers.Count || doc.MainTileset is null)
 			return;
 		var step = LevelDocument.Scaled(16, zoom);
 		var tiles = doc.Level.Layers[layer].Tiles;
-		var sheets = new Dictionary<(int, int), PixelImage?>();
+		var sheets = new Dictionary<(int, int), (PixelImage? Picture, LayerLook Look)>();
 		for (var ty = minY; ty <= maxY; ty++)
 		{
 			for (var tx = minX; tx <= maxX; tx++)
@@ -332,10 +348,10 @@ public sealed class LevelRenderer(AssetCatalog assets, LevelArt art, GaniDrawer 
 				if (!sheets.TryGetValue((tx / ChunkTiles, ty / ChunkTiles), out var sheet))
 				{
 					var look = doc.LookAt(layer, tx, ty);
-					sheets[(tx / ChunkTiles, ty / ChunkTiles)] = sheet = !doc.Draws(layer, look, pass) ? null : look.Tints ? doc.TileSheet(1, look) : doc.Tileset;
+					sheets[(tx / ChunkTiles, ty / ChunkTiles)] = sheet = (doc.Draws(layer, look, pass) ? doc.PictureAt(layer, tx, ty) : null, look);
 				}
 				var index = tiles[ty * doc.Level.Width + tx];
-				if (sheet is null)
+				if (sheet.Picture is not { } picture)
 					continue;
 				if (index < 0)
 				{
@@ -343,25 +359,25 @@ public sealed class LevelRenderer(AssetCatalog assets, LevelArt art, GaniDrawer 
 						continue;
 					index = 0;
 				}
-				var source = doc.TileRect(index);
-				if (source.Max.X > doc.Tileset.Bounds.Max.X || source.Max.Y > doc.Tileset.Bounds.Max.Y)
+				var source = doc.TileRect(index, picture);
+				if (source.Max.X > picture.Bounds.Max.X || source.Max.Y > picture.Bounds.Max.Y)
 				{
 					if (layer == 0)
 						continue;
-					source = doc.TileRect(0);
+					index = 0;
 				}
 				var sx = r.Min.X + doc.PanX + tx * step;
 				var sy = r.Min.Y + doc.PanY + ty * step;
 				var destination = RectI.From(sx, sy, sx + step, sy + step);
 				if (destination.Overlaps(r))
-					c.DrawSubImage(sheet, source, destination, true);
+					DrawTile(c, doc, index, picture, sheet.Look, destination);
 			}
 		}
 	}
 
 	private void DrawPlayFlowers(UiContext c, RectI r, LevelDocument doc, double time, double zoom, bool smooth)
 	{
-		if (doc.Tileset is null || zoom <= 0)
+		if (doc.MainTileset is not { } tileset || zoom <= 0)
 			return;
 		var step = LevelDocument.Scaled(16, zoom);
 		var minX = Math.Max(0, -doc.PanX / step);
@@ -379,20 +395,20 @@ public sealed class LevelRenderer(AssetCatalog assets, LevelArt art, GaniDrawer 
 				for (var tx = minX; tx <= maxX; tx++)
 				{
 					var index = tiles[ty * doc.Level.Width + tx];
-					if (index != 128 && index != 453 && index != 454 && index != 455)
+					if (TileTurn.Index(index) is not (128 or 453 or 454 or 455))
 						continue;
 					var look = doc.LookAt(layerIndex, tx, ty);
-					if (look.Above && layerIndex > 0)
+					if ((look.Above && layerIndex > 0) || look.Tileset != 0)
 						continue;
 					var frameTime = 0.14 + (tx * 17 + ty * 31) % 7 * 0.018;
 					var offset = (tx * 43 + ty * 19) % 23 * 0.037;
-					var frame = frames[(int)((time + offset) / frameTime) % 4];
-					var source = doc.TileRect(frame);
-					if (source.Max.X > doc.Tileset.Bounds.Max.X || source.Max.Y > doc.Tileset.Bounds.Max.Y)
+					var frame = TileTurn.With(frames[(int)((time + offset) / frameTime) % 4], TileTurn.Of(index));
+					var source = doc.TileRect(frame, tileset);
+					if (source.Max.X > tileset.Bounds.Max.X || source.Max.Y > tileset.Bounds.Max.Y)
 						continue;
 					var sx = r.Min.X + doc.PanX + tx * step;
 					var sy = r.Min.Y + doc.PanY + ty * step;
-					c.DrawSubImage(look.Tints ? doc.TileSheet(1, look) : doc.Tileset, source, RectI.From(sx, sy, sx + step, sy + step), !smooth);
+					DrawTile(c, doc, frame, tileset, look, RectI.From(sx, sy, sx + step, sy + step), !smooth);
 				}
 			}
 		}

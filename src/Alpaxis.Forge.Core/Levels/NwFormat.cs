@@ -17,6 +17,7 @@ public static class NwFormat
 	/// <summary>Writes a tileset index as the two characters of board data.</summary>
 	public static string EncodeTile(int index)
 	{
+		index = TileTurn.Index(index);
 		if (index < 0)
 			index = 0;
 		var column = index % Level.TilesPerRow;

@@ -145,8 +145,8 @@ public sealed partial class ForgeEditor
 			if (McpLevels().Count > 0)
 			{
 				var t = McpResolve(args.Str("level"));
-				source = t.Ed.Tileset;
-				name = t.Ed.TilesetFile;
+				var extra = args.Has("layer") ? t.Ed.ExtraAt(args.Int("layer"), t.Ox, t.Oy) ?? (t.Member < 0 ? t.Ed.ExtraOf(args.Int("layer")) : null) : null;
+				(source, name) = extra is not null && Assets.Image("images/" + extra.Name) is { } picture ? (picture, extra.Name) : (t.Ed.MainTileset, t.Ed.TilesetFile);
 			}
 			source ??= Assets.Image("images/" + name) ?? throw new McpToolError(name + ": file does not exist");
 			int column = args.Int("column"), row = args.Int("row"), scale = args.IntOr("scale", 2);

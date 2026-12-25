@@ -100,23 +100,25 @@ public sealed partial class ForgeEditor
 	{
 		foreach (var doc in Docs)
 		{
-			if (doc.Level is not { } level || level.TilesetFile == "")
+			if (doc.Level is not { } level)
 				continue;
-			var path = TilesetPath(level.TilesetFile);
-			if (path == "")
-				continue;
-			var stamp = System.IO.File.GetLastWriteTimeUtc(path);
-			var known = _tilesetStamps.TryGetValue(path, out var before);
-			if (((known && before != stamp) || changed.Contains(level.TilesetFile, StringComparer.OrdinalIgnoreCase)) && !RefreshTileset(level))
-				stamp = default;
-			_tilesetStamps[path] = stamp;
+			foreach (var file in Enumerable.Range(0, level.Level.Layers.Count).Select(layer => level.ExtraOf(layer)?.Name ?? "").Prepend(level.TilesetFile).Where(file => file != "").Distinct(StringComparer.OrdinalIgnoreCase))
+			{
+				var path = TilesetPath(file);
+				if (path == "")
+					continue;
+				var stamp = System.IO.File.GetLastWriteTimeUtc(path);
+				var known = _tilesetStamps.TryGetValue(path, out var before);
+				if (((known && before != stamp) || changed.Contains(file, StringComparer.OrdinalIgnoreCase)) && !RefreshTileset(level, file))
+					stamp = default;
+				_tilesetStamps[path] = stamp;
+			}
 		}
 	}
 
-	/// <summary>Reloads the picture of the level's tileset; false when its file could not be read.</summary>
-	private bool RefreshTileset(LevelDocument level)
+	/// <summary>Reloads a tileset picture of the level; false when its file could not be read.</summary>
+	private bool RefreshTileset(LevelDocument level, string name)
 	{
-		var name = level.TilesetFile;
 		var path = TilesetPath(name);
 		if (path != "")
 		{
@@ -135,6 +137,7 @@ public sealed partial class ForgeEditor
 		}
 		Assets.ForgetImages(name);
 		level.ReloadTileset();
+		level.Touch();
 		_status = "Refreshed " + name;
 		return true;
 	}

@@ -101,11 +101,22 @@ public sealed partial class GMap
 	/// <summary>What every level of the map takes over that it does not set itself; only the Alpaxis format holds this.</summary>
 	public LevelSettings Defaults { get; set; } = LevelSettings.None;
 
+	/// <summary>Who made the map and what it is; only the Alpaxis format holds this.</summary>
+	public FileAbout About { get; set; } = FileAbout.None;
+
 	/// <summary>The zones of the map; only the Alpaxis format holds them.</summary>
 	public List<MapZone> Zones { get; set; } = [];
 
 	/// <summary>The places shown on the map screen of players; only the Alpaxis format holds them.</summary>
 	public List<MapMark> Marks { get; set; } = [];
+
+	/// <summary>The names of the levels of the floors beside the usual one, by the number of the floor; only the Alpaxis format holds them.</summary>
+	public SortedDictionary<int, List<List<string>>> Floors { get; set; } = [];
+
+	/// <summary>The names of the levels of a floor, by row and column.</summary>
+	/// <param name="floor">The floor; 0 is the usual one.</param>
+	/// <returns>The names; empty where no level is.</returns>
+	public List<List<string>> Grid(int floor) => floor == 0 ? Grid() : Floors.GetValueOrDefault(floor) ?? [];
 
 	/// <summary>Reads a map in either format.</summary>
 	public static GMap Parse(byte[] data)
@@ -118,10 +129,14 @@ public sealed partial class GMap
 			{
 				if (element.Name == "defaults")
 					own.Defaults = LevelSettings.Read(element);
+				else if (element.Name == FileAbout.Element)
+					own.About = FileAbout.Read(element);
 				else if (element.Name == "zone" && MapZone.Read(element) is { } zone)
 					own.Zones.Add(zone);
 				else if (element.Name == "mark" && MapMark.Read(element) is { } mark)
 					own.Marks.Add(mark);
+				else if (element is { Name: "levels", Block: { } rows } && element.Whole("floor") is not 0 and var floor)
+					own.Floors[floor] = ApmFormat.Floor(rows, own.Width, own.Height);
 			}
 			return own;
 		}
@@ -493,17 +508,26 @@ public sealed partial class GMap
 		copy.MemberNames = [.. MemberNames];
 		copy.Zones = [.. Zones];
 		copy.Marks = [.. Marks];
+		copy.Floors = new SortedDictionary<int, List<List<string>>>(Floors.ToDictionary(floor => floor.Key, floor => floor.Value.Select(row => row.ToList()).ToList()));
 		copy._levels = [.. _levels];
 		copy.Overrides = [.. Overrides.Select(item => item.Clone())];
 		return copy;
 	}
 
 	/// <summary>Serialises the map in its format.</summary>
-	public byte[] SaveText() => Own ? ApmFormat.FromOld(OldText(), OwnLines()) : OldText();
+	public byte[] SaveText() => Own ? ApmFormat.FromOld(OldText(), OwnLines(), FloorLines()) : OldText();
+
+	private string FloorLines()
+	{
+		var text = new StringBuilder();
+		foreach (var (floor, names) in Floors)
+			ApmFormat.WriteFloor(text, floor, names);
+		return text.ToString();
+	}
 
 	private string OwnLines()
 	{
-		var text = new StringBuilder();
+		var text = About.Write(new StringBuilder());
 		if (!Defaults.IsEmpty)
 			Defaults.Write(text.Append("defaults")).Append('\n');
 		foreach (var zone in Zones)

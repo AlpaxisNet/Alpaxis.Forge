@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using Alpaxis.Forge.Levels;
 
 namespace Alpaxis.Forge.Editing;
 
@@ -26,15 +27,15 @@ public sealed partial class LevelDocument
 		var tileY = (int)Math.Floor(worldY / 16);
 		if (tileX < 0 || tileY < 0 || tileX >= Level.Width || tileY >= Level.Height)
 			return 22;
-		var perRow = Math.Max(1, Tileset.Width / 16);
-		if (Level.TilesetType == 5)
-			return 0;
-		var table = Level.TilesetType != 0 ? TileTypeTables.Table1 : TileTypeTables.Table0;
 		for (var layer = 0; layer < Level.Layers.Count; layer++)
 		{
-			var index = Level.GetTile(layer, tileX, tileY);
-			if (index < 0)
+			var index = TileTurn.Index(Level.GetTile(layer, tileX, tileY));
+			var extra = ExtraAt(layer, tileX, tileY);
+			var type = extra?.Type ?? Level.TilesetType;
+			if (index < 0 || type == 5)
 				continue;
+			var perRow = Math.Max(1, ((extra is null ? null : TilesetPicture(extra.Name)) ?? _mainTileset ?? Tileset).Width / 16);
+			var table = type != 0 ? TileTypeTables.Table1 : TileTypeTables.Table0;
 			var column = index % perRow;
 			var row = index / perRow;
 			var stored = column / 16 * 512 + column % 16 + row * 16;

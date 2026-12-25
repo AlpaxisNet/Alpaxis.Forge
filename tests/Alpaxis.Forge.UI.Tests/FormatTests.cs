@@ -202,7 +202,7 @@ public sealed class FormatTests
 	public void A_map_without_a_size_is_refused(string text) => Assert.Contains("no size", Assert.Throws<LevelFormatException>(() => GMap.Parse(Bytes(text))).Message, StringComparison.Ordinal);
 
 	[Theory]
-	[InlineData("APXLEVEL 2\n", "newer version")]
+	[InlineData("APXLEVEL 3\n", "newer version")]
 	[InlineData("APXLEVEL one\n", "no version")]
 	[InlineData("APXLEVEL 1\nsign x=1 y=2:\n\thello\n", "has no end")]
 	[InlineData("APXLEVEL 1\nnpc image=\"a.png\n", "closing quote")]

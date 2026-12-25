@@ -94,7 +94,7 @@ public sealed partial class ForgeEditor
 			{
 				var old = at < 0 ? new MapMark(name, "", LevelDocument.MemberSize / 2, LevelDocument.MemberSize / 2, "") : map.Marks[at];
 				var mark = old with { Name = args.Has("new_name") ? args.Str("new_name") : name, Level = args.Has("in") ? args.Str("in") : old.Level, X = args.NumOr("x", old.X), Y = args.NumOr("y", old.Y), Icon = args.Has("icon") ? args.Str("icon") : old.Icon };
-				if (!t.Ed.Members.Exists(member => member.File().Equals(mark.Level, StringComparison.OrdinalIgnoreCase)))
+				if (!t.Ed.MapLevels().Contains(mark.Level, StringComparer.OrdinalIgnoreCase))
 					throw McpToolError.Failf("in names the level the mark is in; {0} has no level \"{1}\".", t.Label, mark.Level);
 				t.Ed.Snapshot();
 				if (at < 0)

@@ -463,6 +463,7 @@ public sealed partial class ForgeEditor
 				items.Add(new MenuItem { Label = "Delete Edge Links", Enabled = true });
 				items.Add(new MenuItem { Label = "Trim Script Endings", Enabled = true });
 				items.Add(new MenuItem { Label = "Trim Sign Endings", Enabled = true });
+				items.Add(new MenuItem { Label = "Check Level", Enabled = true });
 				break;
 			case "selectFilter":
 				items.Add(new MenuItem { Label = "NPCs", Enabled = true, Checked = FilterNpcs, Checkbox = true });
@@ -596,6 +597,9 @@ public sealed partial class ForgeEditor
 					_status = string.Create(CultureInfo.InvariantCulture, $"Removed {count - level.Level.Objects.Count} edge links");
 					break;
 				}
+			case 3:
+				OpenChecks(Docs[Active]);
+				break;
 			case 1:
 				level.Snapshot();
 				foreach (var item in level.Level.Objects)

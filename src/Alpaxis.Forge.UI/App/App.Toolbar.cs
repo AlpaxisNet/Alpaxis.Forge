@@ -200,8 +200,8 @@ public sealed partial class ForgeEditor
 				var reloaded = await LevelDocument.OpenAsync(Assets, Art, Storage, level.Path).ConfigureAwait(true);
 				if (reloaded is null)
 					return;
-				level.Level = reloaded.Level;
-				level.Tileset = reloaded.Tileset;
+				ResetLevelSelection();
+				level.Adopt(reloaded);
 				level.Dirty = false;
 				_status = "Reloaded " + level.Name;
 			});

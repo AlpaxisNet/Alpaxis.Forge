@@ -5,6 +5,7 @@ using System.Linq;
 using System.Text;
 using System.Text.RegularExpressions;
 using System.Threading.Tasks;
+using Alpaxis.Forge.Editing;
 using Alpaxis.Forge.Formats;
 using Alpaxis.Forge.Levels;
 using Alpaxis.Forge.Mcp;
@@ -199,6 +200,7 @@ public sealed partial class ForgeEditor
 			if (FileTypes.IsMap(target))
 				throw McpToolError.Failf("A link targets a level, not a map: name the member level of {0} to arrive in, with coordinates inside that level (0-63).", target);
 		}
+		var most = args.Has("target_level") && !GoPath.Ext(args.Str("target_level").Trim()).Equals(ApxFormat.Extension, StringComparison.OrdinalIgnoreCase) ? LevelDocument.MemberSize - 1 : Level.LargestSize - 1;
 		foreach (var (key, word) in new[] { ("target_x", "playerx"), ("target_y", "playery") })
 		{
 			var value = args.Str(key).Trim();
@@ -207,8 +209,8 @@ public sealed partial class ForgeEditor
 			if (!IsNumber(value))
 				throw McpToolError.Failf("{0} must be a number or \"{1}\", got \"{2}\".", key, word, value);
 			var n = GoNumber.ParseFloat(value);
-			if (n < -1 || n > 63)
-				throw McpToolError.Failf("{0} is {1}, outside a level (0-63). A target inside a map is given in the member level's own coordinates.", key, value);
+			if (n < -1 || n > most)
+				throw McpToolError.Failf("{0} is {1}, outside a level (0-{2}). A target inside a map is given in the member level's own coordinates.", key, value, most);
 		}
 	}
 

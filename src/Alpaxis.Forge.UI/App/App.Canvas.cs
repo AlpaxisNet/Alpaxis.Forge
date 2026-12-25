@@ -823,6 +823,7 @@ public sealed partial class ForgeEditor
 		{
 			level.Tool = EditTool.Select;
 		}
+		DrawFloorButtons(c, level, ox + size + 4, oy, size);
 	}
 
 	private void DrawCanvasControls(UiContext c, RectI r, LevelDocument level)

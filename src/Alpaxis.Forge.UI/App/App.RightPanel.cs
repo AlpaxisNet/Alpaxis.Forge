@@ -3,7 +3,9 @@ using System.Collections.Generic;
 using System.Globalization;
 using Alpaxis.Forge.Editing;
 using Alpaxis.Forge.Geometry;
+using Alpaxis.Forge.Levels;
 using Alpaxis.Forge.Theme;
+using Alpaxis.Forge.UI.Drawing;
 using Alpaxis.Forge.UI.Toolkit;
 
 namespace Alpaxis.Forge.UI.App;
@@ -120,8 +122,16 @@ public sealed partial class ForgeEditor
 			OpenTilesetOrderDialog(level);
 		var combo = RectI.From(bx + size + 4, top.Min.Y + 8, top.Max.X - 8, top.Min.Y + 8 + size);
 		var names = TilesetNames();
-		var selected = Math.Max(0, names.IndexOf(level.TilesetFile));
-		DropdownButton(c, "tilesetCombo", combo, level.TilesetFile, names, selected, index => level.SetTileset(names[index]));
+		var extra = level.ExtraOf(level.Layer);
+		var file = extra?.Name ?? level.TilesetFile;
+		var selected = Math.Max(0, names.IndexOf(file));
+		DropdownButton(c, "tilesetCombo", combo, file, names, selected, index =>
+		{
+			if (extra is null)
+				level.SetTileset(names[index]);
+			else
+				ChangeLayerTileset(level, level.Layer, names[index], extra.Type);
+		});
 		var row2 = RectI.From(r.Min.X, top.Max.Y, r.Max.X, top.Max.Y + rowHeight);
 		c.MarkRect("tileset.row2", row2);
 		c.Fill(row2, c.Th.PanelHeader);
@@ -129,9 +139,14 @@ public sealed partial class ForgeEditor
 		var typeCombo = RectI.From(row2.Min.X + 8, row2.Min.Y + 8, row2.Min.X + 149, row2.Min.Y + 8 + size);
 		string[] typeNames = ["Type 0", "Type 1", "Type 5 (Terrain)"];
 		int[] typeValues = [0, 1, 5];
-		var typeSelected = Math.Max(0, Array.IndexOf(typeValues, level.TilesetType));
+		var typeSelected = Math.Max(0, Array.IndexOf(typeValues, extra?.Type ?? level.TilesetType));
 		DropdownButton(c, "tilesetType", typeCombo, typeNames[typeSelected], typeNames, typeSelected, index =>
 		{
+			if (extra is not null)
+			{
+				ChangeLayerTileset(level, level.Layer, extra.Name, typeValues[index]);
+				return;
+			}
 			level.TilesetType = typeValues[index];
 			level.Level.TilesetType = level.TilesetType;
 		});
@@ -143,7 +158,7 @@ public sealed partial class ForgeEditor
 			if (c.Button(Bs(id), place, "", new ButtonOptions { Kind = ButtonKind.Toolbar, Icon = Assets.IconTinted(icon, 32, c.Th.Text), IconSize = 16, Tooltip = tip }))
 			{
 				if (id == "refreshTileset")
-					RefreshTileset(level);
+					RefreshTileset(level, file);
 				else if (id == "loadTileset")
 					Fire(async () =>
 					{
@@ -169,23 +184,33 @@ public sealed partial class ForgeEditor
 		c.Fill(RectI.From(selectionBar.Min.X, selectionBar.Min.Y, selectionBar.Max.X, selectionBar.Min.Y + 1), c.Th.Border);
 		if (c.Button(Bs("tilesetEdit"), RectI.From(selectionBar.Min.X + 2, selectionBar.Min.Y + 2, selectionBar.Min.X + 34, selectionBar.Min.Y + 34), "", new ButtonOptions { Kind = ButtonKind.Toolbar, Icon = Assets.IconTinted("th", 32, IconWhite), IconSize = 16, Tooltip = "Tile Definitions" }))
 			OpenTileDefinitions(level);
-		var zoomRect = RectI.From(selectionBar.Min.X + 42, selectionBar.Min.Y + 14, selectionBar.Min.X + 172, selectionBar.Min.Y + 22);
+		var turnX = selectionBar.Max.X - 48 - TileTurns.Length * 26;
+		var zoomRect = RectI.From(selectionBar.Min.X + 42, selectionBar.Min.Y + 14, turnX - 42, selectionBar.Min.Y + 22);
 		var shown = Math.Min(TilesetZoom, 4);
 		var zoom = c.Slider(_tilesetZoomSlider, zoomRect, shown, 1, 4);
 		if (zoom != shown)
 			TilesetZoom = Math.Round(zoom * 2, MidpointRounding.AwayFromZero) / 2;
-		c.TextMid(RectI.From(selectionBar.Min.X + 180, selectionBar.Min.Y + 9, selectionBar.Min.X + 214, selectionBar.Min.Y + 27), FormatZoom(TilesetZoom) + "x", c.Metrics.BodySize, c.Th.Text, TextAlign.Start);
+		c.TextMid(RectI.From(turnX - 34, selectionBar.Min.Y + 9, turnX, selectionBar.Min.Y + 27), FormatZoom(TilesetZoom) + "x", c.Metrics.BodySize, c.Th.Text, TextAlign.Start);
+		foreach (var (action, icon, tip, step) in TileTurns)
+		{
+			var place = RectI.From(turnX, selectionBar.Min.Y + 6, turnX + 24, selectionBar.Min.Y + 30);
+			c.MarkRect("tileset." + action, place);
+			if (c.Button(Bs("tileset." + action), place, "", new ButtonOptions { Kind = ButtonKind.Toolbar, Icon = Assets.IconTinted(icon, 32, IconWhite), IconSize = 14, Disabled = !level.AnyOwn, Tooltip = level.AnyOwn ? LevelTip(tip, action) : "Turned tiles need " + ApxFormat.Extension }))
+				TurnTiles(level, step);
+			turnX += 26;
+		}
 		var box = RectI.From(selectionBar.Max.X - 44, selectionBar.Min.Y + 2, selectionBar.Max.X - 2, selectionBar.Min.Y + 34);
 		c.Fill(box, c.Th.InputBg);
 		c.Stroke(box, 1, c.Th.Border);
 		var primary = RectI.From(box.Min.X + 22, box.Min.Y + 4, box.Min.X + 38, box.Min.Y + 20);
 		c.MarkRect("tileset.previewPrimary", primary);
-		TilePreview(c, level, primary, level.Primary);
+		TilePreview(c, level, primary, TileTurn.With(level.Primary, level.Turn));
 		var primaryInfo = Area("tilesetPrimary").Update(c.Frame, primary, PointerCursor.Pointer);
 		if (primaryInfo.Double)
 		{
 			level.Primary = 0;
 			level.Selected = 0;
+			level.Turn = 0;
 			PaletteSel = RectI.From(0, 0, 1, 1);
 			_status = "Primary tile reset";
 		}
@@ -210,12 +235,24 @@ public sealed partial class ForgeEditor
 			SwapSelectedTiles(level);
 	}
 
+	private static readonly (string Action, string Icon, string Tip, int Step)[] TileTurns = [("mirrorTiles", "arrows-alt-h", "Mirror Tiles", TileTurn.Mirror), ("flipTiles", "arrows-alt-v", "Flip Tiles", TileTurn.Flip), ("turnTiles", "redo", "Turn Tiles", TileTurn.Rotate)];
+
+	/// <summary>Gives a layer another tileset, as a step to undo.</summary>
+	private void ChangeLayerTileset(LevelDocument level, int layer, string name, int type)
+	{
+		if (level.ExtraOf(layer) is var now && (now?.Name ?? "") == name && (now is null || now.Type == type))
+			return;
+		level.Snapshot();
+		if (!level.SetLayerTileset(layer, name, type))
+			_status = name + " could not be used: the picture was not found";
+	}
+
 	private static string FormatZoom(double zoom) => Alpaxis.Forge.Text.GoNumber.FormatG(zoom);
 
 	private void TilePreview(UiContext c, LevelDocument level, RectI rect, int tile)
 	{
-		if (level.Tileset is not null)
-			c.DrawSubImage(level.Tileset, level.TileRect(tile), rect, true);
+		if (level.Tileset is { } picture)
+			LevelRenderer.DrawTile(c, level, tile, picture, LayerLook.Plain, rect);
 	}
 
 	/// <summary>Swaps the primary and secondary tile.</summary>

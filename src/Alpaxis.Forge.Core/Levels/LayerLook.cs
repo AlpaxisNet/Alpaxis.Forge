@@ -33,6 +33,9 @@ public sealed record LayerLook
 	/// <summary>What the blue of the tiles is multiplied with, from 0 to 1.</summary>
 	public double Blue { get; init; } = 1;
 
+	/// <summary>The number of the tileset the layer uses; 0 for the first one of the level.</summary>
+	public int Tileset { get; init; }
+
 	/// <summary>Whether nothing differs from a layer of the older formats.</summary>
 	public bool IsPlain => this == Plain;
 
@@ -45,12 +48,12 @@ public sealed record LayerLook
 	internal static LayerLook Read(ApxElement element)
 	{
 		static double? Part(string text) => double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out var number) && number is >= 0 and <= 1 ? number : null;
-		var look = new LayerLook { Name = element.Text("name"), Above = element.Text("above") == "yes", Fade = element.Text("fade") == "yes", Opacity = Part(element.Text("opacity")) ?? 1 };
+		var look = new LayerLook { Name = element.Text("name"), Above = element.Text("above") == "yes", Fade = element.Text("fade") == "yes", Opacity = Part(element.Text("opacity")) ?? 1, Tileset = Math.Max(0, element.Whole("tileset")) };
 		return element.Text("color").Split(',') is [var red, var green, var blue] && (Part(red), Part(green), Part(blue)) is ({ } r, { } g, { } b) ? look with { Red = r, Green = g, Blue = b } : look;
 	}
 
 	/// <summary>Writes the values that are not the usual ones.</summary>
 	/// <param name="text">The text to write to.</param>
 	/// <returns>The same text.</returns>
-	internal StringBuilder Write(StringBuilder text) => text.Named("name", Name, "").Named("above", Above ? "yes" : "no", "no").Named("opacity", Opacity, 1).Named("color", string.Join(',', GoNumber.FormatPlain(Red), GoNumber.FormatPlain(Green), GoNumber.FormatPlain(Blue)), "1,1,1").Named("fade", Fade ? "yes" : "no", "no");
+	internal StringBuilder Write(StringBuilder text) => text.Named("name", Name, "").Named("tileset", Tileset, 0).Named("above", Above ? "yes" : "no", "no").Named("opacity", Opacity, 1).Named("color", string.Join(',', GoNumber.FormatPlain(Red), GoNumber.FormatPlain(Green), GoNumber.FormatPlain(Blue)), "1,1,1").Named("fade", Fade ? "yes" : "no", "no");
 }

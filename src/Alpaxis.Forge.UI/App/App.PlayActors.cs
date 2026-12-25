@@ -40,7 +40,7 @@ public sealed partial class ForgeEditor
 	}
 
 	/// <summary>The packed tile number scripts use for a tile of the level, and back.</summary>
-	private static int PackTile(int tile) => tile is < 0 or >= 4096 ? Math.Max(0, tile) : tile % 128 / 16 * 512 + tile % 16 + tile / 128 * 16;
+	private static int PackTile(int turned) => TileTurn.Index(turned) is var tile && tile is < 0 or >= 4096 ? Math.Max(0, tile) : tile % 128 / 16 * 512 + tile % 16 + tile / 128 * 16;
 
 	private static int UnpackTile(int tile) => tile >= 4096 ? tile : tile / 512 * 16 + tile % 16 + tile % 512 / 16 * 128;
 

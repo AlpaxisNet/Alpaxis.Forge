@@ -45,6 +45,10 @@ public sealed partial class ForgeEditor
 			}
 			if (level.GMap is { } map)
 				DrawZoneRows(c, level, map, owners, Row);
+			if (owner == SettingsOwner.Map && _settingsOwner == (owner, index) && level.GMap is { Own: true } floors)
+				DrawFloorRows(c, level, floors, Row);
+			if (_settingsOwner.Owner == SettingsOwner.Member && _settingsOwner.Index >= level.Members.Count)
+				return;
 			if (owner == SettingsOwner.Mark)
 				return;
 			if (!level.HoldsSettings(owner, index))
@@ -52,6 +56,8 @@ public sealed partial class ForgeEditor
 				DrawNeedsOwn(c, "settings.needsOwn", Row(22), owner is SettingsOwner.Level or SettingsOwner.Member ? ApxFormat.Extension : FileTypes.Map);
 				return;
 			}
+			if (owner == SettingsOwner.Level)
+				DrawLevelSize(c, level, Row);
 			var (now, below) = (level.SettingsOf(owner, index), level.SettingsBelow(owner, index));
 			void Set(string key, LevelSettings settings)
 			{
@@ -82,6 +88,16 @@ public sealed partial class ForgeEditor
 			Choice("pk", "PK", Word(now.Pk), Word(below.Pk), YesNo, word => now with { Pk = Flag(word) });
 			Choice("sparring", "Sparring", Word(now.Sparring), Word(below.Sparring), YesNo, word => now with { Sparring = Flag(word) });
 			Number("zoom", "Zoom", now.Zoom, below.Zoom, "1", 0.1, 10, number => now with { Zoom = number });
+			if (owner != SettingsOwner.Zone)
+			{
+				var about = level.AboutOf(owner, index);
+				foreach (var (key, label, said, hint) in new[] { ("author", "Author", about.Author, "who made it"), ("about", "About", about.Text, "what it is") })
+				{
+					var row = Row(24);
+					c.TextMid(row, label, c.Metrics.BodySize, c.Th.Text, TextAlign.Start);
+					LevelField(c, key, RectI.From(row.Min.X + c.Dp(70), row.Min.Y, row.Max.X, row.Max.Y), said, hint, text => () => ChangeSettings(level, key, () => level.SetAbout(owner, index, key == "author" ? level.AboutOf(owner, index) with { Author = text.Trim() } : level.AboutOf(owner, index) with { Text = text.Trim() })));
+				}
+			}
 			var height = y + _levelSettingsScroll.Offset - r.Min.Y;
 			_levelSettingsScroll.Offset = Clamp(_levelSettingsScroll.Offset + Area("settings.scroll").UpdateScroll(c.Frame, r), 0, Math.Max(0, height - r.Dy));
 			ScrollBar(c, "settings.bar", r, _levelSettingsScroll, height);

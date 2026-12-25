@@ -50,7 +50,7 @@ public sealed partial class ForgeEditor
 		}
 		void Place(string label, string key, double now, Func<double, MapMark> with) => LevelField(c, key, Field(label), GoNumber.FormatCoordinate(now), "", text => double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out var number) && number >= 0 && number < LevelDocument.MemberSize ? () => Change(key, with(number)) : null);
 		LevelField(c, "mark.name", Field("Name"), mark.Name, "", text => () => Change("mark.name", mark with { Name = text }));
-		var levels = level.Members.Select(member => member.File()).ToList();
+		var levels = level.MapLevels();
 		var at = levels.FindIndex(name => name.Equals(mark.Level, StringComparison.OrdinalIgnoreCase));
 		var place = Field("Level");
 		DropdownButton(c, "settings.mark.level", place, mark.Level, levels, at, chosen => Change("mark.level", mark with { Level = levels[chosen] }));

@@ -37,7 +37,7 @@ public static class LegacyFormat
 				pending -= 8;
 			}
 		}
-		var tiles = level.Layers[0].Tiles;
+		var tiles = Array.ConvertAll(level.Layers[0].Tiles, TileTurn.Index);
 		for (var index = 0; index < 4096; index++)
 			Write(index < tiles.Length && tiles[index] >= 0 ? Convert(tiles[index]) : 0);
 		if (pending > 0)

@@ -435,7 +435,7 @@ public sealed partial class ForgeEditor
 					{
 						if (bushesOnly && pattern.Type != "bush")
 							continue;
-						if (tiles.AsSpan().SequenceEqual(pattern.Pattern))
+						if (tiles.Select(TileTurn.Index).SequenceEqual(pattern.Pattern))
 							return (new PlayLiftRecord(layer, x, y, tiles, pattern.Replacement, default), pattern.Type);
 					}
 				}
@@ -502,14 +502,15 @@ public sealed partial class ForgeEditor
 			return;
 		var x = PlayTileX + 1.5 + PlaySteps[_playDir].X;
 		var y = PlayTileY + 2 + PlaySteps[_playDir].Y;
+		var (wide, high) = PlayLevelSize(level);
 		var next = new HashSet<int>();
 		for (var index = 0; index < level.Level.Objects.Count; index++)
 		{
 			var item = level.Level.Objects[index];
 			if (item.Type != LevelObjectKind.Link || x < item.X || y < item.Y || x > item.X + Math.Max(1, item.Width) || y > item.Y + Math.Max(1, item.Height))
 				continue;
-			var (left, top) = (Math.Floor(item.X / Board.Size) * Board.Size, Math.Floor(item.Y / Board.Size) * Board.Size);
-			if ((y - top <= 1 && _playDir != 0) || (x - left <= 1 && _playDir != 1) || (y - top >= Board.Size - 1 && _playDir != 2) || (x - left >= Board.Size - 1 && _playDir != 3))
+			var (left, top) = (Math.Floor(item.X / wide) * wide, Math.Floor(item.Y / high) * high);
+			if ((y - top <= 1 && _playDir != 0) || (x - left <= 1 && _playDir != 1) || (y - top >= high - 1 && _playDir != 2) || (x - left >= wide - 1 && _playDir != 3))
 				continue;
 			next.Add(index);
 			if (_playLinkActive.Contains(index))
@@ -519,6 +520,9 @@ public sealed partial class ForgeEditor
 		}
 		_playLinkActive = next;
 	}
+
+	/// <summary>The size of the level the player walks in: that of one level of a map, or of the level itself.</summary>
+	private static (int Wide, int High) PlayLevelSize(LevelDocument level) => level.GMap is null ? (level.Level.Width, level.Level.Height) : (LevelDocument.MemberSize, LevelDocument.MemberSize);
 
 	private void TriggerPlayLink(LevelObject link)
 	{
@@ -642,16 +646,17 @@ public sealed partial class ForgeEditor
 
 	private void ArriveAt(LevelObject link, LevelDocument target, int targetIndex, PointI member)
 	{
-		static double Arrive(string to, double current, int cell)
+		static double Arrive(string to, double current, int cell, int from)
 		{
 			to = to.Trim();
 			if (to.Equals("playerx", StringComparison.OrdinalIgnoreCase) || to.Equals("playery", StringComparison.OrdinalIgnoreCase))
-				return current % (LevelDocument.MemberSize * 16) + cell * 16;
+				return current % (from * 16) + cell * 16;
 			double.TryParse(to, NumberStyles.Float, CultureInfo.InvariantCulture, out var value);
 			return (value + cell) * 16;
 		}
 		var left = _scripts;
 		var moved = target != PlayingLevel;
+		var (wide, high) = PlayLevelSize(PlayingLevel ?? target);
 		if (moved)
 		{
 			RestorePlayLifts();
@@ -673,8 +678,8 @@ public sealed partial class ForgeEditor
 		}
 		else
 		{
-			PlayX = Arrive(link.NextX, PlayX - 24, member.X) + 24;
-			PlayY = Arrive(link.NextY, PlayY - 25, member.Y) + 25;
+			PlayX = Arrive(link.NextX, PlayX - 24, member.X, wide) + 24;
+			PlayY = Arrive(link.NextY, PlayY - 25, member.Y, high) + 25;
 		}
 		PlayX = Math.Clamp(PlayX, 16, target.Level.Width * 16 - 16);
 		PlayY = Math.Clamp(PlayY, 9, target.Level.Height * 16 - 23);

@@ -87,7 +87,8 @@ internal static class TerrainTiles
 				var worldX = memberX * size + tileX;
 				var worldY = memberY * size + tileY;
 				var corners = map.Corners(memberX, memberY, tileX, tileY);
-				var (sourceX, sourceY) = Source(Word(tile), corners, tileX, tileY);
+				var (sourceX, sourceY) = Source(Word(TileTurn.Index(tile)), corners, tileX, tileY);
+				var turn = TileTurn.Of(tile);
 				var waterX = sourceX & 0xff;
 				var waterY = (sourceY & 0xff) + 0x30;
 				var minimum = Math.Min(Math.Min(corners.NorthWest, corners.NorthEast), Math.Min(corners.SouthWest, corners.SouthEast));
@@ -129,8 +130,9 @@ internal static class TerrainTiles
 							var gradientTop = g0 + (((g2 - g0) * row) >> 4);
 							var gradientBottom = g3 + (((g1 - g3) * row) >> 4);
 							var shade = Math.Max(0, Math.Min(0x3f, ((gradientTop + (((gradientBottom - gradientTop) * column) >> 4)) >> 4) + 0x20));
-							var px = sourceX + column;
-							var py = sourceY + row;
+							var (turnedX, turnedY) = turn == 0 ? (column, row) : TileTurn.Source(column, row, Level.TileWidth, turn);
+							var px = sourceX + turnedX;
+							var py = sourceY + turnedY;
 							if (water && !allWater)
 							{
 								px = waterX + column;

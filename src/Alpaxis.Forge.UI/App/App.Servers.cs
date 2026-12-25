@@ -279,7 +279,7 @@ public sealed partial class ForgeEditor
 		{
 			if (doc.Level is not { } level)
 				continue;
-			if (level.Tileset is null || string.Equals(level.TilesetFile, name, StringComparison.OrdinalIgnoreCase))
+			if (level.MainTileset is null || string.Equals(level.TilesetFile, name, StringComparison.OrdinalIgnoreCase))
 				level.ReloadTileset();
 			else
 				level.Touch();

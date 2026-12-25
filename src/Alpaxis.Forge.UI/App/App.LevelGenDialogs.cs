@@ -375,7 +375,7 @@ public sealed partial class ForgeEditor
 	private static void DrawPreviewTiles(UiContext c, LgPreview p, LevelDocument doc, RectI view, PointI origin, double zoom, bool nearest)
 	{
 		var area = view.Sub(origin).Intersect(RectI.From(0, 0, LevelDocument.Scaled(doc.Level.Width * 16, zoom), LevelDocument.Scaled(doc.Level.Height * 16, zoom)));
-		if (doc.Tileset is null || area.IsEmpty)
+		if (doc.MainTileset is null || area.IsEmpty)
 			return;
 		var size = LevelDocument.Scaled(LgPreviewChunk * 16, zoom);
 		var detail = 1 << BitOperations.Log2((uint)Math.Max(1, Math.Min(16, (int)(1 / zoom))));

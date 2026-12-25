@@ -149,15 +149,16 @@ public sealed partial class ForgeEditor
 
 	private static string McpObjectKey(LevelObject o) => string.Join("\u0001", o.X.ToString("R", CultureInfo.InvariantCulture), o.Y.ToString("R", CultureInfo.InvariantCulture), (int)o.Type, o.LayerIndex, o.NextLevel, o.Width, o.Height, o.NextX, o.NextY, o.NextLayer, o.ItemName, o.SignIndex, o.BaddyType, string.Join("\u0002", o.Verses), o.Image, o.Code, o.Text, o.Spot, o.Direction, o.Name, o.Class);
 
-	private async Task<SortedDictionary<string, object?>> McpCheckLevel(McpLevelTarget t)
+	/// <summary>Looks for things in a level that do not work in the game, the worst first.</summary>
+	private async Task<(List<LevelProblem> Problems, int Links)> FindProblems(Doc doc)
 	{
-		var ed = t.Ed;
+		var ed = doc.Level!;
 		var lvl = ed.Level;
 		var size = LevelDocument.MemberSize;
 		int width = lvl.Width, height = lvl.Height;
 		var gmap = ed.GMap is not null;
-		var name = McpLevelDocName(t.Doc);
-		var problems = new List<(string Severity, JsonObject Item)>();
+		var name = McpLevelDocName(doc);
+		var problems = new List<LevelProblem>();
 		(string, double, double) Where(double x, double y)
 		{
 			if (!gmap)
@@ -173,11 +174,16 @@ public sealed partial class ForgeEditor
 		void Report(string severity, string kind, double x, double y, string problem, string fix)
 		{
 			var (inside, lx, ly) = Where(x, y);
-			problems.Add((severity, new JsonObject { ["severity"] = severity, ["kind"] = kind, ["level"] = inside, ["x"] = lx, ["y"] = ly, ["problem"] = problem, ["fix"] = fix }));
+			problems.Add(new LevelProblem(severity, kind, inside, lx, ly, x, y, problem, fix));
 		}
-		var limit = 4096;
-		if (ed.Tileset is not null)
-			limit = ed.TileColumns() * (ed.Tileset.Height / 16);
+		var limits = new Dictionary<(int Layer, int Column, int Row), int>();
+		int Limit(int layer, int at)
+		{
+			var (x, y) = (at % width, at / width);
+			if (!limits.TryGetValue((layer, x / size, y / size), out var limit))
+				limits[(layer, x / size, y / size)] = limit = ed.PictureAt(layer, x, y) is { } picture ? ed.TileColumns(picture) * (picture.Height / 16) : 4096;
+			return limit;
+		}
 		int unset = 0, outside = 0, firstUnset = -1, firstOutside = -1, outsideTile = 0;
 		for (var index = 0; index < lvl.Layers.Count; index++)
 		{
@@ -191,11 +197,11 @@ public sealed partial class ForgeEditor
 					if (firstUnset < 0)
 						firstUnset = i;
 				}
-				else if (tile >= limit)
+				else if (tile >= 0 && TileTurn.Index(tile) >= Limit(index, i))
 				{
 					outside++;
 					if (firstOutside < 0)
-						(firstOutside, outsideTile) = (i, tile);
+						(firstOutside, outsideTile) = (i, TileTurn.Index(tile));
 				}
 			}
 		}
@@ -239,6 +245,8 @@ public sealed partial class ForgeEditor
 						Report("warning", "chest", o.X, o.Y, "This chest shows sign " + N(o.SignIndex) + ", but the level has only " + N(signs) + " sign" + McpPlural(signs) + " (numbered from 0).", "Set sign_index to an existing sign with level_update_object.");
 					break;
 				case LevelObjectKind.Sign:
+					if (walk.Touching(o.X, o.Y, 2, 1).Count == 0)
+						Report("warning", "sign", o.X, o.Y, "Nobody can read this sign: there is no free 2x2 space for the player beside it.", "Move it to walkable ground with level_update_object, or clear the tiles beside it.");
 					if (o.Text.Trim() == "")
 						Report("warning", "sign", o.X, o.Y, "This sign has no text.", "Give it text with level_update_object or delete it.");
 					break;
@@ -258,15 +266,24 @@ public sealed partial class ForgeEditor
 					break;
 				case LevelObjectKind.Link:
 					links++;
-					await McpCheckLevelLink(t.Doc, walk, o, Where, Report).ConfigureAwait(true);
+					await McpCheckLevelLink(doc, walk, o, Where, Report).ConfigureAwait(true);
 					break;
 			}
 		}
 		var order = new Dictionary<string, int> { ["error"] = 0, ["warning"] = 1, ["info"] = 2 };
-		var sorted = problems.OrderBy(p => order[p.Severity]).ToList();
+		return ([.. problems.OrderBy(p => order[p.Severity])], links);
+	}
+
+	private async Task<SortedDictionary<string, object?>> McpCheckLevel(McpLevelTarget t)
+	{
+		var (sorted, links) = await FindProblems(t.Doc).ConfigureAwait(true);
+		var lvl = t.Ed.Level;
+		int width = lvl.Width, height = lvl.Height;
+		var gmap = t.Ed.GMap is not null;
+		var name = McpLevelDocName(t.Doc);
 		var errorCount = sorted.Count(p => p.Severity == "error");
 		var warningCount = sorted.Count(p => p.Severity == "warning");
-		var result = Map(("level", name), ("kind", gmap ? "map" : "level"), ("checked", Map(("tiles", width * height * lvl.Layers.Count), ("objects", lvl.Objects.Count), ("links", links))), ("errors", errorCount), ("warnings", warningCount), ("saved", !ed.Dirty && McpEntryPath(ed) != ""), ("problems", sorted.Take(McpMaxProblems).Select(p => (object?)p.Item).ToList()));
+		var result = Map(("level", name), ("kind", gmap ? "map" : "level"), ("checked", Map(("tiles", width * height * lvl.Layers.Count), ("objects", lvl.Objects.Count), ("links", links))), ("errors", errorCount), ("warnings", warningCount), ("saved", !t.Ed.Dirty && McpEntryPath(t.Ed) != ""), ("problems", sorted.Take(McpMaxProblems).Select(p => (object?)new JsonObject { ["severity"] = p.Severity, ["kind"] = p.Kind, ["level"] = p.Level, ["x"] = p.X, ["y"] = p.Y, ["problem"] = p.Text, ["fix"] = p.Fix }).ToList()));
 		if (sorted.Count > McpMaxProblems)
 			result["more_problems"] = sorted.Count - McpMaxProblems;
 		if (errorCount == 0 && warningCount == 0)
@@ -313,6 +330,7 @@ public sealed partial class ForgeEditor
 		if (target.IndexOfAny([' ', '\t']) >= 0)
 			Fail("warning", "The target level name \"" + target + "\" contains a space, which link lines in level files cannot carry reliably.", "Rename the level file without spaces.");
 		var (destination, ox, oy, member) = McpOpenTarget(target);
+		int[] reach = member == "" && destination?.Level is { } there ? [there.Level.Width, there.Level.Height] : member == "" && GoPath.Ext(target).Equals(ApxFormat.Extension, StringComparison.OrdinalIgnoreCase) ? [Level.LargestSize, Level.LargestSize] : [size, size];
 		var next = new double[2];
 		var placed = true;
 		var values = new[] { o.NextX, o.NextY };
@@ -329,7 +347,7 @@ public sealed partial class ForgeEditor
 			var trimmed = values[i].Trim();
 			var number = IsNumber(trimmed);
 			next[i] = number ? GoNumber.ParseFloat(trimmed) : 0;
-			var inside = number && next[i] >= -1 && next[i] <= size - 1;
+			var inside = number && next[i] >= -1 && next[i] <= reach[i] - 1;
 			placed = placed && inside;
 			if (McpPlayerAxis.IsMatch(trimmed))
 			{
@@ -342,7 +360,7 @@ public sealed partial class ForgeEditor
 			else if (!inside)
 			{
 				var hint = gmap || member != "" ? " Targets into a map are given inside the member level, not in world coordinates." : "";
-				Fail("error", axis + " is " + values[i] + ", outside a level (0-63)." + hint, "Set " + axis + " to a position inside " + target + ".");
+				Fail("error", axis + " is " + values[i] + ", outside a level (0-" + N(reach[i] - 1) + ")." + hint, "Set " + axis + " to a position inside " + target + ".");
 			}
 		}
 		if (destination is null)

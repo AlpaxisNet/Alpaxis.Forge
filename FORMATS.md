@@ -3,12 +3,13 @@ Alpaxis has three text formats of its own: `.apx` for levels, `.apa` for animati
 ## Text rules for all three
 
 - UTF-8. Lines end with LF when written; CRLF and a byte order mark are accepted when read.
-- The first line is the format's word and its version: `APXLEVEL 1`, `APXANI 1` or `APXMAP 1`. A reader refuses a version higher than its own. A new element or a new named value does not raise the version: readers skip what they do not know, together with its block.
+- The first line is the format's word and its version: `APXLEVEL 1`, `APXANI 1` or `APXMAP 1`. Levels and maps also have a [version 2](#version-2). A reader refuses a version higher than its own. A new element or a new named value does not raise the version: readers skip what they do not know, together with its block.
 - Every other line that is not empty is an element: a name, then values divided by blanks or tabs, then named values as `key=value`. The order of named values does not matter. The first of two equal keys counts.
 - A value needs double quotes when it is empty or holds anything besides ASCII letters, digits and `_ - . , / + * # $ @`. Inside quotes `\"` is a quote, `\\` a backslash and `\n` a line break.
 - An element whose line ends with `:` has a block: all lines up to a line that is exactly `end`. Each line of the block begins with one tab that does not belong to its content; a line without the tab is taken as it is. Empty lines belong to the block. An indented `end` is content. A block without its `end` is an error.
 - There are no comments. Names and keys are case sensitive.
 - Whole numbers and decimals use a dot and no thousands marks. A value left out has the default given below.
+- Every file can say who made it and what it is: `about author=Mara text="Harbour, winter version"`. Both values can be left out. The game skips the line.
 
 ## Level (.apx)
 
@@ -210,9 +211,53 @@ This map is three levels wide and two high, and it has a hole in the second row:
 | `seeds:` | `height` rows of `width` whole numbers |
 | `heights <level>:` | Nine rows of nine heights for one level |
 
+## Version 2
+
+`APXLEVEL 2` and `APXMAP 2` are the formats above with a few more elements that an older reader could not leave out without showing something wrong. A writer uses 2 only for a file that has one of them, so every other file stays readable for older readers. A reader of version 2 reads version 1 as well. Animations have no version 2.
+
+```
+APXLEVEL 2
+size 120 40
+tileset tiles1.png
+tileset winter.png id=2 type=1
+layer 0:
+	0 0 f/f/f/f/
+end
+turns 0:
+	12 7 0124
+end
+layer 1 tileset=2:
+	12 7 HaHbHc
+end
+```
+
+| Element of a level | Meaning |
+| --- | --- |
+| `size <width> <height>` | The size of the level in tiles, each from 1 to 1024; without it 64 64. The levels of a map are always 64x64: a level of another size cannot be used on one, and the editor leaves its place empty and its file alone |
+| `tileset <image> id=<number>` | A further tileset with a number from 1 on. `type` is its own tile type table (0). The `tileset` without `id` is the first one, which every layer uses that names no other |
+| `tileset=<number>` of `layer` | The layer is drawn with the tileset of that number, and its tiles take their walls and water from the table of that tileset. When there is none of that number, or its picture is missing, the first tileset counts |
+| `turns <layer>:` | Rows `x y digits`: the first tile's position and then one digit for each tile. A digit is the sum of 1 (mirrored left to right), 2 (mirrored top to bottom) and 4 (turned clockwise by 90 degrees, after the mirroring). Rows and row ends without turned tiles are left out |
+
+A turned tile blocks as the tile does that it is made of. Animated tiles of the ground, such as water, are turned in each of their pictures.
+
+```
+APXMAP 2
+size 2 1
+levels:
+	world_a-1.apx world_b-1.apx
+end
+levels floor=1:
+	- world_b-1_f1.apx
+end
+```
+
+| Element of a map | Meaning |
+| --- | --- |
+| `levels floor=<number>:` | A floor above (1, 2 and so on) or below (-1, -2 and so on) the usual one, with rows and gaps as in `levels:` and the same width and height. Without `floor` it is floor 0. The same place on two floors lies one above the other. Generated ground belongs to floor 0 |
+
 ## Only in these formats
 
-Spots, areas, notes, `settings`, the looks of layers, links with `at` and the names and classes of NPCs exist only in `.apx` files, `defaults`, `zone` and `mark` only in `.apm` files, and shared sprites (`use`), hit boxes, points, events, `smooth` and `time` only in `.apa` files. The first line of a file decides, not its name. In an `.nw` such a line is an unknown line and nothing reads it. The editor greys these things out in older files, and it lists what would be lost before it saves a file as one of them. An `.apa` saved as `.gani` gets copies of the sprites it shares.
+Spots, areas, notes, `settings`, the looks of layers, turned tiles, tilesets of layers, other sizes than 64x64, links with `at` and the names and classes of NPCs exist only in `.apx` files, `about` only in the three formats, `defaults`, `zone`, `mark` and floors only in `.apm` files, and shared sprites (`use`), hit boxes, points, events, `smooth` and `time` only in `.apa` files. The first line of a file decides, not its name. In an `.nw` such a line is an unknown line and nothing reads it. The editor greys these things out in older files, and it lists what would be lost before it saves a file as one of them. An `.apa` saved as `.gani` gets copies of the sprites it shares.
 
 ## Names
 

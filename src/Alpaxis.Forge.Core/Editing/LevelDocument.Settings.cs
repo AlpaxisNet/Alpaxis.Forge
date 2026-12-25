@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.Linq;
+using Alpaxis.Forge.Formats;
 using Alpaxis.Forge.Levels;
 
 namespace Alpaxis.Forge.Editing;
@@ -66,6 +67,30 @@ public sealed partial class LevelDocument
 	/// <param name="y">The tile, vertically.</param>
 	/// <returns>The settings of the level there, with what it takes over.</returns>
 	public LevelSettings SettingsAt(double x, double y) => GMap is null ? Level.Settings : MemberAt(x, y) is >= 0 and var index && Members[index].Level!.Own ? SettingsOf(SettingsOwner.Member, index).Over(SettingsBelow(SettingsOwner.Member, index)) : LevelSettings.None;
+
+	/// <summary>What the file of an owner says about itself.</summary>
+	/// <param name="owner">The kind of owner.</param>
+	/// <param name="index">Which one of its kind.</param>
+	/// <returns>The author and the text; nothing for a zone or a mark, which have no file.</returns>
+	public FileAbout AboutOf(SettingsOwner owner, int index) => owner switch { SettingsOwner.Level => Level.About, SettingsOwner.Member when index < Members.Count && Members[index].Level is { } member => member.About, SettingsOwner.Map when GMap is { } map => map.About, _ => FileAbout.None };
+
+	/// <summary>Changes what the file of an owner says about itself.</summary>
+	/// <param name="owner">The kind of owner.</param>
+	/// <param name="index">Which one of its kind.</param>
+	/// <param name="about">The new author and text.</param>
+	public void SetAbout(SettingsOwner owner, int index, FileAbout about)
+	{
+		if (!HoldsSettings(owner, index) || owner is SettingsOwner.Zone or SettingsOwner.Mark || AboutOf(owner, index) == about)
+			return;
+		if (owner == SettingsOwner.Level)
+			Level.About = about;
+		else if (owner == SettingsOwner.Member)
+			Members[index].Level!.About = about;
+		else
+			GMap!.About = about;
+		Dirty = true;
+		Touch();
+	}
 
 	/// <summary>Changes the settings of an owner.</summary>
 	/// <param name="owner">The kind of owner.</param>
