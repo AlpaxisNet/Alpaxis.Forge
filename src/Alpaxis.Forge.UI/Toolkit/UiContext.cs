@@ -245,6 +245,15 @@ public sealed partial class UiContext
 		}
 	}
 
+	/// <summary>Paints a wide, soft shadow around a window that lies above everything else; the window is drawn over it.</summary>
+	/// <param name="rect">The window.</param>
+	public void DropShadow(RectI rect)
+	{
+		var down = Dp(6);
+		for (var reach = Dp(18); reach > 0; reach -= Dp(2))
+			FillRounded(RectI.From(rect.Min.X - reach, rect.Min.Y - reach + down, rect.Max.X + reach, rect.Max.Y + reach + down), reach, new Rgba(0, 0, 0, 20));
+	}
+
 	private void DrawIconIn(PixelImage? image, RectI rect, bool nearest)
 	{
 		if (image is null)

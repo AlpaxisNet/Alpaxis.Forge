@@ -33,18 +33,29 @@ public sealed partial class ForgeEditor
 
 	private static Rgba Lighter(Rgba color, byte amount) => new((byte)Math.Min(255, color.R + amount), (byte)Math.Min(255, color.G + amount), (byte)Math.Min(255, color.B + amount), color.A);
 
+	private PointI _settingsMoved;
+	private PointI _settingsGrabbed;
+
 	private void DrawSettings(UiContext c, RectI window)
 	{
 		ModalBlockOnly(c, window);
 		var w = Math.Min(c.Dp(640), window.Dx - 24);
 		var h = Math.Min(c.Dp(560), window.Dy - 24);
 		var r = Centered(window, w, h);
+		_settingsMoved = new PointI(Clamp(_settingsMoved.X, window.Min.X - r.Min.X, window.Max.X - r.Max.X), Clamp(_settingsMoved.Y, window.Min.Y - r.Min.Y, window.Max.Y - r.Max.Y));
+		r = r.Add(_settingsMoved);
 		c.MarkRect("settings.box", r);
+		c.DropShadow(r);
 		c.Fill(r, c.Th.DialogBg);
 		c.Stroke(r, 2, c.Th.PanelDark);
 		var inner = RectI.From(r.Min.X + 2, r.Min.Y + 2, r.Max.X - 2, r.Max.Y - 2);
 		var title = RectI.From(inner.Min.X, inner.Min.Y, inner.Max.X, inner.Min.Y + c.Dp(34));
 		c.MarkRect("settings.title", title);
+		var move = Area("settings.move").Update(c.Frame, title);
+		if (move.Started)
+			_settingsGrabbed = _settingsMoved;
+		if (move.Dragging)
+			_settingsMoved = _settingsGrabbed + (move.Position - move.Origin);
 		c.Fill(title, c.Th.DialogTitle);
 		c.DrawIcon(Icon("gear", c.Th.Text), RectI.From(title.Min.X + c.Dp(14), title.Min.Y + (title.Dy - 16) / 2, title.Min.X + c.Dp(14) + 16, title.Min.Y + (title.Dy - 16) / 2 + 16));
 		c.TextMid(RectI.From(title.Min.X + c.Dp(38), title.Min.Y, title.Max.X, title.Max.Y), "Settings", 13, new Rgba(0xc0, 0xc0, 0xc0), TextAlign.Start);
