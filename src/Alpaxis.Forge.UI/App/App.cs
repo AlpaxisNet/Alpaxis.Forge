@@ -221,13 +221,16 @@ public sealed partial class ForgeEditor : IThemedScreen
 		RecordPerf(frameStart, (DateTime.UtcNow - frameStart).TotalMilliseconds);
 	}
 
-	/// <summary>Names the window after the active document.</summary>
+	/// <summary>Where a file or script is from, for the title of the window: its server or this computer; empty for tools.</summary>
+	private static string PlaceOf(Doc doc) => doc.Kind is DocKind.Level or DocKind.Gani or DocKind.Script or DocKind.Picture ? $" ({(ServerNameOf(doc) is { Length: > 0 } server ? server : "local")})" : "";
+
+	/// <summary>Names the window after the active document and the place it is from.</summary>
 	private void SyncTitle()
 	{
 		SyncDocTitles();
 		var title = "Alpaxis Forge";
 		if (Active >= 0 && Active < Docs.Count && Docs[Active].Title != "")
-			title = Docs[Active].Title;
+			title = Docs[Active].Title + PlaceOf(Docs[Active]);
 		if (title != _shownTitle)
 			Host.SetTitle(title);
 		_shownTitle = title;

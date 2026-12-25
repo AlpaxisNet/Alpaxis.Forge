@@ -47,6 +47,8 @@ public sealed partial class ServerTests
 		_studio.Open("explorer:notes.txt");
 		await _studio.WaitAsync(() => _studio.Editor.Docs[^1].Title == "notes.txt", "the text");
 		var first = _studio.Editor.Docs[^1];
+		Assert.Equal("notes.txt (Test Land)", _studio.Host.Title);
+		_studio.Picture("62-title-server");
 		await ConnectSecondAsync();
 		Assert.Equal(["Test Land", "Second Land"], _studio.Editor.ServerNames);
 		Assert.True(_game.Connections[^1].IsClosed is false);
@@ -57,6 +59,7 @@ public sealed partial class ServerTests
 		Assert.Contains("explorer:castle.nw", _studio.Rects.Keys);
 		_studio.Open("explorer:notes.txt");
 		await _studio.WaitAsync(() => _studio.Editor.Docs[^1] != first && _studio.Editor.Docs[^1].Title == "notes.txt", "the other text");
+		Assert.Equal("notes.txt (Second Land)", _studio.Host.Title);
 		_studio.Picture("61-server-tabs");
 		_studio.Editor.Active = _studio.Editor.Docs.IndexOf(first);
 		_studio.Click("script.editor");

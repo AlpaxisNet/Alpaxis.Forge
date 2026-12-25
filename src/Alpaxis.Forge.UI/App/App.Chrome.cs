@@ -121,11 +121,17 @@ public sealed partial class ForgeEditor
 		const int TitleIcon = 24;
 		const int TitleGap = 6;
 		var groupWidth = TitleIcon + TitleGap + titleSize.X;
-		var start = r.Min.X + (r.Dx - groupWidth) / 2;
+		var start = Math.Max(r.Min.X, Math.Min(r.Min.X + (r.Dx - groupWidth) / 2, x - TitleGap - groupWidth));
 		var iconY = r.Min.Y + (r.Dy - TitleIcon) / 2;
 		c.DrawImage(Assets.Favicon(), RectI.From(start, iconY, start + TitleIcon, iconY + TitleIcon), true);
 		var textY = r.Min.Y + (r.Dy - titleSize.Y) / 2 + 1;
-		c.Text(RectI.From(start + TitleIcon + TitleGap, textY, start + TitleIcon + TitleGap + titleSize.X + 2, textY + titleSize.Y + 2), title, _metrics.TitleSize, _theme.TitleText, TextAlign.Start);
+		var place = Active >= 0 && Active < Docs.Count ? PlaceOf(Docs[Active]) : "";
+		var name = place != "" && title.EndsWith(place, StringComparison.Ordinal) ? title[..^place.Length] : title;
+		var text = RectI.From(start + TitleIcon + TitleGap, textY, start + TitleIcon + TitleGap + titleSize.X + 2, textY + titleSize.Y + 2);
+		c.MarkRect("titlebar.name", text);
+		c.Text(text, name, _metrics.TitleSize, _theme.TitleText, TextAlign.Start);
+		if (name != title)
+			c.Text(RectI.From(text.Max.X - 2 - c.Measure(place.TrimStart(), _metrics.TitleSize, _metrics.FontName, 1 << 20, TextAlign.Start).X, text.Min.Y, text.Max.X, text.Max.Y), place.TrimStart(), _metrics.TitleSize, titleInk, TextAlign.Start);
 		var drag = RectI.From(r.Min.X, r.Min.Y, x, r.Max.Y);
 		var dragInfo = Area("titleDrag").Update(c.Frame, drag);
 		if (dragInfo.Double)
