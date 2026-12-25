@@ -75,9 +75,9 @@ public sealed partial class CodeEditorState
 				var delta = Editor.Text.Length - length;
 				if (delta == 0)
 					continue;
+				var (first, last) = (Math.Min(Editor.Anchor, Editor.Caret), Math.Max(Editor.Anchor, Editor.Caret));
 				for (var later = 0; later < index; later++)
-					all[later] = all[later] with { Anchor = all[later].Anchor + delta, Caret = all[later].Caret + delta };
-				var first = Math.Min(Editor.Anchor, Editor.Caret);
+					all[later] = all[later] with { Anchor = Math.Max(all[later].Anchor + delta, last), Caret = Math.Max(all[later].Caret + delta, last) };
 				for (var earlier = index + 1; earlier < all.Count; earlier++)
 					all[earlier] = all[earlier] with { Anchor = Math.Min(all[earlier].Anchor, first), Caret = Math.Min(all[earlier].Caret, first) };
 			}

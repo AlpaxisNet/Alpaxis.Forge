@@ -20,6 +20,8 @@
       "A server's files can be backed up",
       "Configuration in the explorer opens the server options, server flags and folder config in tabs; saving flags sends only those you changed, so scripts keep theirs",
       "A server can be asked which files its scripts and NPCs name but it does not have; those found in a folder of yours are uploaded with one click",
+      "Saving an .apm map keeps the tileset an .apx level on it names itself, and the type of the map's tileset",
+      "Play mode treats turned flowers, bushes, pots and stones like the game: they stand still and cannot be cut or lifted",
       "Several carets at once: Ctrl+D adds the next match, Ctrl+Shift+L all of them, Alt+click, Ctrl+Alt+Up and Ctrl+Alt+Down one more",
       "Calls in scripts show the names of the parameters, and blocks can be folded (Settings, Scripts)",
       "Scripts and texts have find and replace (Ctrl+F, Ctrl+H, F3), go to line (Ctrl+G) and keys to move, copy, delete, indent and comment lines",

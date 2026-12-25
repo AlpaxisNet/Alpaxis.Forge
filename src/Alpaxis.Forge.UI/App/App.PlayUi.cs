@@ -444,7 +444,7 @@ public sealed partial class ForgeEditor
 					{
 						if (by == BreakBy.Sword && pattern.Type != "bush")
 							continue;
-						if (tiles.Select(TileTurn.Index).SequenceEqual(pattern.Pattern))
+						if (tiles.SequenceEqual(pattern.Pattern))
 							return (new PlayLiftRecord(layer, x, y, tiles, pattern.Replacement, default), pattern.Type);
 					}
 				}

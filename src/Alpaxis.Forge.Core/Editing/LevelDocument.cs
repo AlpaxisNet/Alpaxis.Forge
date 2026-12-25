@@ -363,8 +363,7 @@ public sealed partial class LevelDocument
 	{
 		if (name == "")
 		{
-			if (GMap is { Rules: not "" } own)
-				own.SetTileset("");
+			PassTileset("");
 			TilesetName = Level.TilesetName = "";
 			Dirty = true;
 			LoadTileset();
@@ -374,17 +373,15 @@ public sealed partial class LevelDocument
 		var picture = TilesetPicture(name);
 		if (picture is null)
 			return false;
-		if (GMap is { Own: true } map && (AptFormat.Is(name) || map.Rules != ""))
+		if (GMap is { Own: true } map && AptFormat.Is(name))
 		{
-			map.SetTileset(AptFormat.Is(name) ? name : "");
+			map.SetTileset(name);
 			Dirty = true;
 			_layerTileset = (-1, -1, null);
-			if (AptFormat.Is(name))
-			{
-				Touch();
-				return true;
-			}
+			Touch();
+			return true;
 		}
+		PassTileset(name);
 		TilesetName = name;
 		_ownTileset = null;
 		Tileset = picture;
@@ -392,6 +389,20 @@ public sealed partial class LevelDocument
 		Dirty = true;
 		Touch();
 		return true;
+	}
+
+	/// <summary>Gives a picture to the map and to those of its levels that used the one before; levels with another one keep it.</summary>
+	private void PassTileset(string name)
+	{
+		if (GMap is not { } map)
+			return;
+		var named = map.Own && map.Tileset() != "";
+		foreach (var level in Members.Concat(_floors.Values.SelectMany(floor => floor.Members)).Select(member => member.Level).OfType<Level>().Where(level => level.Own))
+			if (level.TilesetName == "" ? !named : level.TilesetName.Equals(TilesetName, StringComparison.OrdinalIgnoreCase))
+				level.TilesetName = name;
+		if (named)
+			map.SetTileset(name);
+		_layerTileset = (-1, -1, null);
 	}
 
 	/// <summary>Loads the tileset picture again without marking the level changed.</summary>

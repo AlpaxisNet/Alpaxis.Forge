@@ -77,8 +77,9 @@ public static class ApmFormat
 	/// <param name="data">The bytes in the older format.</param>
 	/// <param name="own">Lines the older format has no place for; they go before the levels.</param>
 	/// <param name="floors">The floors beside the usual one; they go to the end.</param>
+	/// <param name="type">The tile type table of the tileset.</param>
 	/// <returns>The bytes of the file.</returns>
-	public static byte[] FromOld(ReadOnlySpan<byte> data, string own = "", string floors = "")
+	public static byte[] FromOld(ReadOnlySpan<byte> data, string own = "", string floors = "", int type = 0)
 	{
 		var lines = ByteText.Decode(data).Split('\n').Select(line => line.Trim()).ToArray();
 		string One(string key) => Array.Find(lines, line => Key(line) == key) is { } line ? line[key.Length..].Trim() : "";
@@ -91,7 +92,7 @@ public static class ApmFormat
 			var key = Key(lines[index]);
 			var value = lines[index][key.Length..].Trim();
 			if (Array.Find(Texts, pair => pair.Old == key).New is { } word)
-				text.Append(word).Value(value).Append('\n');
+				text.Append(word).Value(value).Named("type", word == "tileset" && !AptFormat.Is(value) ? type : 0, 0).Append('\n');
 			else if (Array.Find(Flags, pair => pair.Old == key).New is { } flag && !value.Equals("false", StringComparison.OrdinalIgnoreCase))
 				text.Append(flag).Append('\n');
 			else if (Array.Find(Tables, pair => pair.Old == key).New is { } table)

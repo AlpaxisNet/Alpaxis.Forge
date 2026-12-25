@@ -66,5 +66,11 @@ public sealed partial class ServerTests
 		Assert.Equal("x\nx\nx", await _studio.ClipboardAsync());
 		_studio.Press(PhysicalKey.Delete);
 		Assert.Equal(" y  y ", editor.Text);
+		_studio.Press(PhysicalKey.A, RawInputModifiers.Control);
+		_studio.Type("start   one two");
+		state.SetCarets([(5, 5), (7, 7)]);
+		_studio.Press(PhysicalKey.Delete, RawInputModifiers.Control);
+		Assert.Equal(("start", 5), (editor.Text, editor.Caret));
+		Assert.Empty(state.More);
 	}
 }

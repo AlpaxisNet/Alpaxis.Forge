@@ -196,7 +196,7 @@ This map is three levels wide and two high, and it has a hole in the second row:
 | --- | --- |
 | `size <width> <height>` | Size in levels, each at least 1. Writers put it first; readers take it from any place and refuse a map without it |
 | `image <file>`, `minimap <file>` | Pictures of the map |
-| `tileset <image>` | Tileset of the whole map: a picture or an `.apt` |
+| `tileset <image>` | Tileset of the whole map: a picture or an `.apt`. `type` is the tile type table of a picture, default 0. It counts for every `.apx` level of the map without a first tileset of its own; `.nw` levels keep what they have |
 | `generated <name>` | Name pattern of the levels, as `GENERATED` in a `.gmap` |
 | `tilemap <file> [<file>]` | Tile map, as `TILEMAP` in a `.gmap` |
 | `defaults` | What every level of the map takes over that neither it nor its zone sets; the values of `settings` |
@@ -233,12 +233,12 @@ end
 
 | Element of a level | Meaning |
 | --- | --- |
-| `size <width> <height>` | The size of the level in tiles, each from 1 to 1024; without it 64 64. The levels of a map are always 64x64: a level of another size cannot be used on one, and the editor leaves its place empty and its file alone |
-| `tileset <image> id=<number>` | A further tileset with a number from 1 on. `type` is its own tile type table (0). The `tileset` without `id` is the first one, which every layer uses that names no other |
-| `tileset=<number>` of `layer` | The layer is drawn with the tileset of that number, and its tiles take their walls and water from the table of that tileset. When there is none of that number, or its picture is missing, the first tileset counts |
+| `size <width> <height>` | The size of the level in tiles, each from 1 to 1024; without it 64 64. Tiles beyond it do not exist: readers leave them out and writers do not write them. The levels of a map are always 64x64: a level of another size cannot be used on one, and the editor leaves its place empty and its file alone |
+| `tileset <image> id=<number>` | A further tileset with a number from 1 on. `type` is its own tile type table (0). The `tileset` without `id` is the first one, which every layer uses that names no other. Of two lines with the same number the last one counts |
+| `tileset=<number>` of `layer` | The layer is drawn with the tileset of that number, and its tiles take their walls and water from the table of that tileset. When there is none of that number, or its picture is missing, the first tileset of the level counts, then that of its map |
 | `turns <layer>:` | Rows `x y digits`: the first tile's position and then one digit for each tile. A digit is the sum of 1 (mirrored left to right), 2 (mirrored top to bottom) and 4 (turned clockwise by 90 degrees, after the mirroring). Rows and row ends without turned tiles are left out |
 
-A turned tile blocks as the tile does that it is made of. Animated tiles of the ground, such as water, are turned in each of their pictures.
+A turned tile blocks as the tile does that it is made of. Animated tiles of the ground, such as water, are turned in each of their pictures. Flowers, bushes, grass, pots and stones that no `.apt` describes are known by their unturned tiles: turned ones stand still and cannot be cut or lifted.
 
 ```
 APXMAP 2

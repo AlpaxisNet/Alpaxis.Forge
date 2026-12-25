@@ -129,7 +129,9 @@ public sealed partial class GMap
 			own.Own = true;
 			foreach (var element in ApxText.Read(data, ApxText.MapHeader))
 			{
-				if (element.Name == "defaults")
+				if (element.Name == "tileset")
+					own.TilesetType = element.Whole("type");
+				else if (element.Name == "defaults")
 					own.Defaults = LevelSettings.Read(element);
 				else if (element.Name == FileAbout.Element)
 					own.About = FileAbout.Read(element);
@@ -517,7 +519,7 @@ public sealed partial class GMap
 	}
 
 	/// <summary>Serialises the map in its format.</summary>
-	public byte[] SaveText() => Own ? ApmFormat.FromOld(OldText(), OwnLines(), FloorLines()) : OldText();
+	public byte[] SaveText() => Own ? ApmFormat.FromOld(OldText(), OwnLines(), FloorLines(), TilesetType) : OldText();
 
 	private string FloorLines()
 	{
@@ -651,6 +653,9 @@ public sealed partial class GMap
 		}
 		return "";
 	}
+
+	/// <summary>The tile type table of the tileset the map names; only the Alpaxis format has one.</summary>
+	public int TilesetType { get; set; }
 
 	/// <summary>The .apt that a map in the Alpaxis format names; empty when it names none.</summary>
 	public string Rules => !Own ? "" : (ReferenceEquals(_rules.Raw, Raw) ? _rules : _rules = (Raw, Tileset() is var name && AptFormat.Is(name) ? name : "")).Name;

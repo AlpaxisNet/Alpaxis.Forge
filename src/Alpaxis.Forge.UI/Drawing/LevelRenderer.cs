@@ -418,7 +418,7 @@ public sealed class LevelRenderer(AssetCatalog assets, LevelArt art, GaniDrawer 
 				for (var tx = minX; tx <= maxX; tx++)
 				{
 					var index = tiles[ty * doc.Level.Width + tx];
-					if (TileTurn.Index(index) is not (128 or 453 or 454 or 455))
+					if (index is not (128 or 453 or 454 or 455))
 						continue;
 					var look = doc.LookAt(layerIndex, tx, ty);
 					var rules = doc.RulesAt(layerIndex, tx, ty);
@@ -427,7 +427,7 @@ public sealed class LevelRenderer(AssetCatalog assets, LevelArt art, GaniDrawer 
 					var sheet = rules is null ? tileset : doc.PictureAt(layerIndex, tx, ty) ?? tileset;
 					var frameTime = 0.14 + (tx * 17 + ty * 31) % 7 * 0.018;
 					var offset = (tx * 43 + ty * 19) % 23 * 0.037;
-					var frame = TileTurn.With(frames[(int)((time + offset) / frameTime) % 4], TileTurn.Of(index));
+					var frame = frames[(int)((time + offset) / frameTime) % 4];
 					var source = doc.TileRect(frame, sheet);
 					if (source.Max.X > sheet.Bounds.Max.X || source.Max.Y > sheet.Bounds.Max.Y)
 						continue;

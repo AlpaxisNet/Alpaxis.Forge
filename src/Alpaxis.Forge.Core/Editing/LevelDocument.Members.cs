@@ -94,7 +94,7 @@ public sealed partial class LevelDocument
 		var sub = member.Level!.ShallowCopy();
 		sub.Width = MemberSize;
 		sub.Height = MemberSize;
-		if (!sub.Own || !(AptFormat.Is(sub.TilesetName) || GMap is { Rules: not "" }))
+		if (!sub.Own)
 			sub.TilesetName = Level.TilesetName;
 		sub.Layers = [];
 		sub.Objects = [];

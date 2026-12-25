@@ -179,6 +179,31 @@ public sealed class VersionTwoTests : IDisposable
 	}
 
 	[AvaloniaFact]
+	public async Task Levels_of_a_map_keep_their_own_tileset_and_type()
+	{
+		const string Walls = "layer 0:\n\t0 0 QA\nend\n";
+		const string Pair = "APXMAP 1\nsize 2 1\ntileset tiles1.png type=1\nlevels:\n\tplain.apx snow.apx\nend\n";
+		foreach (var (name, text) in new[] { ("plain.apx", "APXLEVEL 1\n" + Walls), ("snow.apx", "APXLEVEL 1\ntileset winter.png\n" + Walls), ("pair.apm", Pair) })
+			_files.Files["w/" + name] = Encoding.UTF8.GetBytes(text);
+		_studio.Assets.SetCustomImage("winter.png", ImageCodec.EncodePng(new PixelImage(2048, 512)));
+		await OpenAsync("pair.apm");
+		await _studio.WaitAsync(() => Level.Members.All(member => member.Level is not null), "both levels");
+		Assert.Equal((1, "tiles1.png"), (Level.GMap!.TilesetType, Level.GMap.Tileset()));
+		Assert.Equal(Pair, Encoding.UTF8.GetString(Level.GMap.SaveText()));
+		var (plain, snow) = (Saved("plain.apx"), Saved("snow.apx"));
+		Level.Level.SetTile(0, 5, 5, 3);
+		await Level.SaveAsync(_files);
+		Assert.NotEqual(plain, Saved("plain.apx"));
+		Assert.DoesNotContain("tileset", Saved("plain.apx"), StringComparison.Ordinal);
+		Assert.Contains("tileset winter.png\n", snow, StringComparison.Ordinal);
+		Assert.Contains("tileset winter.png\n", Saved("snow.apx"), StringComparison.Ordinal);
+		Assert.True(Level.SetTileset("winter.png"));
+		await Level.SaveAsync(_files);
+		Assert.Contains("tileset winter.png type=1\n", Saved("pair.apm"), StringComparison.Ordinal);
+		Assert.DoesNotContain("tileset", Saved("plain.apx"), StringComparison.Ordinal);
+	}
+
+	[AvaloniaFact]
 	public async Task A_map_has_floors_that_are_shown_added_and_saved()
 	{
 		await OpenAsync("world.apm");
