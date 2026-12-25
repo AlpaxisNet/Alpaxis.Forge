@@ -152,6 +152,10 @@ public sealed partial class ServerTests
 		_studio.Click("settings.option:syncenabled");
 		_studio.Click("settingsOK");
 		await _studio.WaitAsync(() => _studio.Editor.SyncState("Test Land").State == SyncRunState.Detached, "the end of the sync");
+		OpenSettings("Server");
+		_studio.Click("settings.option:syncenabled");
+		_studio.Click("settingsOK");
+		await _studio.WaitAsync(() => _studio.Editor.SyncState("Test Land") is { State: SyncRunState.Running, Items.IsEmpty: true, TrackedScripts: 3 }, "the sync that was turned on again");
 		EndSyncTest();
 	}
 
@@ -181,7 +185,7 @@ public sealed partial class ServerTests
 	}
 
 	[AvaloniaFact]
-	public async Task A_backup_waits_until_the_files_are_no_longer_synchronised()
+	public async Task A_backup_and_a_sync_of_files_never_run_together()
 	{
 		await OpenSyncAsync();
 		_studio.Click(Row("files"));
@@ -194,7 +198,22 @@ public sealed partial class ServerTests
 		Assert.False(_studio.Editor.BackupRuns);
 		Assert.False(Directory.Exists(Path.Combine(SyncRoot, "levels")));
 		_studio.Click("backup.close");
+		_studio.Click("sync.go:Test Land");
+		await _studio.WaitAsync(() => !_studio.Editor.SyncState("Test Land").FileSyncActive, "the end of the sync");
+		_studio.Click("explorer.backup");
+		_studio.Click("backup.go");
+		Assert.True(_studio.Editor.BackupRuns);
+		_studio.Click("backup.close");
+		_studio.Click("sync.once:Test Land");
+		_studio.Picture("267-sync-waits");
+		Assert.False(_studio.Editor.SyncState("Test Land").FileSyncActive);
+		_studio.Click("explorer.backup");
+		_studio.Click("backup.go");
+		await _studio.WaitAsync(() => !_studio.Editor.BackupRuns, "the end of the backup");
+		_studio.Click("backup.close");
 		_game.EmulateFileBrowser = true;
+		await SyncOnceAsync();
+		Assert.True(File.Exists(Synced("levels/notes.txt")));
 		EndSyncTest();
 	}
 

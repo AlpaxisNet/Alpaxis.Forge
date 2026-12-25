@@ -21,6 +21,9 @@ public sealed partial class ForgeEditor
 	private static readonly string[] SyncDirections = ["Download only", "Upload only", "Both ways"];
 	private readonly Dictionary<string, SyncView> _syncs = new(StringComparer.OrdinalIgnoreCase);
 
+	/// <summary>The syncs that still write their records after their end.</summary>
+	private readonly Dictionary<string, Task> _syncEnds = new(StringComparer.OrdinalIgnoreCase);
+
 	/// <summary>Changes how the sync of a server works; for tests.</summary>
 	internal Func<SyncEngineOptions, SyncEngineOptions>? FitSync { get; set; }
 
@@ -102,7 +105,13 @@ public sealed partial class ForgeEditor
 		return view;
 	}
 
-	private void AttachSync(SyncView view, ServerConnection server) => Fire(() => view.Engine.AttachAsync(server.Session, server.Name, Shared.On("syncenabled")));
+	private void AttachSync(SyncView view, ServerConnection server) => Fire(async () =>
+	{
+		if (_syncEnds.TryGetValue(server.Name, out var end))
+			await Task.WhenAny(end).ConfigureAwait(true);
+		if (_syncs.GetValueOrDefault(server.Name) == view)
+			await view.Engine.AttachAsync(server.Session, server.Name, Shared.On("syncenabled")).ConfigureAwait(true);
+	});
 
 	/// <summary>Continues the sync a server had before, or gives it one when sync is turned on in the options.</summary>
 	private void FollowSync(ServerConnection server)
@@ -118,8 +127,15 @@ public sealed partial class ForgeEditor
 		if (!_syncs.Remove(server, out var view))
 			return;
 		_floats.RemoveAll(window => window.Kind is "sync" or "syncfolders" && window.Server == server);
-		Fire(async () => await view.Engine.DisposeAsync().ConfigureAwait(true));
+		var end = _syncEnds[server] = view.Engine.DisposeAsync().AsTask();
+		if (ServerNamed(server) is { } open)
+			open.Synchronizing = false;
+		Fire(() => end);
 	}
+
+	/// <summary>Why the files of a server cannot be synchronised now; empty when they can.</summary>
+	private string BusyWithFiles(string server) => _missing.TryGetValue(server, out var missing) && missing.Stop is not null ? "Missing Files is searching or uploading. Start the sync when that is done."
+		: ServerNamed(server)?.BackingUp == true ? "The files are being backed up. Start the sync when that is done." : "";
 
 	/// <summary>Starts or ends the syncs when the option was changed.</summary>
 	private void UseSyncOption(bool on)
@@ -186,8 +202,10 @@ public sealed partial class ForgeEditor
 
 	private void StartSync(SyncView view, bool once) => Fire(async () =>
 	{
-		view.Note = _missing.TryGetValue(view.Server, out var missing) && missing.Stop is not null ? "Missing Files is searching or uploading. Start the sync when that is done." : "";
-		if (view.Note != "" || (view.Now.Settings.Workspace == "" && !await ChooseSyncFolder(view).ConfigureAwait(true)))
+		if (view.Now.Settings.Workspace == "" && !await ChooseSyncFolder(view).ConfigureAwait(true))
+			return;
+		view.Note = BusyWithFiles(view.Server);
+		if (view.Note != "")
 			return;
 		if (once)
 			view.Engine.SyncNow();
@@ -295,7 +313,12 @@ public sealed partial class ForgeEditor
 		if (settings.UploadsAllowed)
 			rows.Note("What you change in the folder is written to the server.");
 		rows.Check(Id("scripts"), "Weapons, classes and NPCs", settings.Scripts, on => ChangeSync(view, s => s with { Scripts = on }));
-		rows.Check(Id("files"), "Files", settings.Files, on => ChangeSync(view, s => s with { Files = on }));
+		rows.Check(Id("files"), "Files", settings.Files, on =>
+		{
+			view.Note = on && view.Runs ? BusyWithFiles(view.Server) : "";
+			if (view.Note == "")
+				ChangeSync(view, s => s with { Files = on });
+		});
 		rows.Check(Id("config"), "Options, flags and folder config", settings.ServerConfig, on => ChangeSync(view, s => s with { ServerConfig = on }));
 		rows.Check(Id("auto"), "Start when connected", settings.AutoStart, on =>
 		{
