@@ -12,7 +12,9 @@
       "The window title says whether a file is local or which server it is from",
       "Files that another program changes are loaded in place; a tab with unsaved changes asks first",
       "The output shows staff, script and channel chat in separate tabs, with a log of file transfers, text that can be selected, and a 12 or 24 hour clock",
-      "Players and staff on RC are listed apart, private messages open as conversations, and there are windows for rights, attributes, comments, profiles, bans and accounts",
+      "Players and staff on RC are listed apart, and there are windows for rights, attributes, comments, profiles, bans and accounts",
+      "Private messages open as conversations; pin one, or drag its window onto the tabs of the output, to keep it open there",
+      "Folder rights are colored, and a line the server does not use is pointed out",
       "Script tabs and the script windows of levels and animations complete, explain and check scripts, and know the classes, weapons and NPCs of the server",
       "Agents can work on the connected server, with permissions, approvals and backups",
       "A server's files can be backed up",
@@ -27,7 +29,8 @@
       "Animations with many frames play smoothly: frame pictures are kept, and the window is drawn again only when the next frame is due",
       "Map Gen writes .apx levels and .apm maps",
       "Scripts have new default colors; the earlier ones are the scheme Monokai",
-      "Scrollbars are wider and the wheel works over the whole list",
+      "Scrollbars are wider, and the wheel works over whole lists and in text fields with several lines",
+      "The color scheme also colors the canvas and the guide lines of the animation editor, and its menu shows Custom CSS again",
       "New icons for animations, Map Gen and particles"
     ]
   },
