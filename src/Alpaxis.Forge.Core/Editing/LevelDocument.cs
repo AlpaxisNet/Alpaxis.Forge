@@ -297,7 +297,29 @@ public sealed partial class LevelDocument
 	/// <summary>What is left out when the document is saved under a name, because its format or that of a member level cannot hold it.</summary>
 	/// <param name="name">The name or path.</param>
 	/// <returns>One phrase for each kind of thing; none when nothing is lost.</returns>
-	public List<string> Lost(string name) => LevelSpots.Lost(Level.Objects.Where(item => LevelSpots.NeedsOwn(item) && !(GMap is null ? (KeepsFormat(name) ? Level.SourceFormat : FileTypes.LevelFormatOf(name, Level.SourceFormat)) == ApxFormat.Name : Owner(item) is >= 0 and var index && Members[index].Level is { Own: true })));
+	public List<string> Lost(string name)
+	{
+		var own = GMap is null && (KeepsFormat(name) ? Level.SourceFormat : FileTypes.LevelFormatOf(name, Level.SourceFormat)) == ApxFormat.Name;
+		var lost = LevelSpots.Lost(Level.Objects.Where(item => LevelSpots.NeedsOwn(item) && !(own || (GMap is not null && Owner(item) is >= 0 and var index && Members[index].Level is { Own: true }))));
+		if (GMap is null && !own && !Level.Settings.IsEmpty)
+			lost.Add($"level settings ({Level.Settings})");
+		return [.. lost, .. MapLost(name)];
+	}
+
+	/// <summary>What the file of the map itself, without its levels, cannot hold under a name.</summary>
+	/// <param name="name">The name or path.</param>
+	/// <returns>One phrase for each kind of thing; none when nothing is lost.</returns>
+	public List<string> MapLost(string name)
+	{
+		var lost = new List<string>();
+		if (GMap is not { } map || (KeepsFormat(name) ? map.Own : GoPath.Ext(name).Equals(FileTypes.Map, StringComparison.OrdinalIgnoreCase)))
+			return lost;
+		if (!map.Defaults.IsEmpty)
+			lost.Add($"map settings ({map.Defaults})");
+		if (map.Zones.Count > 0)
+			lost.Add(LevelSpots.Phrase([.. map.Zones.Select(zone => zone.Name)], "zone", "zones"));
+		return lost;
+	}
 
 	private bool KeepsFormat(string name) => GoPath.Ext(name).Equals(GoPath.Ext(Path == "" ? Name : Path), StringComparison.OrdinalIgnoreCase);
 
@@ -621,7 +643,7 @@ public sealed partial class LevelDocument
 		ApplyTiledefs();
 	}
 
-	private HistoryState State() => new(Level.Clone(), GMap?.Clone(), Selected, Layer, [.. Holes]);
+	private HistoryState State() => new(Level.Clone(), GMap?.Clone(), Selected, Layer, [.. Holes], [.. Members.Select(member => member.Level?.Settings)]);
 
 	private void Restore(HistoryState snapshot)
 	{
@@ -630,6 +652,9 @@ public sealed partial class LevelDocument
 		Selected = snapshot.Selected;
 		Layer = snapshot.Layer;
 		Holes = snapshot.Holes;
+		for (var index = 0; index < Members.Count && index < snapshot.Settings.Count; index++)
+			if (Members[index].Level is { } member && snapshot.Settings[index] is { } settings)
+				member.Settings = settings;
 		if (snapshot.Terrain is { } terrain)
 		{
 			terrain.Own = GMap?.Own ?? terrain.Own;
@@ -637,5 +662,5 @@ public sealed partial class LevelDocument
 		}
 	}
 
-	private sealed record HistoryState(Level Level, GMap? Terrain, int Selected, int Layer, HashSet<int> Holes);
+	private sealed record HistoryState(Level Level, GMap? Terrain, int Selected, int Layer, HashSet<int> Holes, List<LevelSettings?> Settings);
 }

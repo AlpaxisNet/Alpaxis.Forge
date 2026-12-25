@@ -10,6 +10,7 @@ namespace Alpaxis.Forge.UI.App;
 
 public sealed partial class ForgeEditor
 {
+	private const int LevelSettingsTab = 4;
 	private readonly SliderState _tilesetZoomSlider = new();
 
 	/// <summary>The tab of the right panel that is open.</summary>
@@ -71,7 +72,7 @@ public sealed partial class ForgeEditor
 		c.MarkRect("right.content", content);
 		c.MarkRect("right.bar", bar);
 		c.Fill(bar, c.Th.PanelHeader);
-		(string Name, int Y, int Height)[] tabs = [("Tileset", 2, 61), ("Tile Objects", 64, 88), ("Built-In Objects", 154, 110), ("Layers", 266, 64)];
+		(string Name, int Y, int Height)[] tabs = [("Tileset", 2, 61), ("Tile Objects", 64, 88), ("Built-In Objects", 154, 110), ("Layers", 266, 64), ("Settings", 332, 76)];
 		for (var index = 0; index < tabs.Length; index++)
 		{
 			var (name, y, height) = tabs[index];
@@ -99,6 +100,9 @@ public sealed partial class ForgeEditor
 				break;
 			case 3:
 				DrawLayersPanel(c, content, level);
+				break;
+			case LevelSettingsTab:
+				DrawLevelSettings(c, content, level);
 				break;
 		}
 	}

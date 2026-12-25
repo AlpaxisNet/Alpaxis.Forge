@@ -234,6 +234,8 @@ public sealed partial class ForgeEditor
 			DrawPlayChatMessage(c, r, zoom);
 		DrawPlayEmoticon(c, r, level, zoom, raise);
 		DrawPlayNpcSays(c, r, level, zoom);
+		if (level.SettingsAt(PlayX / 16, PlayY / 16).Light is < 1 and var light)
+			c.Fill(r, new Rgba(0, 0, 0, (byte)Math.Round((1 - light) * 255)));
 		if (ShowHud)
 			DrawPlayHud(c, r);
 		DrawPlayStatus(c, r, level, zoom);

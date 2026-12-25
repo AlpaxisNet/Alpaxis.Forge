@@ -34,6 +34,9 @@ public sealed class Level
 	/// <summary>The tileset type.</summary>
 	public int TilesetType { get; set; }
 
+	/// <summary>The music, light, weather and rules the level sets itself; only the Alpaxis format holds them.</summary>
+	public LevelSettings Settings { get; set; } = LevelSettings.None;
+
 	/// <summary>The optional 9 by 9 terrain height map, row by row; null when the level has none.</summary>
 	public double[]? Heights { get; set; }
 

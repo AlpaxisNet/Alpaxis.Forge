@@ -15,6 +15,7 @@ Alpaxis has three text formats of its own: `.apx` for levels, `.apa` for animati
 ```
 APXLEVEL 1
 tileset "my tiles.png" type=1
+settings music=town.ogg volume=0.6 light=0.4 weather=rain pk=no sparring=no zoom=1
 layer 0:
 	0 0 f/f/f/f/
 	0 1 f/f/f/f/
@@ -49,6 +50,7 @@ end
 | Element | Meaning |
 | --- | --- |
 | `tileset <image>` | The tileset. `type` is its tile type table, default 0 |
+| `settings` | What the level sets itself; see below |
 | `layer <number>:` | Rows `x y tiles`: the first tile's position and then two characters for each tile, the same base64 tile numbers as in `.nw` (`A`-`Z`, `a`-`z`, `0`-`9`, `+`, `/`; first character times 64 plus the second). Layer 0 is the ground. Above layer 0 the pair `//` is no tile, and rows and row ends without tiles are left out |
 | `link` | `x`, `y`, `width` (1), `height` (1), `to` (file name with extension), `at` (name of a spot of that level, none), `newx`, `newy` (a number, `playerx` or `playery`; 0), `newlayer` (0), `layer` (0). With `at` the player arrives at the spot. `newx` and `newy` count when the level has no such spot or is not an `.apx` |
 | `spot <name>` | A named place to arrive at. `x`, `y` (the position of the player, as `newx` and `newy`), `dir` (`up`, `left`, `down` or `right`: where the player looks; without it they keep looking the same way), `layer` (0). The name has letters, digits, `_` and `-`, and belongs to one spot of the level; the first of two equal ones counts. Scripts warp to `town.apx#front_door` |
@@ -60,6 +62,19 @@ end
 | `heights:` | Nine rows of nine heights, divided by blanks |
 
 Positions are in tiles and may have a fraction. The order of signs in the file is the number a chest uses.
+
+### Settings
+
+| Value | Meaning |
+| --- | --- |
+| `music` | The music file. `music=""` is silence |
+| `volume` | How loud the music is, from 0 to 1 |
+| `light` | How bright it is, from 0 (dark) to 1 (day) |
+| `weather` | `none`, `rain`, `snow`, `fog`, `storm`, or another word that scripts know |
+| `pk`, `sparring` | `yes` or `no`: whether players can hurt each other, and whether they can spar |
+| `zoom` | How near the camera is, from 0.1 to 10; 1 is the usual distance |
+
+A value that is left out comes from the zone the level is in, then from the `defaults` of the map, then from the server. So does a value out of its range or one that cannot be read.
 
 ## Animation (.apa)
 
@@ -150,6 +165,8 @@ This map is three levels wide and two high, and it has a hole in the second row:
 | `tileset <image>` | Tileset of the whole map |
 | `generated <name>` | Name pattern of the levels, as `GENERATED` in a `.gmap` |
 | `tilemap <file> [<file>]` | Tile map, as `TILEMAP` in a `.gmap` |
+| `defaults` | What every level of the map takes over that neither it nor its zone sets; the values of `settings` |
+| `zone <name>` | A block of levels with a name and settings. `from=column,row` and `to=column,row` are its corners, counted from 1, and both belong to it. The rest are the values of `settings`. Where zones overlap the last one in the file counts, also for what it leaves out |
 | `loadall` | The server loads all levels at once |
 | `noautomap` | The client draws no map pictures of its own |
 | `terrain` | `seed`, `base`, `evenborders`, `height`, `chaos`, `levelheight`, `levelchaos` of generated ground |
@@ -161,7 +178,7 @@ This map is three levels wide and two high, and it has a hole in the second row:
 
 ## Only in these formats
 
-Spots, notes and links with `at` exist only in `.apx` files, and shared sprites (`use`) only in `.apa` files. The first line of a file decides, not its name. In an `.nw` such a line is an unknown line and nothing reads it. The editor greys these things out in older files, and it lists what would be lost before it saves a file as one of them. An `.apa` saved as `.gani` gets copies of the sprites it shares.
+Spots, notes, `settings` and links with `at` exist only in `.apx` files, `defaults` and `zone` only in `.apm` files, and shared sprites (`use`) only in `.apa` files. The first line of a file decides, not its name. In an `.nw` such a line is an unknown line and nothing reads it. The editor greys these things out in older files, and it lists what would be lost before it saves a file as one of them. An `.apa` saved as `.gani` gets copies of the sprites it shares.
 
 ## Names
 

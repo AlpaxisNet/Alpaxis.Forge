@@ -78,6 +78,7 @@ public sealed partial class ForgeEditor
 		RegisterTileTools(registry);
 		RegisterTileLibraryTools(registry);
 		RegisterObjectTools(registry);
+		RegisterSettingsTools(registry);
 		RegisterLevelImageTools(registry);
 		RegisterWorldTools(registry);
 		RegisterShapeTools(registry);
@@ -223,12 +224,14 @@ public sealed partial class ForgeEditor
 			foreach (var row in grid)
 				columns = Math.Max(columns, row.Count);
 			var missing = t.Ed.Members.Where(m => m.Level is null).Select(m => m.Name).ToList();
-			info["map"] = Map(("columns", columns), ("rows", grid.Count), ("members", grid), ("missing_members", missing), ("terrain", map.HasTerrain));
+			info["map"] = Map(("columns", columns), ("rows", grid.Count), ("members", grid), ("missing_members", missing), ("terrain", map.HasTerrain), ("zones", McpZones(map)));
 		}
 		else
 		{
 			info["format"] = lv.SourceFormat == "" ? "nw" : lv.SourceFormat;
 		}
+		var (owner, at) = McpSettingsOwner(t, "");
+		info["settings"] = McpSettings(t.Ed.SettingsOf(owner, at));
 		return info;
 	}
 

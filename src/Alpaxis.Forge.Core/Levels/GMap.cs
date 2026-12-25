@@ -98,6 +98,12 @@ public sealed partial class GMap
 	/// <summary>Whether the map is written in the Alpaxis format.</summary>
 	public bool Own { get; set; }
 
+	/// <summary>What every level of the map takes over that it does not set itself; only the Alpaxis format holds this.</summary>
+	public LevelSettings Defaults { get; set; } = LevelSettings.None;
+
+	/// <summary>The zones of the map; only the Alpaxis format holds them.</summary>
+	public List<MapZone> Zones { get; set; } = [];
+
 	/// <summary>Reads a map in either format.</summary>
 	public static GMap Parse(byte[] data)
 	{
@@ -105,6 +111,13 @@ public sealed partial class GMap
 		{
 			var own = Parse(ApmFormat.ToOld(data));
 			own.Own = true;
+			foreach (var element in ApxText.Read(data, ApxText.MapHeader))
+			{
+				if (element.Name == "defaults")
+					own.Defaults = LevelSettings.Read(element);
+				else if (element.Name == "zone" && MapZone.Read(element) is { } zone)
+					own.Zones.Add(zone);
+			}
 			return own;
 		}
 		var lines = ByteText.Decode(data).Replace("\r\n", "\n", StringComparison.Ordinal).Split('\n');
@@ -473,13 +486,24 @@ public sealed partial class GMap
 		copy.HeightMap = [.. HeightMap];
 		copy.RandomSeeds = [.. RandomSeeds];
 		copy.MemberNames = [.. MemberNames];
+		copy.Zones = [.. Zones];
 		copy._levels = [.. _levels];
 		copy.Overrides = [.. Overrides.Select(item => item.Clone())];
 		return copy;
 	}
 
 	/// <summary>Serialises the map in its format.</summary>
-	public byte[] SaveText() => Own ? ApmFormat.FromOld(OldText()) : OldText();
+	public byte[] SaveText() => Own ? ApmFormat.FromOld(OldText(), OwnLines()) : OldText();
+
+	private string OwnLines()
+	{
+		var text = new StringBuilder();
+		if (!Defaults.IsEmpty)
+			Defaults.Write(text.Append("defaults")).Append('\n');
+		foreach (var zone in Zones)
+			zone.Write(text);
+		return text.ToString();
+	}
 
 	/// <summary>Serialises the map in the older format, keeping the source lines and replacing the terrain sections.</summary>
 	private byte[] OldText()

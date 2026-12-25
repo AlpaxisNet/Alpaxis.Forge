@@ -1417,6 +1417,83 @@
    }
   },
   {
+   "name": "level_set_settings",
+   "title": "Change the settings of a level",
+   "description": "Set the music, light, weather and rules of a level, of a whole map, or of a zone of a map. What a level does not set it takes from its zone, then from the map, then from the server. Only what is given changes. Only .apx levels and .apm maps hold settings.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "level": {
+      "type": "string",
+      "description": "Level to act on: its name (a level tab, a map, or a member level of an open map) or its index from app_get_state. Defaults to the active level."
+     },
+     "zone": {
+      "type": "string",
+      "description": "Name of a zone of the map: its settings are changed instead of those of the whole map"
+     },
+     "music": {
+      "type": "string",
+      "description": "Music file, e.g. \"town.ogg\"; empty for silence"
+     },
+     "volume": {
+      "type": "number",
+      "description": "How loud the music is",
+      "minimum": 0,
+      "maximum": 1
+     },
+     "light": {
+      "type": "number",
+      "description": "How bright it is, from 0 (dark) to 1 (day)",
+      "minimum": 0,
+      "maximum": 1
+     },
+     "weather": {
+      "type": "string",
+      "description": "none, rain, snow, fog, storm, or another word the scripts of the server know"
+     },
+     "pk": {
+      "type": "boolean",
+      "description": "Whether players can hurt each other"
+     },
+     "sparring": {
+      "type": "boolean",
+      "description": "Whether players can spar"
+     },
+     "zoom": {
+      "type": "number",
+      "description": "How near the camera is; 1 is the usual distance",
+      "minimum": 0.1,
+      "maximum": 10
+     },
+     "clear": {
+      "type": "array",
+      "description": "Settings that are no longer set here",
+      "items": {
+       "type": "string",
+       "enum": [
+        "music",
+        "volume",
+        "light",
+        "weather",
+        "pk",
+        "sparring",
+        "zoom"
+       ]
+      }
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "annotations": {
+    "title": "Change the settings of a level",
+    "readOnlyHint": false,
+    "destructiveHint": false,
+    "idempotentHint": true,
+    "openWorldHint": false
+   }
+  },
+  {
    "name": "level_list_tilesets",
    "title": "List the tilesets",
    "description": "The tilesets in the level editor's tileset list: the ones that ship with the app, and the custom ones a person or level_add_tileset loaded and the editor remembers. Says which open levels use each. (level_set_tileset also takes any image found in the workspace folder, listed or not.)",
@@ -2872,6 +2949,63 @@
     "readOnlyHint": false,
     "destructiveHint": false,
     "idempotentHint": false,
+    "openWorldHint": false
+   }
+  },
+  {
+   "name": "map_set_zone",
+   "title": "Add or change a zone of a map",
+   "description": "A zone is a block of levels of a map with a name and settings (level_set_settings with zone). Adds the zone when the map has none of that name, else changes or deletes it. A new zone covers the whole map unless a place is given. Where zones overlap the last one counts. Only .apm maps hold zones.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "level": {
+      "type": "string",
+      "description": "The map: its name or its index from app_get_state. Defaults to the active one."
+     },
+     "name": {
+      "type": "string",
+      "description": "Name of the zone, e.g. \"Dark Forest\""
+     },
+     "from_column": {
+      "type": "integer",
+      "description": "First column of levels, counted from 1",
+      "minimum": 1
+     },
+     "from_row": {
+      "type": "integer",
+      "description": "First row of levels, counted from 1",
+      "minimum": 1
+     },
+     "to_column": {
+      "type": "integer",
+      "description": "Last column of levels",
+      "minimum": 1
+     },
+     "to_row": {
+      "type": "integer",
+      "description": "Last row of levels",
+      "minimum": 1
+     },
+     "new_name": {
+      "type": "string",
+      "description": "Renames the zone"
+     },
+     "delete": {
+      "type": "boolean",
+      "description": "Deletes the zone; its levels stay"
+     }
+    },
+    "required": [
+     "name"
+    ],
+    "additionalProperties": false
+   },
+   "annotations": {
+    "title": "Add or change a zone of a map",
+    "readOnlyHint": false,
+    "destructiveHint": true,
+    "idempotentHint": true,
     "openWorldHint": false
    }
   },

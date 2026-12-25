@@ -153,7 +153,7 @@ public sealed partial class ForgeEditor
 				name = LevelDocument.Untitled;
 			data = async chosen =>
 			{
-				if (active.GMap is null && !await KeepSavingAsync(chosen, active.Lost(chosen)).ConfigureAwait(true))
+				if (!await KeepSavingAsync(chosen, active.GMap is null ? active.Lost(chosen) : active.MapLost(chosen)).ConfigureAwait(true))
 					return null;
 				active.FormatFor(chosen);
 				return active.Data();

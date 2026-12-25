@@ -75,8 +75,9 @@ public static class ApmFormat
 
 	/// <summary>Turns a map in the older format into an Alpaxis map.</summary>
 	/// <param name="data">The bytes in the older format.</param>
+	/// <param name="own">Lines the older format has no place for; they go before the levels.</param>
 	/// <returns>The bytes of the file.</returns>
-	public static byte[] FromOld(ReadOnlySpan<byte> data)
+	public static byte[] FromOld(ReadOnlySpan<byte> data, string own = "")
 	{
 		var text = ApxText.Begin(ApxText.MapHeader);
 		var lines = ByteText.Decode(data).Split('\n').Select(line => line.Trim()).ToArray();
@@ -113,14 +114,15 @@ public static class ApmFormat
 			else if (key == "LEVELNAMES")
 			{
 				var rows = Body(lines, ref index, key);
-				text.Append("levels").Block(Enumerable.Range(0, height).Select(row => Names(row < rows.Count ? rows[row] : "", width)));
+				text.Append(own).Append("levels").Block(Enumerable.Range(0, height).Select(row => Names(row < rows.Count ? rows[row] : "", width)));
+				own = "";
 			}
 			else if (key == "LOADATSTART")
 				text.Append("loadfirst").Block(Body(lines, ref index, key).Where(row => row != "").Select(row => Names(row)));
 			else if (key == "HEIGHTS")
 				text.Append("heights").Value(Member(value)).Block(Body(lines, ref index, key).Select(row => string.Join(' ', NwFormat.SplitValues(row))));
 		}
-		return ByteText.Encode(text.ToString());
+		return ByteText.Encode(text.Append(own).ToString());
 	}
 
 	private static (int Width, int Height) Size(string width, string height) => (GoNumber.Atoi(width), GoNumber.Atoi(height)) is (> 0, > 0) and var size ? size : throw new LevelFormatException("the map has no size");

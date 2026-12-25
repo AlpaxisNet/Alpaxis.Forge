@@ -771,7 +771,11 @@ public sealed partial class ForgeEditor
 			c.WithClip(canvas, () => c.WithOpacity(0.6, () => Renderer.DrawObject(c, level.ObjectOrigin(pending, canvas.Min, level.Scale), pending, level.Scale, new RenderOptions { ShowLinks = true, ShowSigns = true, ShowSpots = true, ShowNpcs = true, ShowPlaceholders = true, NickSize = NickFontSize, ChatSize = ChatFontSize })));
 		}
 		if (!bypass)
-			c.WithClip(canvas, () => DrawSpotWarnings(c, level, canvas, info.Position + canvas.Min));
+			c.WithClip(canvas, () =>
+			{
+				DrawZones(c, level, canvas);
+				DrawSpotWarnings(c, level, canvas, info.Position + canvas.Min);
+			});
 		if (LinkPickIsDragging && LinkPickIsOwnedBy(Active))
 			c.WithClip(canvas, () => DrawLinkDrag(c, canvas, level));
 		if (_pasteActive && _clipboard is { } clip && level.Tileset is not null)

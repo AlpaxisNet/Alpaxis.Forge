@@ -27,6 +27,8 @@ public static class ApxFormat
 		var text = ApxText.Begin(ApxText.LevelHeader);
 		if (level.TilesetName != "")
 			text.Append("tileset").Value(level.TilesetName).Named("type", level.TilesetType, 0).Append('\n');
+		if (!level.Settings.IsEmpty)
+			level.Settings.Write(text.Append("settings")).Append('\n');
 		for (var index = 0; index < level.Layers.Count; index++)
 			if (index == 0 || Array.Exists(level.Layers[index].Tiles, tile => tile >= 0))
 				text.Append(CultureInfo.InvariantCulture, $"layer {index}").Block(Rows(level, index));
@@ -50,6 +52,9 @@ public static class ApxFormat
 			{
 				case "tileset":
 					(level.TilesetName, level.TilesetType) = (element.Value(0), element.Whole("type"));
+					break;
+				case "settings":
+					level.Settings = LevelSettings.Read(element);
 					break;
 				case "layer" when element.Block is { } rows && GoNumber.Atoi(element.Value(0)) is var layer and >= 0:
 					level.EnsureLayer(layer);

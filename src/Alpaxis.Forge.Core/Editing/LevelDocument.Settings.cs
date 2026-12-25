@@ -1,0 +1,85 @@
+using System.Collections.Generic;
+using System.Linq;
+using Alpaxis.Forge.Levels;
+
+namespace Alpaxis.Forge.Editing;
+
+/// <summary>What settings belong to.</summary>
+public enum SettingsOwner
+{
+	/// <summary>The level.</summary>
+	Level,
+
+	/// <summary>Every level of the map.</summary>
+	Map,
+
+	/// <summary>A zone of the map.</summary>
+	Zone,
+
+	/// <summary>A level of the map.</summary>
+	Member,
+}
+
+public sealed partial class LevelDocument
+{
+	/// <summary>Everything in the document that can have settings: a level only itself; a map itself, its zones and its loaded levels.</summary>
+	/// <returns>The owners, with the index among the zones or levels.</returns>
+	public IEnumerable<(SettingsOwner Owner, int Index)> SettingsOwners() => GMap is null
+		? [(SettingsOwner.Level, 0)]
+		: [(SettingsOwner.Map, 0), .. Enumerable.Range(0, GMap.Zones.Count).Select(index => (SettingsOwner.Zone, index)), .. Enumerable.Range(0, Members.Count).Where(index => Members[index].Level is not null).Select(index => (SettingsOwner.Member, index))];
+
+	/// <summary>Whether the format of an owner can hold settings.</summary>
+	/// <param name="owner">The kind of owner.</param>
+	/// <param name="index">Which one of its kind.</param>
+	/// <returns>True for the Alpaxis formats.</returns>
+	public bool HoldsSettings(SettingsOwner owner, int index) => owner switch { SettingsOwner.Level => Level.Own, SettingsOwner.Member => index < Members.Count && Members[index].Level is { Own: true }, _ => GMap is { Own: true } };
+
+	/// <summary>The settings an owner sets itself.</summary>
+	/// <param name="owner">The kind of owner.</param>
+	/// <param name="index">Which one of its kind.</param>
+	/// <returns>The settings.</returns>
+	public LevelSettings SettingsOf(SettingsOwner owner, int index) => owner switch
+	{
+		SettingsOwner.Level => Level.Settings,
+		SettingsOwner.Member => index < Members.Count && Members[index].Level is { } member ? member.Settings : LevelSettings.None,
+		SettingsOwner.Zone => GMap is { } map && index < map.Zones.Count ? map.Zones[index].Settings : LevelSettings.None,
+		_ => GMap?.Defaults ?? LevelSettings.None,
+	};
+
+	/// <summary>What an owner takes over where it sets nothing itself.</summary>
+	/// <param name="owner">The kind of owner.</param>
+	/// <param name="index">Which one of its kind.</param>
+	/// <returns>The settings of its zone and its map together.</returns>
+	public LevelSettings SettingsBelow(SettingsOwner owner, int index) => GMap is not { } map ? LevelSettings.None : owner switch
+	{
+		SettingsOwner.Zone => map.Defaults,
+		SettingsOwner.Member when index < Members.Count => (MapZone.At(map.Zones, Members[index].X, Members[index].Y)?.Settings ?? LevelSettings.None).Over(map.Defaults),
+		_ => LevelSettings.None,
+	};
+
+	/// <summary>The settings in force at a tile; a level in an older format has none.</summary>
+	/// <param name="x">The tile, horizontally.</param>
+	/// <param name="y">The tile, vertically.</param>
+	/// <returns>The settings of the level there, with what it takes over.</returns>
+	public LevelSettings SettingsAt(double x, double y) => GMap is null ? Level.Settings : MemberAt(x, y) is >= 0 and var index && Members[index].Level!.Own ? SettingsOf(SettingsOwner.Member, index).Over(SettingsBelow(SettingsOwner.Member, index)) : LevelSettings.None;
+
+	/// <summary>Changes the settings of an owner.</summary>
+	/// <param name="owner">The kind of owner.</param>
+	/// <param name="index">Which one of its kind.</param>
+	/// <param name="settings">The new settings.</param>
+	public void SetSettings(SettingsOwner owner, int index, LevelSettings settings)
+	{
+		if (!HoldsSettings(owner, index) || SettingsOf(owner, index) == settings)
+			return;
+		if (owner == SettingsOwner.Level)
+			Level.Settings = settings;
+		else if (owner == SettingsOwner.Member)
+			Members[index].Level!.Settings = settings;
+		else if (owner == SettingsOwner.Zone)
+			GMap!.Zones[index] = GMap.Zones[index] with { Settings = settings };
+		else
+			GMap!.Defaults = settings;
+		Dirty = true;
+		Touch();
+	}
+}

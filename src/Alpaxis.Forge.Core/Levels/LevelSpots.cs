@@ -51,12 +51,18 @@ public static class LevelSpots
 	/// <returns>True for a spot, a note and a link to a spot.</returns>
 	public static bool NeedsOwn(LevelObject item) => item.Type is LevelObjectKind.Spot or LevelObjectKind.Note || item.Spot != "";
 
+	/// <summary>Counts and names things for a message.</summary>
+	/// <param name="names">Their names.</param>
+	/// <param name="one">What one of them is called.</param>
+	/// <param name="more">What several are called.</param>
+	/// <returns>The phrase, such as "2 spots (door, well)".</returns>
+	internal static string Phrase(List<string> names, string one, string more) => string.Create(CultureInfo.InvariantCulture, $"{names.Count} {(names.Count == 1 ? one : more)} ({string.Join(", ", names.Take(NamedInLoss))}{(names.Count > NamedInLoss ? ", ..." : "")})");
+
 	/// <summary>Names what an older format would leave out.</summary>
 	/// <param name="objects">The objects that are written.</param>
 	/// <returns>One phrase for each kind of thing; none when nothing is lost.</returns>
 	public static List<string> Lost(IEnumerable<LevelObject> objects)
 	{
-		static string Phrase(List<string> names, string one, string more) => string.Create(CultureInfo.InvariantCulture, $"{names.Count} {(names.Count == 1 ? one : more)} ({string.Join(", ", names.Take(NamedInLoss))}{(names.Count > NamedInLoss ? ", ..." : "")})");
 		var needs = objects.Where(NeedsOwn).ToList();
 		var (spots, links, notes) = (needs.Where(item => item.Type == LevelObjectKind.Spot).Select(item => item.Spot).ToList(), needs.Where(item => item.Type == LevelObjectKind.Link).Select(item => item.NextLevel + "#" + item.Spot).ToList(), needs.Count(item => item.Type == LevelObjectKind.Note));
 		var lost = new List<string>();
