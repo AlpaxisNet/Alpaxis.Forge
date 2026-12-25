@@ -51,6 +51,7 @@ public sealed partial class ForgeEditor
 		{
 			PublishScripts(server);
 			server.Classes.Sweep();
+			server.Rest(DateTime.UtcNow - _lastInput);
 			await Task.Delay(SweepInterval).ConfigureAwait(true);
 		}
 		_helpVersion++;
@@ -59,7 +60,7 @@ public sealed partial class ForgeEditor
 	private void PublishScripts(ServerConnection server)
 	{
 		var open = new HashSet<ServerScript>();
-		foreach (var doc in Docs)
+		foreach (var doc in Shared.On("lsplivetext") ? Docs : [])
 		{
 			if (doc.Script is not { Remote: { } remote } sd || sd.Server != server.Name)
 				continue;
@@ -71,6 +72,9 @@ public sealed partial class ForgeEditor
 		_published.Clear();
 		_published.UnionWith(open);
 	}
+
+	/// <summary>The scripts of the server the help reads; null when there are none or the options say no.</summary>
+	private ServerClassIndex? HelpClasses => Shared.On("lspclasses") ? _server?.Classes : null;
 
 	/// <summary>What the script help knows of a script right now; null while a long script is still being read.</summary>
 	private IntelligenceContext? HelpContext(ScriptDoc sd, bool asked)
@@ -84,7 +88,7 @@ public sealed partial class ForgeEditor
 			assist.Model = ScriptModel.Build(editor.Text);
 			assist.ModelVersion = editor.Version;
 		}
-		return assist.Model is null ? null : new IntelligenceContext(assist.Model, _api, _server?.Classes ?? (IClassSource)NoClassSource.Instance, _server?.Names ?? (IGameNames)NoGameNames.Instance, Usage);
+		return assist.Model is null ? null : new IntelligenceContext(assist.Model, _api, HelpClasses ?? (IClassSource)NoClassSource.Instance, (Shared.On("lspfinders") ? _server?.Names : null) ?? (IGameNames)NoGameNames.Instance, Shared.On("lspusageranking") ? Usage : null);
 	}
 
 	/// <summary>Checks the script a moment after its last change, and again when the server's scripts arrived.</summary>
@@ -139,15 +143,18 @@ public sealed partial class ForgeEditor
 		var token = checking.Token;
 		var (text, version, api) = (editor.Text, editor.Version, _api);
 		var known = assist.ModelVersion == version ? assist.Model : null;
-		var index = _server?.Classes;
+		var index = HelpClasses;
+		var (checks, references) = (Shared.On("scriptdiagnostics"), Shared.On("lspreferences"));
 		var classes = index?.Snapshot();
 		try
 		{
 			var (model, problems) = await Task.Run(() =>
 			{
 				var read = known ?? (EditorLimits.IsLargeContent(text) ? null : ScriptModel.Build(text, token));
+				if (!checks)
+					return (read, []);
 				var options = DiagnosticsOptions.ForDefinitions(api.RemoteLoaded ? api : null, true);
-				return (read, Gs2Diagnostics.Analyze(text, read is null ? options : options with { References = new IntelligenceContext(read, api, classes ?? (IClassSource)NoClassSource.Instance, NoGameNames.Instance) }));
+				return (read, Gs2Diagnostics.Analyze(text, read is null || !references ? options : options with { References = new IntelligenceContext(read, api, classes ?? (IClassSource)NoClassSource.Instance, NoGameNames.Instance) }));
 			}, token).ConfigureAwait(true);
 			if (token.IsCancellationRequested || editor.Version != version)
 				return;
@@ -211,7 +218,7 @@ public sealed partial class ForgeEditor
 	}
 
 	/// <summary>Shows how many mistakes there are, and the message for the caret; a click goes to the next one.</summary>
-	private void DrawProblems(UiContext c, RectI status, ScriptDoc sd)
+	private void DrawProblems(UiContext c, RectI status, ScriptDoc sd, int? from = null)
 	{
 		var assist = sd.Assist;
 		var right = status.Max.X - c.Dp(80);
@@ -222,7 +229,7 @@ public sealed partial class ForgeEditor
 				continue;
 			var text = count.ToString(System.Globalization.CultureInfo.InvariantCulture) + " " + one + (count == 1 ? "" : "s");
 			var place = RectI.From(right - c.Measure(text, c.Metrics.SmallSize, c.Metrics.FontName, 1 << 20, TextAlign.Start).X - c.Dp(12), status.Min.Y, right, status.Max.Y);
-			var info = Area("scriptProblems:" + one).Update(c.Frame, place, PointerCursor.Pointer);
+			var info = Area(sd.Window + "scriptProblems:" + one).Update(c.Frame, place, PointerCursor.Pointer);
 			c.MarkRect("scriptProblems:" + one, place);
 			c.TextMid(place, text, c.Metrics.SmallSize, info.Hover ? c.Th.Text : ProblemColor(severity), TextAlign.Start);
 			if (info.Clicked)
@@ -232,7 +239,7 @@ public sealed partial class ForgeEditor
 		var caret = sd.Editor.Editor.Caret;
 		var here = assist.Note != "" ? assist.Note : assist.Problems.FirstOrDefault(problem => problem.Start <= caret && problem.End >= caret)?.Message ?? "";
 		if (here != "")
-			c.TextMid(RectI.From(status.Min.X + status.Dx / 2 - c.Dp(120), status.Min.Y, right - c.Dp(12), status.Max.Y), here, c.Metrics.SmallSize, c.Th.TextDim, TextAlign.Start);
+			OneLine(c, RectI.From(from ?? status.Min.X + status.Dx / 2 - c.Dp(120), status.Min.Y, right - c.Dp(12), status.Max.Y), here.ReplaceLineEndings(" "), c.Metrics.SmallSize, c.Th.TextDim);
 	}
 
 	private static (DefinitionKind Kind, string Name) IdentityOf(ScriptDoc sd) => sd.Remote is not { } remote ? (DefinitionKind.ScriptSymbol, "") : (remote.Kind switch
@@ -247,6 +254,8 @@ public sealed partial class ForgeEditor
 	{
 		var assist = sd.Assist;
 		var editor = sd.Editor.Editor;
+		if (!Shared.On("lspdefinition"))
+			return;
 		assist.Found = null;
 		if (HelpContext(sd, true) is not { } context)
 		{
@@ -280,7 +289,12 @@ public sealed partial class ForgeEditor
 			_ => ScriptKind.Npc,
 		};
 		if (_server?.Scripts(kind).FirstOrDefault(script => script.Name.Equals(target.ScriptName, StringComparison.OrdinalIgnoreCase)) is { } found)
-			OpenServerScript(found, opened => opened.Editor.Editor.Select(target.Offset, target.Offset + target.Length));
+			OpenServerScript(found, opened =>
+			{
+				opened.Editor.Editor.Select(target.Offset, target.Offset + target.Length);
+				if (sd.Window != "")
+					sd.Assist.Note = target.ScriptName + " is open in a tab behind this window.";
+			});
 		else
 			sd.Assist.Note = target.ScriptName + " is not on the server any more.";
 	}
@@ -300,6 +314,8 @@ public sealed partial class ForgeEditor
 	{
 		var assist = sd.Assist;
 		var editor = sd.Editor.Editor;
+		if (!Shared.On("lspusages"))
+			return;
 		var word = WordAt(editor.Text, editor.Caret);
 		if (word == "" || HelpContext(sd, true) is not { } context)
 		{

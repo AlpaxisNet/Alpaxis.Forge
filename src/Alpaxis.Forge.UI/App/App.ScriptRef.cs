@@ -223,6 +223,15 @@ public sealed partial class ForgeEditor
 		}
 	}
 
+	/// <summary>Reads the list of functions from where the options say: an address or a file.</summary>
+	private async System.Threading.Tasks.Task<byte[]> FetchReferenceAsync()
+	{
+		var source = Shared["autocompletesource"].Trim();
+		if (source == "" || source.StartsWith("http://", StringComparison.OrdinalIgnoreCase) || source.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
+			return await Host.FetchAsync(source == "" ? ReferenceApi : source).ConfigureAwait(true);
+		return await Storage.ReadAsync(source).ConfigureAwait(true) ?? throw new System.IO.FileNotFoundException(source + " does not exist.");
+	}
+
 	/// <summary>Fetches the function list once for the reference window and the script editors.</summary>
 	private void LoadReference()
 	{
@@ -237,7 +246,7 @@ public sealed partial class ForgeEditor
 			var failed = false;
 			try
 			{
-				data = await Host.FetchAsync(ReferenceApi).ConfigureAwait(true);
+				data = await FetchReferenceAsync().ConfigureAwait(true);
 				list = ScriptReference.Parse(data);
 				Host.WriteStore(ReferenceStore, data);
 			}

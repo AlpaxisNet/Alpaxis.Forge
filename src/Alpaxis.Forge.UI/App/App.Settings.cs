@@ -171,6 +171,10 @@ public sealed class SettingsData
 	[JsonPropertyName("backupFolders")]
 	public Dictionary<string, string>? BackupFolders { get; set; }
 
+	/// <summary>The options of connections and scripts that were changed, where they are not shared with another program.</summary>
+	[JsonPropertyName("options")]
+	public Dictionary<string, string>? Options { get; set; }
+
 	/// <summary>The server that was used last.</summary>
 	[JsonPropertyName("lastServer")]
 	public string? LastServer { get; set; }
@@ -495,6 +499,8 @@ public sealed partial class ForgeEditor
 		ExplorerWidth = s.ExplorerWidth ?? ExplorerWidth;
 		OutputHeight = s.OutputHeight ?? OutputHeight;
 		LastServer = s.LastServer ?? LastServer;
+		foreach (var (name, value) in s.Options ?? [])
+			_ownOptions[name] = value;
 		foreach (var (server, folder) in s.BackupFolders ?? [])
 			BackupFolders[server] = folder;
 		ChatChannels.AddRange((s.ChatChannels ?? []).Except(ChatChannels).ToList());
@@ -576,6 +582,7 @@ public sealed partial class ForgeEditor
 			ExplorerWidth = ExplorerWidth,
 			OutputHeight = OutputHeight,
 			LastServer = LastServer,
+			Options = _ownOptions.Count == 0 ? null : new Dictionary<string, string>(_ownOptions),
 			BackupFolders = new Dictionary<string, string>(BackupFolders),
 			ChatChannels = [.. ChatChannels],
 			StaffServersOnly = _staffServersOnly,
@@ -631,9 +638,12 @@ public sealed partial class ForgeEditor
 		{
 			if (doc.Level is not { } level)
 				continue;
-			level.ShowGrid = ShowGrid;
-			level.Snap = SnapGrid;
-			level.Fade = FadeLayers;
+			if (ShowGrid != _canvasBefore.Grid)
+				level.ShowGrid = ShowGrid;
+			if (SnapGrid != _canvasBefore.Snap)
+				level.Snap = SnapGrid;
+			if (FadeLayers != _canvasBefore.Fade)
+				level.Fade = FadeLayers;
 		}
 		SaveSettings();
 	}

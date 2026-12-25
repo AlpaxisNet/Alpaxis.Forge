@@ -1,0 +1,212 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using Alpaxis.Forge.Geometry;
+using Alpaxis.Forge.Remote;
+using Alpaxis.Forge.Theme;
+using Alpaxis.Forge.UI.Toolkit;
+
+namespace Alpaxis.Forge.UI.App;
+
+public sealed partial class ForgeEditor
+{
+	private static readonly Dictionary<string, string[]> PageOptions = new()
+	{
+		["Server"] = ["afkenabled", "afktimeout", "nomassmessages", "nomassifclienton", "globalpms", "buddytracking", "newpmalerts", "notificationsounds", "autoreconnectnc", "separatenc", "rctimestamps", "logrcchat", "chatlogfile"],
+		["Script"] =
+		[
+			"syntaxhighlighting", "autoindenting", "smarthomeend", "showbrackets", "highlightchanges", "showlinenumbers", "scriptdiagnostics", "lsp", "lspcontext", "lspfinders", "lsphover", "lspsignature", "lspclasses", "lsplivetext",
+			"lspreferences", "lspdefinition", "lspusages", "lspusageranking", "lspdetails", "scriptusetabs", "scripttabwidth", "scriptfontfamily", "scriptfontsize", "autocompletesource",
+		],
+		["Format"] = ["formatindentwidth", "formatusetabs", "formattrimtrailing", "removelinecomments", "removeblockcomments", "preserveclientside"],
+	};
+
+	private readonly ScrollState _settingsPageScroll = new();
+
+	/// <summary>Puts the options of a page back to what they are when none was set.</summary>
+	private void ResetPage(string page)
+	{
+		var defaults = new SharedOptions();
+		foreach (var name in PageOptions[page])
+			_sharedDraft![name] = defaults[name];
+		ForgetFields("settings.option:");
+	}
+
+	private void DrawSettingsPage(UiContext c, RectI panel, string page)
+	{
+		var draft = _sharedDraft ??= Shared.Copy();
+		var rows = new SettingsRows(this, c, RectI.From(panel.Min.X, panel.Min.Y, panel.Max.X - c.Dp(18), panel.Max.Y), panel.Min.Y + c.Dp(14) - _settingsPageScroll.Offset, draft);
+		c.WithClip(panel, () =>
+		{
+			switch (page)
+			{
+				case "Server":
+					ServerSettings(rows);
+					break;
+				case "Script":
+					ScriptSettings(rows);
+					break;
+				default:
+					FormatSettings(rows);
+					break;
+			}
+		});
+		var height = rows.End() + _settingsPageScroll.Offset + c.Dp(10) - panel.Min.Y;
+		_settingsPageScroll.Offset = Clamp(_settingsPageScroll.Offset + Area("settings.page:" + page).UpdateScroll(c.Frame, panel), 0, Math.Max(0, height - panel.Dy));
+		ScrollBar(c, "settings.page.bar", panel, _settingsPageScroll, height);
+	}
+
+	private void ServerSettings(SettingsRows rows)
+	{
+		rows.Field("nickname", "Nickname", "your account name");
+		rows.Options(("afkenabled", "Show me as away when I am inactive"));
+		rows.Number("afktimeout", "Away after", "minutes", 1, 1440);
+		rows.Gap("Messages");
+		rows.Options(("newpmalerts", "Alert for new messages"), ("notificationsounds", "Play a sound for alerts"), ("nomassmessages", "Ignore mass messages"), ("nomassifclienton", "Ignore them if my client is on"),
+			("globalpms", "Allow messages from other servers"), ("buddytracking", "Show me on other buddy lists"));
+		rows.Gap("Connection");
+		rows.Options(("autoreconnectnc", "Reconnect to the NPC server"));
+		rows.Check("staffserversonly", "List only servers I am staff on", StaffServersOnly, on => StaffServersOnly = on);
+		rows.Gap("Output");
+		rows.Options(("rctimestamps", "Show times"));
+		rows.Check("clock24", "24 hour clock", Clock24, on => Clock24 = on);
+		rows.Options(("separatenc", "NPC server in its own tab"), ("logrcchat", "Write the chat to a file"));
+		rows.Field("chatlogfile", "Chat log file", "logs/log.txt");
+	}
+
+	private void ScriptSettings(SettingsRows rows)
+	{
+		var scheme = Math.Max(0, CodeSchemeNames.ToList().IndexOf(CodeScheme));
+		rows.Choice("scheme", "Colors", CodeSchemeNames[scheme], CodeSchemeNames, scheme, index => SetCodeScheme(CodeSchemeNames[index]));
+		rows.Field("scriptfontfamily", "Font", "Monospace");
+		rows.Number("scriptfontsize", "Font size", "pt", 6, 48);
+		rows.Number("scripttabwidth", "Tab width", "spaces", 1, 16);
+		rows.Options(("scriptusetabs", "Indent with real tabs"), ("autoindenting", "Auto indent new lines"), ("syntaxhighlighting", "Syntax colors"), ("showlinenumbers", "Line numbers"), ("showbrackets", "Show matching brackets"),
+			("highlightchanges", "Mark changed lines"), ("smarthomeend", "Smart Home key"), ("scriptdiagnostics", "Check scripts for mistakes"));
+		rows.Gap("Suggestions and help");
+		rows.Options(("lsp", "Suggest while typing"), ("lspcontext", "Suggest what fits the place"), ("lspdetails", "Describe the suggestion"), ("lspusageranking", "Often used ones first"), ("lspfinders", "Names of players, NPCs and levels"),
+			("lsphover", "Help under the pointer by context"), ("lspsignature", "Parameter help by context"), ("lspdefinition", "Go to definition (F12)"), ("lspusages", "Find uses (Shift+F12)"), ("lspreferences", "Warn about unknown references"),
+			("lspclasses", "Read the server's scripts for this"), ("lsplivetext", "Use the text of open scripts"));
+		rows.Field("autocompletesource", "Function list", ReferenceApi);
+	}
+
+	private static void FormatSettings(SettingsRows rows)
+	{
+		rows.Number("formatindentwidth", "Indent width", "spaces", 1, 16);
+		rows.Options(("formatusetabs", "Indent with tabs"), ("formattrimtrailing", "Remove spaces at line ends"), ("removelinecomments", "Remove // comments"), ("removeblockcomments", "Remove /* */ comments"),
+			("preserveclientside", "Keep a line with only //#CLIENTSIDE"));
+		rows.Note("Used by Beautify in the toolbar of a script (Shift+Alt+F).");
+	}
+
+	/// <summary>Places the rows of a settings page one below the other.</summary>
+	private sealed class SettingsRows(ForgeEditor app, UiContext c, RectI area, int top, SharedOptions options)
+	{
+		private static readonly Rgba Ink = new(0xe0, 0xe0, 0xe0);
+		private int _column;
+
+		private int Y { get; set; } = top;
+
+		/// <summary>Where the last row ends.</summary>
+		public int End()
+		{
+			Wrap();
+			return Y;
+		}
+
+		/// <summary>Draws a line and what the rows below it are about.</summary>
+		public void Gap(string about)
+		{
+			Wrap();
+			c.Fill(RectI.From(area.Min.X, Y + c.Dp(6), area.Max.X, Y + c.Dp(7)), new Rgba(0x0a, 0x0a, 0x0a));
+			c.TextMid(RectI.From(area.Min.X, Y + c.Dp(14), area.Max.X, Y + c.Dp(32)), about, 12, c.Th.TextDim, TextAlign.Start);
+			Y += c.Dp(38);
+		}
+
+		/// <summary>Draws a text over the whole width.</summary>
+		public void Note(string text)
+		{
+			Wrap();
+			Y += c.Dp(6);
+			foreach (var line in c.WrapFast(text, 12, c.Metrics.FontName, area.Dx))
+			{
+				c.TextMid(RectI.From(area.Min.X, Y, area.Max.X, Y + c.Dp(18)), line, 12, c.Th.TextDim, TextAlign.Start);
+				Y += c.Dp(18);
+			}
+		}
+
+		/// <summary>Draws a box to tick, two in a row.</summary>
+		public void Check(string id, string label, bool value, Action<bool> set)
+		{
+			var half = (area.Dx + c.Dp(10)) / 2;
+			var x = area.Min.X + _column * half;
+			var row = RectI.From(x, Y, x + half - c.Dp(10), Y + c.Dp(24));
+			c.MarkRect("settings.option:" + id, row);
+			var info = app.Area("settings.option:" + id).Update(c.Frame, row, PointerCursor.Pointer);
+			var side = c.Dp(16);
+			var box = RectI.From(x, Y + (row.Dy - side) / 2, x + side, Y + (row.Dy - side) / 2 + side);
+			c.Fill(box, value ? new Rgba(0x4a, 0x9e, 0xff) : c.Th.InputBg);
+			if (value)
+				c.CheckMark(box, IconWhite);
+			else
+				c.Stroke(box, 1, info.Hover ? c.Th.Text : c.Th.BorderHover);
+			OneLine(c, RectI.From(box.Max.X + c.Dp(8), row.Min.Y, row.Max.X, row.Max.Y), label, 12, Ink);
+			if (info.Clicked)
+				set(!value);
+			_column++;
+			if (_column == 2)
+				Wrap();
+		}
+
+		/// <summary>Draws a box to tick for each option.</summary>
+		public void Options(params (string Name, string Label)[] boxes)
+		{
+			foreach (var (name, label) in boxes)
+				Check(name, label, options.On(name), on => options.Set(name, on));
+		}
+
+		/// <summary>Draws a text field for an option.</summary>
+		public void Field(string name, string label, string hint) => options[name] = Input(name, hint, options[name], RectI.From(Label(label), Y, area.Max.X, Y + c.Dp(24))).Replace('\n', ' ').Replace('\r', ' ');
+
+		/// <summary>Draws a field for an option that is a whole number.</summary>
+		public void Number(string name, string label, string unit, int low, int high)
+		{
+			var x = Label(label);
+			var field = RectI.From(x, Y, x + c.Dp(60), Y + c.Dp(24));
+			c.TextMid(RectI.From(field.Max.X + c.Dp(8), Y, area.Max.X, Y + c.Dp(24)), unit, 12, c.Th.TextDim, TextAlign.Start);
+			var typed = Input(name, "", options[name], field).Trim();
+			if (typed != options[name] && int.TryParse(typed, NumberStyles.None, CultureInfo.InvariantCulture, out var number) && number >= low && number <= high)
+				options[name] = number.ToString(CultureInfo.InvariantCulture);
+		}
+
+		/// <summary>Draws a list to choose from.</summary>
+		public void Choice(string id, string label, string value, IReadOnlyList<string> items, int selected, Action<int> pick)
+		{
+			app.DropdownButton(c, "settings.option:" + id, RectI.From(Label(label), Y, area.Max.X, Y + c.Dp(24)), value, items, selected, pick);
+			Y += c.Dp(30);
+		}
+
+		private string Input(string name, string hint, string value, RectI field)
+		{
+			c.MarkRect("settings.option:" + name, field);
+			var text = c.InputSized(app.Input("settings.option:" + name), field, value, hint, 12, 8).Text;
+			Y += c.Dp(30);
+			return text;
+		}
+
+		private int Label(string label)
+		{
+			Wrap();
+			c.TextMid(RectI.From(area.Min.X, Y, area.Max.X, Y + c.Dp(24)), label, 12, Ink, TextAlign.Start);
+			return area.Min.X + c.Dp(110);
+		}
+
+		private void Wrap()
+		{
+			if (_column == 0)
+				return;
+			_column = 0;
+			Y += c.Dp(26);
+		}
+	}
+}

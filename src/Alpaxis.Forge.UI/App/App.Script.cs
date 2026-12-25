@@ -26,6 +26,12 @@ public sealed class ScriptDoc
 	/// <summary>What the server held when the script was read.</summary>
 	public ServerScriptText? Opened { get; set; }
 
+	/// <summary>The text as it was read or saved last, which changed lines are found with; null to use what the server held.</summary>
+	public string? Original { get; set; }
+
+	/// <summary>What the names of its controls start with, so that a script in a window and one in a tab have their own.</summary>
+	public string Window { get; init; } = "";
+
 	/// <summary>The path of a text file; empty for a script.</summary>
 	public string Path { get; init; } = "";
 
@@ -69,7 +75,7 @@ public sealed partial class ForgeEditor
 		var item = level.Level.Objects[npc];
 		var title = item.Image != "" ? item.Image : "NPC Script";
 		var name = string.Create(CultureInfo.InvariantCulture, $"{title} [{npc}]");
-		OpenDocument(new Doc { Kind = DocKind.Script, Title = name, Script = new ScriptDoc { Owner = owner, Npc = npc, Editor = NewScriptEditor(item.Code) } });
+		OpenDocument(new Doc { Kind = DocKind.Script, Title = name, Script = new ScriptDoc { Owner = owner, Npc = npc, Original = item.Code, Editor = NewScriptEditor(item.Code) } });
 	}
 
 	/// <summary>The script document of the active tab, with its tab; null when the active tab is none.</summary>
@@ -135,6 +141,7 @@ public sealed partial class ForgeEditor
 			return;
 		level.Snapshot();
 		level.Level.Objects[sd.Npc].Code = sd.Editor.Text;
+		sd.Original = sd.Editor.Text;
 		level.Dirty = true;
 		level.Touch();
 		sd.Dirty = false;

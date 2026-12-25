@@ -411,6 +411,11 @@ public sealed partial class ForgeEditor
 			DrawExplorerMenu(c);
 			return;
 		}
+		if (Menu == "output")
+		{
+			DrawOutputMenu(c);
+			return;
+		}
 		var items = new List<MenuItem>();
 		switch (Menu)
 		{

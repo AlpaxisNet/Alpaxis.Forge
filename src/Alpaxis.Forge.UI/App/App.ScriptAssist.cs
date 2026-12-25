@@ -82,6 +82,15 @@ internal sealed class ScriptAssist
 	/// <summary>A definition that was not found yet, looked for again when a script arrives from the server.</summary>
 	public (int Offset, int Caret, int Version, DateTime Until)? Wanted { get; set; }
 
+	/// <summary>The text version and caret the framed brackets were found for.</summary>
+	public (int Version, int Caret) Paired { get; set; } = (-1, -1);
+
+	/// <summary>The text version and the text it was compared with to mark the changed lines.</summary>
+	public (int Version, string Original) Compared { get; set; } = (-1, "");
+
+	/// <summary>When the lines may be compared again.</summary>
+	public DateTime CompareDue { get; set; }
+
 	/// <summary>A message for the status bar.</summary>
 	public string Note { get; set; } = "";
 
@@ -125,9 +134,13 @@ public sealed partial class ForgeEditor
 		var editor = sd.Editor.Editor;
 		var ctrl = (key.Modifiers & KeyModifiers.Ctrl) != 0;
 		var shift = (key.Modifiers & KeyModifiers.Shift) != 0;
+		var alt = (key.Modifiers & KeyModifiers.Alt) != 0;
 		if (LevelKeyIs(key, "save"))
 		{
-			SaveActive();
+			if (NpcModal is { } window && window.Script == sd)
+				SaveNpcEditor(window);
+			else
+				SaveActive();
 			return true;
 		}
 		if (sd.Plain)
@@ -181,6 +194,9 @@ public sealed partial class ForgeEditor
 				return true;
 			case KeyNames.Tab when assist.Stops.Count > 0 && !shift:
 				return NextStop(sd, 1);
+			case "F" when alt && shift:
+				FormatScript(ActiveScript(out var doc) == sd ? doc : null, sd);
+				return true;
 			case "F8":
 				NextProblem(sd);
 				return true;
@@ -263,6 +279,8 @@ public sealed partial class ForgeEditor
 		var before = editor.Version;
 		var caretBefore = editor.Caret;
 		var lengthBefore = editor.Text.Length;
+		FitScriptEditor(state);
+		MarkScript(c, sd);
 		c.WithClip(area, () => c.CodeEditor(state, area));
 		var changed = editor.Version != before;
 		var moved = changed || editor.Caret != caretBefore;
@@ -281,7 +299,7 @@ public sealed partial class ForgeEditor
 		if (state.ContentHeight > area.Dy)
 		{
 			sd.Scroll.Offset = state.ScrollY;
-			ScrollBar(c, "codeScroll", area, sd.Scroll, state.ContentHeight, false);
+			ScrollBar(c, sd.Window + "codeScroll", area, sd.Scroll, state.ContentHeight, false);
 			if (sd.Scroll.Offset != state.ScrollY)
 				state.ScrollY = sd.Scroll.Offset;
 		}
@@ -356,9 +374,15 @@ public sealed partial class ForgeEditor
 	{
 		var assist = sd.Assist;
 		var editor = sd.Editor.Editor;
+		if (!Shared.On("lsp"))
+		{
+			assist.Found = null;
+			return;
+		}
 		LoadReference();
-		var context = HelpContext(sd, trigger == CompletionTrigger.UserRequested && !members);
-		assist.Later = context is null ? (trigger, members, editor.Caret) : null;
+		var fits = Shared.On("lspcontext");
+		var context = fits ? HelpContext(sd, trigger == CompletionTrigger.UserRequested && !members) : null;
+		assist.Later = fits && context is null ? (trigger, members, editor.Caret) : null;
 		var found = !members ? new CompletionEngine(_api).Propose(editor.Text, editor.Caret, _server?.Names.Players, trigger, context) : context is null ? null : ScriptIntelligence.Complete(context, editor.Caret, trigger);
 		assist.Found = found is { Items.Count: > 0 } ? found : null;
 		assist.Trigger = trigger;
@@ -377,7 +401,7 @@ public sealed partial class ForgeEditor
 	private void FindCall(ScriptDoc sd)
 	{
 		var assist = sd.Assist;
-		assist.Call = SignatureHelp.At(sd.Editor.Text, sd.Editor.Editor.Caret, _api, null, HelpContext(sd, false));
+		assist.Call = SignatureHelp.At(sd.Editor.Text, sd.Editor.Editor.Caret, _api, null, Shared.On("lspsignature") ? HelpContext(sd, false) : null);
 		assist.Calling = assist.Call is not null;
 	}
 
@@ -411,7 +435,7 @@ public sealed partial class ForgeEditor
 			return;
 		}
 		assist.Looked = true;
-		assist.Hover = HoverInfo.At(state.Text, index, assist.Problems, _api, null, HelpContext(sd, false)) is { Blocks.Count: > 0 } content ? content : null;
+		assist.Hover = HoverInfo.At(state.Text, index, assist.Problems, _api, null, Shared.On("lsphover") ? HelpContext(sd, false) : null) is { Blocks.Count: > 0 } content ? content : null;
 		assist.Anchor = pointer;
 	}
 
@@ -431,11 +455,11 @@ public sealed partial class ForgeEditor
 		if (assist.UsesOpen)
 			DrawUses(c, area, sd, background, foreground, border, selected);
 		else
-			Area("scriptUses").Reset();
+			Area(sd.Window + "scriptUses").Reset();
 		if (assist.Found is not null)
 			caret = DrawCompletionList(c, area, sd, background, foreground, border, selected) is var list && list.Min.Y < caret.Min.Y ? list : caret;
 		else
-			Area("scriptComplete").Reset();
+			Area(sd.Window + "scriptComplete").Reset();
 		if (assist.Call is { } call)
 			DrawCall(c, area, sd, call, caret, background, foreground, border);
 		if (assist.Hover is not null && assist.Found is null && !assist.UsesOpen)
@@ -476,7 +500,7 @@ public sealed partial class ForgeEditor
 		var rowH = c.Measure("Ag", 12, face, 1 << 20, TextAlign.Start).Y + c.Dp(8);
 		var width = Math.Min(c.Dp(480), area.Dx);
 		var item = items[assist.Selected];
-		var details = c.Wrap(string.Join('\n', item.Summary.Split('\n').Where(line => line.Trim() != "").Take(4)), 12, face, width - c.Dp(16)).Take(4).ToList();
+		var details = Shared.On("lspdetails") ? c.Wrap(string.Join('\n', item.Summary.Split('\n').Where(line => line.Trim() != "").Take(4)), 12, face, width - c.Dp(16)).Take(4).ToList() : [];
 		var lineH = rowH - c.Dp(5);
 		var detailH = details.Count == 0 ? 0 : details.Count * lineH + c.Dp(8);
 		var shown = Math.Max(1, Math.Min(items.Count, Math.Min(12, (area.Dy / 2 - detailH) / rowH)));
@@ -493,7 +517,7 @@ public sealed partial class ForgeEditor
 			assist.Top = assist.Selected;
 		if (assist.Selected >= assist.Top + shown)
 			assist.Top = assist.Selected - shown + 1;
-		var info = Area("scriptComplete").Update(c.Frame, box, PointerCursor.Default);
+		var info = Area(sd.Window + "scriptComplete").Update(c.Frame, box, PointerCursor.Default);
 		assist.Top = Math.Max(0, Math.Min(items.Count - shown, assist.Top + info.ScrollSteps));
 		if (info.ScrollSteps != 0)
 			assist.Selected = Math.Clamp(assist.Selected, assist.Top, assist.Top + shown - 1);
@@ -610,7 +634,7 @@ public sealed partial class ForgeEditor
 		var x = Math.Max(area.Min.X, Math.Min(caret.Min.X, area.Max.X - size.X));
 		var box = RectI.From(x, y, x + size.X, y + size.Y);
 		c.MarkRect("scriptUses", box);
-		var info = Area("scriptUses").Update(c.Frame, box, PointerCursor.Default);
+		var info = Area(sd.Window + "scriptUses").Update(c.Frame, box, PointerCursor.Default);
 		assist.UseTop = Math.Clamp(assist.UseTop, assist.Use - shown + 1, assist.Use);
 		assist.UseTop = Math.Max(0, Math.Min(assist.Uses.Count - shown, assist.UseTop + info.ScrollSteps));
 		if (info.ScrollSteps != 0)

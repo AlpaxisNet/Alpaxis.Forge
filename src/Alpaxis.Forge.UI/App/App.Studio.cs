@@ -193,6 +193,7 @@ public sealed partial class ForgeEditor
 			KeepChannels(server);
 			Host.RequestFrame();
 		};
+		server.Alerted += PlayAlert;
 		server.Ended += reason => _status = "Disconnected from " + server.Name + ": " + reason;
 		foreach (var channel in ChatChannels)
 			Fire(() => server.JoinAsync(channel));
@@ -310,7 +311,7 @@ public sealed partial class ForgeEditor
 		var editor = NewScriptEditor(text);
 		if (Array.IndexOf(ScriptFiles, extension) < 0)
 			editor.Tokens = [];
-		OpenDocument(new Doc { Kind = DocKind.Script, Title = name, Script = new ScriptDoc { Path = path, Plain = Array.IndexOf(ScriptFiles, extension) < 0, Returns = text.Contains("\r\n", StringComparison.Ordinal), Editor = editor } });
+		OpenDocument(new Doc { Kind = DocKind.Script, Title = name, Script = new ScriptDoc { Path = path, Plain = Array.IndexOf(ScriptFiles, extension) < 0, Returns = text.Contains("\r\n", StringComparison.Ordinal), Original = text, Editor = editor } });
 	}
 
 	/// <summary>Saves a text file or a script of the server.</summary>
@@ -334,6 +335,8 @@ public sealed partial class ForgeEditor
 			sd.Opened = await OpenServer(sd.Server).WriteScriptAsync(script, sd.Opened!, text, overwrite).ConfigureAwait(true);
 		else
 			await Storage.WriteAsync(sd.Path, ByteText.Encode(sd.Returns ? text.Replace("\n", "\r\n", StringComparison.Ordinal) : text)).ConfigureAwait(true);
+		if (sd.Remote is null)
+			sd.Original = text;
 		if (sd.Editor.Text != text)
 			return;
 		sd.Dirty = false;

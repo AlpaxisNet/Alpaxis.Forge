@@ -19,7 +19,7 @@ internal sealed class Studio : IDisposable
 	private readonly Window _window;
 	private readonly ForgeSurface _surface = new();
 
-	public Studio(IForgeStorage? storage = null, string settings = "{\"tutorials\":[\"forge\",\"level\",\"script\",\"gani\",\"mcp\"]}", byte[]? session = null)
+	public Studio(IForgeStorage? storage = null, string settings = "{\"tutorials\":[\"forge\",\"level\",\"script\",\"gani\",\"mcp\",\"npc\"]}", byte[]? session = null)
 	{
 		Host = new TestHost(_surface);
 		Host.Stored["settings.json"] = System.Text.Encoding.UTF8.GetBytes(settings);
@@ -142,6 +142,8 @@ internal sealed class Studio : IDisposable
 		_window.KeyReleaseQwerty(key, modifiers);
 		Draw();
 	}
+
+	public Task<string?> ClipboardAsync() => Avalonia.Input.Platform.ClipboardExtensions.TryGetTextAsync(_window.Clipboard!);
 
 	public void Picture(string name)
 	{

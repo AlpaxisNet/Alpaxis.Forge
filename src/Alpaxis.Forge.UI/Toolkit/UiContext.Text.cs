@@ -186,6 +186,43 @@ public sealed partial class UiContext
 		return lines;
 	}
 
+	/// <summary>Where the rows of a text begin and how long they are when it is wrapped to a width; all spaces inside a row stay.</summary>
+	public List<(int At, int Length)> WrapSpans(string text, double size, string typeface, int width)
+	{
+		var font = new FontSpec(typeface, Math.Max(1, Sp(size)));
+		int WidthOf(int from, int to)
+		{
+			var total = 0;
+			foreach (var rune in text.AsSpan(from, to - from).EnumerateRunes())
+				total += (int)Math.Floor(Painter.Advance(rune.Value, font) + 0.5);
+			return total;
+		}
+		var rows = new List<(int At, int Length)>();
+		var (start, end, used) = (0, 0, 0);
+		while (end < text.Length)
+		{
+			var word = end;
+			while (word < text.Length && char.IsWhiteSpace(text[word]))
+				word++;
+			var next = word;
+			while (next < text.Length && !char.IsWhiteSpace(text[next]))
+				next++;
+			var (gap, wide) = (WidthOf(end, word), WidthOf(word, next));
+			if (end > start && next > word && used + gap + wide > width)
+			{
+				rows.Add((start, end - start));
+				(start, used) = (word, wide);
+			}
+			else
+			{
+				used += gap + wide;
+			}
+			end = next;
+		}
+		rows.Add((start, end - start));
+		return rows;
+	}
+
 	private PointI DrawRaw(string text, double size, string typeface, Rgba color, int maxWidth, TextAlign align)
 	{
 		if (text == "" || size <= 0)

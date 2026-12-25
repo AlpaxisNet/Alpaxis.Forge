@@ -36,6 +36,9 @@ public sealed class Frame
 	/// <summary>The time of the frame.</summary>
 	public DateTime Now { get; }
 
+	/// <summary>When the pointer or the keyboard was used last.</summary>
+	public DateTime LastInput { get; init; }
+
 	/// <summary>Device pixels per device-independent pixel.</summary>
 	public double PixelsPerDp { get; }
 

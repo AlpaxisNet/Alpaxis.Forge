@@ -178,6 +178,7 @@ public sealed partial class ForgeEditor : IThemedScreen
 	public void Draw(UiContext c)
 	{
 		_frameNo++;
+		_lastInput = c.Frame.LastInput;
 		var frameStart = DateTime.UtcNow;
 		PollFileChanges();
 		var window = c.Frame.Window;

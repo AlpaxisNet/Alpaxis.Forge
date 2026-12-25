@@ -100,7 +100,7 @@ public sealed partial class ForgeEditor
 		if (_server is { } server)
 		{
 			var bar = RectI.From(r.Min.X, y, r.Max.X, y + c.Dp(26));
-			var state = !server.IsOpen ? "Not connected" : server.HasScripts ? "" : server.NamesScripts ? "Connecting scripts..." : "No NPC server";
+			var state = !server.IsOpen ? "Not connected" : server.HasScripts ? "" : server.NamesScripts ? "Connecting to NC..." : "No NPC server";
 			c.Fill(RectI.From(bar.Min.X + 9, bar.Min.Y + bar.Dy / 2 - 3, bar.Min.X + 15, bar.Min.Y + bar.Dy / 2 + 3), !server.IsOpen ? c.Th.Error : server.HasScripts ? c.Th.Success : c.Th.Warning);
 			c.TextMid(RectI.From(bar.Min.X + 21, bar.Min.Y, bar.Max.X - c.Dp(90), bar.Max.Y), server.Name, c.Metrics.BodySize, c.Th.Text, TextAlign.Start);
 			var leave = RectI.From(bar.Max.X - c.Dp(28), bar.Min.Y + 2, bar.Max.X - 4, bar.Max.Y - 2);

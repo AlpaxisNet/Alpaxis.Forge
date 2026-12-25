@@ -21,6 +21,9 @@ public sealed class TextEditorModel
 	/// <summary>Whether a tab key inserts spaces up to the next tab stop.</summary>
 	public bool SoftTab { get; set; } = true;
 
+	/// <summary>Whether Home goes to the first character of a line that is no space before it goes to its start.</summary>
+	public bool SmartHome { get; set; } = true;
+
 	/// <summary>The text.</summary>
 	public string Text => _text;
 
@@ -245,6 +248,11 @@ public sealed class TextEditorModel
 			return;
 		}
 		var start = LineStarts[LineOf(Caret)];
+		if (!SmartHome)
+		{
+			SetCaret(start, extend);
+			return;
+		}
 		var indent = start;
 		while (indent < _text.Length && _text[indent] is ' ' or '\t')
 			indent++;

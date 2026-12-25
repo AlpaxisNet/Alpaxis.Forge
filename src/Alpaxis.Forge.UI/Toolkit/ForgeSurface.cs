@@ -19,6 +19,7 @@ public class ForgeSurface : Control
 	private readonly PaintCache _cache = new();
 	private bool _redrawQueued;
 	private bool _animationQueued;
+	private DateTime _lastInput = DateTime.UtcNow;
 	private DateTime _frameStarted;
 	private static readonly TimeSpan AnimationPace = TimeSpan.FromSeconds(1.0 / 60);
 
@@ -88,7 +89,7 @@ public class ForgeSurface : Control
 			_router.BeginFrame();
 			_keys.BeginFrame();
 			var painter = new AvaloniaPainter(context, _cache);
-			var frame = new Frame(painter, _router, _keys, DateTime.UtcNow, scale, window);
+			var frame = new Frame(painter, _router, _keys, DateTime.UtcNow, scale, window) { LastInput = _lastInput };
 			if (Screen is IThemedScreen themed)
 				(Palette, Metrics, Remap) = (themed.Theme, themed.Metrics, themed.Remap);
 			var ui = new UiContext(frame, Palette, Metrics, Remap);
@@ -132,6 +133,7 @@ public class ForgeSurface : Control
 	protected override void OnKeyDown(KeyEventArgs e)
 	{
 		base.OnKeyDown(e);
+		_lastInput = DateTime.UtcNow;
 		var modifiers = Convert(e.KeyModifiers);
 		if ((modifiers & KeyModifiers.Ctrl) != 0 && e.Key == Key.V)
 		{
@@ -259,6 +261,8 @@ public class ForgeSurface : Control
 
 	private void Post(PointerKinds kind, PointerEventArgs e, PointerButtons pressed, double scrollX, double scrollY)
 	{
+		if (kind != PointerKinds.Leave)
+			_lastInput = DateTime.UtcNow;
 		var scale = TopLevel.GetTopLevel(this)?.RenderScaling ?? 1.0;
 		var point = e.GetPosition(this);
 		var modifiers = KeyModifiers.None;

@@ -25,12 +25,15 @@ public sealed partial class ForgeEditor
 		return state;
 	}
 
+	/// <summary>Makes the script of the window over a level or an animation, which has the same help as one in a tab.</summary>
+	private ScriptDoc WindowScript(Doc owner, int npc, string code) => new() { Owner = owner, Npc = npc, Original = code, Window = "npc.", Editor = NewScriptEditor(code) };
+
 	/// <summary>Shows the Edit Script dialog for the script of an animation.</summary>
 	public void OpenGaniScript(Doc owner, Animation animation)
 	{
 		ShowObject = false;
 		DropdownId = "";
-		NpcModal = new NpcModalState { Owner = owner, Editor = NewScriptEditor(animation.Script), Gani = animation };
+		NpcModal = new NpcModalState { Owner = owner, Script = WindowScript(owner, -1, animation.Script), Gani = animation };
 	}
 
 	/// <summary>Shows the script editor of an NPC.</summary>
@@ -41,7 +44,7 @@ public sealed partial class ForgeEditor
 		var item = level.Level.Objects[index];
 		ShowObject = false;
 		DropdownId = "";
-		NpcModal = new NpcModalState { Owner = doc, Index = index, Editor = NewScriptEditor(item.Code), Image = new InputState(), ImageText = item.Image };
+		NpcModal = new NpcModalState { Owner = doc, Index = index, Script = WindowScript(doc, index, item.Code), Image = new InputState(), ImageText = item.Image };
 	}
 
 	private void DrawNpcDialog(UiContext c, RectI window)
@@ -131,13 +134,7 @@ public sealed partial class ForgeEditor
 		}
 		var area = RectI.From(r.Min.X + 2, title.Max.Y, r.Max.X - 2, areaBottom);
 		c.MarkRect("npcEditor", area);
-		c.WithClip(area, () => c.CodeEditor(m.Editor, area));
-		var code = m.Editor.Text;
-		if (code != m.Highlighted)
-		{
-			m.Highlighted = code;
-			m.Editor.Tokens = ScriptHighlighter.Highlight(code);
-		}
+		LayoutScriptEditor(c, area, m.Script);
 		c.Fill(RectI.From(r.Min.X + 2, fy, r.Max.X - 2, r.Max.Y - 2), new Rgba(0x35, 0x35, 0x35));
 		c.MarkRect("npcFooter", RectI.From(r.Min.X + 2, fy, r.Max.X - 2, r.Max.Y - 2));
 		bool Button(string id, string label, RectI br, Rgba bg, Rgba fg, Rgba border)
@@ -153,7 +150,8 @@ public sealed partial class ForgeEditor
 		var border = new Rgba(0x55, 0x55, 0x55);
 		var by = fy + c.Dp(8);
 		var bh = c.Dp(25);
-		if (Button("npcTest", "▶ Test", RectI.From(r.Min.X + 2 + 12, by, r.Min.X + 2 + 12 + c.Dp(69), by + bh), new Rgba(0x33, 0x33, 0x33), ink, border))
+		var testR = RectI.From(r.Min.X + 2 + 12, by, r.Min.X + 2 + 12 + c.Dp(69), by + bh);
+		if (Button("npcTest", "▶ Test", testR, new Rgba(0x33, 0x33, 0x33), ink, border))
 		{
 			m.Out.Clear();
 			LintScript(m.Editor.Text, m.Out);
@@ -162,6 +160,11 @@ public sealed partial class ForgeEditor
 		var rightEdge = r.Max.X - 2 - 12;
 		var saveR = RectI.From(rightEdge - c.Dp(60), by, rightEdge, by + bh);
 		var cancelR = RectI.From(saveR.Min.X - 8 - c.Dp(67), by, saveR.Min.X - 8, by + bh);
+		var line = m.Editor.Editor.LineOf(m.Editor.Editor.Caret);
+		var place = string.Create(CultureInfo.InvariantCulture, $"Line {line + 1}, Col {m.Editor.Editor.Caret - m.Editor.Editor.LineStarts[line] + 1}");
+		var placeR = RectI.From(testR.Max.X + c.Dp(12), by, testR.Max.X + c.Dp(12) + c.Measure(place, c.Metrics.SmallSize, c.Metrics.FontName, 1 << 20, TextAlign.Start).X, by + bh);
+		c.TextMid(placeR, place, c.Metrics.SmallSize, c.Th.TextDim, TextAlign.Start);
+		DrawProblems(c, RectI.From(placeR.Min.X, by, cancelR.Min.X + c.Dp(68), by + bh), m.Script, placeR.Max.X + c.Dp(14));
 		if (Button("npcSave", "Save", saveR, new Rgba(0x44, 0x72, 0xc4), IconWhite, new Rgba(0x30, 0x60, 0xa0)))
 			SaveNpcEditor(m);
 		if (Button("npcCancel", "Cancel", cancelR, new Rgba(0x44, 0x44, 0x44), ink, border))
@@ -185,6 +188,9 @@ public sealed partial class ForgeEditor
 			m.Offset = m.OffsetFrom + (Centered(window, m.SizeFrom.X, m.SizeFrom.Y).Min - Centered(window, size.X, size.Y).Min);
 			c.Invalidate();
 		}
+		if (NpcModal != m)
+			return;
+		DrawScriptPopups(c, window.Inset(c.Dp(6)), m.Script);
 		if (m.Gani is null)
 			DrawNpcImageList(c, m, ir);
 	}
@@ -271,10 +277,10 @@ public sealed partial class ForgeEditor
 	{
 		public Doc? Owner;
 		public int Index;
-		public CodeEditorState Editor = null!;
+		public required ScriptDoc Script;
 		public InputState? Image;
 		public string ImageText = "";
-		public string Highlighted = "";
+		public CodeEditorState Editor => Script.Editor;
 		public List<(string Text, bool Warning)> Out = [];
 		public ScrollState OutScroll = new();
 		public bool OutShown;

@@ -28,9 +28,6 @@ public sealed partial class ForgeEditor
 	/// <summary>The tab of that dialog.</summary>
 	public int DefaultTab { get; set; }
 
-	/// <summary>Whether the settings dialog is open.</summary>
-	public bool ShowSettings { get; set; }
-
 	/// <summary>The tab of the settings dialog.</summary>
 	public int SettingsTab { get; set; }
 

@@ -39,6 +39,14 @@ public sealed partial class ForgeEditor
 		}
 		CloseModals();
 		McpOpen = true;
+		OpenMcpPage();
+	}
+
+	/// <summary>Reads what the MCP page shows.</summary>
+	private void OpenMcpPage()
+	{
+		if (!McpAvailable)
+			return;
 		_mcpScroll.Offset = 0;
 		_mcpRemoteMessage = "";
 		_mcpCopied = "";
@@ -46,7 +54,7 @@ public sealed partial class ForgeEditor
 		var status = McpStatusNow();
 		_mcpEnabled = status.Enabled;
 		_mcpRemote = status.RemoteControl.Enabled;
-		foreach (var id in new[] { "mcp.port", "mcp.token", "mcp.program", "mcp.scope" })
+		foreach (var id in new[] { "mcp.port", "mcp.token", "mcp.program", "mcp.scope", "mcp.roots", "mcp.references" })
 			_inputs.Remove(id);
 	}
 
@@ -58,7 +66,6 @@ public sealed partial class ForgeEditor
 		if (!McpOpen)
 			return;
 		ModalBlockOnly(c, window);
-		var status = McpStatusNow();
 		var width = Math.Min(c.Dp(560), window.Dx * 92 / 100);
 		var height = Math.Min(_mcpMax + c.Dp(92), window.Dy * 86 / 100);
 		if (_mcpMax == 0)
@@ -80,16 +87,20 @@ public sealed partial class ForgeEditor
 		c.TextMid(RectI.From(r.Min.X + c.Dp(16), r.Min.Y + c.Dp(2), r.Max.X, r.Min.Y + c.Dp(40)), "MCP Server", 13, Rgba.Rgb(0xc0c0c0), TextAlign.Start);
 		var body = RectI.From(r.Min.X + c.Dp(2), r.Min.Y + c.Dp(40), r.Max.X - c.Dp(2), r.Max.Y - c.Dp(50));
 		c.MarkRect("mcp.body", body);
-		var left = body.Min.X + c.Dp(12);
-		var right = body.Max.X - c.Dp(14);
-		c.WithClip(body, () => DrawMcpBody(c, status, body, left, right));
-		var delta = Area("mcp.scroll").UpdateScroll(c.Frame, body);
-		_mcpScroll.Offset = Clamp(_mcpScroll.Offset + delta, 0, Math.Max(0, _mcpMax - body.Dy));
-		ScrollBar(c, "mcp.bar", body, _mcpScroll, _mcpMax);
+		DrawMcpPage(c, body, body.Min.X + c.Dp(12), body.Max.X - c.Dp(14));
 		c.Fill(RectI.From(r.Min.X + c.Dp(2), r.Max.Y - c.Dp(50), r.Max.X - c.Dp(2), r.Max.Y - c.Dp(49)), Rgba.Rgb(0x0a0a0a));
 		c.TextMid(RectI.From(r.Min.X + c.Dp(14), r.Max.Y - c.Dp(49), r.Max.X - c.Dp(90), r.Max.Y - c.Dp(2)), "Lets AI agents drive Forge.", 12, Rgba.Rgb(0x888888), TextAlign.Start);
 		if (c.Button(Bs("mcp.close"), RectI.From(r.Max.X - c.Dp(80), r.Max.Y - c.Dp(38), r.Max.X - c.Dp(14), r.Max.Y - c.Dp(12)), "Close", new ButtonOptions()))
 			McpOpen = false;
+	}
+
+	/// <summary>Draws everything about MCP in an area that scrolls.</summary>
+	private void DrawMcpPage(UiContext c, RectI body, int left, int right)
+	{
+		c.WithClip(body, () => DrawMcpBody(c, McpStatusNow(), body, left, right));
+		var delta = Area("mcp.scroll").UpdateScroll(c.Frame, body);
+		_mcpScroll.Offset = Clamp(_mcpScroll.Offset + delta, 0, Math.Max(0, _mcpMax - body.Dy));
+		ScrollBar(c, "mcp.bar", body, _mcpScroll, _mcpMax);
 	}
 
 	private void DrawMcpBody(UiContext c, McpStatus status, RectI body, int left, int right)
@@ -232,19 +243,42 @@ public sealed partial class ForgeEditor
 				if (index % 2 == 1)
 					y += c.Dp(28);
 			}
-			y += c.Dp(4);
-			var (asks, free) = (_toolOptions.McpApprove, _toolOptions.McpBypass);
-			Check("mcp.mcpapprove", "Ask me before each change", left, ref asks);
-			Check("mcp.mcpbypass", "Allow everything without asking", left + (right - left) / 2, ref free);
-			if (asks != _toolOptions.McpApprove)
-				KeepToolOption("mcpapprove", asks);
-			if (free != _toolOptions.McpBypass)
-				KeepToolOption("mcpbypass", free);
-			y += c.Dp(34);
-			c.TextMid(RectI.From(left, y, right, y + c.Dp(24)), "Only on this server", 12, ink, TextAlign.Start);
-			var scope = Field("mcp.scope", _toolOptions.McpServerScope, "all servers", RectI.From(left + Measure("Only on this server", font) + c.Dp(8), y, right - c.Dp(76), y + c.Dp(24)));
-			if (Button("mcp.scope.apply", "Apply", RectI.From(right - c.Dp(62), y, right, y + c.Dp(24))))
-				KeepToolOption("mcpserverscope", scope);
+			void Toggle(string option, string label, int column, bool value)
+			{
+				var on = value;
+				Check("mcp." + option, label, left + column * (right - left) / 2, ref on);
+				if (on != value)
+					KeepToolOption(option, on);
+				if (column == 1)
+					y += c.Dp(28);
+			}
+			void Setting(string id, string option, string label, string value, string hint)
+			{
+				var x = left + c.Dp(140);
+				c.TextMid(RectI.From(left, y, x, y + c.Dp(24)), label, 12, ink, TextAlign.Start);
+				var typed = Field(id, value, hint, RectI.From(x, y, right - c.Dp(76), y + c.Dp(24)));
+				if (Button(id + ".apply", "Apply", RectI.From(right - c.Dp(62), y, right, y + c.Dp(24))))
+					KeepToolOption(option, typed);
+				y += c.Dp(30);
+			}
+			Toggle("mcpfullcontrol", "Everything (full control)", 0, _toolOptions.McpFullControl);
+			Toggle("mcpapprove", "Ask me before each change", 1, _toolOptions.McpApprove);
+			Toggle("mcpbypass", "Allow all without asking", 0, _toolOptions.McpBypass);
+			Toggle("mcpapproveweapon", "Never ask about weapons", 1, _toolOptions.McpApproveWeapon);
+			Toggle("mcpapproveclass", "Never ask about classes", 0, _toolOptions.McpApproveClass);
+			Toggle("mcpapprovenpc", "Never ask about NPCs", 1, _toolOptions.McpApproveNpc);
+			y += c.Dp(6);
+			Setting("mcp.scope", "mcpserverscope", "Only on this server", _toolOptions.McpServerScope, "all servers");
+			Setting("mcp.roots", "mcpfileroots", "Folders for files", _toolOptions.McpFileRoots, "none; separate several with ;");
+			Setting("mcp.references", "mcpreferencefolders", "More GS2 documents", _toolOptions.McpReferenceFolders, "folders, separated by ;");
+			var log = _toolOptions.McpAudit;
+			Check("mcp.mcpaudit", "Write a log of the calls", left, ref log);
+			if (log != _toolOptions.McpAudit)
+				KeepToolOption("mcpaudit", log);
+			if (Button("mcp.log.clear", "Clear", RectI.From(right - c.Dp(62), y, right, y + c.Dp(24))))
+				ClearToolLog();
+			if (Button("mcp.log.view", "View", RectI.From(right - c.Dp(130), y, right - c.Dp(68), y + c.Dp(24))))
+				ViewToolLog();
 			y += c.Dp(38);
 			c.Fill(RectI.From(left, y, right, y + 1), Rgba.Rgb(0x2a2a2a));
 			y += c.Dp(10);
@@ -303,6 +337,36 @@ public sealed partial class ForgeEditor
 		}
 		_mcpMax = list.Max.Y + c.Dp(14) + _mcpScroll.Offset - body.Min.Y;
 	}
+
+	/// <summary>Opens the log of the server tools as a text.</summary>
+	private void ViewToolLog()
+	{
+		var file = _serverTools!.AuditFile;
+		if (!File.Exists(file))
+		{
+			AskConfirm("No server tool was called yet, so there is no log. Close this?", false, () => { });
+			return;
+		}
+		CloseModals();
+		Docs.RemoveAll(doc => doc.Script?.Path == file);
+		Active = Clamp(Active, -1, Docs.Count - 1);
+		OpenStudioFile(file);
+	}
+
+	private void ClearToolLog() => AskConfirm("Delete the log of the server tools?", false, () =>
+	{
+		foreach (var file in new[] { _serverTools!.AuditFile, _serverTools.AuditFile + ".1" })
+		{
+			try
+			{
+				File.Delete(file);
+			}
+			catch (Exception failure) when (failure is IOException or UnauthorizedAccessException)
+			{
+				_status = failure.Message;
+			}
+		}
+	});
 
 	/// <summary>The settings a client that starts a command needs to reach this program through the stdio bridge.</summary>
 	private static string StdioClientConfig()

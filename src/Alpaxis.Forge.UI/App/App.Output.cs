@@ -4,6 +4,7 @@ using System.Globalization;
 using System.Linq;
 using Alpaxis.Forge.Geometry;
 using Alpaxis.Forge.Remote;
+using Alpaxis.Forge.TextEditing;
 using Alpaxis.Forge.Theme;
 using Alpaxis.Forge.UI.Toolkit;
 
@@ -11,17 +12,25 @@ namespace Alpaxis.Forge.UI.App;
 
 public sealed partial class ForgeEditor
 {
-	private static readonly (string Label, string Shows, OutputSource[] Sources)[] OutputParts = [("RC", "the staff chat and messages", [OutputSource.Rc, OutputSource.Message]), ("NC", "the NPC server", [OutputSource.Nc]), ("Files", "file transfers", [OutputSource.Files])];
+	private static readonly (string Label, string Shows, OutputSource[] Sources)[] OutputParts = [("RC", "the staff chat and messages", [OutputSource.Rc, OutputSource.Message]), ("NC", "the NPC server", [OutputSource.Nc])];
 	private readonly InputState _command = new();
 	private readonly ScrollState _outputScroll = new();
 	private readonly List<string> _commandHistory = [];
-	private readonly Dictionary<OutputLine, List<string>> _outputWrapped = [];
+	private readonly Dictionary<OutputLine, List<(int At, int Length)>> _outputWrapped = [];
+	private readonly OutputPick _outputPick = new();
+	private IReadOnlyList<OutputLine> _outputMenuLines = [];
 	private int _commandAt;
 	private int _outputWidth;
 	private bool _outputHeld;
 	private bool _commandToNc;
 	private string _outputTab = "";
 	private string _channelWanted = "";
+
+	/// <summary>The name of the tab with the lines of the NPC server, which no channel can have.</summary>
+	private const string NcTab = "NC\n";
+
+	/// <summary>The name of the tab with the file transfers.</summary>
+	private const string FilesTab = "Files\n";
 
 	/// <summary>The parts of the output that are hidden.</summary>
 	public HashSet<string> OutputHidden { get; } = [];
@@ -47,20 +56,25 @@ public sealed partial class ForgeEditor
 			SaveSettings();
 		}
 		var clear = RectI.From(fold.Min.X - c.Dp(29), fold.Min.Y, fold.Min.X - 3, fold.Max.Y);
-		var parts = clear.Min.X - c.Dp(8) - OutputParts.Length * c.Dp(45);
+		var apart = Shared.On("separatenc");
+		(string Name, string Label, OutputSource? Source)[] own = apart ? [("", "Output", null), (NcTab, "NC", OutputSource.Nc), (FilesTab, "Files", OutputSource.Files)] : [("", "Output", null), (FilesTab, "Files", OutputSource.Files)];
+		var filters = apart ? [.. OutputParts.Where(part => part.Label != "NC")] : OutputParts;
+		var parts = clear.Min.X - c.Dp(8) - filters.Length * c.Dp(45);
 		if (server.Channels.FirstOrDefault(known => known.Name == _channelWanted) is { } wanted)
 			(_outputTab, _channelWanted, _outputHeld, _status) = (wanted.Name, "", false, "Joined " + wanted.Name);
 		var channel = server.Channels.FirstOrDefault(known => known.Name == _outputTab);
-		if (channel is null)
+		if (channel is null && !own.Any(tab => tab.Name == _outputTab))
 			_outputTab = "";
-		DrawOutputTabs(c, RectI.From(header.Min.X, header.Min.Y, (channel is null ? parts : clear.Min.X) - c.Dp(8), header.Max.Y - 1), server);
+		var whole = _outputTab == "";
+		var only = own.FirstOrDefault(tab => tab.Name == _outputTab).Source;
+		DrawOutputTabs(c, RectI.From(header.Min.X, header.Min.Y, (whole ? parts : clear.Min.X) - c.Dp(8), header.Max.Y - 1), server, own);
 		if (OutputFolded || r.Dy <= header.Dy)
 			return;
 		if (channel is not null)
 			channel.Unread = 0;
-		for (var part = 0; part < (channel is null ? OutputParts.Length : 0); part++)
+		for (var part = 0; part < (whole ? filters.Length : 0); part++)
 		{
-			var (label, shows, _) = OutputParts[part];
+			var (label, shows, _) = filters[part];
 			var x = parts + part * c.Dp(45);
 			var button = RectI.From(x, header.Min.Y + 2, x + c.Dp(42), header.Max.Y - 3);
 			var shown = !OutputHidden.Contains(label);
@@ -73,32 +87,38 @@ public sealed partial class ForgeEditor
 				SaveSettings();
 			}
 		}
+		c.MarkRect("output.clear", clear);
 		if (c.Button(Bs("outputClear"), clear, "", new ButtonOptions { Kind = ButtonKind.Toolbar, Icon = Icon("trash", c.Th.Text), IconSize = 12, Tooltip = "Clear" }))
 			server.ClearOutput(channel);
 		var input = RectI.From(r.Min.X, r.Max.Y - c.Dp(26), r.Max.X, r.Max.Y);
-		DrawCommand(c, input, server, channel);
-		DrawOutputLines(c, RectI.From(r.Min.X, header.Max.Y, r.Max.X, input.Min.Y), channel?.Lines ?? server.Output);
+		DrawCommand(c, input, server, channel, apart ? _outputTab == NcTab : null);
+		var hidden = OutputParts.Where(part => whole && OutputHidden.Contains(part.Label)).SelectMany(part => part.Sources).ToHashSet();
+		IReadOnlyList<OutputLine> lines = channel?.Lines ?? server.Output;
+		if (channel is null)
+			lines = only is not null ? [.. lines.Where(line => line.Source == only)] : [.. lines.Where(line => !hidden.Contains(line.Source) && !own.Any(tab => tab.Source == line.Source))];
+		DrawOutputLines(c, RectI.From(r.Min.X, header.Max.Y, r.Max.X, input.Min.Y), lines);
 	}
 
-	/// <summary>Draws the tab of the output and one for each channel.</summary>
-	private void DrawOutputTabs(UiContext c, RectI r, ServerConnection server)
+	/// <summary>Draws the tabs of the output, its own ones first and then one for each channel.</summary>
+	private void DrawOutputTabs(UiContext c, RectI r, ServerConnection server, (string Name, string Label, OutputSource? Source)[] own)
 	{
 		var join = c.Dp(26);
-		var labels = server.Channels.Select(channel => channel.Unread > 0 ? channel.Name + " " + Math.Min(channel.Unread, 999).ToString(CultureInfo.InvariantCulture) : channel.Name).Prepend("Output").ToList();
-		var widths = labels.Select((label, index) => c.Measure(label, c.Metrics.BodySize, c.Metrics.FontName, 1 << 20, TextAlign.Start).X + c.Dp(index == 0 ? 18 : 34)).ToList();
+		var labels = server.Channels.Select(channel => channel.Unread > 0 ? channel.Name + " " + Math.Min(channel.Unread, 999).ToString(CultureInfo.InvariantCulture) : channel.Name).ToList();
+		labels.InsertRange(0, own.Select(tab => tab.Label));
+		var widths = labels.Select((label, index) => c.Measure(label, c.Metrics.BodySize, c.Metrics.FontName, 1 << 20, TextAlign.Start).X + c.Dp(index < own.Length ? 18 : 34)).ToList();
 		var narrow = widths.Sum() > r.Dx - join ? (r.Dx - join) / widths.Count : 1 << 20;
 		var x = r.Min.X;
 		ChatChannel? left = null;
 		for (var index = 0; index < labels.Count; index++)
 		{
-			var channel = index == 0 ? null : server.Channels[index - 1];
-			var name = channel?.Name ?? "";
+			var channel = index < own.Length ? null : server.Channels[index - own.Length];
+			var name = channel?.Name ?? own[index].Name;
 			var tab = RectI.From(x, r.Min.Y, x + Math.Min(narrow, widths[index]), r.Max.Y);
 			x = tab.Max.X;
 			var info = Area("outputTab:" + name).Update(c.Frame, tab, PointerCursor.Pointer);
-			c.MarkRect("output.tab:" + (channel is null ? "Output" : name), tab);
+			c.MarkRect("output.tab:" + (channel is null ? labels[index] : name), tab);
 			var active = name == _outputTab;
-			if (active && server.Channels.Count > 0)
+			if (active && labels.Count > 1)
 			{
 				c.Fill(tab, c.Th.TabActiveBg);
 				c.Fill(RectI.From(tab.Min.X, tab.Max.Y - 2, tab.Max.X, tab.Max.Y), c.Th.Accent);
@@ -161,46 +181,59 @@ public sealed partial class ForgeEditor
 
 	private void DrawOutputLines(UiContext c, RectI view, IReadOnlyList<OutputLine> lines)
 	{
-		var stamp = c.Dp(Clock24 ? 62 : 82);
+		var times = Shared.On("rctimestamps");
+		var stamp = times ? c.Dp(Clock24 ? 62 : 82) : c.Dp(4);
 		var room = Math.Max(50, view.Dx - stamp - c.Dp(20));
 		if (_outputWidth != room || _outputWrapped.Count > lines.Count + 500)
 			_outputWrapped.Clear();
 		_outputWidth = room;
-		var hidden = OutputParts.Where(part => OutputHidden.Contains(part.Label)).SelectMany(part => part.Sources).ToHashSet();
-		var rows = new List<(OutputLine Line, string Text, bool First, int At)>();
-		foreach (var line in lines)
+		var rows = new List<OutputRow>();
+		for (var number = 0; number < lines.Count; number++)
 		{
-			if (hidden.Contains(line.Source))
-				continue;
+			var line = lines[number];
 			if (!_outputWrapped.TryGetValue(line, out var parts))
-				_outputWrapped[line] = parts = c.WrapFast(line.Text, c.Metrics.BodySize, c.Metrics.FontName, room);
-			var at = 0;
-			for (var part = 0; part < Math.Max(1, parts.Count); part++)
-			{
-				var text = part < parts.Count ? parts[part] : "";
-				at = Math.Max(at, line.Text.IndexOf(text, at, StringComparison.Ordinal));
-				rows.Add((line, text, part == 0, at));
-				at += text.Length;
-			}
+				_outputWrapped[line] = parts = c.WrapSpans(line.Text, c.Metrics.BodySize, c.Metrics.FontName, room);
+			foreach (var (at, length) in parts)
+				rows.Add(new OutputRow(line, number, line.Text.Substring(at, length).Replace('\t', ' '), at == parts[0].At, at));
 		}
 		var (name, alert) = (ChatColor(c, "colorchatbold", c.Th.Accent), ChatColor(c, "coloralert", c.Th.Error));
 		var height = c.Dp(16);
 		var limit = Math.Max(0, rows.Count * height + 6 - view.Dy);
+		var pane = RectI.From(view.Min.X, view.Min.Y, view.Max.X - c.BarWidth, view.Max.Y);
+		c.MarkRect("output.lines", pane);
+		var info = Area("output.lines").Update(c.Frame, pane, PointerCursor.Text);
 		var delta = Area("output.scroll").UpdateScroll(c.Frame, view);
-		var before = _outputHeld ? _outputScroll.Offset : limit;
+		if (info.Dragging && (info.Position.Y < 0 || info.Position.Y > pane.Dy))
+		{
+			delta += info.Position.Y < 0 ? -height : height;
+			c.Invalidate();
+		}
+		var before = _outputHeld || info.Pressed ? _outputScroll.Offset : limit;
 		_outputScroll.Offset = Clamp(before + delta, 0, limit);
 		ScrollBar(c, "output.bar", view, _outputScroll, rows.Count * height + 6);
 		_outputHeld = _outputScroll.Offset < limit;
-		c.WithClip(RectI.From(view.Min.X, view.Min.Y, view.Max.X - c.BarWidth, view.Max.Y), () =>
+		PickOutput(c, pane, info, rows, lines, height, stamp, times);
+		var picked = PickedOutput(lines);
+		var font = c.FieldFont(c.Metrics.BodySize);
+		c.WithClip(pane, () =>
 		{
 			for (var index = _outputScroll.Offset / height; index < rows.Count; index++)
 			{
 				var y = view.Min.Y + 3 + index * height - _outputScroll.Offset;
 				if (y >= view.Max.Y)
 					break;
-				var (line, text, first, at) = rows[index];
-				if (first)
-					c.TextMid(RectI.From(view.Min.X + 8, y, view.Min.X + stamp, y + height), line.At.ToString(Clock24 ? "HH:mm:ss" : "hh:mm:ss tt", CultureInfo.InvariantCulture), c.Metrics.SmallSize, c.Th.TextFaint, TextAlign.Start);
+				var (line, number, text, first, at) = rows[index];
+				var lit = picked is { } chosen && number >= chosen.From.Number && number <= chosen.To.Number;
+				if (lit && picked is { } marked)
+				{
+					var (from, to) = (number == marked.From.Number ? marked.From.At : -1, number == marked.To.Number ? marked.To.At : int.MaxValue);
+					var start = view.Min.X + (from < 0 && first ? c.Dp(4) : stamp + 4 + c.CaretX(text, from - at, font));
+					var end = to < 0 ? start : view.Min.X + stamp + 4 + c.CaretX(text, to - at, font) + (to == int.MaxValue ? c.Dp(4) : 0);
+					if (end > start)
+						c.Fill(RectI.From(start, y, end, y + height), c.Th.SelectionBg);
+				}
+				if (first && times)
+					c.TextMid(RectI.From(view.Min.X + 8, y, view.Min.X + stamp, y + height), TimeOf(line), c.Metrics.SmallSize, lit ? c.Th.Text : c.Th.TextFaint, TextAlign.Start);
 				var color = line.Alert ? alert : line.Source switch
 				{
 					OutputSource.Studio => c.Th.Accent,
@@ -214,12 +247,131 @@ public sealed partial class ForgeEditor
 				var named = color == c.Th.Text ? Math.Min(text.Length, line.NameLength - at) : 0;
 				if (named > 0)
 				{
-					c.TextMid(RectI.From(left, y, view.Max.X, y + height), text[..named], c.Metrics.BodySize, name, TextAlign.Start);
+					c.TextMid(RectI.From(left, y, view.Max.X, y + height), text[..named], c.Metrics.BodySize, lit ? c.Th.Text : name, TextAlign.Start);
 					left += c.Measure(text[..named], c.Metrics.BodySize, c.Metrics.FontName, 1 << 20, TextAlign.Start).X;
 				}
-				c.TextMid(RectI.From(left, y, view.Max.X, y + height), text[Math.Max(0, named)..], c.Metrics.BodySize, color, TextAlign.Start);
+				c.TextMid(RectI.From(left, y, view.Max.X, y + height), text[Math.Max(0, named)..], c.Metrics.BodySize, lit ? c.Th.Text : color, TextAlign.Start);
 			}
 		});
+	}
+
+	private string TimeOf(OutputLine line) => line.At.ToString(Clock24 ? "HH:mm:ss" : "hh:mm:ss tt", CultureInfo.InvariantCulture);
+
+	/// <summary>Marks text of the output with the pointer and copies it with the usual keys; other typing goes to the line below.</summary>
+	private void PickOutput(UiContext c, RectI pane, ClickInfo info, List<OutputRow> rows, IReadOnlyList<OutputLine> lines, int height, int stamp, bool times)
+	{
+		if (rows.Count > 0 && (info.Started || info.Dragging))
+		{
+			var row = rows[Clamp((info.Position.Y - 3 + _outputScroll.Offset) / height, 0, rows.Count - 1)];
+			var x = info.Position.X - stamp - 4;
+			var place = (row.Line, row.First && times && x < -4 ? -1 : row.At + c.IndexAt(row.Text, c.FieldFont(c.Metrics.BodySize), x));
+			if (info.Started)
+				c.Frame.Focus(_outputPick);
+			if (info.Started && info.Double)
+			{
+				var words = new TextEditorModel();
+				words.SetText(row.Line.Text);
+				words.SelectWordAt(Math.Max(0, place.Item2));
+				(_outputPick.From, _outputPick.To, _outputPick.Word) = ((row.Line, words.SelectionStart), (row.Line, words.SelectionEnd), true);
+			}
+			else if (info.Started)
+			{
+				(_outputPick.From, _outputPick.To, _outputPick.Word) = (info.Shift ? _outputPick.From ?? place : place, place, false);
+			}
+			else if (!_outputPick.Word || info.DragDelta != default)
+			{
+				(_outputPick.To, _outputPick.Word) = (place, false);
+			}
+		}
+		if (info.RightClick)
+			OpenOutputMenu(c, info.Position + pane.Min, lines);
+		foreach (var key in c.Frame.Keys.TakeKeys(_outputPick))
+		{
+			if (!key.Pressed)
+				continue;
+			var ctrl = (key.Modifiers & KeyModifiers.Ctrl) != 0;
+			if (ctrl && key.Name == "C")
+				CopyOutput(c, lines);
+			else if (ctrl && key.Name == "A")
+				PickAllOutput(lines);
+			else if (key.Name == KeyNames.Escape)
+				(_outputPick.From, _outputPick.To) = (null, null);
+		}
+		foreach (var typed in c.Frame.Keys.TakeTyped(_outputPick).Concat(c.Frame.Keys.TakePasted(_outputPick)))
+		{
+			_command.Editor.Insert(typed);
+			c.Frame.Focus(_command);
+		}
+	}
+
+	private void PickAllOutput(IReadOnlyList<OutputLine> lines)
+	{
+		if (lines.Count > 0)
+			(_outputPick.From, _outputPick.To) = ((lines[0], -1), (lines[^1], lines[^1].Text.Length));
+	}
+
+	/// <summary>The marked part of the lines in reading order; null when nothing is marked or its lines are gone.</summary>
+	private ((int Number, int At) From, (int Number, int At) To)? PickedOutput(IReadOnlyList<OutputLine> lines)
+	{
+		if (_outputPick is not { From: { } from, To: { } to })
+			return null;
+		var (first, last) = (-1, -1);
+		for (var number = 0; number < lines.Count; number++)
+		{
+			if (ReferenceEquals(lines[number], from.Line))
+				first = number;
+			if (ReferenceEquals(lines[number], to.Line))
+				last = number;
+		}
+		if (first < 0 || last < 0 || (first, from.At) == (last, to.At))
+			return null;
+		return (first, from.At).CompareTo((last, to.At)) < 0 ? ((first, from.At), (last, to.At)) : ((last, to.At), (first, from.At));
+	}
+
+	private void CopyOutput(UiContext c, IReadOnlyList<OutputLine> lines)
+	{
+		if (PickedOutput(lines) is not { } picked)
+			return;
+		var times = Shared.On("rctimestamps");
+		c.Frame.Keys.ClipboardOut = string.Join('\n', Enumerable.Range(picked.From.Number, picked.To.Number - picked.From.Number + 1).Select(number =>
+		{
+			var line = lines[number];
+			var (from, to) = (number == picked.From.Number ? picked.From.At : -1, number == picked.To.Number ? picked.To.At : line.Text.Length);
+			return to < 0 ? "" : (from < 0 && times ? TimeOf(line) + " " : "") + line.Text[Math.Max(0, from)..to];
+		}));
+	}
+
+	private void OpenOutputMenu(UiContext c, PointI at, IReadOnlyList<OutputLine> lines)
+	{
+		_outputMenuLines = lines;
+		Menu = "output";
+		MenuRect = RectI.From(Math.Min(at.X, _winW - 154), Math.Min(at.Y, _winH - 66), Math.Min(at.X, _winW - 154) + 150, Math.Min(at.Y, _winH - 66) + 62);
+		_menuSeen = "";
+		c.Invalidate();
+	}
+
+	private void DrawOutputMenu(UiContext c)
+	{
+		var index = c.DrawMenu(Bs("popupMenu"), MenuRect, [new MenuItem { Label = "Copy", Enabled = PickedOutput(_outputMenuLines) is not null }, new MenuItem { Label = "Select All", Enabled = _outputMenuLines.Count > 0 }], MenuKind.Tool);
+		if (index < 0)
+			return;
+		Menu = "";
+		if (index == 0)
+			CopyOutput(c, _outputMenuLines);
+		else
+			PickAllOutput(_outputMenuLines);
+		c.Frame.Focus(_outputPick);
+	}
+
+	/// <summary>One drawn row of the output: a line, its number, the part of it the row shows and where that part starts.</summary>
+	private readonly record struct OutputRow(OutputLine Line, int Number, string Text, bool First, int At);
+
+	/// <summary>What is marked in the output: from where to where, each a line and a place in it, -1 being before its time.</summary>
+	private sealed class OutputPick
+	{
+		public (OutputLine Line, int At)? From { get; set; }
+		public (OutputLine Line, int At)? To { get; set; }
+		public bool Word { get; set; }
 	}
 
 	/// <summary>A chat colour as set in Remote Control, unless it would be hard to read here.</summary>
@@ -229,16 +381,24 @@ public sealed partial class ForgeEditor
 		return ParseHexColor(Logins?.Option(option) ?? "", out var color) && Math.Abs(Light(color) - Light(c.Th.PanelDark)) > 70 ? color : otherwise;
 	}
 
-	private void DrawCommand(UiContext c, RectI r, ServerConnection server, ChatChannel? channel)
+	/// <summary>Draws the line to type in.</summary>
+	/// <param name="c">What it is drawn with.</param>
+	/// <param name="r">Where.</param>
+	/// <param name="server">The server.</param>
+	/// <param name="channel">The channel that is shown; null for the output.</param>
+	/// <param name="scripts">Whether the line goes to the NPC server; null when the user chooses.</param>
+	private void DrawCommand(UiContext c, RectI r, ServerConnection server, ChatChannel? channel, bool? scripts)
 	{
+		var choose = channel is null && scripts is null;
+		var nc = channel is null && (scripts ?? _commandToNc);
 		c.Fill(r, c.Th.PanelHeader);
-		var target = RectI.From(r.Min.X + 3, r.Min.Y + 2, r.Min.X + (channel is null ? c.Dp(40) : 0), r.Max.Y - 2);
+		var target = RectI.From(r.Min.X + 3, r.Min.Y + 2, r.Min.X + (choose ? c.Dp(40) : 0), r.Max.Y - 2);
 		c.MarkRect("output.target", target);
-		if (channel is null && c.Button(Bs("commandTarget"), target, _commandToNc ? "NC" : "RC", new ButtonOptions { Kind = ButtonKind.Toolbar, Tooltip = "Where the line goes: the staff chat (RC) or the NPC server (NC)" }))
+		if (choose && c.Button(Bs("commandTarget"), target, _commandToNc ? "NC" : "RC", new ButtonOptions { Kind = ButtonKind.Toolbar, Tooltip = "Where the line goes: the staff chat (RC) or the NPC server (NC)" }))
 			_commandToNc = !_commandToNc;
-		var field = RectI.From(r.Min.X + (channel is null ? c.Dp(40) : 0) + 3, r.Min.Y + 2, r.Max.X - 3, r.Max.Y - 2);
+		var field = RectI.From(r.Min.X + (choose ? c.Dp(40) : 0) + 3, r.Min.Y + 2, r.Max.X - 3, r.Max.Y - 2);
 		c.MarkRect("output.command", field);
-		c.Input(_command, field, "", channel is not null ? "Message to " + channel.Name : _commandToNc ? "Message to the NPC server" : "Message to the staff chat, or a command such as /help");
+		c.Input(_command, field, "", channel is not null ? "Message to " + channel.Name : nc ? "Message to the NPC server" : "Message to the staff chat, or a command such as /help");
 		if (_command.Arrow != 0 && _commandHistory.Count > 0)
 		{
 			_commandAt = Clamp(_commandAt + _command.Arrow, 0, _commandHistory.Count);
@@ -267,7 +427,6 @@ public sealed partial class ForgeEditor
 			LeaveChannel(server, channel);
 			return;
 		}
-		var nc = _commandToNc && channel is null;
 		Fire(async () =>
 		{
 			if (!await (channel is not null ? server.SendToChannelAsync(channel, text) : nc ? server.SendNcAsync(text) : server.EnterAsync(text)).ConfigureAwait(true))

@@ -48,7 +48,7 @@ public sealed class CodeEditorState
 	/// <summary>The colours.</summary>
 	public CodeColors Colors { get; set; } = new();
 
-	/// <summary>The font alias.</summary>
+	/// <summary>The font; the stock ones stand for the font of the interface.</summary>
 	public string Font { get; set; } = "monospace";
 
 	/// <summary>The font size in sp.</summary>
@@ -59,6 +59,18 @@ public sealed class CodeEditorState
 
 	/// <summary>Whether line numbers are shown.</summary>
 	public bool LineNumbers { get; set; } = true;
+
+	/// <summary>Whether the tokens are drawn in their colours.</summary>
+	public bool Highlight { get; set; } = true;
+
+	/// <summary>Whether a new line starts with the spaces of the one before.</summary>
+	public bool AutoIndent { get; set; } = true;
+
+	/// <summary>The brackets that belong together and are framed; null for none.</summary>
+	public (int Open, int Close)? Pair { get; set; }
+
+	/// <summary>The lines with a mark beside them because they were changed, counted from 0.</summary>
+	public IReadOnlySet<int>? ChangedLines { get; set; }
 
 	/// <summary>The gap after the line numbers, in dp.</summary>
 	public double GutterGap { get; set; } = 10;
@@ -125,6 +137,8 @@ public sealed class CodeEditorState
 
 public sealed partial class UiContext
 {
+	private FontSpec CodeFont(CodeEditorState state) => state.Font is "monospace" or "chevyray" ? FieldFont(state.Size) : new FontSpec(state.Font, Math.Max(1, Sp(state.Size)));
+
 	private static void BuildRows(CodeEditorState state, int width, Func<char, double> advance, double space)
 	{
 		var editor = state.Editor;
@@ -190,7 +204,7 @@ public sealed partial class UiContext
 		var editor = state.Editor;
 		var colors = state.Colors;
 		var info = state.Area.Update(Frame, rect, PointerCursor.Text);
-		var font = FieldFont(state.Size);
+		var font = CodeFont(state);
 		var lineHeight = Math.Max(1, GoMathRound(Sp(state.Size) * state.LineHeight));
 		var space = Painter.Advance(' ', font);
 		var digits = Math.Max(2, editor.LineCount.ToString(System.Globalization.CultureInfo.InvariantCulture).Length);
@@ -310,6 +324,9 @@ public sealed partial class UiContext
 				Frame.WithClip(content, () =>
 				{
 					DrawLineText(state, text, start, top, content.Min.X - state.ScrollX, lineHeight, ColumnX, ref tokenIndex);
+					foreach (var at in state.Pair is { } pair ? new[] { pair.Open, pair.Close } : [])
+						if (at >= start && at < start + text.Length)
+							Stroke(RectI.From(content.Min.X - state.ScrollX + ColumnX(text, at - start) - 1, top, content.Min.X - state.ScrollX + ColumnX(text, at - start + 1) + 1, top + lineHeight), 1, colors.Foreground.WithAlpha(0xa0));
 					foreach (var mark in state.Marks)
 					{
 						if (mark.Start > start + text.Length || mark.End <= start)
@@ -321,6 +338,8 @@ public sealed partial class UiContext
 							Painter.Fill(RectI.From(x, top + lineHeight - Dp(3) + ((x - left) / step % 2 == 0 ? Dp(1) : 0), Math.Min(right, x + step), top + lineHeight - Dp(3) + ((x - left) / step % 2 == 0 ? Dp(1) : 0) + Math.Max(1, Dp(1))), Map(mark.Color));
 					}
 				});
+				if (state.ChangedLines?.Contains(line) == true)
+					Painter.Fill(RectI.From(rect.Min.X, top, rect.Min.X + Dp(3), top + lineHeight), Map(Th.Accent));
 				if (state.LineNumbers && from == 0)
 				{
 					var number = (line + 1).ToString(System.Globalization.CultureInfo.InvariantCulture);
@@ -356,8 +375,8 @@ public sealed partial class UiContext
 	private void DrawLineText(CodeEditorState state, string text, int start, int top, int left, int lineHeight, Func<string, int, int> columnX, ref int tokenIndex)
 	{
 		var colors = state.Colors;
-		var font = FieldFont(state.Size);
-		var tokens = state.Tokens;
+		var font = CodeFont(state);
+		var tokens = state.Highlight ? state.Tokens : [];
 		var index = FirstToken(tokens, start);
 		var drawn = 0;
 		var lineEnd = start + text.Length;
@@ -436,7 +455,7 @@ public sealed partial class UiContext
 					break;
 				case KeyNames.Return or KeyNames.Enter when !readOnly:
 					var line = editor.Line(editor.LineOf(editor.Caret));
-					var indent = line[..(line.Length - line.TrimStart(' ', '\t').Length)];
+					var indent = state.AutoIndent ? line[..(line.Length - line.TrimStart(' ', '\t').Length)] : "";
 					editor.Insert("\n" + indent);
 					break;
 				case KeyNames.Tab when !readOnly:

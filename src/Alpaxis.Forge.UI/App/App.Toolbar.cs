@@ -139,14 +139,8 @@ public sealed partial class ForgeEditor
 		}
 		if (ActiveScript(out var scriptTab) is { } script)
 		{
-			if (!script.Plain && AddButton("scriptBeautify", "code", "Beautify", false))
-			{
-				var code = ScriptFormatter.Beautify(script.Editor.Text, "2");
-				script.Editor.SetText(code);
-				script.Editor.Tokens = ScriptHighlighter.Highlight(code);
-				script.Dirty = true;
-				scriptTab!.Title = "*" + NameOf(scriptTab);
-			}
+			if (!script.Plain && AddButton("scriptBeautify", "code", "Beautify (Shift+Alt+F)", false))
+				FormatScript(scriptTab!, script);
 			if (!script.Plain && AddButton("scriptReference", "book-outline", "GameScript Reference", false))
 				OpenReference();
 			if (AddButton("scriptCopy", "copy", "Copy All", false))

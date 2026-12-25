@@ -44,9 +44,6 @@ public sealed partial class ForgeEditor
 	private string _account = "";
 	private string _password = "";
 
-	/// <summary>The saved accounts and list servers; null where none can be kept.</summary>
-	public SavedLogins? Logins { get; set; }
-
 	/// <summary>Whether the sign-in dialog is open.</summary>
 	public bool ShowSignIn { get; set; }
 
@@ -570,7 +567,7 @@ public sealed partial class ForgeEditor
 
 	private void ConnectTo(ServerInfo info, bool hidden = false) => RunSignIn("Connecting to " + info.DisplayName + "...", async attempt =>
 	{
-		var server = await ServerConnection.ConnectAsync(info, _account, _password, SynchronizationContext.Current).ConfigureAwait(true);
+		var server = await ServerConnection.ConnectAsync(info, _account, _password, SynchronizationContext.Current, ReadShared(), OptionFolder).ConfigureAwait(true);
 		if (attempt != _signAttempt || (!hidden && !ShowSignIn && _server is null))
 		{
 			server.Dispose();
