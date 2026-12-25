@@ -460,6 +460,8 @@ public sealed partial class ForgeEditor
 			{
 				var sprite = animation.ResolvePiece(pieces[view.PieceSel]);
 				var box = PieceRect(pieces[view.PieceSel]);
+				if (sprite is not null && !box.IsEmpty && RefuseShared(animation, sprite.Index))
+					return;
 				if (sprite is not null && !box.IsEmpty)
 				{
 					GaniSnapshot(animation, view);

@@ -3457,6 +3457,10 @@
      "path": {
       "type": "string",
       "description": "Absolute path ending in .gani. Omit to save where it was opened from or last saved."
+     },
+     "leave_out": {
+      "type": "boolean",
+      "description": "Save as .gani even when it cannot hold everything; what is left out is lost in that file"
      }
     },
     "required": [],
@@ -3575,6 +3579,13 @@
      "script": {
       "type": "string",
       "description": "GameScript run with the animation (the SCRIPT block); empty to remove"
+     },
+     "uses": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      },
+      "description": "Files whose sprites this animation may place too, e.g. [\"walk.apa\"]; only an .apa can share or use sprites. A sprite of the animation itself wins over a shared one of its number; an empty list removes them all"
      }
     },
     "required": [],
@@ -3591,7 +3602,7 @@
   {
    "name": "gani_list_sprites",
    "title": "List sprites",
-   "description": "The sprite definitions of an animation: each is a rectangle of an image, identified by an index that frames refer to. `source` is either an image file name or a default slot (SPRITES, HEAD, BODY, SWORD, SHIELD, ...).",
+   "description": "The sprite definitions of an animation: each is a rectangle of an image, identified by an index that frames refer to. `source` is either an image file name or a default slot (SPRITES, HEAD, BODY, SWORD, SHIELD, ...). `shared_from` names the file of a sprite that comes from another animation (see `uses` in gani_set_properties).",
    "inputSchema": {
     "type": "object",
     "properties": {
@@ -3614,7 +3625,7 @@
   {
    "name": "gani_set_sprites",
    "title": "Add or change sprites",
-   "description": "Create sprite definitions or update existing ones (matched by index). A new sprite needs source, x, y, width and height; when updating, only the fields you give change. Returns the sprites it created or changed with their indices, which frames use to place them. An attachment is {\"sprite\": index, \"x\": offset, \"y\": offset, \"behind\": false}.",
+   "description": "Create sprite definitions or update existing ones (matched by index). A new sprite needs source, x, y, width and height; when updating, only the fields you give change. Returns the sprites it created or changed with their indices, which frames use to place them. An attachment is {\"sprite\": index, \"x\": offset, \"y\": offset, \"behind\": false}. Changing a shared sprite puts a copy of it into this animation.",
    "inputSchema": {
     "type": "object",
     "properties": {

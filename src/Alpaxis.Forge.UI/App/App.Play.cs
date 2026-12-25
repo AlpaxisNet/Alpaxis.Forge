@@ -608,11 +608,11 @@ public sealed partial class ForgeEditor
 		var name = _playGani;
 		Animation? animation = null;
 		if (Human2Terrain && PlayingLevel?.Terrain() is not null && !name.StartsWith("human2_", StringComparison.Ordinal) && Assets.ReadAnimation("human2_" + name) is { } human)
-			animation = Animation.Parse(human);
+			animation = Assets.ParseAnimation(human);
 		else if (Assets.ReadAnimation(name) is { } data)
-			animation = Animation.Parse(data);
+			animation = Assets.ParseAnimation(data);
 		if (animation is null && name != "idle" && Assets.ReadAnimation("idle") is { } fallback)
-			animation = Animation.Parse(fallback);
+			animation = Assets.ParseAnimation(fallback);
 		_playGaniCache[_playGani] = animation;
 		return animation;
 	}

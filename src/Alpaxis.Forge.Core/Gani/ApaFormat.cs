@@ -30,10 +30,12 @@ public static class ApaFormat
 			text.Append(CultureInfo.InvariantCulture, $"layer {animation.Layer}\n");
 		if (animation.NextAni != "")
 			text.Append("next").Value(animation.NextAni).Append('\n');
+		foreach (var name in animation.Uses)
+			text.Append("use").Value(name).Append('\n');
 		foreach (var type in animation.DefaultOrder)
 			if (animation.Defaults.GetValueOrDefault(type, "") is { Length: > 0 } image)
 				text.Append("default").Value(type).Value(image).Append('\n');
-		var sprites = animation.Order.Distinct().Where(animation.Sprites.ContainsKey).Select(index => animation.Sprites[index]).ToList();
+		var sprites = animation.Order.Distinct().Where(animation.Sprites.ContainsKey).Select(index => animation.Sprites[index]).Where(sprite => sprite.From == "").ToList();
 		foreach (var sprite in sprites)
 			AppendSprite(text, sprite);
 		foreach (var sprite in sprites)
@@ -84,6 +86,9 @@ public static class ApaFormat
 					break;
 				case "next":
 					animation.NextAni = element.Value(0);
+					break;
+				case "use" when element.Value(0) != "" && !animation.Uses.Contains(element.Value(0), StringComparer.OrdinalIgnoreCase):
+					animation.Uses.Add(element.Value(0));
 					break;
 				case "default" when element.Values.Count > 1:
 					if (!animation.Defaults.ContainsKey(element.Values[0]))

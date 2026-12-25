@@ -67,6 +67,7 @@ Positions are in tiles and may have a fraction. The order of signs in the file i
 APXANI 1
 loop
 next idle
+use walk.apa
 default HEAD head19.png
 sprite 0 SPRITES at=0,0 size=24,12 name=shadow
 sprite 5 "my sword.png" at=0,32 size=32,16 zoom=1.5 rotate=0.5 color=1,0.5,0,0.8 mode=1
@@ -94,6 +95,7 @@ end
 | `rotateprojectile` | A shot is turned to its angle |
 | `layer <number>` | Drawing layer of an animation that is an attribute of another |
 | `next <name>` | Animation that follows at the end when it does not loop, without an extension |
+| `use <file>` | Takes the sprites of another `.apa`, so that frames can place them by their numbers. A sprite of the file itself wins over a shared one of its number, and among several `use` lines the first one that has the number wins. Only one step deep: `use` lines of the other file do not count. Its frames, defaults and script are not taken. A `.gani` cannot be used |
 | `default <TYPE> <image>` | Picture for a type such as `HEAD`, `ATTR1` or `PARAM1` while it has none |
 | `sprite <number> <image>` | `at=left,top` and `size=width,height` in the picture. The image is a file name or one of `BODY`, `HEAD`, `SHIELD`, `SWORD`, `HORSE`, `SPRITES`, `PICS`, `ATTRn`, `PARAMn`. `name` is a description. `zoom`, `stretchx`, `stretchy` (1), `rotate` in radians (0), `color=red,green,blue,alpha` (1,1,1,1), `mode` (blend mode) |
 | `attach <sprite> <other>` | Draws the other sprite at `at=x,y` with the first one, in front of it or, with the value `behind`, behind it |
@@ -159,7 +161,7 @@ This map is three levels wide and two high, and it has a hole in the second row:
 
 ## Only in these formats
 
-Spots, notes and links with `at` exist only in `.apx` files. The first line of a file decides, not its name. In an `.nw` such a line is an unknown line and nothing reads it. The editor greys these things out in older files, and it lists what would be lost before it saves an `.apx` level as one of them.
+Spots, notes and links with `at` exist only in `.apx` files, and shared sprites (`use`) only in `.apa` files. The first line of a file decides, not its name. In an `.nw` such a line is an unknown line and nothing reads it. The editor greys these things out in older files, and it lists what would be lost before it saves a file as one of them. An `.apa` saved as `.gani` gets copies of the sprites it shares.
 
 ## Names
 

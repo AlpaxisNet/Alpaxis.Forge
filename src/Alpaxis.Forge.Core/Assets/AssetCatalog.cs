@@ -5,6 +5,7 @@ using System.Linq;
 using System.Text.Json;
 using System.Threading;
 using Alpaxis.Forge.Formats;
+using Alpaxis.Forge.Gani;
 using Alpaxis.Forge.Imaging;
 using Alpaxis.Forge.Text;
 using Alpaxis.Forge.Theme;
@@ -67,6 +68,21 @@ public sealed class AssetCatalog(IAssetSource data)
 
 	/// <summary>Reads an animation of the workspace by the name scripts use for it, or null.</summary>
 	public byte[]? ReadWorkspaceAnimation(string name) => FileTypes.AnimationFiles(name).Select(ReadWorkspace).FirstOrDefault(found => found is not null);
+
+	/// <summary>Reads an animation together with the sprites it shares with other ones.</summary>
+	/// <param name="content">The bytes of the file.</param>
+	/// <returns>The animation.</returns>
+	public Animation ParseAnimation(byte[] content)
+	{
+		var animation = Animation.Parse(content);
+		animation.Share(ReadShared);
+		return animation;
+	}
+
+	/// <summary>Reads an animation file another one shares sprites with, by its file name, or null.</summary>
+	/// <param name="name">The file name.</param>
+	/// <returns>The bytes of the file.</returns>
+	public byte[]? ReadShared(string name) => ReadWorkspace(name) ?? Read("ganis/" + name);
 
 	/// <summary>Lists the files of a data folder and of the workspace folders with that path.</summary>
 	public IReadOnlyList<string> ListFiles(string folder)

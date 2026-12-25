@@ -324,7 +324,7 @@ public sealed partial class LevelArt(AssetCatalog assets)
 			return cached;
 		Animation? animation = null;
 		if (Assets.ReadAnimation(name) is { } data)
-			animation = Animation.Parse(data);
+			animation = Assets.ParseAnimation(data);
 		if (animation is null && name != "idle")
 			animation = CharacterAnimation("idle");
 		_characterAnis[name] = animation;

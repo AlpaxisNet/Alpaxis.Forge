@@ -22,6 +22,7 @@ public sealed partial class ForgeEditor
 	private const double WriteSeconds = 0.3;
 	private readonly Dictionary<string, bool> _folderChanges = new(StringComparer.Ordinal);
 	private readonly Dictionary<string, FileStamp> _targetStamps = new(StringComparer.OrdinalIgnoreCase);
+	private readonly Dictionary<string, FileStamp> _sharedStamps = new(StringComparer.OrdinalIgnoreCase);
 	private FolderWatch? _folderWatch;
 	private bool _folderMissed;
 	private DateTime _filePollAt;
@@ -41,8 +42,16 @@ public sealed partial class ForgeEditor
 		_filePollAt = now;
 		var changed = Assets.PollChanges();
 		PollTilesets(changed);
-		if (changed.Exists(FileTypes.IsAnimation) | PollFolder())
+		var shared = changed.Where(FileTypes.IsAnimation).ToList();
+		foreach (var (path, known) in _sharedStamps.ToList())
+			if (StampOf(path) is var stamp && stamp != known)
+			{
+				_sharedStamps[path] = stamp;
+				shared.Add(path);
+			}
+		if (PollFolder(shared) || shared.Count > 0)
 			ForgetPlayedAnimations();
+		ShareChanged(shared);
 		foreach (var path in _targetSpots.Keys.ToList())
 		{
 			var stamp = StampOf(path);
@@ -64,7 +73,8 @@ public sealed partial class ForgeEditor
 	}
 
 	/// <summary>Takes files that came to or went from the working folder into the lists and the explorer; true when there were any.</summary>
-	private bool PollFolder()
+	/// <param name="changed">Gets the paths of all that came or went.</param>
+	private bool PollFolder(List<string> changed)
 	{
 		var changes = _folderWatch!.Take(out var missed);
 		foreach (var (path, there) in changes)
@@ -72,6 +82,7 @@ public sealed partial class ForgeEditor
 		_folderMissed |= missed;
 		if ((_folderChanges.Count == 0 && !_folderMissed) || !Assets.UpdateWorkspace(_folderMissed ? null : _folderChanges))
 			return false;
+		changed.AddRange(_folderChanges.Keys);
 		var folders = _folderChanges.Keys.Select(path => PlainPath(GoPath.Dir(path))).ToHashSet(StringComparer.OrdinalIgnoreCase);
 		foreach (var root in Trees.SelectMany(tree => tree.Roots).ToList())
 			ListAgain(root, folders);
@@ -224,7 +235,8 @@ public sealed partial class ForgeEditor
 			if (!doc.GaniDirty && (data.AsSpan().SequenceEqual(animation.Raw) || data.AsSpan().SequenceEqual(animation.Encode())))
 				return;
 			GaniSnapshot(animation, view);
-			doc.Gani = animation = Animation.Parse(data);
+			doc.Gani = animation = Assets.ParseAnimation(data);
+			ShareSprites(doc);
 			view.Frame = Math.Clamp(view.Frame, 0, Math.Max(0, animation.Frames.Count - 1));
 			view.Selected = animation.Sprites.ContainsKey(view.Selected) ? view.Selected : FirstSprite(animation);
 			(doc.GaniDirty, doc.Title) = (false, GoPath.Base(doc.GaniPath));

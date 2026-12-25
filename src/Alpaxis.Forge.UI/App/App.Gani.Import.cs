@@ -70,7 +70,7 @@ public sealed partial class ForgeEditor
 		Animation source;
 		try
 		{
-			source = Animation.Parse(Assets.Read("ganis/" + name) ?? throw new FileNotFoundException(name));
+			source = Assets.ParseAnimation(Assets.Read("ganis/" + name) ?? throw new FileNotFoundException(name));
 		}
 		catch (Exception exception)
 		{
@@ -84,7 +84,7 @@ public sealed partial class ForgeEditor
 			remap[old] = next++;
 		foreach (var old in source.Order.Where(remap.ContainsKey))
 		{
-			var sprite = source.Sprites[old].Clone();
+			var sprite = source.Sprites[old].CloneOwn();
 			sprite.Index = remap[old];
 			sprite.Attached = [.. source.Sprites[old].Attached.Where(attach => remap.ContainsKey(attach.Index)).Select(attach => new Attach(remap[attach.Index], attach.Offset))];
 			animation.Sprites[sprite.Index] = sprite;

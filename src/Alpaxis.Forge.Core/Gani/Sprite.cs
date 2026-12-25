@@ -54,6 +54,17 @@ public sealed class Sprite
 	/// <summary>How many attached sprites are drawn behind.</summary>
 	public int AttachBehind { get; set; }
 
+	/// <summary>The animation file the sprite is shared from; empty for a sprite of the animation itself.</summary>
+	public string From { get; set; } = "";
+
+	/// <summary>Makes a copy that belongs to the animation itself, whatever this one was shared from.</summary>
+	public Sprite CloneOwn()
+	{
+		var copy = Clone();
+		copy.From = "";
+		return copy;
+	}
+
 	/// <summary>Makes an independent copy.</summary>
 	public Sprite Clone()
 	{

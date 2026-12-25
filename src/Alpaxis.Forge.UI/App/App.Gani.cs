@@ -164,6 +164,7 @@ public sealed partial class ForgeEditor
 		if (view.UndoDesc.Count > 0)
 			view.UndoDesc.RemoveAt(view.UndoDesc.Count - 1);
 		Docs[Active].Gani = previous;
+		ShareSprites(Docs[Active]);
 	}
 
 	/// <summary>Does again what was taken back.</summary>
@@ -176,6 +177,7 @@ public sealed partial class ForgeEditor
 		var next = view.Redo[^1];
 		view.Redo.RemoveAt(view.Redo.Count - 1);
 		Docs[Active].Gani = next;
+		ShareSprites(Docs[Active]);
 	}
 
 	/// <summary>The name a sprite's source is shown under.</summary>
@@ -475,6 +477,8 @@ public sealed partial class ForgeEditor
 						c.Fill(card, new Rgba(0xff, 0xff, 0xff, 0x10));
 				}
 				DrawSpriteThumb(c, animation, sprite, card, "gani.spriteThumb:" + id);
+				if (sprite.From != "")
+					c.DrawIcon(Icon("link", c.Th.TextDim), Rc(card.Max.X - 18, card.Min.Y + 4, card.Max.X - 4, card.Min.Y + 18));
 				c.TextMid(Rc(card.Min.X, card.Min.Y + 80, card.Max.X, card.Min.Y + 98), id.ToString(CultureInfo.InvariantCulture), 12, new Rgba(0xe0, 0xe0, 0xe0), TextAlign.Center);
 			}
 		});
@@ -531,7 +535,7 @@ public sealed partial class ForgeEditor
 				view.InsertSprite = view.Selected;
 				view.InsertFromList = false;
 				view.Inputs = [];
-				if (info.Double && animation.Sprites.ContainsKey(view.Selected))
+				if (info.Double && animation.Sprites.ContainsKey(view.Selected) && !RefuseShared(animation, view.Selected))
 					GaniSpriteDialogOpen(animation, view, true);
 			}
 		}
@@ -556,11 +560,12 @@ public sealed partial class ForgeEditor
 				GaniSpriteDialogOpen(animation, view, false);
 				break;
 			case "gsDelete":
-				if (view.Selected < 0)
+				if (view.Selected < 0 || RefuseShared(animation, view.Selected))
 					return;
 				GaniSnapshot(animation, view);
 				animation.Sprites.Remove(view.Selected);
 				animation.Order = [.. animation.Order.Where(value => value != view.Selected)];
+				ShareSprites(Docs[Active]);
 				view.Selected = FirstSprite(animation);
 				view.Inputs = [];
 				GaniDirtyNow();
@@ -580,7 +585,7 @@ public sealed partial class ForgeEditor
 						if (value >= index)
 							index = value + 1;
 					}
-					var sprite = _ganiClipboard.Clone();
+					var sprite = _ganiClipboard.CloneOwn();
 					sprite.Index = index;
 					animation.Sprites[index] = sprite;
 					animation.Order.Add(index);
@@ -591,7 +596,7 @@ public sealed partial class ForgeEditor
 					break;
 				}
 			case "gsEdit":
-				if (animation.Sprites.ContainsKey(view.Selected))
+				if (animation.Sprites.ContainsKey(view.Selected) && !RefuseShared(animation, view.Selected))
 					GaniSpriteDialogOpen(animation, view, true);
 				break;
 			case "gsImport":

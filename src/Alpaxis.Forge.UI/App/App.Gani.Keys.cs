@@ -124,6 +124,7 @@ public sealed partial class ForgeEditor
 			return;
 		view.Redo.Add(animation.Clone());
 		Docs[Active].Gani = view.Undo[^1];
+		ShareSprites(Docs[Active]);
 		view.Undo.RemoveAt(view.Undo.Count - 1);
 	}
 
@@ -257,7 +258,7 @@ public sealed partial class ForgeEditor
 		Animation fresh;
 		try
 		{
-			fresh = Animation.Parse(data);
+			fresh = Assets.ParseAnimation(data);
 		}
 		catch (FormatException)
 		{

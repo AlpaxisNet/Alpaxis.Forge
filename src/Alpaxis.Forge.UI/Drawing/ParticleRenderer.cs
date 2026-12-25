@@ -271,7 +271,7 @@ public sealed partial class ParticleRenderer
 					continue;
 				try
 				{
-					an = Animation.Parse(data);
+					an = _assets.ParseAnimation(data);
 					break;
 				}
 				catch (Exception failure) when (failure is FormatException or Alpaxis.Forge.Levels.LevelFormatException or ArgumentException or InvalidOperationException or IndexOutOfRangeException or OverflowException)

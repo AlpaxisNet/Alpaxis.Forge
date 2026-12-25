@@ -231,7 +231,7 @@ public sealed class SpriteRig
 	/// <summary>Adds a sprite that shows another part of the picture a sprite uses, and returns its number.</summary>
 	public int Cut(Sprite sprite, RectI area)
 	{
-		var copy = sprite.Clone();
+		var copy = sprite.CloneOwn();
 		(copy.Index, copy.Left, copy.Top, copy.Width, copy.Height, copy.Comment, copy.Attached) = (Source.Sprites.Keys.Max() + 1, area.Min.X, area.Min.Y, area.Dx, area.Dy, "own cut", []);
 		Source.Sprites[copy.Index] = copy;
 		Source.Order.Add(copy.Index);
@@ -296,7 +296,7 @@ public sealed class SpriteRig
 			if (!numbers.TryGetValue((sprite, area, turn), out var number))
 			{
 				numbers[(sprite, area, turn)] = number = numbers.Count;
-				var copy = Source.Sprites[sprite].Clone();
+				var copy = Source.Sprites[sprite].CloneOwn();
 				(copy.Index, copy.Left, copy.Top, copy.Width, copy.Height, copy.Rotation, copy.Attached) = (number, area.Min.X, area.Min.Y, area.Dx, area.Dy, copy.Rotation + turn, []);
 				animation.Sprites[number] = copy;
 				animation.Order.Add(number);

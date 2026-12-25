@@ -42,8 +42,10 @@ public sealed partial class ForgeEditor
 	/// <summary>Opens an animation from bytes as a new tab.</summary>
 	public void OpenGani(string name, byte[] data, string path)
 	{
-		var animation = Animation.Parse(data);
-		OpenDocument(new Doc { Kind = DocKind.Gani, Title = name, Gani = animation, GaniPath = path, GaniView = NewGaniView(animation) });
+		var animation = Assets.ParseAnimation(data);
+		var doc = new Doc { Kind = DocKind.Gani, Title = name, Gani = animation, GaniPath = path, GaniView = NewGaniView(animation) };
+		OpenDocument(doc);
+		ShareSprites(doc);
 	}
 
 	/// <summary>Opens a file the user picked.</summary>
@@ -89,7 +91,7 @@ public sealed partial class ForgeEditor
 		catch (LevelFormatException)
 		{
 		}
-		var animation = Animation.Parse(data);
+		var animation = Assets.ParseAnimation(data);
 		OpenDocument(new Doc { Kind = DocKind.Gani, Title = name, Gani = animation, GaniView = new GaniView() });
 		_status = "Opened " + name;
 	}
@@ -137,7 +139,7 @@ public sealed partial class ForgeEditor
 			name = GoPath.Base(doc.Title);
 			if (name is "" or "untitled" || name.StartsWith('*'))
 				name = "untitled" + FileTypes.Animation;
-			data = chosen => Task.FromResult<byte[]?>(!animation.FormatFor(chosen) && !doc.GaniDirty && animation.Raw.Length > 0 ? animation.Raw : animation.Encode());
+			data = async chosen => !await KeepSavingAsync(chosen, animation.Lost(chosen)).ConfigureAwait(true) ? null : !animation.FormatFor(chosen) && !doc.GaniDirty && animation.Raw.Length > 0 ? animation.Raw : animation.Encode();
 		}
 		else if (ActiveLevel() is { } active)
 		{

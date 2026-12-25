@@ -118,7 +118,7 @@ public sealed partial class ForgeEditor
 		}
 		else if (_motionImage is null)
 		{
-			if (Assets.ReadAnimation("idle") is { } data && Animation.Parse(data) is var idle && MotionCharacter(idle, 0, 2) is { } standing)
+			if (Assets.ReadAnimation("idle") is { } data && Assets.ParseAnimation(data) is var idle && MotionCharacter(idle, 0, 2) is { } standing)
 				UseMotionGani(idle, standing);
 			else
 				UseMotionImage(Assets.Image("images/no.png"));
@@ -308,7 +308,7 @@ public sealed partial class ForgeEditor
 			}
 			if (FileTypes.IsAnimation(path))
 			{
-				var gani = Animation.Parse(data);
+				var gani = Assets.ParseAnimation(data);
 				var shown = MotionCharacter(gani, 0, 2) ?? throw new InvalidOperationException("This gani shows no character.");
 				KeepMotion();
 				UseMotionGani(gani, shown);
@@ -471,7 +471,7 @@ public sealed partial class ForgeEditor
 				_motionJoints = [.. setup.Joints.Chunk(2).Select(joint => (joint[0], joint[1]))];
 		}
 		if (setup.Gani is { } gani)
-			_motionSprites = new SpriteRig(Animation.Parse(gani), GaniRenderer) { Links = setup.Links };
+			_motionSprites = new SpriteRig(Assets.ParseAnimation(gani), GaniRenderer) { Links = setup.Links };
 		(_motionName, _motionLinked, _motionRig) = (setup.Name, setup.Linked && _motionSprites is not null, null);
 	}
 
