@@ -144,23 +144,26 @@ public sealed partial class ForgeEditor
 		var (text, version, api) = (editor.Text, editor.Version, _api);
 		var known = assist.ModelVersion == version ? assist.Model : null;
 		var index = HelpClasses(sd);
-		var (checks, references) = (Shared.On("scriptdiagnostics"), Shared.On("lspreferences"));
+		var (checks, references, hints) = (Shared.On("scriptdiagnostics"), Shared.On("lspreferences"), Shared.On("lspparamhints"));
 		var classes = index?.Snapshot();
 		try
 		{
-			var (model, problems) = await Task.Run(() =>
+			var (model, problems, names) = await Task.Run(() =>
 			{
 				var read = known ?? (EditorLimits.IsLargeContent(text) ? null : ScriptModel.Build(text, token));
+				var context = read is null ? null : new IntelligenceContext(read, api, classes ?? (IClassSource)NoClassSource.Instance, NoGameNames.Instance);
+				IReadOnlyList<ParameterHint> shown = hints && context is not null ? ParameterHints.Compute(context, token) : [];
 				if (!checks)
-					return (read, []);
+					return (read, [], shown);
 				var options = DiagnosticsOptions.ForDefinitions(api.RemoteLoaded ? api : null, true);
-				return (read, Gs2Diagnostics.Analyze(text, read is null || !references ? options : options with { References = new IntelligenceContext(read, api, classes ?? (IClassSource)NoClassSource.Instance, NoGameNames.Instance) }));
+				return (read, Gs2Diagnostics.Analyze(text, context is null || !references ? options : options with { References = context }), shown);
 			}, token).ConfigureAwait(true);
 			if (token.IsCancellationRequested || editor.Version != version)
 				return;
 			assist.Model = model;
 			assist.ModelVersion = version;
 			assist.Problems = problems;
+			sd.Editor.Hints = [.. names.Select(name => new CodeHint(name.Offset, name.Text))];
 			Mark(sd);
 			if (model is not null)
 				index?.Prefetch(model.Joins.Select(join => join.ClassName));

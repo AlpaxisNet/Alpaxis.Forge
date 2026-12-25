@@ -115,6 +115,9 @@ internal sealed class ScriptAssist
 	/// <summary>The placeholder that is selected.</summary>
 	public int Stop { get; set; }
 
+	/// <summary>The text version the blocks to fold were found in.</summary>
+	public int Folded { get; set; } = -1;
+
 	/// <summary>The steps the selection was grown in, to go back on.</summary>
 	public List<(TextSelection From, TextSelection To)> Grown { get; } = [];
 
@@ -354,6 +357,11 @@ public sealed partial class ForgeEditor
 	{
 		var assist = sd.Assist;
 		var editor = sd.Editor.Editor;
+		if (sd.Editor.More.Count > 0)
+		{
+			assist.Found = null;
+			return;
+		}
 		if (typed != "")
 		{
 			var last = typed[^1];

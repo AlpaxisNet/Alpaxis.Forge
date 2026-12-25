@@ -43,6 +43,8 @@ public sealed class SharedOptions
 		["lspclasses"] = "true",
 		["lsplivetext"] = "true",
 		["lspreferences"] = "true",
+		["lspparamhints"] = "true",
+		["scriptfolding"] = "false",
 		["lspdefinition"] = "true",
 		["lspusages"] = "true",
 		["lspusageranking"] = "true",

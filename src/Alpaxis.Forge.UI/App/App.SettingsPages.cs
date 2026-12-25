@@ -84,11 +84,11 @@ public sealed partial class ForgeEditor
 		rows.Number("scriptfontsize", "Font size", "pt", 6, 48);
 		rows.Number("scripttabwidth", "Tab width", "spaces", 1, 16);
 		rows.Options(("scriptusetabs", "Indent with real tabs"), ("autoindenting", "Auto indent new lines"), ("syntaxhighlighting", "Syntax colors"), ("showlinenumbers", "Line numbers"), ("showbrackets", "Show matching brackets"),
-			("highlightchanges", "Mark changed lines"), ("smarthomeend", "Smart Home key"), ("scriptdiagnostics", "Check scripts for mistakes"));
+			("highlightchanges", "Mark changed lines"), ("smarthomeend", "Smart Home key"), ("scriptdiagnostics", "Check scripts for mistakes"), ("scriptfolding", "Fold blocks"));
 		rows.Gap("Suggestions and help");
 		rows.Options(("lsp", "Suggest while typing"), ("lspcontext", "Suggest what fits the place"), ("lspdetails", "Describe the suggestion"), ("lspusageranking", "Often used ones first"), ("lspfinders", "Names of players, NPCs and levels"),
 			("lsphover", "Help under the pointer by context"), ("lspsignature", "Parameter help by context"), ("lspdefinition", "Go to definition (F12)"), ("lspusages", "Find uses (Shift+F12)"), ("lspreferences", "Warn about unknown references"),
-			("lspclasses", "Read the server's scripts for this"), ("lsplivetext", "Use the text of open scripts"));
+			("lspclasses", "Read the server's scripts for this"), ("lsplivetext", "Use the text of open scripts"), ("lspparamhints", "Names of parameters in calls"));
 		rows.Field("autocompletesource", "Function list", ReferenceApi);
 	}
 

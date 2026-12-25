@@ -128,6 +128,9 @@ public sealed partial class ForgeEditor
 	{
 		var (assist, state) = (sd.Assist, sd.Editor);
 		var editor = state.Editor;
+		state.Folding = !sd.Plain && Shared.On("scriptfolding") && !EditorLimits.IsLargeContent(editor.Text);
+		if (state.Folding && assist.Folded != editor.Version)
+			(assist.Folded, state.Blocks) = (editor.Version, [.. Gs2Folding.Regions(editor.Text).Select(region => new CodeBlock(region.Start, region.End))]);
 		if (sd.Plain || !Shared.On("showbrackets") || EditorLimits.IsLargeContent(editor.Text))
 		{
 			(assist.Paired, state.Pair) = ((-1, -1), null);

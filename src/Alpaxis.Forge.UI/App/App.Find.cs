@@ -263,7 +263,44 @@ public sealed partial class ForgeEditor
 		return current >= 0 ? string.Create(CultureInfo.InvariantCulture, $"{current + 1} of {found.Count}") : string.Create(CultureInfo.InvariantCulture, $"{found.Count} found");
 	}
 
-	/// <summary>Reads the keys that change whole lines or grow the selection.</summary>
+	/// <summary>Selects the word at the caret, or adds a caret at the next place the selected text is at.</summary>
+	private static void NextOccurrence(CodeEditorState state)
+	{
+		var editor = state.Editor;
+		if (!editor.HasSelection)
+		{
+			if (LineEditing.WordAt(editor.Text, editor.Caret) is { } word)
+				editor.Select(word.Start, word.End);
+			return;
+		}
+		var (text, sought, carets) = (editor.Text, editor.SelectedText, state.Carets);
+		var taken = carets.Select(caret => Math.Min(caret.Anchor, caret.Caret)).ToHashSet();
+		var from = editor.SelectionEnd;
+		for (var tries = 0; tries <= taken.Count; tries++)
+		{
+			var found = text.IndexOf(sought, from, StringComparison.Ordinal) is >= 0 and var ahead ? ahead : text.IndexOf(sought, StringComparison.Ordinal);
+			if (!taken.Contains(found))
+			{
+				state.SetCarets([(found, found + sought.Length), .. carets]);
+				return;
+			}
+			from = found + sought.Length;
+		}
+	}
+
+	/// <summary>Adds a caret on the line above the first or below the last one.</summary>
+	private static void CaretBeside(CodeEditorState state, int step)
+	{
+		var (editor, carets) = (state.Editor, state.Carets);
+		var outer = step < 0 ? carets.Min(caret => caret.Caret) : carets.Max(caret => caret.Caret);
+		var line = editor.LineOf(outer);
+		if (line + step < 0 || line + step >= editor.LineCount)
+			return;
+		var at = editor.IndexOf(line + step, editor.Caret - editor.LineStarts[editor.LineOf(editor.Caret)]);
+		state.SetCarets([(at, at), .. carets]);
+	}
+
+	/// <summary>Reads the keys that change whole lines, grow the selection or add carets.</summary>
 	private static bool LineKey(ScriptDoc sd, KeyEventData key)
 	{
 		var (state, editor) = (sd.Editor, sd.Editor.Editor);
@@ -271,14 +308,30 @@ public sealed partial class ForgeEditor
 		var shift = (key.Modifiers & KeyModifiers.Shift) != 0;
 		var alt = (key.Modifiers & KeyModifiers.Alt) != 0;
 		TextSelection now = new(editor.Anchor, editor.Caret);
+		IReadOnlyList<TextSelection> all = [.. state.Carets.Select(caret => new TextSelection(caret.Anchor, caret.Caret))];
 		switch (key.Name)
 		{
 			case "L" when ctrl && !shift && !alt:
-				Select(LineEditing.SelectLines(editor.Text, [now])[0]);
+				SelectAll(LineEditing.SelectLines(editor.Text, all));
+				return true;
+			case "L" when ctrl && shift && !alt:
+				SelectAll(LineEditing.AllOccurrences(editor.Text, now));
+				return true;
+			case "D" when ctrl && !shift && !alt:
+				NextOccurrence(state);
+				return true;
+			case "I" when alt && shift && !ctrl:
+				SelectAll(LineEditing.SplitIntoLines(editor.Text, all, false));
+				return true;
+			case KeyNames.UpArrow or KeyNames.DownArrow when ctrl && alt && !shift:
+				CaretBeside(state, key.Name == KeyNames.UpArrow ? -1 : 1);
 				return true;
 			case "\\" when ctrl && shift && !alt:
 				if (CodePairs.Partner(editor.Text, editor.Caret) is { } partner)
 					editor.SetCaret(partner, false);
+				return true;
+			case "[" or "]" when ctrl && shift && !alt:
+				state.FoldAtCaret(key.Name == "[");
 				return true;
 			case KeyNames.RightArrow when alt && shift && !ctrl:
 				var larger = LineEditing.Expand(editor.Text, now);
@@ -315,16 +368,16 @@ public sealed partial class ForgeEditor
 		if (state.ReadOnly)
 			return true;
 		var before = editor.Text;
-		var result = edit(before, [now]);
+		var result = edit(before, all);
 		if (result.Edits.Count > 0)
 		{
 			var (from, to) = (result.Edits.Min(change => change.Offset), result.Edits.Max(change => change.Offset + change.Length));
 			var after = LineEditing.Apply(before, result.Edits);
 			editor.Replace(from, to, after[from..(after.Length - before.Length + to)], false);
 		}
-		if (result.Selections.Count > 0)
-			Select(result.Selections[0]);
+		SelectAll(result.Selections);
 		return true;
+		void SelectAll(IReadOnlyList<TextSelection> selections) => state.SetCarets([.. selections.Select(selection => (selection.Anchor, selection.Caret))]);
 		void Select(TextSelection selection) => editor.Select(selection.Anchor, selection.Caret);
 	}
 }

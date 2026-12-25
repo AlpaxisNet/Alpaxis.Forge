@@ -10,6 +10,8 @@ public sealed class TextEditorModel
 	private readonly List<Edit> _undo = [];
 	private readonly List<Edit> _redo = [];
 	private List<int>? _lineStarts;
+	private int _groups;
+	private int _group;
 	private string _text = "";
 
 	/// <summary>Whether the text is one line: line breaks are not accepted.</summary>
@@ -305,7 +307,7 @@ public sealed class TextEditorModel
 		Caret = Anchor = edit.CaretBefore;
 		_redo.Add(edit);
 		Changed();
-		return true;
+		return edit.Group == 0 || _undo.Count == 0 || _undo[^1].Group != edit.Group || Undo();
 	}
 
 	/// <summary>Redoes an undone change; false when there is none.</summary>
@@ -319,7 +321,25 @@ public sealed class TextEditorModel
 		Caret = Anchor = edit.Start + edit.Added.Length;
 		_undo.Add(edit);
 		Changed();
-		return true;
+		return edit.Group == 0 || _redo.Count == 0 || _redo[^1].Group != edit.Group || Redo();
+	}
+
+	/// <summary>Makes every change of an action one undo step.</summary>
+	/// <param name="edits">What changes the text.</param>
+	public void Group(Action edits)
+	{
+		ArgumentNullException.ThrowIfNull(edits);
+		var outer = _group;
+		if (outer == 0)
+			_group = ++_groups;
+		try
+		{
+			edits();
+		}
+		finally
+		{
+			_group = outer;
+		}
 	}
 
 	/// <summary>Replaces a range, recording the change; consecutive single character edits join into one step.</summary>
@@ -330,12 +350,14 @@ public sealed class TextEditorModel
 		var removed = _text[start..end];
 		if (removed == "" && text == "")
 			return;
-		var edit = new Edit(start, removed, text, Caret, joinable);
-		if (joinable && _undo.Count > 0 && _undo[^1] is { Joinable: true } last && last.Start + last.Added.Length == start && removed == "" && last.Removed == "")
+		var edit = new Edit(start, removed, text, Caret, joinable && _group == 0, _group);
+		if (edit.Joinable && _undo.Count > 0 && _undo[^1] is { Joinable: true } last && last.Start + last.Added.Length == start && removed == "" && last.Removed == "")
 			_undo[^1] = last with { Added = last.Added + text };
 		else
 			_undo.Add(edit);
-		if (_undo.Count > 1000)
+		while (_undo.Count > 1000 && _undo[0].Group != _undo[^1].Group)
+			_undo.RemoveAt(0);
+		if (_undo.Count > 1000 && _group == 0)
 			_undo.RemoveAt(0);
 		_redo.Clear();
 		_text = _text[..start] + text + _text[end..];
@@ -402,5 +424,5 @@ public sealed class TextEditorModel
 		Version++;
 	}
 
-	private sealed record Edit(int Start, string Removed, string Added, int CaretBefore, bool Joinable);
+	private sealed record Edit(int Start, string Removed, string Added, int CaretBefore, bool Joinable, int Group);
 }

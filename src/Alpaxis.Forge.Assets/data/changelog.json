@@ -20,6 +20,8 @@
       "A server's files can be backed up",
       "Configuration in the explorer opens the server options, server flags and folder config in tabs; saving flags sends only those you changed, so scripts keep theirs",
       "A server can be asked which files its scripts and NPCs name but it does not have; those found in a folder of yours are uploaded with one click",
+      "Several carets at once: Ctrl+D adds the next match, Ctrl+Shift+L all of them, Alt+click, Ctrl+Alt+Up and Ctrl+Alt+Down one more",
+      "Calls in scripts show the names of the parameters, and blocks can be folded (Settings, Scripts)",
       "Scripts and texts have find and replace (Ctrl+F, Ctrl+H, F3), go to line (Ctrl+G) and keys to move, copy, delete, indent and comment lines",
       "Show Changes compares a script or text of a server with what the server holds and with how you opened it; copies of both are kept, also of comments, profiles and attributes",
       "NPCs show their flags and attributes in tabs, the NPCs of a level can be listed, and a toall is sent from the menu of the players",
