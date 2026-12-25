@@ -191,9 +191,15 @@ public sealed class SpotTests : IDisposable
 		await _studio.WaitAsync(() => _studio.Editor.PlayMode, "play mode");
 		(_studio.Editor.PlayX, _studio.Editor.PlayY) = (9.5 * 16 + 24, 26 * 16 + 25);
 		_studio.Hold(PhysicalKey.ArrowDown);
-		await _studio.WaitAsync(() => Level.Name == "house.apx", "the house");
+		var arrived = 0.0;
+		await _studio.WaitAsync(() =>
+		{
+			if (Level.Name == "house.apx" && arrived == 0)
+				arrived = _studio.Editor.PlayY;
+			return arrived != 0;
+		}, "the house");
 		Assert.Equal(20, (_studio.Editor.PlayX - 24) / 16);
-		Assert.InRange((_studio.Editor.PlayY - 25) / 16, 21.5, 26);
+		Assert.InRange((arrived - 25) / 16, 21.5, 26);
 	}
 
 	[AvaloniaFact]

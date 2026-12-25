@@ -48,13 +48,18 @@ internal sealed class Studio : IDisposable
 
 	public Frame LastFrame => _surface.LastContext!.Frame;
 
+	/// <summary>Repaints three times; on a busy computer a repaint can be left out, so it is asked for until it was done.</summary>
 	public void Draw()
 	{
 		for (var frame = 0; frame < 3; frame++)
 		{
-			_surface.InvalidateVisual();
-			Dispatcher.UIThread.RunJobs();
-			AvaloniaHeadlessPlatform.ForceRenderTimerTick();
+			var before = _surface.LastContext;
+			for (var tries = 0; tries == 0 || (tries < 50 && ReferenceEquals(before, _surface.LastContext)); tries++)
+			{
+				_surface.InvalidateVisual();
+				Dispatcher.UIThread.RunJobs();
+				AvaloniaHeadlessPlatform.ForceRenderTimerTick();
+			}
 		}
 	}
 
