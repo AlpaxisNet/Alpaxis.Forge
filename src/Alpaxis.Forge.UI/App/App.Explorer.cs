@@ -56,23 +56,24 @@ public sealed partial class ForgeEditor
 		{
 			Tree.Folder = Assets.Workspace;
 			Tree.Roots.Clear();
-			if (Server is { } connected)
+			if (ListedServer is { } connected)
 			{
 				var files = new ExplorerNode { Kind = NodeKind.Folder, Label = "Server Files", Id = "files", Path = ServerPath.Of(connected.Name, "") };
 				Tree.Roots.Add(files);
 				foreach (var name in new[] { "Weapons", "Classes", "NPCs", "Staff", "Players", "Servers", "Channels", "Configuration" })
 					Tree.Roots.Add(Tree.Groups[name] = new ExplorerNode { Kind = NodeKind.Group, Label = name, Id = name, Children = [], Open = Tree.Groups.TryGetValue(name, out var before) && before.Open });
 			}
-			var own = Tree.Folder == ""
+			var own = ListedServer is not null ? null : Tree.Folder == ""
 				? new ExplorerNode { Kind = NodeKind.Action, Label = "Choose your working folder...", Id = "choose", Act = ChooseWorkingDirectory }
-				: new ExplorerNode { Kind = NodeKind.Folder, Label = Server is null ? GoPath.Base(Tree.Folder) : "My Files", Id = "own", Path = Tree.Folder };
-			Tree.Roots.Add(own);
-			if (own.Kind == NodeKind.Folder && Server is null)
+				: new ExplorerNode { Kind = NodeKind.Folder, Label = GoPath.Base(Tree.Folder), Id = "own", Path = Tree.Folder };
+			if (own is not null)
+				Tree.Roots.Add(own);
+			if (own is { Kind: NodeKind.Folder })
 				ToggleNode(own);
 			(Tree.Stale, Tree.Synced) = (true, null);
 		}
 		ListSynced();
-		if (!Tree.Stale || Server is not { } server)
+		if (!Tree.Stale || ListedServer is not { } server)
 			return;
 		Tree.Stale = false;
 		foreach (var (name, kind) in new[] { ("Weapons", ScriptKind.Weapon), ("Classes", ScriptKind.Class), ("NPCs", ScriptKind.Npc) })
@@ -116,7 +117,7 @@ public sealed partial class ForgeEditor
 		c.MarkRect("explorer", r);
 		var y = r.Min.Y;
 		var offers = false;
-		if (_tab is { } tab)
+		if (_tab is { } tab && !_columnShowsOwn)
 		{
 			var server = tab.Connection;
 			offers = server.IsOpen && Host.CanChooseFolder;
@@ -131,7 +132,7 @@ public sealed partial class ForgeEditor
 				y = bar.Max.Y;
 			}
 		}
-		else
+		else if (!_columnShowsOwn)
 		{
 			var button = RectI.From(r.Min.X + 6, y + 6, r.Max.X - 6, y + 6 + c.Dp(26));
 			c.MarkRect("explorer.connect", button);
@@ -139,7 +140,7 @@ public sealed partial class ForgeEditor
 				ToggleSignIn();
 			y = button.Max.Y;
 		}
-		var runs = BackupRuns && _backupServer == Server?.Name;
+		var runs = BackupRuns && _backupServer == ListedServer?.Name;
 		var keep = RectI.From(r.Max.X - 6 - (offers ? c.Dp(runs ? 95 : 24) : 0), y + 6, r.Max.X - 6, y + 6 + c.Dp(24));
 		if (offers)
 			c.MarkRect("explorer.backup", keep);
@@ -147,9 +148,9 @@ public sealed partial class ForgeEditor
 			OpenBackup();
 		var sync = CanSync ? SyncButtonPlace(c, RectI.From(r.Min.X + 6, keep.Min.Y, offers ? keep.Min.X - 4 : keep.Min.X, keep.Max.Y)) : keep;
 		if (sync != keep)
-			DrawSyncButton(c, sync, Server);
+			DrawSyncButton(c, sync, ListedServer);
 		var people = RectI.From(sync.Min.X - 4 - c.Dp(24), keep.Min.Y, sync.Min.X - 4, keep.Max.Y);
-		if (Server is { IsOpen: true } open)
+		if (ListedServer is { IsOpen: true } open)
 		{
 			c.MarkRect("explorer.players", people);
 			if (c.Button(Bs("explorerPlayers"), people, "", new ButtonOptions { Kind = ButtonKind.Toolbar, Icon = Icon("user", c.Th.Text), IconSize = 12, Tooltip = "Player list" }))
@@ -167,7 +168,7 @@ public sealed partial class ForgeEditor
 		}
 		var foot = RectI.From(r.Min.X, r.Max.Y - (ActiveLevel() is null ? c.Dp(22) : 0), r.Max.X, r.Max.Y);
 		c.Fill(foot, c.Th.PanelHeader);
-		c.WithClip(foot, () => c.TextMid(RectI.From(foot.Min.X + 8, foot.Min.Y, foot.Min.X + 4000, foot.Max.Y), _status, c.Metrics.SmallSize, c.Th.TextDim, TextAlign.Start));
+		c.WithClip(RectI.From(foot.Min.X, foot.Min.Y, foot.Dy > 0 ? DrawWork(c, foot) : foot.Max.X, foot.Max.Y), () => c.TextMid(RectI.From(foot.Min.X + 8, foot.Min.Y, foot.Min.X + 4000, foot.Max.Y), _status, c.Metrics.SmallSize, c.Th.TextDim, TextAlign.Start));
 		DrawExplorerRows(c, RectI.From(r.Min.X, search.Max.Y + 6, r.Max.X, foot.Min.Y), filter.Trim());
 	}
 

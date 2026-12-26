@@ -8,6 +8,7 @@ using Alpaxis.Forge.Editing;
 using Alpaxis.Forge.Formats;
 using Alpaxis.Forge.Geometry;
 using Alpaxis.Forge.Levels;
+using Alpaxis.Forge.Protocol.Session;
 using Alpaxis.Forge.Remote;
 using Alpaxis.Forge.Text;
 using Alpaxis.Forge.UI.Toolkit;
@@ -48,7 +49,7 @@ public sealed partial class ForgeEditor
 			DropOnPackage(package, paths);
 			return;
 		}
-		if (folder is null && (!over || Server is null))
+		if (folder is null && (!over || ListedServer is null))
 		{
 			foreach (var path in paths)
 				Fire(() => HandleDroppedPathAsync(path));
@@ -194,12 +195,47 @@ public sealed partial class ForgeEditor
 			Run();
 	});
 
+	/// <summary>How far the files are that are worked through.</summary>
+	private sealed class FileWork(int files)
+	{
+		public string Name { get; set; } = "";
+		public int Done { get; set; }
+		public double Part { get; set; }
+		public double Share => Math.Min(1, (Done + Part) / files);
+	}
+
+	private FileWork? _work;
+
+	/// <summary>Draws a small bar at the right end of a status line while files are worked through; returns where the text ends.</summary>
+	private int DrawWork(UiContext c, RectI line)
+	{
+		if (_work is not { } work)
+			return line.Max.X;
+		var middle = line.Min.Y + line.Dy / 2;
+		var bar = RectI.From(line.Max.X - c.Dp(8 + 64), middle - c.Dp(3), line.Max.X - c.Dp(8), middle + c.Dp(3));
+		c.MarkRect("status.progress", bar);
+		c.Fill(bar, c.Th.InputBg);
+		c.Fill(RectI.From(bar.Min.X, bar.Min.Y, bar.Min.X + (int)Math.Round(bar.Dx * work.Share), bar.Max.Y), c.Th.Accent);
+		return bar.Min.X - c.Dp(8);
+	}
+
 	/// <summary>Does the same with one file after the other, goes on when one fails, and lists the changed folders again.</summary>
 	private void WorkThrough<T>(IReadOnlyList<T> files, Func<T, string> name, string doing, string done, Func<T, Task> work, ServerConnection? server, params string[] folders) => Fire(async () =>
 	{
-		var (failed, reason) = (0, "");
+		var (failed, reason, state) = (0, "", new FileWork(files.Count));
+		void Hears(object? sender, FileTransferProgressEventArgs e)
+		{
+			if (e.Total <= 0 || !GoPath.Base(e.Path).Equals(state.Name, StringComparison.OrdinalIgnoreCase))
+				return;
+			state.Part = (double)e.Transferred / e.Total;
+			Host.RequestFrame();
+		}
+		if (server is not null)
+			server.Files.Transferred += Hears;
+		_work = state;
 		for (var index = 0; index < files.Count; index++)
 		{
+			(state.Done, state.Part, state.Name) = (index, 0, name(files[index]));
 			_status = doing + " " + name(files[index]) + (files.Count == 1 ? "" : string.Create(CultureInfo.InvariantCulture, $" ({index + 1} of {files.Count})"));
 			Host.RequestFrame();
 			try
@@ -217,6 +253,9 @@ public sealed partial class ForgeEditor
 				}
 			}
 		}
+		if (server is not null)
+			server.Files.Transferred -= Hears;
+		_work = _work == state ? null : _work;
 		var count = files.Count - failed;
 		_status = files.Count == 1 ? failed == 0 ? done + " " + name(files[0]) : reason : string.Create(CultureInfo.InvariantCulture, $"{done} {count} of {files.Count} files") + (failed == 0 ? "" : server is null ? ": " + reason : "; the output says why");
 		if (folders.Any(folder => !ServerPath.IsServer(folder)) && Assets.Workspace != "")

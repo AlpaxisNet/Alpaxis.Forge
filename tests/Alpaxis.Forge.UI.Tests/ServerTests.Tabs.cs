@@ -137,6 +137,68 @@ public sealed partial class ServerTests
 	}
 
 	[AvaloniaFact]
+	public async Task The_working_folder_has_a_tab_beside_the_servers()
+	{
+		var own = Path.Combine(_folder, "my world");
+		Directory.CreateDirectory(own);
+		await File.WriteAllTextAsync(Path.Combine(own, "mine.txt"), "mine");
+		_studio.RealFolder = own;
+		_studio.Assets.SetWorkspace(own);
+		await _studio.ShownAsync("explorer:mine.txt");
+		await ConnectAsync();
+		await OpenLevelsFolderAsync();
+		Assert.DoesNotContain("explorer:my world", _studio.Rects.Keys);
+		_studio.Click("column:own");
+		await _studio.ShownAsync("explorer:mine.txt");
+		Assert.DoesNotContain("explorer:Server Files", _studio.Rects.Keys);
+		Assert.DoesNotContain("explorer.connect", _studio.Rects.Keys);
+		Assert.Equal("Test Land", _studio.Editor.ServerName);
+		_studio.Picture("335-my-files");
+		_studio.Carry("explorer:mine.txt", "server.tab:Test Land");
+		await _studio.ShownAsync("explorer:start.nw");
+		_studio.MoveTo("explorer:start.nw");
+		_studio.LetGo("explorer:start.nw");
+		await _studio.WaitAsync(() => _game.Files.ContainsKey("levels/mine.txt"), "the upload");
+		await _studio.ShownAsync("explorer:mine.txt");
+		_studio.Carry("explorer:start.nw", "column:own");
+		await _studio.ShownAsync("explorer:my world");
+		_studio.MoveTo("explorer:my world");
+		_studio.LetGo("explorer:my world");
+		await _studio.WaitAsync(() => File.Exists(Path.Combine(own, "start.nw")), "the download");
+		_studio.Click("server.tab:Test Land");
+		Assert.Contains("explorer:Server Files", _studio.Rects.Keys);
+		_studio.Click("column:own");
+		_studio.Editor.Disconnect();
+		_studio.Draw();
+		Assert.Contains("explorer.connect", _studio.Rects.Keys);
+	}
+
+	[AvaloniaFact]
+	public async Task The_status_line_shows_how_far_an_upload_is()
+	{
+		await ConnectAsync();
+		await OpenLevelsFolderAsync();
+		var names = Enumerable.Range(0, 12).Select(number => $"w/up{number}.png").ToList();
+		foreach (var name in names)
+			_studio.Files[name] = new byte[400_000];
+		var row = _studio.Rects["explorer:start.nw"];
+		_studio.Editor.DropFiles(names, new Geometry.PointI(row.Min.X + 30, row.Min.Y + 5));
+		var shown = false;
+		await _studio.WaitAsync(() =>
+		{
+			if (!shown && _studio.Editor.Status.Contains("(5 of 12)", StringComparison.Ordinal) && _studio.Rects.ContainsKey("status.progress"))
+			{
+				_studio.Picture("336-upload-progress");
+				shown = true;
+			}
+			return _studio.Editor.Status == "Uploaded 12 of 12 files";
+		}, "the uploads");
+		Assert.True(shown);
+		_studio.Draw();
+		Assert.DoesNotContain("status.progress", _studio.Rects.Keys);
+	}
+
+	[AvaloniaFact]
 	public async Task Each_level_is_drawn_with_the_pictures_of_its_server()
 	{
 		using var second = SecondLand();

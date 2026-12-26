@@ -50,6 +50,7 @@ public sealed partial class ForgeEditor
 		[
 			new("Your servers", "Each connection has a tab. The plus connects to another server, and dragging a tab moves the explorer to the other side.", "server.tab:*", "server.add"),
 			new("Files and scripts", "They open in tabs like your own files, and saving one saves it on the server. Drop files on a folder to upload them.", "explorer:Server Files", "explorer:Weapons", "explorer:Classes", "explorer:NPCs"),
+			new("My Files", "Your working folder has a tab of its own. Rest on a tab while you drag files to get to the other side.", "column:own"),
 			new("Staff and players", "Double-click someone to write to them. Right-click has rights, attributes, comments, profile and more.", "explorer:Staff", "explorer:Players"),
 			new("Player list", "Everyone on this server, your guilds, other servers and channels.", "explorer.players"),
 			new("Configuration", "Server options, server flags and folder config, each in a tab.", "explorer:Configuration"),

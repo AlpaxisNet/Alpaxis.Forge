@@ -111,9 +111,9 @@ public sealed partial class ForgeEditor
 		var before = Tree.Roots.Where(IsSynced).ToDictionary(root => root.Path);
 		Tree.Roots.RemoveAll(IsSynced);
 		var working = Tree.Folder == "" ? null : new SyncedFolder("", Path.TrimEndingDirectorySeparator(Path.GetFullPath(Tree.Folder)));
-		var shown = _synced.Where(folder => Server is { } server ? folder.IsOf(server.Name) : working?.Holds(folder.Place) != true);
-		Tree.Roots.InsertRange(Server is null ? Tree.Roots.Count : 1, shown.Select(folder => before.TryGetValue(PlainPath(folder.Place), out var known) ? known
-			: new ExplorerNode { Kind = NodeKind.Folder, Label = Server is null ? folder.Server : "Synced Files", Id = SyncedId + folder.Server, Path = PlainPath(folder.Place), Note = Server is null ? "synced" : "" }));
+		var shown = _synced.Where(folder => ListedServer is { } server ? folder.IsOf(server.Name) : working?.Holds(folder.Place) != true);
+		Tree.Roots.InsertRange(ListedServer is null ? Tree.Roots.Count : 1, shown.Select(folder => before.TryGetValue(PlainPath(folder.Place), out var known) ? known
+			: new ExplorerNode { Kind = NodeKind.Folder, Label = ListedServer is null ? folder.Server : "Synced Files", Id = SyncedId + folder.Server, Path = PlainPath(folder.Place), Note = ListedServer is null ? "synced" : "" }));
 	}
 
 	private static bool IsSynced(ExplorerNode node) => node.Id.StartsWith(SyncedId, StringComparison.Ordinal);

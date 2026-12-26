@@ -24,6 +24,7 @@ public sealed partial class ForgeEditor
 	private readonly ButtonState _explorerSplitter = new();
 	private readonly ButtonState _outputSplitter = new();
 	private bool _columnShowsObjects;
+	private bool _columnShowsOwn;
 
 	/// <summary>Whether the explorer is shown.</summary>
 	public bool ShowExplorer { get; set; } = true;
@@ -89,6 +90,7 @@ public sealed partial class ForgeEditor
 		var level = ActiveLevel();
 		if (level is null)
 			_columnShowsObjects = false;
+		_columnShowsOwn &= _servers.Count > 0;
 		var rest = RectI.From(r.Min.X, _servers.Count > 0 ? DrawServerTabs(c, r, level is not null) : DrawOwnTabs(c, r, level is not null), r.Max.X, r.Max.Y);
 		if (_columnShowsObjects && level is not null)
 			c.WithClip(rest, () => DrawObjectLibrary(c, rest, level));
