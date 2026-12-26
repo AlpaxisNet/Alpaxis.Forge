@@ -40,7 +40,7 @@ public sealed partial class ForgeEditor
 		}
 	}
 
-	private static object EditsOf(Doc doc) => doc.Script?.Editor.Text ?? (object)(doc.Level?.Changes ?? doc.Tileset?.Revision ?? doc.GaniChanges);
+	private static object EditsOf(Doc doc) => doc.Script?.Editor.Text ?? (object)(doc.Level?.Changes ?? doc.Tileset?.Revision ?? doc.Package?.Revision ?? doc.GaniChanges);
 
 	/// <summary>Whether a document can be saved without a question: nothing gets lost, nothing floats over the level and no other program changed the file.</summary>
 	private bool CanAutosave(Doc doc) => (doc.Level is not { } level || (level != _floatEd && level.Lost(level.Path).Count == 0)) && FilesOf(doc).All(file => !doc.Stamps.TryGetValue(file, out var known) || StampOf(file) == known);
@@ -56,6 +56,8 @@ public sealed partial class ForgeEditor
 			await SaveGaniDocAsync(doc).ConfigureAwait(true);
 		else if (doc.Tileset is { Path: not "" } tileset)
 			await SaveTilesetAsync(doc, tileset).ConfigureAwait(true);
+		else if (doc.Package is { Path: not "" } package)
+			await SavePackageAsync(doc, package).ConfigureAwait(true);
 		_targetSpots.Clear();
 	}
 }

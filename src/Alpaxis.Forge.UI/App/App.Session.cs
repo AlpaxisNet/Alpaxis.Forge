@@ -190,6 +190,10 @@ public sealed partial class ForgeEditor
 			{
 				(tab.Path, tab.Dirty, tab.Data) = (tileset.Path == "" ? null : tileset.Path, tileset.Dirty, AptFormat.Write(tileset.Rules));
 			}
+			else if (doc.Package is { } package)
+			{
+				(tab.Path, tab.Dirty, tab.Data) = (package.Path == "" ? null : package.Path, package.Dirty, ApuFormat.Write(package.Package));
+			}
 			else if (doc.Kind == DocKind.Motion)
 			{
 				tab.Data = MotionSetup();
@@ -393,6 +397,16 @@ public sealed partial class ForgeEditor
 				try
 				{
 					OpenTileset(tab.Title, tab.Path ?? "", AptFormat.Read(tab.Data ?? []), tab.Dirty);
+				}
+				catch (LevelFormatException)
+				{
+					return false;
+				}
+				return true;
+			case DocKind.Package:
+				try
+				{
+					OpenPackage(tab.Title, tab.Path ?? "", ApuFormat.Read(tab.Data ?? []), tab.Dirty);
 				}
 				catch (LevelFormatException)
 				{

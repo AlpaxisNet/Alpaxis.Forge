@@ -344,6 +344,19 @@ public sealed partial class ForgeEditor
 				return false;
 			return true;
 		}
+		if (Docs[Active].Package is { } package && !AnyModal())
+		{
+			var back = shortcut && key.Name == "Z" && (key.Modifiers & KeyModifiers.Shift) == 0;
+			if (back || (shortcut && key.Name is "Z" or "Y"))
+				UndoPackage(package, back);
+			else if (LevelKeyIs(key, "save"))
+				SaveActive();
+			else if (key.Name == KeyNames.DeleteForward)
+				RemoveMarked(package);
+			else
+				return false;
+			return true;
+		}
 		if (kind == DocKind.Motion)
 			return HandleMotionKey(key);
 		if (kind != DocKind.Setshape)

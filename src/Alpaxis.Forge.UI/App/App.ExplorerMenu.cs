@@ -133,6 +133,7 @@ public sealed partial class ForgeEditor
 			Add(string.Create(CultureInfo.InvariantCulture, $"Convert {older.Count} Files..."), () => OpenConvert(older[0].Path, [.. older.Select(file => file.Path)]));
 		if (!many && SetshapeImageExtensions.Contains(GoPath.Ext(files[0].Label).ToLowerInvariant()))
 			Add("Make a Tileset...", () => _tilesetPicture = files[0].Path);
+		OfferPackage([.. files.Select(file => file.Path)], Add);
 		line();
 		AddChanges(files, add);
 		line();
@@ -165,6 +166,8 @@ public sealed partial class ForgeEditor
 		});
 		Add("Show Thumbnails", () => OpenThumbnails(folder));
 		Add("Convert Files in Here...", () => OpenConvert(folder.Path));
+		if (HoldsFiles(folder))
+			OfferPackage([folder.Path], Add);
 		if (folder.Id == "files")
 			Add("Back Up All Files...", OpenBackup);
 		if (folder.Id == "files" && Host.CanChooseFolder && Server is { } server)

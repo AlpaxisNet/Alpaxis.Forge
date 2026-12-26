@@ -20,7 +20,7 @@ internal sealed class Studio : IDisposable
 	private readonly ForgeSurface _surface = new();
 	private readonly MemoryStorage _memory = new();
 
-	public Studio(IForgeStorage? storage = null, string settings = "{\"tutorials\":[\"forge\",\"explorer\",\"server\",\"sync\",\"players\",\"tileset\",\"apx\",\"apm\",\"apa\",\"editor\",\"level\",\"script\",\"gani\",\"mcp\",\"npc\"]}", byte[]? session = null)
+	public Studio(IForgeStorage? storage = null, string settings = "{\"tutorials\":[\"forge\",\"explorer\",\"server\",\"sync\",\"players\",\"tileset\",\"apx\",\"apm\",\"apa\",\"editor\",\"level\",\"script\",\"gani\",\"mcp\",\"npc\",\"package\"]}", byte[]? session = null)
 	{
 		Host = new TestHost(_surface);
 		Host.Stored["settings.json"] = System.Text.Encoding.UTF8.GetBytes(settings);

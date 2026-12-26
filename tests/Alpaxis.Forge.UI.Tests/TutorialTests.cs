@@ -16,7 +16,7 @@ public sealed class TutorialTests : IDisposable
 
 	private Studio Open(string tutorial)
 	{
-		foreach (var (name, text) in new[] { ("old.nw", "GLEVNW01\n"), ("field.apx", "APXLEVEL 1\nlayer 0:\nend\n"), ("world.apm", "APXMAP 1\nsize 1 1\nlevels:\n\tfield.apx\nend\n"), ("tiles.apt", "APXTILES 1\nimage tiles.png\n"), ("walk.apa", "APXANI 1\n" + Sprites), ("shop.gs2", "function onCreated() {\n}\n") })
+		foreach (var (name, text) in new[] { ("old.nw", "GLEVNW01\n"), ("field.apx", "APXLEVEL 1\nlayer 0:\nend\n"), ("world.apm", "APXMAP 1\nsize 1 1\nlevels:\n\tfield.apx\nend\n"), ("tiles.apt", "APXTILES 1\nimage tiles.png\n"), ("heads.apu", "APXPACKAGE 1\npackage Heads\n"), ("walk.apa", "APXANI 1\n" + Sprites), ("shop.gs2", "function onCreated() {\n}\n") })
 			_files.Files["w/" + name] = Encoding.UTF8.GetBytes(text);
 		_studio = new Studio(_files, "{\"tutorials\":[" + string.Join(',', ForgeEditor.TutorialNames.Where(name => name != tutorial).Select(name => "\"" + name + "\"")) + "]}");
 		return _studio;
@@ -46,6 +46,7 @@ public sealed class TutorialTests : IDisposable
 	[InlineData("apx", "field.apx")]
 	[InlineData("apm", "world.apm")]
 	[InlineData("tileset", "tiles.apt")]
+	[InlineData("package", "heads.apu")]
 	[InlineData("gani", "walk.apa")]
 	[InlineData("apa", "walk.apa")]
 	[InlineData("script", "shop.gs2")]
@@ -67,7 +68,12 @@ public sealed class TutorialTests : IDisposable
 		if (open.StartsWith("tool:", StringComparison.Ordinal))
 			studio.Editor.OpenUtility(Enum.Parse<DocKind>(open[5..]), "Tool");
 		else if (open == "reference")
-			studio.Click("titlebar:tbReference");
+		{
+			if (studio.Editor.ShowConfirm)
+				studio.Click("confirm.no");
+			studio.Click("titlebar:tbTools");
+			studio.Click("menu:GameScript Reference");
+		}
 		else if (open.Contains('.', StringComparison.Ordinal))
 			{
 			studio.Editor.OpenStudioFile("w/" + open);

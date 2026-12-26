@@ -277,7 +277,7 @@ public sealed partial class ForgeEditor
 		if (c.Button(Bs("convert.folder"), pickFolder, "Folder...", new ButtonOptions { Kind = ButtonKind.Dialog, Disabled = ConvertRuns || !Host.CanChooseFolder }))
 			Fire(async () => Chosen(await Host.PickFolderAsync().ConfigureAwait(true)));
 		if (c.Button(Bs("convert.file"), pickFile, "File...", new ButtonOptions { Kind = ButtonKind.Dialog, Disabled = ConvertRuns || !Host.CanChooseFolder }))
-			Fire(async () => Chosen((await Host.PickFileAsync([.. FileTypes.All.Where(FormatConversion.CanConvert)]).ConfigureAwait(true))?.Path));
+			Fire(async () => Chosen((await Host.PickFileAsync([.. FileTypes.All.Append(FileTypes.OldPackage).Where(FormatConversion.CanConvert)]).ConfigureAwait(true))?.Path));
 		y = source.Max.Y + c.Dp(10);
 		var column = (right - left) / 3;
 		bool Check(string id, int at, string label, bool value)
@@ -289,13 +289,12 @@ public sealed partial class ForgeEditor
 		var o = _convertOptions;
 		o = o with { Levels = Check("levels", 0, "Levels to .apx", o.Levels), Animations = Check("animations", 1, "Animations to .apa", o.Animations), Maps = Check("maps", 2, "Maps to .apm", o.Maps) };
 		y += c.Dp(24);
-		o = o with { Subfolders = Check("subfolders", 0, "Folders inside it too", o.Subfolders), Rename = Check("rename", 1, "Update links and names", o.Rename), Replace = Check("replace", 2, "Replace existing files", o.Replace) };
+		o = o with { Packages = Check("packages", 0, "Packages to .apu", o.Packages), Subfolders = Check("subfolders", 1, "Folders inside it too", o.Subfolders), Rename = Check("rename", 2, "Update links and names", o.Rename) };
 		y += c.Dp(24);
+		o = o with { Replace = Check("replace", 0, "Replace existing files", o.Replace) };
 		if (!ServerPath.IsServer(_convertFolder.Text))
-		{
-			o = o with { MoveOld = c.Checkbox(Bs("convert.move"), RectI.From(left, y, right, y + c.Dp(22)), $"Move the older files into a folder named \"{FormatConversion.OldFolder}\"", o.MoveOld) };
-			y += c.Dp(24);
-		}
+			o = o with { MoveOld = c.Checkbox(Bs("convert.move"), RectI.From(left + column, y, right, y + c.Dp(22)), $"Move the older files into a folder named \"{FormatConversion.OldFolder}\"", o.MoveOld) };
+		y += c.Dp(24);
 		if (!ConvertRuns)
 			_convertOptions = o;
 		y += c.Dp(8);
@@ -310,7 +309,7 @@ public sealed partial class ForgeEditor
 		DrawLog(c, RectI.From(left, y + c.Dp(24), r.Max.X - c.Dp(14), r.Max.Y - c.Dp(14)), "convert", _convertLog, _convertScroll, ref _convertHeld);
 		if (ConvertRuns && c.Button(Bs("convert.stop"), go, "Stop", new ButtonOptions { Kind = ButtonKind.Dialog, Disabled = _convertStop!.IsCancellationRequested }))
 			_convertStop!.Cancel();
-		else if (!ConvertRuns && c.Button(Bs("convert.start"), go, "Convert", new ButtonOptions { Kind = ButtonKind.Dialog, Bold = true, Disabled = _convertFolder.Text.Trim() == "" || !(o.Levels || o.Animations || o.Maps) }))
+		else if (!ConvertRuns && c.Button(Bs("convert.start"), go, "Convert", new ButtonOptions { Kind = ButtonKind.Dialog, Bold = true, Disabled = _convertFolder.Text.Trim() == "" || !(o.Levels || o.Animations || o.Maps || o.Packages) }))
 			StartConvert();
 	}
 

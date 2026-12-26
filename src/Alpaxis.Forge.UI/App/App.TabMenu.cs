@@ -41,7 +41,7 @@ public sealed partial class ForgeEditor
 			AddItem("Rename...", () => AskRename(path, false));
 		else if (doc.Level is not null || doc.Gani is not null)
 			AddItem("Rename...", () => AskTitle(doc));
-		if (doc.Level is not null || doc.Gani is not null || doc.Tileset is not null)
+		if (doc.Level is not null || doc.Gani is not null || doc.Tileset is not null || doc.Package is not null)
 			AddItem("Save As...", () =>
 			{
 				Active = Docs.IndexOf(doc);

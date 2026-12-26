@@ -60,6 +60,9 @@ public sealed class Doc
 	/// <summary>The tileset of a tileset document.</summary>
 	public TilesetTab? Tileset { get; set; }
 
+	/// <summary>The package of an update package document.</summary>
+	public PackageTab? Package { get; set; }
+
 	/// <summary>The picture of a picture document.</summary>
 	public PixelImage? Picture { get; set; }
 

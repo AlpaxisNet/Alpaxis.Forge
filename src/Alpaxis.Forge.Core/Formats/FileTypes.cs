@@ -24,16 +24,32 @@ public static class FileTypes
 	/// <summary>The extension of older text levels.</summary>
 	public const string OldLevel = ".nw";
 
+	/// <summary>The extension of update packages.</summary>
+	public const string Package = ".apu";
+
+	/// <summary>The extension of older update packages.</summary>
+	public const string OldPackage = ".gupd";
+
 	/// <summary>Every extension of a level, the Alpaxis one first.</summary>
 	public static string[] Levels { get; } = [ApxFormat.Extension, OldLevel, LegacyFormat.ClassicExtension, ".zelda"];
 
 	/// <summary>Every extension the editors open.</summary>
-	public static string[] All { get; } = [.. Levels, Map, OldMap, Animation, OldAnimation, AptFormat.Extension];
+	public static string[] All { get; } = [.. Levels, Map, OldMap, Animation, OldAnimation, AptFormat.Extension, Package];
 
 	/// <summary>Tells whether a file is a level.</summary>
 	/// <param name="name">Its name or path.</param>
 	/// <returns>True for a level.</returns>
 	public static bool IsLevel(string name) => Levels.Contains(GoPath.Ext(name), StringComparer.OrdinalIgnoreCase);
+
+	/// <summary>Tells whether a file is an update package.</summary>
+	/// <param name="name">Its name or path.</param>
+	/// <returns>True for a package.</returns>
+	public static bool IsPackage(string name) => GoPath.Ext(name).Equals(Package, StringComparison.OrdinalIgnoreCase) || IsOldPackage(name);
+
+	/// <summary>Tells whether a file is an older update package.</summary>
+	/// <param name="name">Its name or path.</param>
+	/// <returns>True for an older package.</returns>
+	public static bool IsOldPackage(string name) => GoPath.Ext(name).Equals(OldPackage, StringComparison.OrdinalIgnoreCase);
 
 	/// <summary>Tells whether a file is a map of levels.</summary>
 	/// <param name="name">Its name or path.</param>

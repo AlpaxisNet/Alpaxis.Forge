@@ -235,7 +235,7 @@ public sealed partial class ForgeEditor : IThemedScreen
 	}
 
 	/// <summary>Where a file or script is from, for the title of the window: its server or this computer; empty for tools.</summary>
-	private static string PlaceOf(Doc doc) => doc.Kind is DocKind.Level or DocKind.Gani or DocKind.Script or DocKind.Picture or DocKind.Tileset ? $" ({(ServerNameOf(doc) is { Length: > 0 } server ? server : "local")})" : "";
+	private static string PlaceOf(Doc doc) => doc.Kind is DocKind.Level or DocKind.Gani or DocKind.Script or DocKind.Picture or DocKind.Tileset or DocKind.Package ? $" ({(ServerNameOf(doc) is { Length: > 0 } server ? server : "local")})" : "";
 
 	/// <summary>Names the window after the active document and the place it is from.</summary>
 	private void SyncTitle()

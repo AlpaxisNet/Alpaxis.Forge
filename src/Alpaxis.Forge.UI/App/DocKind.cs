@@ -24,6 +24,9 @@ public enum DocKind
 	/// <summary>What the tiles of a sheet do.</summary>
 	Tileset,
 
+	/// <summary>An update package.</summary>
+	Package,
+
 	/// <summary>The code beautifier.</summary>
 	Beautify,
 

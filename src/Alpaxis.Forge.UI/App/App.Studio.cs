@@ -126,7 +126,7 @@ public sealed partial class ForgeEditor
 		SaveSettings();
 	}
 
-	private static string PathOf(Doc doc) => doc.Script?.Path ?? doc.Level?.Path ?? doc.Tileset?.Path ?? doc.GaniPath;
+	private static string PathOf(Doc doc) => doc.Script?.Path ?? doc.Level?.Path ?? doc.Tileset?.Path ?? doc.Package?.Path ?? doc.GaniPath;
 
 	/// <summary>The name of a document without the mark of unsaved changes; the names of weapons may start with that character too.</summary>
 	private static string NameOf(Doc doc) => doc.Script?.Remote is { } script ? NameOf(script) : doc.Title.TrimStart('*');
@@ -134,7 +134,7 @@ public sealed partial class ForgeEditor
 	private static string NameOf(ServerScript script) => script.Name != "" ? script.Name : "NPC " + script.Id.ToString(CultureInfo.InvariantCulture);
 
 	/// <summary>Whether closing a document loses work that is stored nowhere.</summary>
-	private static bool Unsaved(Doc doc) => doc.Script is { Dirty: true, Owner: null } || doc.Tileset is { Dirty: true } || (OnServer(doc) && (doc.Level is { Dirty: true } || doc.GaniDirty));
+	private static bool Unsaved(Doc doc) => doc.Script is { Dirty: true, Owner: null } || doc.Tileset is { Dirty: true } || doc.Package is { Dirty: true } || (OnServer(doc) && (doc.Level is { Dirty: true } || doc.GaniDirty));
 
 	/// <summary>Does something at once when no document would lose work, else after the user agreed.</summary>
 	private void AskBeforeLosing(IReadOnlyList<Doc> docs, string what, Action act) => AskAbout([.. docs.Where(Unsaved)], what, act);

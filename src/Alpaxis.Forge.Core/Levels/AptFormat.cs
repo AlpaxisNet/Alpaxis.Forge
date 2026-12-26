@@ -79,7 +79,7 @@ public static class AptFormat
 		foreach (var type in rules.Types)
 			text.Append("type").Value(type.Name).Named("like", TilesetRules.BuiltIn[type.Like], TilesetRules.BuiltIn[0]).Named("speed", type.Speed, 1).Named("color", type.Color is { } color ? ColorText(color) : "", "").Append('\n');
 		foreach (var element in rules.Undefined)
-			WriteElement(text, element);
+			text.Element(element);
 		WriteTiles(text, rules);
 		foreach (var animation in rules.Animations)
 			WriteArea(text.Append("animate"), animation.Area, new PointI(1, 1)).Named("steps", animation.Steps, 4).Named("step", Pair(animation.Step), "0,1").Named("time", animation.Time, 150).Append('\n');
@@ -132,16 +132,6 @@ public static class AptFormat
 	private static string ColorText(Rgba color) => string.Join(',', new[] { color.R, color.G, color.B }.Select(part => Math.Round(part / 255.0, 3).ToString(CultureInfo.InvariantCulture)));
 
 	private static StringBuilder WriteArea(StringBuilder text, RectI area, PointI usual) => text.Named("at", Pair(area.Min)).Named("size", Pair(new PointI(area.Max.X - area.Min.X, area.Max.Y - area.Min.Y)), Pair(usual));
-
-	private static void WriteElement(StringBuilder text, ApxElement element)
-	{
-		text.Append(element.Name);
-		foreach (var value in element.Values)
-			text.Value(value);
-		foreach (var (key, value) in element.Named)
-			text.Named(key, value);
-		text.Append('\n');
-	}
 
 	private static void WriteTiles(StringBuilder text, TilesetRules rules)
 	{

@@ -74,7 +74,6 @@ public sealed partial class ForgeEditor
 			var tool = tools[index];
 			var buttonWidth = tool.Id switch
 			{
-				"tbBeautify" => 31,
 				"tbMcp" => 36,
 				"tbAbout" => 41,
 				_ => 39,
@@ -86,14 +85,10 @@ public sealed partial class ForgeEditor
 			var area = Area("title:" + tool.Id);
 			var info = area.Update(c.Frame, rect, PointerCursor.Pointer);
 			var icon = tool.Icon;
-			if (tool.Id == "tbReference")
-				icon = Icon("book-outline", titleInk);
-			if (info.Hover)
+			if (info.Hover || (tool.Id == "tbTools" && Menu == "tools"))
 			{
-				if (tool.Id == "tbReference")
-					icon = Icon("book-outline", hoverInk);
 				c.Fill(rect, titleHover);
-				if (!info.Pressed && !info.Clicked)
+				if (info.Hover && !info.Pressed && !info.Clicked && Menu != "tools")
 					c.Tooltip(tool.Tip, area.LastPos);
 				if (tool.Id == "tbAbout")
 					icon = Icon("circle-question", hoverInk);
@@ -101,9 +96,7 @@ public sealed partial class ForgeEditor
 			c.Fill(RectI.From(rect.Max.X - 1, rect.Min.Y, rect.Max.X, rect.Max.Y), new Rgba(0x2a, 0x2a, 0x2a));
 			var size = tool.Id switch
 			{
-				"tbParticle" or "tbLevelGen" => 19,
-				"tbShapes" => 18,
-				"tbMcp" => 15,
+				"tbMcp" or "tbTools" => 15,
 				"tbAbout" => 16,
 				_ => 14,
 			};
@@ -113,6 +106,11 @@ public sealed partial class ForgeEditor
 				c.DrawIconSmooth(icon, iconRect);
 			else
 				c.DrawIcon(icon, iconRect);
+			if (tool.Id == "tbTools")
+			{
+				_menuTrig.Add(rect);
+				_toolsAt = new PointI(rect.Min.X, rect.Max.Y + 1);
+			}
 			if (info.Clicked)
 				tool.Act();
 		}
@@ -140,24 +138,42 @@ public sealed partial class ForgeEditor
 			Host.BeginMove();
 	}
 
+	private PointI _toolsAt;
+
 	private List<UtilityButton> UtilityButtons()
 	{
-		PixelImage? Bitmap(string name) => Assets.Image("icons/" + name + ".png") ?? Icon(name, _theme.ChromeText);
 		if (Compact)
 			return [new("tbExplorer", Icon("list", IconWhite), "Explorer", 14, true, ToggleExplorer), new("tbSettings", Icon("gear", IconWhite), "Settings", 14, true, ToggleSettings)];
+		return [new("tbTools", Icon("screwdriver-wrench", IconWhite), "Tools", 15, true, ToggleTools)];
+	}
+
+	/// <summary>The tools of the menu in the title bar.</summary>
+	private List<(string Label, PixelImage? Icon, Action Open)> Tools()
+	{
+		PixelImage? Bitmap(string name) => Assets.Image("icons/" + name + ".png") ?? Icon(name, _theme.MenuText);
 		return
 		[
-			new("tbParticle", Bitmap("particleemu"), "Particle Emulator", 20, false, () => OpenUtility(DocKind.Particle, "Particle Emulator")),
-			new("tbLevelGen", Bitmap("levelgen"), "Level Generator", 20, false, () => OpenUtility(DocKind.LevelGen, "Level Generator")),
-			new("tbShapes", Bitmap("setshape"), "Setshape2 Editor", 20, false, () => OpenUtility(DocKind.Setshape, "Setshape2")),
-			new("tbMapGen", Bitmap("mapgen"), "Map Gen", 20, false, () =>
+			("Particle Emulator", Bitmap("particleemu"), () => OpenUtility(DocKind.Particle, "Particle Emulator")),
+			("Level Generator", Bitmap("levelgen"), () => OpenUtility(DocKind.LevelGen, "Level Generator")),
+			("Map Gen", Bitmap("mapgen"), () =>
 			{
 				CloseModals();
 				ShowMapGen = true;
 			}),
-			new("tbBeautify", Icon("code", IconWhite), "Code Beautify", 14, true, () => OpenUtility(DocKind.Beautify, "Code Beautify")),
-			new("tbReference", Icon("book-outline", IconWhite), "GameScript Reference", 14, true, () => OpenReference()),
+			("Setshape2 Editor", Bitmap("setshape"), () => OpenUtility(DocKind.Setshape, "Setshape2")),
+			("Update Packages", Icon("box", _theme.MenuText), OpenPackageTool),
+			("Code Beautify", Icon("code", _theme.MenuText), () => OpenUtility(DocKind.Beautify, "Code Beautify")),
+			("GameScript Reference", Icon("book-outline", _theme.MenuText), () => OpenReference()),
 		];
+	}
+
+	private void ToggleTools()
+	{
+		var was = Menu == "tools";
+		CloseModals();
+		Menu = was ? "" : "tools";
+		var left = Math.Max(0, Math.Min(_toolsAt.X, _winW - 204));
+		MenuRect = RectI.From(left, _toolsAt.Y, left + 200, _toolsAt.Y + 1);
 	}
 
 	private void ToggleSettings()
@@ -220,6 +236,9 @@ public sealed partial class ForgeEditor
 				break;
 			case DocKind.Convert:
 				DrawConvert(c, r);
+				break;
+			case DocKind.Package when doc.Package is { } package:
+				DrawPackage(c, r, package);
 				break;
 			default:
 				c.Text(RectI.From(r.Min.X, r.Min.Y + 40, r.Max.X, r.Min.Y + 80), doc.Title, 16, c.Th.Text, TextAlign.Center);
@@ -285,6 +304,8 @@ public sealed partial class ForgeEditor
 				return Assets.IconTinted("eye", 32, _theme.Text);
 			case DocKind.Tileset:
 				return Assets.IconTinted("th", 32, new Rgba(0x8c, 0xd0, 0x70));
+			case DocKind.Package:
+				return Assets.IconTinted("box", 32, _theme.Text);
 			case DocKind.Beautify or DocKind.Script:
 				return Assets.IconTinted("code", 32, _theme.Text);
 			case DocKind.Convert:

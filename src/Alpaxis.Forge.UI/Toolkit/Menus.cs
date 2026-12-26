@@ -22,6 +22,9 @@ public sealed class MenuItem
 	/// <summary>The text.</summary>
 	public string Label { get; set; } = "";
 
+	/// <summary>The picture in front of the text; null for none.</summary>
+	public Alpaxis.Forge.Imaging.PixelImage? Icon { get; set; }
+
 	/// <summary>The shortcut shown at the right.</summary>
 	public string Shortcut { get; set; } = "";
 
@@ -157,6 +160,11 @@ public sealed partial class UiContext
 					StrokeRounded(box, 2, 1, Th.BorderHover, Th.InputBg);
 				}
 				textX = box.Max.X + 6;
+			}
+			if (item.Icon is { } icon)
+			{
+				DrawIconSmooth(icon, RectI.From(textX, row.Min.Y + (height - 16) / 2, textX + 16, row.Min.Y + (height - 16) / 2 + 16));
+				textX += 24;
 			}
 			var textHeight = Measure(item.Label, Metrics.BodySize, Metrics.FontName, 1 << 20, TextAlign.Start).Y;
 			var textTop = row.Min.Y + (row.Dy - textHeight) / 2;

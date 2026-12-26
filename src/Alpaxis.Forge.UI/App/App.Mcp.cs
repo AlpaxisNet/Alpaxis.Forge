@@ -20,6 +20,7 @@ public sealed partial class ForgeEditor
 		[DocKind.Beautify] = "beautify",
 		[DocKind.Script] = "script",
 		[DocKind.Tileset] = "tileset",
+		[DocKind.Package] = "package",
 		[DocKind.Motion] = "motion",
 		[DocKind.Convert] = "convert",
 	};

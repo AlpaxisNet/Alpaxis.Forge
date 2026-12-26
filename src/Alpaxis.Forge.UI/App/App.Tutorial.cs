@@ -30,10 +30,10 @@ public sealed partial class ForgeEditor
 		[
 			new("Welcome to Forge", "A quick look at where everything is. Each editor shows its own tips the first time you open it."),
 			new("Start with your files", "Click this folder and choose the one that holds your images, animations, sounds and levels. Forge finds everything in it by name.", FolderStep),
-			new("New and Open", "Make a blank level, animation, tileset or script, open a single file, or pick any level or animation from your folder with the book.", "mainToolbar:new", "mainToolbar:open", "mainToolbar:defaults"),
+			new("New and Open", "Make a blank level, animation, tileset, update package or script, open a single file, or pick any level or animation from your folder with the book.", "mainToolbar:new", "mainToolbar:open", "mainToolbar:defaults"),
 			new("Save", "Save, Save As and Save All. Auto Save in the settings does it for files on your computer.", "mainToolbar:save", "mainToolbar:saveAs", "mainToolbar:saveAll"),
 			new("Tabs", "Everything you open gets a tab. Drag tabs to reorder them, or right-click one to rename it, compare it or close the others.", "tabs"),
-			new("More tools", "Particles, Level Generator, Setshape2, Map Gen, Code Beautify and the GameScript Reference.", "titlebar:tbParticle", "titlebar:tbLevelGen", "titlebar:tbShapes", "titlebar:tbMapGen", "titlebar:tbBeautify", "titlebar:tbReference"),
+			new("More tools", "Particles, Level Generator, Map Gen, Setshape2, update packages, Code Beautify and the GameScript Reference are in this menu.", "titlebar:tbTools"),
 			new("Import Motion", "Turns a video of a person into an animation.", "mainToolbar:importMotion"),
 			new("Settings", "Fonts, canvas options, script keys, extensions and every shortcut. You can start this tutorial again from here.", "mainToolbar:settings"),
 			new("Updates", "Looks for a new version of Forge.", "mainToolbar:update"),
@@ -112,6 +112,14 @@ public sealed partial class ForgeEditor
 			new("Moving tiles", "Tiles that change in steps, such as water or a torch.", "tiles.part:Moving Tiles"),
 			new("Breakable things", "What a sword, bomb or horse breaks or a player lifts, and what is left of it.", "tiles.part:Breakable"),
 			new("Check", "Looks for what does not work.", "tiles.check"),
+		],
+		["package"] =
+		[
+			new("The files", "What players download. Drop files or folders here, or right-click them in the explorer.", "package.files"),
+			new("Add and convert", "Pick files or a whole folder, or open an older .gupd in the new format.", "package.add", "package.addFolder", "package.old"),
+			new("Version", "Players get changed files only when it is higher. Saving raises it when the list of files changed.", "settings.package.version", "package.raise"),
+			new("Settings", "Who gets the package, on which platform and which other packages belong to it.", "package.side"),
+			new("Check", "Looks for missing files and what clients refuse.", "package.check"),
 		],
 		["gani"] =
 		[
@@ -299,6 +307,7 @@ public sealed partial class ForgeEditor
 			DocKind.LevelGen => ["levelgen"],
 			DocKind.Setshape => ["setshape"],
 			DocKind.Tileset => ["tileset"],
+			DocKind.Package => ["package"],
 			DocKind.Script => ["script", "editor"],
 			DocKind.Beautify => ["beautify"],
 			_ => Array.Empty<string>(),
@@ -374,6 +383,8 @@ public sealed partial class ForgeEditor
 		}
 		var all = Tutorials[next];
 		var steps = all.Where(step => step.Targets.Length == 0 || (step.RightTab >= 0 && c.DebugRects.ContainsKey("right.bar")) || TutorialTarget(c, step, window).Dx > 0 || (TutorialScroll(step.Inside) is not null && step.Targets.Any(name => PlacesOf(c, name).Any()))).ToList();
+		if (steps.Count == 0 && ToolWindow() == next)
+			return;
 		var at = steps.FindIndex(step => Array.IndexOf(all, step) >= _tutorialStep);
 		if (at < 0)
 		{

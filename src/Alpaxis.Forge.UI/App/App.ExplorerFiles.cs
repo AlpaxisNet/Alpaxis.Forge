@@ -43,6 +43,11 @@ public sealed partial class ForgeEditor
 		var over = !AnyModal() && at.In(_explorerView);
 		var folder = over ? DropFolder(at) : null;
 		_dropAt = null;
+		if (folder is null && !over && !AnyModal() && ActivePackage() is { } package)
+		{
+			DropOnPackage(package, paths);
+			return;
+		}
 		if (folder is null && (!over || Server is null))
 		{
 			foreach (var path in paths)
@@ -139,6 +144,11 @@ public sealed partial class ForgeEditor
 
 	private void FinishDrag(List<ExplorerNode> files, PointI at)
 	{
+		if (at.In(_packageList) && ActivePackage() is { } package)
+		{
+			Fire(() => AddToPackageAsync(package, [.. files.Select(file => file.Path)]));
+			return;
+		}
 		if (DropFolder(at) is not { } folder || folder == files[0].Parent)
 			return;
 		if (ServerPath.TryParse(folder.Path, out var to, out var place) && ServerPath.TryParse(files[0].Path, out var from, out _) && from == to)
@@ -352,6 +362,8 @@ public sealed partial class ForgeEditor
 				(doc.GaniPath, doc.Title, moved) = (animation, (doc.GaniDirty ? "*" : "") + GoPath.Base(animation), true);
 			else if (doc.Tileset is { } tileset && Now(tileset.Path) is { } sheet)
 				(tileset.Path, doc.Title, moved) = (sheet, (tileset.Dirty ? "*" : "") + GoPath.Base(sheet), true);
+			else if (doc.Package is { } package && Now(package.Path) is { } apu)
+				(package.Path, doc.Title, moved) = (apu, (package.Dirty ? "*" : "") + GoPath.Base(apu), true);
 			else if (Now(doc.PicturePath) is { } picture)
 				(doc.PicturePath, doc.Title) = (picture, GoPath.Base(picture));
 			else if (doc.Script is { } script && Now(script.Path) is { } text)

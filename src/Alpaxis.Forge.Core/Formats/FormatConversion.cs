@@ -27,6 +27,9 @@ public sealed record ConversionOptions
 	/// <summary>Whether maps are converted.</summary>
 	public bool Maps { get; init; } = true;
 
+	/// <summary>Whether update packages are converted.</summary>
+	public bool Packages { get; init; } = true;
+
 	/// <summary>Whether the folders inside a folder are converted too.</summary>
 	public bool Subfolders { get; init; } = true;
 
@@ -36,11 +39,11 @@ public sealed record ConversionOptions
 	/// <summary>Whether a file that has the new name already is written over.</summary>
 	public bool Replace { get; init; }
 
-	/// <summary>Whether the older files are moved into <see cref="FormatConversion.OldFolder"/>; only for files on this computer.</summary>
+	/// <summary>Whether the older files are moved into <see cref="FormatConversion.OldFolder"/>; only for files on this computer. Packages stay, because older clients read only those.</summary>
 	public bool MoveOld { get; init; }
 }
 
-/// <summary>Converts levels, animations and maps of the older formats to the Alpaxis formats and reads every new file back before it is written.</summary>
+/// <summary>Converts levels, animations, maps and update packages of the older formats to the Alpaxis formats and reads every new file back before it is written.</summary>
 /// <param name="storage">Where the files are.</param>
 /// <param name="browse">Lists a folder: names, and whether each is a folder.</param>
 /// <param name="options">What is converted.</param>
@@ -86,11 +89,11 @@ public sealed partial class FormatConversion(IForgeStorage storage, Func<string,
 
 	/// <summary>Whether a file has an older format that can be converted.</summary>
 	/// <param name="name">The name or path.</param>
-	public static bool CanConvert(string name) => FileTypes.All.Contains(GoPath.Ext(name).ToLowerInvariant()) && !IsOwn(name);
+	public static bool CanConvert(string name) => FileTypes.IsOldPackage(name) || (FileTypes.All.Contains(GoPath.Ext(name).ToLowerInvariant()) && !IsOwn(name));
 
 	/// <summary>The name of a file after its conversion.</summary>
 	/// <param name="name">The name or path.</param>
-	public static string NewName(string name) => name[..^GoPath.Ext(name).Length] + (FileTypes.IsMap(name) ? FileTypes.Map : FileTypes.IsAnimation(name) ? FileTypes.Animation : ApxFormat.Extension);
+	public static string NewName(string name) => name[..^GoPath.Ext(name).Length] + (FileTypes.IsMap(name) ? FileTypes.Map : FileTypes.IsAnimation(name) ? FileTypes.Animation : FileTypes.IsPackage(name) ? FileTypes.Package : ApxFormat.Extension);
 
 	/// <summary>Converts files and all files of folders.</summary>
 	/// <param name="sources">The paths.</param>
@@ -141,7 +144,7 @@ public sealed partial class FormatConversion(IForgeStorage storage, Func<string,
 				LastWritten = target;
 				Converted++;
 				Say(item.Name + " -> " + GoPath.Base(target));
-				if (options.MoveOld)
+				if (options.MoveOld && !FileTypes.IsOldPackage(item.Name))
 					Move(item);
 			}).ConfigureAwait(false);
 		}
@@ -151,9 +154,9 @@ public sealed partial class FormatConversion(IForgeStorage storage, Func<string,
 		Say(string.Create(CultureInfo.InvariantCulture, $"Done: {Converted} converted, {Skipped} left as they are, {Failed} failed"));
 	}
 
-	private static bool IsOwn(string name) => GoPath.Ext(name).ToLowerInvariant() is ApxFormat.Extension or FileTypes.Map or FileTypes.Animation or AptFormat.Extension;
+	private static bool IsOwn(string name) => GoPath.Ext(name).ToLowerInvariant() is ApxFormat.Extension or FileTypes.Map or FileTypes.Animation or FileTypes.Package or AptFormat.Extension;
 
-	private bool Wanted(string name) => CanConvert(name) && (FileTypes.IsMap(name) ? options.Maps : FileTypes.IsAnimation(name) ? options.Animations : options.Levels);
+	private bool Wanted(string name) => CanConvert(name) && (FileTypes.IsMap(name) ? options.Maps : FileTypes.IsAnimation(name) ? options.Animations : FileTypes.IsPackage(name) ? options.Packages : options.Levels);
 
 	private void Say(string line)
 	{
@@ -255,6 +258,11 @@ public sealed partial class FormatConversion(IForgeStorage storage, Func<string,
 			var data = map.SaveText();
 			var copy = GMap.Parse(data);
 			return copy.Width == map.Width && copy.Height == map.Height && Places(copy).SequenceEqual(Places(map)) && copy.SaveText().AsSpan().SequenceEqual(data) ? data : throw new InvalidOperationException("the new file would not hold everything");
+		}
+		if (FileTypes.IsOldPackage(item.Name))
+		{
+			var package = ApuFormat.ReadOld(item.Data);
+			return ApuFormat.WriteChecked(!rename ? package : package with { Includes = [.. package.Includes.Select(name => FileTypes.IsOldPackage(name) && (_renamed.Contains(name) || _names[item.Folder].Contains(NewName(name))) ? NewName(name) : name)] });
 		}
 		var level = LevelFormat.Decode(item.Data, item.Name);
 		if (rename)

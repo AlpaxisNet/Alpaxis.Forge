@@ -25,7 +25,7 @@ public sealed partial class ForgeEditor
 	/// <summary>Opens a level or animation from a path as a new tab, or switches to its tab when it is open.</summary>
 	public async Task OpenPathAsync(string path)
 	{
-		var open = Docs.FindIndex(doc => doc.GaniPath == path || doc.Tileset?.Path == path || (doc.Level is not null && doc.Level.Path == path));
+		var open = Docs.FindIndex(doc => doc.GaniPath == path || doc.Tileset?.Path == path || doc.Package?.Path == path || (doc.Level is not null && doc.Level.Path == path));
 		if (path != "" && open >= 0)
 		{
 			Active = open;
@@ -64,6 +64,11 @@ public sealed partial class ForgeEditor
 		if (AptFormat.Is(path))
 		{
 			OpenTileset(GoPath.Base(path), path, AptFormat.Read(await Storage.ReadAsync(path).ConfigureAwait(true) ?? throw new System.IO.FileNotFoundException(path)));
+			return;
+		}
+		if (FileTypes.IsPackage(path))
+		{
+			OpenPackage(GoPath.Base(path), path, ApuFormat.Read(await Storage.ReadAsync(path).ConfigureAwait(true) ?? throw new System.IO.FileNotFoundException(path)));
 			return;
 		}
 		var progress = new Progress<(int Read, int All)>(state =>
@@ -127,6 +132,12 @@ public sealed partial class ForgeEditor
 				_status = "Opened " + name;
 				return;
 			}
+			if (FileTypes.IsPackage(name))
+			{
+				OpenPackage(name, "", ApuFormat.Read(data));
+				_status = "Opened " + name;
+				return;
+			}
 			var level = LevelDocument.Load(Assets, Art, data, name);
 			level.Zoom = 2;
 			level.CenterPending = true;
@@ -181,6 +192,7 @@ public sealed partial class ForgeEditor
 		Doc? gani = null;
 		var changes = 0;
 		var tileset = ActiveTileset();
+		var package = ActivePackage();
 		if (ActiveGaniDoc() is { Gani: { } animation } doc)
 		{
 			(gani, changes) = (doc, doc.GaniChanges);
@@ -213,6 +225,15 @@ public sealed partial class ForgeEditor
 			name = NameOf(Docs[Active]);
 			data = _ => Task.FromResult<byte[]?>(AptFormat.Write(tileset.Rules));
 		}
+		else if (package is not null)
+		{
+			name = NameOf(Docs[Active]);
+			data = _ =>
+			{
+				changes = package.Revision;
+				return Task.FromResult<byte[]?>(ApuFormat.WriteChecked(package.Package));
+			};
+		}
 		else
 		{
 			return;
@@ -242,7 +263,12 @@ public sealed partial class ForgeEditor
 			Assets.ForgetImages(baseName);
 			ShowTileset(tileset);
 		}
-		Remember(Docs.Find(doc => doc == gani || (tileset is not null && doc.Tileset == tileset) || (level is not null && doc.Level == level)));
+		if (package is not null && Docs.Find(doc => doc.Package == package) is { } packed)
+		{
+			(package.Path, package.Saved, package.Published, package.Dirty, packed.Title) = (saved.Path, package.Package, package.Package, package.Revision != changes, baseName);
+			ShowPackage(package);
+		}
+		Remember(Docs.Find(doc => doc == gani || (package is not null && doc.Package == package) || (tileset is not null && doc.Tileset == tileset) || (level is not null && doc.Level == level)));
 		_status = "Saved " + baseName;
 	});
 
@@ -284,6 +310,20 @@ public sealed partial class ForgeEditor
 				{
 					await SaveTilesetAsync(tab, tileset).ConfigureAwait(true);
 					_status = "Saved " + NameOf(tab);
+				});
+			return;
+		}
+		if (ActivePackage() is { } package)
+		{
+			var tab = Docs[Active];
+			if (package.Path == "")
+				SaveAsActive();
+			else
+				SaveTo(package.Path, async () =>
+				{
+					var before = package.Package.Version;
+					await SavePackageAsync(tab, package).ConfigureAwait(true);
+					_status = "Saved " + NameOf(tab) + (package.Package.Version == before ? "" : " as version " + GoNumber.FormatPlain(package.Package.Version) + ", because its files changed");
 				});
 			return;
 		}

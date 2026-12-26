@@ -135,7 +135,7 @@ public sealed partial class ForgeEditor
 
 	private void DrawNewFile(UiContext c, RectI window)
 	{
-		var r = Centered(window, 223, 208);
+		var r = Centered(window, 223, 242);
 		c.DropShadow(r);
 		c.Fill(r, c.Th.DialogBg);
 		c.Stroke(r, 2, new Rgba(0x40, 0x40, 0x40));
@@ -145,6 +145,7 @@ public sealed partial class ForgeEditor
 			("newLevel", "Level (" + ApxFormat.Extension + ")", ApxFormat.Extension),
 			("newAnimation", "Animation (" + FileTypes.Animation + ")", FileTypes.Animation),
 			("newTileset", "Tileset (" + AptFormat.Extension + ")", AptFormat.Extension),
+			("newPackage", "Update Package (" + FileTypes.Package + ")", FileTypes.Package),
 		];
 		var y = r.Min.Y + 49;
 		foreach (var item in items)
@@ -157,6 +158,10 @@ public sealed partial class ForgeEditor
 				if (item.Format == AptFormat.Extension)
 				{
 					NewTileset();
+				}
+				else if (item.Format == FileTypes.Package)
+				{
+					NewPackage();
 				}
 				else if (item.Format == FileTypes.Animation)
 				{
@@ -175,7 +180,7 @@ public sealed partial class ForgeEditor
 			}
 			y += 34;
 		}
-		if (c.Button(Bs("newCancel"), RectI.From(r.Min.X + 130, r.Min.Y + 158, r.Min.X + 193, r.Min.Y + 184), "Cancel", new ButtonOptions { Kind = ButtonKind.Small }))
+		if (c.Button(Bs("newCancel"), RectI.From(r.Min.X + 130, r.Min.Y + 192, r.Min.X + 193, r.Min.Y + 218), "Cancel", new ButtonOptions { Kind = ButtonKind.Small }))
 			ShowNewFile = false;
 	}
 
@@ -460,6 +465,9 @@ public sealed partial class ForgeEditor
 		var items = new List<MenuItem>();
 		switch (Menu)
 		{
+			case "tools":
+				items.AddRange(Tools().Select(tool => new MenuItem { Label = tool.Label, Icon = tool.Icon, Enabled = true }));
+				break;
 			case "convert":
 				var (convertLabel, convertible) = ConvertActiveLabel();
 				items.Add(new MenuItem { Label = convertLabel, Enabled = convertible });
@@ -497,6 +505,10 @@ public sealed partial class ForgeEditor
 			return;
 		switch (Menu)
 		{
+			case "tools":
+				Menu = "";
+				Tools()[index].Open();
+				break;
 			case "convert":
 				Menu = "";
 				if (index == 0)
