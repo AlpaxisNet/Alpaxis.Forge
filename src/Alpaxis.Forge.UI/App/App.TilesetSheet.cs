@@ -20,6 +20,13 @@ public sealed partial class ForgeEditor
 	];
 
 	private readonly SliderState _strengthSlider = new();
+	private bool _sheetPanned;
+
+	/// <summary>Whether a sheet shows only the type the pointer is on in the list.</summary>
+	public bool ShowPointedType { get; private set; }
+
+	/// <summary>Whether the numbers of the types are written on a sheet.</summary>
+	public bool ShowTypeNumbers { get; private set; } = true;
 
 	/// <summary>The tileset of the active tab, or null.</summary>
 	public TilesetTab? ActiveTileset() => Active >= 0 && Active < Docs.Count ? Docs[Active].Tileset : null;
@@ -38,7 +45,11 @@ public sealed partial class ForgeEditor
 		DrawSheetTools(c, tools, tab);
 		c.Fill(status, c.Th.PanelHeader);
 		OneLine(c, RectI.From(status.Min.X + c.Dp(8), status.Min.Y, status.Max.X - c.Dp(8), status.Max.Y), SheetStatus(tab), c.Metrics.SmallSize, c.Th.Text);
+		var shown = tab.Shown;
+		tab.Shown = "";
 		DrawTilesetSide(c, panel, tab);
+		if (tab.Shown != shown)
+			c.Invalidate();
 	}
 
 	private static string SheetStatus(TilesetTab tab)
@@ -62,12 +73,15 @@ public sealed partial class ForgeEditor
 		var size = c.Dp(28);
 		var x = r.Min.X + c.Dp(8);
 		var y = r.Min.Y + (r.Dy - size) / 2;
-		bool Tool(string id, string icon, string tip, bool active, bool disabled = false)
+		bool Tool(string id, string icon, string tip, bool active, bool disabled = false, string text = "")
 		{
 			var place = RectI.From(x, y, x + size, y + size);
 			c.MarkRect("sheet." + id, place);
 			x = place.Max.X + c.Dp(4);
-			return c.Button(Bs("sheet." + id), place, "", new ButtonOptions { Kind = ButtonKind.Toolbar, Icon = Assets.IconTinted(icon, 32, IconWhite), IconSize = 14, Active = active, Tooltip = tip, Disabled = disabled });
+			var clicked = c.Button(Bs("sheet." + id), place, "", new ButtonOptions { Kind = ButtonKind.Toolbar, Icon = icon == "" ? null : Assets.IconTinted(icon, 32, IconWhite), IconSize = 14, Active = active, Tooltip = tip, Disabled = disabled });
+			if (text != "")
+				c.TextMid(place, text, c.Metrics.BodySize, disabled ? c.Th.TextFaint : IconWhite, TextAlign.Center);
+			return clicked;
 		}
 		foreach (var (tool, icon, tip) in SheetTools)
 			if (Tool(tool.ToString(), icon, tip, tab.Part == TilesetPart.Types && tab.Tool == tool, tab.Part != TilesetPart.Types))
@@ -79,15 +93,30 @@ public sealed partial class ForgeEditor
 			UndoTileset(tab, false);
 		if (Tool("grid", "grid", "Grid", tab.Grid))
 			tab.Grid = !tab.Grid;
+		if (Tool("numbers", "", "Numbers of the types", ShowTypeNumbers, tab.Part != TilesetPart.Types, "22"))
+		{
+			ShowTypeNumbers = !ShowTypeNumbers;
+			SaveSettings();
+		}
+		if (Tool("only", "eye", "Show only the type you point at in the list", ShowPointedType, tab.Part != TilesetPart.Types))
+		{
+			ShowPointedType = !ShowPointedType;
+			SaveSettings();
+		}
 		if (Tool("smaller", "search-minus", "Smaller (Ctrl+Wheel)", false))
 			ZoomSheet(tab, -1, default);
 		if (Tool("larger", "search-plus", "Larger (Ctrl+Wheel)", false))
 			ZoomSheet(tab, 1, default);
 		x += c.Dp(8);
-		if (r.Max.X - x < c.Dp(150))
-			return;
-		c.TextMid(RectI.From(x, r.Min.Y, x + c.Dp(46), r.Max.Y), "Colors", c.Metrics.BodySize, c.Th.Text, TextAlign.Start);
-		var slider = RectI.From(x + c.Dp(50), r.Min.Y + (r.Dy - c.Dp(8)) / 2, x + c.Dp(140), r.Min.Y + (r.Dy + c.Dp(8)) / 2);
+		var room = r.Max.X - x - c.Dp(8);
+		if (room >= c.Dp(150))
+		{
+			c.TextMid(RectI.From(x, r.Min.Y, x + c.Dp(52), r.Max.Y), "Opacity", c.Metrics.BodySize, c.Th.Text, TextAlign.Start);
+			x += c.Dp(56);
+		}
+		var slider = RectI.From(x, r.Min.Y + (r.Dy - c.Dp(8)) / 2, Math.Min(x + c.Dp(120), r.Max.X - c.Dp(room >= c.Dp(120) ? 48 : 8)), r.Min.Y + (r.Dy + c.Dp(8)) / 2);
+		if (room >= c.Dp(120))
+			c.TextMid(RectI.From(slider.Max.X + c.Dp(8), r.Min.Y, slider.Max.X + c.Dp(44), r.Max.Y), string.Create(CultureInfo.InvariantCulture, $"{Math.Round(tab.Strength * 100)}%"), c.Metrics.SmallSize, c.Th.TextDim, TextAlign.Start);
 		c.MarkRect("sheet.strength", slider);
 		tab.Strength = c.Slider(_strengthSlider, slider, tab.Strength, 0, 1);
 	}
@@ -115,8 +144,13 @@ public sealed partial class ForgeEditor
 			tab.ScrollX += info.Scroll.X + info.Scroll.Y;
 		else
 			(tab.ScrollX, tab.ScrollY) = (tab.ScrollX + info.Scroll.X, tab.ScrollY + info.Scroll.Y);
+		if (info.PanStarted)
+			_sheetPanned = false;
 		if (info.Panning)
+		{
+			_sheetPanned |= Math.Abs(info.Position.X - info.Origin.X) + Math.Abs(info.Position.Y - info.Origin.Y) > c.Dp(4);
 			(tab.ScrollX, tab.ScrollY) = (tab.ScrollX - info.DragDelta.X, tab.ScrollY - info.DragDelta.Y);
+		}
 		var cell = SheetCell(tab);
 		var (width, height) = (TilesetRules.Columns * cell, TilesetRules.Rows * cell);
 		(tab.ScrollX, tab.ScrollY) = (Clamp(tab.ScrollX, 0, Math.Max(0, width - view.Dx)), Clamp(tab.ScrollY, 0, Math.Max(0, height - view.Dy)));
@@ -133,6 +167,8 @@ public sealed partial class ForgeEditor
 			if (picture is not null)
 				c.DrawImage(picture, RectI.From(origin.X, origin.Y, origin.X + picture.Width * cell / 16, origin.Y + picture.Height * cell / 16), true);
 			c.DrawImage(SheetColors(tab), sheet, true);
+			if (tab.Part == TilesetPart.Types)
+				DrawTypeEdges(c, tab, view, origin, cell);
 			if (tab.Grid && cell >= 8)
 				DrawSheetGrid(c, view, origin, cell);
 			void Mark(RectI tiles, Rgba color, int line = 2)
@@ -152,6 +188,107 @@ public sealed partial class ForgeEditor
 			c.TextMid(view, tab.Rules.Image == "" ? "No picture is chosen" : tab.Rules.Image + " was not found", c.Metrics.BodySize, c.Th.Error, TextAlign.Center);
 		tab.ScrollY = c.Scrollbar(Bs("sheet.vertical"), RectI.From(view.Max.X, r.Min.Y, r.Max.X, view.Max.Y), tab.ScrollY, height, view.Dy);
 		tab.ScrollX = c.ScrollbarH(Bs("sheet.horizontal"), RectI.From(r.Min.X, view.Max.Y, view.Max.X, r.Max.Y), tab.ScrollX, width, view.Dx);
+	}
+
+	/// <summary>Outlines the areas of each type in its color, and writes the numbers of the types on them.</summary>
+	private void DrawTypeEdges(UiContext c, TilesetTab tab, RectI view, PointI origin, int cell)
+	{
+		var key = (tab.Revision, tab.Strength, tab.Shown, cell, c.Dp(100));
+		if (tab.Marks is not { } marks || marks.Key != key)
+			tab.Marks = marks = (key, TypeEdges(tab), TypeNumbers(c, tab, cell));
+		var line = Math.Max(1, cell / 8);
+		foreach (var (name, runs) in tab.Strength > 0 ? marks.Edges : [])
+			c.Painter.FillAll(runs.Select(run =>
+			{
+				var place = RectI.From(origin.X + run.Tiles.Min.X * cell, origin.Y + run.Tiles.Min.Y * cell, origin.X + run.Tiles.Max.X * cell, origin.Y + run.Tiles.Max.Y * cell);
+				return run.Side switch
+				{
+					0 => place with { Max = new PointI(place.Max.X, place.Min.Y + line) },
+					1 => place with { Min = new PointI(place.Min.X, place.Max.Y - line) },
+					2 => place with { Max = new PointI(place.Min.X + line, place.Max.Y) },
+					_ => place with { Min = new PointI(place.Max.X - line, place.Min.Y) },
+				};
+			}).Where(edge => !edge.Intersect(view).IsEmpty).ToArray(), TypeColor(tab.Rules, name));
+		foreach (var (tiles, number) in ShowTypeNumbers ? marks.Numbers : [])
+		{
+			var place = RectI.From(origin.X + tiles.Min.X * cell, origin.Y + tiles.Min.Y * cell, origin.X + tiles.Max.X * cell, origin.Y + tiles.Max.Y * cell);
+			if (place.Intersect(view).IsEmpty)
+				continue;
+			c.TextMid(place.Add(new PointI(1, 1)), number, c.Metrics.SmallSize, new Rgba(0, 0, 0, 200), TextAlign.Center);
+			c.TextMid(place, number, c.Metrics.SmallSize, new Rgba(255, 255, 255), TextAlign.Center);
+		}
+	}
+
+	/// <summary>The type of a tile when it is marked; empty for walkable, hidden and missing ones.</summary>
+	private static string MarkedType(TilesetTab tab, int x, int y) => TilesetRules.Has(new PointI(x, y)) && tab.Rules.TypeName(new PointI(x, y)) is var name && name != TilesetRules.BuiltIn[0] && (tab.Shown == "" || name == tab.Shown) ? name : "";
+
+	/// <summary>The outer edges of the areas of each type as runs of tiles, with the side they are on: above, below, left or right.</summary>
+	private static Dictionary<string, List<(RectI Tiles, int Side)>> TypeEdges(TilesetTab tab)
+	{
+		var edges = new Dictionary<string, List<(RectI Tiles, int Side)>>();
+		for (var side = 0; side < 4; side++)
+		{
+			var flat = side < 2;
+			var step = side % 2 == 0 ? -1 : 1;
+			var (lines, length) = flat ? (TilesetRules.Rows, TilesetRules.Columns) : (TilesetRules.Columns, TilesetRules.Rows);
+			for (var line = 0; line < lines; line++)
+				for (var (at, start, open) = (0, 0, ""); at <= length; at++)
+				{
+					var (x, y) = flat ? (at, line) : (line, at);
+					var name = at == length ? "" : MarkedType(tab, x, y);
+					if (name != "" && name == (flat ? MarkedType(tab, x, y + step) : MarkedType(tab, x + step, y)))
+						name = "";
+					if (name == open)
+						continue;
+					if (open != "")
+					{
+						if (!edges.TryGetValue(open, out var runs))
+							edges[open] = runs = [];
+						runs.Add((flat ? RectI.From(start, line, at, line + 1) : RectI.From(line, start, line + 1, at), side));
+					}
+					(start, open) = (at, name);
+				}
+		}
+		return edges;
+	}
+
+	/// <summary>Where the numbers of the types are written: tiles of a type share one while they are small, so that it can be read at every size; each area has at least one.</summary>
+	private static List<(RectI Tiles, string Number)> TypeNumbers(UiContext c, TilesetTab tab, int cell)
+	{
+		var most = Math.Max(1, c.Dp(64) / cell);
+		var taken = new int[TilesetRules.Columns, TilesetRules.Rows];
+		var blocks = new List<(RectI Tiles, string Name)>();
+		for (var y = 0; y < TilesetRules.Rows; y++)
+			for (var x = 0; x < TilesetRules.Columns; x++)
+			{
+				if (taken[x, y] != 0 || MarkedType(tab, x, y) is not { Length: > 0 } name)
+					continue;
+				bool Free(int column, int row) => TilesetRules.Has(new PointI(column, row)) && taken[column, row] == 0 && MarkedType(tab, column, row) == name;
+				var (right, bottom) = (x + 1, y + 1);
+				while (right - x < most && Free(right, y))
+					right++;
+				while (bottom - y < most && Enumerable.Range(x, right - x).All(column => Free(column, bottom)))
+					bottom++;
+				blocks.Add((RectI.From(x, y, right, bottom), name));
+				for (var row = y; row < bottom; row++)
+					for (var column = x; column < right; column++)
+						taken[column, row] = blocks.Count;
+			}
+		var widths = blocks.Select(block => block.Name).Distinct().ToDictionary(name => name, name => tab.Rules.NumberOf(name).ToString(CultureInfo.InvariantCulture)).ToDictionary(pair => pair.Key, pair => (Number: pair.Value, Width: c.Measure(pair.Value, c.Metrics.SmallSize, c.Metrics.FontName, 1 << 20, TextAlign.Start).X));
+		var written = new HashSet<int>();
+		var numbers = new List<(RectI Tiles, string Number)>();
+		foreach (var index in Enumerable.Range(0, blocks.Count).OrderByDescending(index => blocks[index].Tiles.Dx * blocks[index].Tiles.Dy))
+		{
+			var (tiles, name) = blocks[index];
+			var (number, width) = widths[name];
+			bool Written(int column, int row) => TilesetRules.Has(new PointI(column, row)) && taken[column, row] is > 0 and var other && blocks[other - 1].Name == name && written.Contains(other - 1);
+			if ((tiles.Dx * cell < width || tiles.Dy * cell < c.Dp(9) || tiles.Dx * tiles.Dy * 4 < most * most)
+				&& (Enumerable.Range(tiles.Min.X, tiles.Dx).Any(column => Written(column, tiles.Min.Y - 1) || Written(column, tiles.Max.Y)) || Enumerable.Range(tiles.Min.Y, tiles.Dy).Any(row => Written(tiles.Min.X - 1, row) || Written(tiles.Max.X, row))))
+				continue;
+			written.Add(index);
+			numbers.Add((tiles, number));
+		}
+		return numbers;
 	}
 
 	private static void DrawSheetGrid(UiContext c, RectI view, PointI origin, int cell)
@@ -210,14 +347,14 @@ public sealed partial class ForgeEditor
 		if (own?.Color is { } color)
 			return color;
 		var number = own?.Like ?? Math.Max(0, TilesetRules.BuiltInNumber(name));
-		var shade = number switch { 9 => 0xff9a60u, 10 => 0x8080c0u, _ => PlayTileColors.GetValueOrDefault(number, 0xa0a0a0u) };
+		var shade = TileTypeColors.GetValueOrDefault(number, 0xa0a0a0u);
 		return new Rgba((byte)(shade >> 16), (byte)(shade >> 8), (byte)shade);
 	}
 
-	/// <summary>The colors of all types over the sheet, a pixel for each tile.</summary>
+	/// <summary>The colors of all types over the sheet, a pixel for each tile; a type that is shown alone leaves the others dark.</summary>
 	private static PixelImage SheetColors(TilesetTab tab)
 	{
-		if (tab.Colors is { } made && made.Revision == tab.Revision && made.Strength.Equals(tab.Strength))
+		if (tab.Colors is { } made && made.Revision == tab.Revision && made.Strength.Equals(tab.Strength) && made.Shown == tab.Shown)
 			return made.Picture;
 		var picture = new PixelImage(TilesetRules.Columns, TilesetRules.Rows, new byte[TilesetRules.Columns * TilesetRules.Rows * 4], true);
 		var alpha = (byte)Math.Round(tab.Strength * 255);
@@ -226,21 +363,21 @@ public sealed partial class ForgeEditor
 			for (var x = 0; x < TilesetRules.Columns; x++)
 			{
 				var name = tab.Rules.TypeName(new PointI(x, y));
-				if (name == TilesetRules.BuiltIn[0])
+				if (name == TilesetRules.BuiltIn[0] && tab.Shown == "")
 					continue;
 				if (!colors.TryGetValue(name, out var color))
-					colors[name] = color = PixelImage.Premultiply(TypeColor(tab.Rules, name) with { A = alpha });
+					colors[name] = color = PixelImage.Premultiply(tab.Shown == "" || name == tab.Shown ? TypeColor(tab.Rules, name) with { A = name == TilesetRules.BuiltIn[0] ? (byte)0 : alpha } : new Rgba(0, 0, 0, 190));
 				picture.Set(x, y, color);
 			}
-		tab.Colors = (tab.Revision, tab.Strength, picture);
+		tab.Colors = (tab.Revision, tab.Strength, tab.Shown, picture);
 		return picture;
 	}
 
 	private void SheetInput(TilesetTab tab, ClickInfo info, PointI from, PointI at)
 	{
 		at = new PointI(Clamp(at.X, 0, TilesetRules.Columns - 1), Clamp(at.Y, 0, TilesetRules.Rows - 1));
-		if (info.RightClick && tab.Part == TilesetPart.Types)
-			tab.Type = tab.Rules.TypeName(at);
+		if (info.PanReleased && !_sheetPanned && info.Button == PointerButtons.Secondary && TilesetRules.Has(from) && tab.Part == TilesetPart.Types)
+			tab.Type = tab.Rules.TypeName(from);
 		if (info.Started && TilesetRules.Has(from))
 		{
 			tab.From = from;

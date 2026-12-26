@@ -135,6 +135,20 @@ public sealed partial class ServerTests : IDisposable
 		await _studio.ShownAsync("signin.server:Test Land");
 		Assert.Equal("Staff", _studio.Editor.Logins.Selected!.Name);
 		_studio.Picture("9-accounts");
+		var wide = _studio.Rects["signin.edge"].Min;
+		_studio.Drag(new Avalonia.Point(wide.X + 1, wide.Y + 200), new Avalonia.Point(wide.X - 170, wide.Y + 200));
+		_studio.Draw();
+		Assert.Equal(_studio.Rects["signin.box"].Min.X + 52, _studio.Rects["signin.edge"].Min.X);
+		_studio.Picture("9-accounts-narrow");
+		_studio.Click("signin.account:Second");
+		await _studio.WaitAsync(() => _list.Logins[^1].Account == "Second", "the account of the badge");
+		_studio.Click("signin.account:Staff", MouseButton.Right);
+		_studio.Click("menu:Edit");
+		Assert.DoesNotContain("signin.list", _studio.Rects.Keys);
+		var edge = _studio.Rects["signin.edge"].Min;
+		_studio.Drag(new Avalonia.Point(edge.X + 1, edge.Y + 200), new Avalonia.Point(edge.X + 200, edge.Y + 200));
+		_studio.Draw();
+		Assert.True(_studio.Rects["signin.edge"].Min.X > edge.X + 150);
 	}
 
 	[AvaloniaFact]
@@ -201,6 +215,31 @@ public sealed partial class ServerTests : IDisposable
 		int Top(string name) => _studio.Rects["signin.server:" + name].Min.Y;
 		_studio.Click("signin.look");
 		_studio.Picture("14-server-rows");
+		_studio.MoveTo("signin.sort:Description");
+		var (line, column) = (_studio.Rects["signin.server:Atlantis"], _studio.Rects["signin.sort:Description"]);
+		_studio.HoverAt(new Avalonia.Point(column.Min.X + 20, line.Min.Y + 10));
+		Assert.Contains("tooltip", _studio.Rects.Keys);
+		_studio.Picture("14-server-hint");
+		var pixels = new byte[32 * 32 * 4];
+		for (var index = 0; index < pixels.Length; index += 4)
+			(pixels[index], pixels[index + 1], pixels[index + 3]) = (0xff, (byte)(index / 512 * 0x60), 0xff);
+		_studio.Host.PickedOne = new Alpaxis.Forge.UI.App.PickedFile("logo.png", "", Alpaxis.Forge.Imaging.ImageCodec.EncodePng(new Alpaxis.Forge.Imaging.PixelImage(32, 32, pixels, false)));
+		_studio.Click("signin.server:Atlantis", MouseButton.Right);
+		_studio.Click("menu:Set Icon...");
+		await _studio.WaitAsync(() => _studio.Host.Stored.ContainsKey("server-icons/atlantis.png"), "the icon");
+		_studio.Picture("14-server-icon-row");
+		_studio.Click("signin.look");
+		_studio.Picture("14-server-icon-card");
+		_studio.Click("signin.look");
+		_studio.Click("signin.server:Atlantis", MouseButton.Right);
+		Assert.Contains("menu:Remove Icon", _studio.Rects.Keys);
+		_studio.Click("menu:View Description");
+		Assert.Contains("signin.aboutText", _studio.Rects.Keys);
+		_studio.Picture("14-server-about");
+		_studio.Click("signin.back");
+		_studio.Click("signin.about");
+		Assert.Contains("signin.aboutText", _studio.Rects.Keys);
+		_studio.Click("signin.back");
 		Assert.True(Top("Ragnarok") < Top("Eclipse") && Top("Eclipse") < Top("Atlantis"));
 		_studio.Click("signin.sort:Name");
 		Assert.True(Top("Atlantis") < Top("Eclipse") && Top("Eclipse") < Top("Ragnarok"));

@@ -32,6 +32,19 @@ public sealed class ServerStorageTests : IAsyncLifetime
 	}
 
 	[Fact]
+	public async Task Folders_added_to_the_rights_are_listed_after_asking_again()
+	{
+		Assert.Equal(["config", "levels"], (await _storage.BrowseAsync("")).Select(entry => entry.Name));
+		_server.FolderRights.Add("rw uploads/*");
+		Assert.Equal(["config", "levels"], (await _storage.BrowseAsync("")).Select(entry => entry.Name));
+		_storage.ForgetFolders();
+		Assert.Equal(["config", "levels", "uploads"], (await _storage.BrowseAsync("")).Select(entry => entry.Name));
+		_server.FolderRights.Remove("r config/*");
+		_storage.ForgetFolders();
+		Assert.Equal(["levels", "uploads"], (await _storage.BrowseAsync("")).Select(entry => entry.Name));
+	}
+
+	[Fact]
 	public async Task Reads_and_writes_the_options_like_a_file()
 	{
 		_server.ServerOptions = "name=Test\nmaxplayers=64";

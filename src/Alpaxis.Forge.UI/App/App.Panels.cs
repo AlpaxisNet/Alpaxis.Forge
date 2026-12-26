@@ -43,6 +43,19 @@ public sealed partial class ForgeEditor
 		}
 	}
 
+	/// <summary>Scrolls a list without a bar by the wheel; called after its rows, so that they do not take the wheel.</summary>
+	private void WheelOnly(UiContext c, string id, RectI area, ScrollState scroll, int content)
+	{
+		if (scroll.Turned)
+			c.Frame.Router.Settle();
+		var before = scroll.Offset;
+		scroll.Offset += Area(id).UpdateScroll(c.Frame, area);
+		scroll.Clamp(content - area.Dy);
+		scroll.Turned = scroll.Offset != before;
+		if (scroll.Turned)
+			c.Invalidate();
+	}
+
 	/// <summary>How far the wheel turned over an area; called after its rows, so that they do not take the wheel.</summary>
 	private int Turned(UiContext c, string id, RectI area)
 	{

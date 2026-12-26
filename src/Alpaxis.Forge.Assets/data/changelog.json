@@ -1,5 +1,30 @@
 [
   {
+    "version": "1.0.50",
+    "date": "2026-12-26",
+    "tag": "Forge",
+    "changes": [
+      "Tabs can be put in groups with a name and a color, also one you pick yourself: right-click a tab for a new group, or drag tabs in and out. A click on the label of a group folds it, a right-click lists its tabs, dragging it moves them all, also out into a window of their own, and groups come back at the next start",
+      "Update packages can name a license for their files that players get as a text they can open; a LICENSE or COPYING file in a folder you add is found by itself",
+      "A server that lost its connection has a Reconnect button beside its chat and in its right-click menu",
+      "Windows opened from the narrow side bar close by themselves when you click elsewhere, or on the same icon again; drag one a little and it stays open",
+      "The accounts beside the server list can be made wider or narrower, down to a strip of badges",
+      "The server list shows the gold, silver, bronze and UC icons beside the names, has a view and a hint for the description of a server, and opens smaller",
+      "Forge comes with the default animations, characters, pictures and sounds; files of your folder or server with the same name are used first",
+      "Player Settings use the new .apa animations",
+      "Right-click a server, connected or in the server list, and choose Set Icon to give it a picture of your own, shown in the list, on its tab and in the narrow side bar; Forge keeps a copy",
+      "The windows of Server Files, Weapons, Classes, NPCs and the other lists have a refresh button",
+      "Server Files shows folders added to or taken from your folder rights at once and after a refresh, without connecting again",
+      "The icon beside the clock is always there and its menu can hide Forge; the Show and hide key takes Forge off the task bar also while not connected; Settings has an option to close to it while not connected",
+      "The pointer is a closed hand while you drag a tab or a group",
+      "The caret and the highlight of text fields line up with the text",
+      "Tileset definitions show the numbers of the types at every zoom, one for tiles that lie together, with a button to hide them; the slider for the opacity of the colors says so and shows its value",
+      "The narrow side bar scrolls with the mouse wheel also over its icons, and no longer past its end for a moment",
+      "Files that say what the tiles of a picture do (.apt) are now called tileset definitions; tileset means the picture",
+      "Tileset definitions: every tile type has a color of its own that is easy to tell apart, the same as in Set Shape, with an outline around its tiles, and a new button there shows only the type you point at in the list. Drag with the right or middle mouse button to move the sheet"
+    ]
+  },
+  {
     "version": "1.0.49",
     "date": "2026-12-25",
     "tag": "Forge",

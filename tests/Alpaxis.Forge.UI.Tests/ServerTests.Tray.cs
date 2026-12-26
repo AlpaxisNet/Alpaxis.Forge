@@ -18,7 +18,8 @@ public sealed partial class ServerTests
 	{
 		TrayContent Tray() => _studio.Host.Tray!;
 		void Choose(string text) => Tray().Items.Single(item => item.Text == text).Chosen!();
-		Assert.Null(_studio.Host.Tray);
+		_studio.Draw();
+		Assert.Equal(["Open", "Server List", "", "Quit"], Tray().Items.Select(item => item.Text));
 		var client = await OpenPlayersAsync();
 		await _studio.WaitAsync(() => _studio.Host.Tray is { Hint: var hint } && hint.StartsWith("Test Land: ", StringComparison.Ordinal), "the icon");
 		Assert.Null(Tray().Waiting);
@@ -41,8 +42,7 @@ public sealed partial class ServerTests
 		Assert.True(_studio.Host.Closed);
 		Choose("Sign out Test Land");
 		await _studio.WaitAsync(() => _studio.Editor.Connections.Count == 0, "the end of the connection");
-		Assert.Equal(3, _studio.Host.Raised);
-		Assert.Null(_studio.Host.Tray);
+		Assert.Equal((3, "Alpaxis Forge"), (_studio.Host.Raised, Tray().Hint));
 	}
 
 	[AvaloniaFact]
@@ -76,6 +76,24 @@ public sealed partial class ServerTests
 		Assert.Contains("closetotray=false", File.ReadAllText(OptionFile), StringComparison.Ordinal);
 		_studio.Click("winClose");
 		Assert.Equal((1, true), (_studio.Host.Hidden, _studio.Host.Closed));
+	}
+
+	[AvaloniaFact]
+	public void The_program_hides_without_a_server_when_that_is_switched_on()
+	{
+		_studio.Host.HasTray = true;
+		if (_studio.Editor.ShowConfirm)
+			_studio.Click("confirm.no");
+		PickTheme("Dark", "Solarized Dark");
+		_studio.Draw();
+		Assert.Equal(_studio.Editor.Theme, _studio.Host.Tray!.Look);
+		_studio.Host.Tray.Items.Single(item => item.Text == "Hide").Chosen!();
+		Assert.Equal(1, _studio.Host.Hidden);
+		OpenSettings("Server");
+		_studio.Click("settings.option:closetotrayalone");
+		_studio.Click("settingsOK");
+		_studio.Click("winClose");
+		Assert.Equal((2, false), (_studio.Host.Hidden, _studio.Host.Closed));
 	}
 
 	[AvaloniaFact]

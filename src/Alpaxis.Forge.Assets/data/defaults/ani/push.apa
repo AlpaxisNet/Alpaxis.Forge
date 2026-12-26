@@ -1,0 +1,147 @@
+APXANI 1
+loop
+continuous
+default ATTR1 hat0.png
+default HEAD head0.png
+default BODY body.png
+sprite 0 SPRITES at=0,0 size=24,12 name=shadow
+sprite 40 ATTR1 at=0,0 size=48,48 name="hat up"
+sprite 41 ATTR1 at=48,0 size=48,48 name="hat left"
+sprite 42 ATTR1 at=96,0 size=48,48 name="hat down"
+sprite 43 ATTR1 at=144,0 size=48,48 name="hat right"
+sprite 100 HEAD at=0,0 size=32,32 name="head up"
+sprite 101 HEAD at=0,32 size=32,32 name="head left"
+sprite 102 HEAD at=0,64 size=32,32 name="head down"
+sprite 103 HEAD at=0,96 size=32,32 name="head right"
+sprite 104 HEAD at=0,272 size=32,32 name="head up effort"
+sprite 105 HEAD at=0,304 size=32,32 name="head left effort"
+sprite 106 HEAD at=0,336 size=32,32 name="head down effort"
+sprite 107 HEAD at=0,368 size=32,32 name="head right effort"
+sprite 241 BODY at=32,320 size=32,32 name="body grab left"
+sprite 242 BODY at=64,320 size=32,32 name="body grab down"
+sprite 243 BODY at=96,320 size=32,32 name="body grab right"
+sprite 245 BODY at=32,352 size=32,32 name="body push a left"
+sprite 246 BODY at=64,352 size=32,32 name="body push a down"
+sprite 247 BODY at=96,352 size=32,32 name="body push a right"
+sprite 248 BODY at=0,384 size=32,32 name="body push b up"
+sprite 249 BODY at=32,384 size=32,32 name="body push b left"
+sprite 250 BODY at=64,384 size=32,32 name="body push b down"
+sprite 251 BODY at=96,384 size=32,32 name="body push b right"
+sprite 300 BODY at=0,320 size=32,30 name="body grab up part"
+sprite 301 BODY at=0,342 size=32,8 name="body grab up part"
+sprite 302 BODY at=0,320 size=32,23 name="body grab up part"
+sprite 303 BODY at=32,343 size=32,9 name="body grab left part"
+sprite 304 BODY at=40,320 size=24,24 name="body grab left part"
+sprite 305 BODY at=38,339 size=2,5 name="body grab left part"
+sprite 306 BODY at=32,329 size=9,10 name="body grab left part"
+sprite 307 BODY at=64,344 size=32,8 name="body grab down part"
+sprite 308 BODY at=64,320 size=32,25 name="body grab down part"
+sprite 309 BODY at=96,343 size=32,9 name="body grab right part"
+sprite 310 BODY at=96,320 size=24,24 name="body grab right part"
+sprite 311 BODY at=120,339 size=2,5 name="body grab right part"
+sprite 312 BODY at=119,329 size=9,10 name="body grab right part"
+sprite 313 BODY at=0,352 size=32,30 name="body push a up part"
+sprite 314 BODY at=0,375 size=32,7 name="body push a up part"
+sprite 315 BODY at=0,352 size=32,24 name="body push a up part"
+sprite 316 BODY at=32,377 size=32,7 name="body push a left part"
+sprite 317 BODY at=40,352 size=24,26 name="body push a left part"
+sprite 318 BODY at=38,373 size=2,5 name="body push a left part"
+sprite 319 BODY at=32,363 size=9,10 name="body push a left part"
+sprite 320 BODY at=64,376 size=32,8 name="body push a down part"
+sprite 321 BODY at=64,352 size=32,25 name="body push a down part"
+sprite 322 BODY at=96,377 size=32,7 name="body push a right part"
+sprite 323 BODY at=96,352 size=24,26 name="body push a right part"
+sprite 324 BODY at=120,373 size=2,5 name="body push a right part"
+sprite 325 BODY at=119,363 size=9,10 name="body push a right part"
+sprite 326 BODY at=0,407 size=32,9 name="body push b up part"
+sprite 327 BODY at=0,384 size=32,24 name="body push b up part"
+sprite 328 BODY at=32,408 size=32,8 name="body push b left part"
+sprite 329 BODY at=40,384 size=24,25 name="body push b left part"
+sprite 330 BODY at=32,407 size=8,2 name="body push b left part"
+sprite 331 BODY at=32,397 size=9,10 name="body push b left part"
+sprite 332 BODY at=64,408 size=32,8 name="body push b down part"
+sprite 333 BODY at=64,384 size=32,25 name="body push b down part"
+sprite 334 BODY at=96,408 size=32,8 name="body push b right part"
+sprite 335 BODY at=96,384 size=24,25 name="body push b right part"
+sprite 336 BODY at=120,407 size=8,2 name="body push b right part"
+sprite 337 BODY at=119,397 size=9,10 name="body push b right part"
+attach 100 40 at=-8,-18
+attach 101 41 at=-12,-18
+attach 102 42 at=-8,-18
+attach 103 43 at=-4,-18
+attach 104 40 at=-8,-15
+attach 105 41 at=-12,-17
+attach 106 42 at=-8,-15
+attach 107 43 at=-4,-17
+frame wait=1:
+	up 0 12,34 300 8,16 100 8,2
+	left 0 12,36 241 6,16 101 10,2
+	down 0 12,34 242 8,14 102 8,4
+	right 0 12,36 243 10,16 103 6,2
+end
+frame:
+	up 0 12,34 301 8,38 302 8,15 100 8,1
+	left 0 12,36 303 6,39 304 13,16 305 11,35 306 6,25 101 10,2
+	down 0 12,34 308 8,15 307 8,38 102 8,5
+	right 0 12,36 309 10,39 310 11,16 311 35,35 312 33,25 103 6,2
+end
+frame wait=1:
+	up 0 12,34 313 8,14 100 8,1
+	left 0 12,36 245 6,14 101 11,2
+	down 0 12,34 246 8,14 102 8,5
+	right 0 12,36 247 10,14 103 5,2
+end
+frame:
+	up 0 12,34 314 8,37 315 8,13 104 8,0
+	left 0 12,36 316 6,39 317 13,14 318 11,35 319 6,25 105 11,1
+	down 0 12,34 321 8,15 320 8,38 106 8,6
+	right 0 12,36 322 10,39 323 11,14 324 35,35 325 33,25 107 5,1
+end
+frame wait=1:
+	up 0 12,34 248 8,12 104 8,0
+	left 0 12,36 249 6,14 105 11,2
+	down 0 12,34 250 8,14 106 8,6
+	right 0 12,36 251 10,14 107 5,2
+end
+frame wait=2:
+	up 0 12,34 326 8,35 327 8,11 104 8,1
+	left 0 12,36 328 6,38 329 13,14 330 6,37 331 6,27 105 10,3
+	down 0 12,34 333 8,15 332 8,38 106 8,7
+	right 0 12,36 334 10,38 335 11,14 336 34,37 337 33,27 107 6,3
+end
+frame wait=1:
+	up 0 12,34 248 8,12 104 8,0
+	left 0 12,36 249 6,14 105 11,2
+	down 0 12,34 250 8,14 106 8,6
+	right 0 12,36 251 10,14 107 5,2
+end
+frame wait=1:
+	up 0 12,34 326 8,35 327 8,11 104 8,1
+	left 0 12,36 328 6,38 329 13,14 330 6,37 331 6,27 105 10,3
+	down 0 12,34 333 8,15 332 8,38 106 8,7
+	right 0 12,36 334 10,38 335 11,14 336 34,37 337 33,27 107 6,3
+end
+frame:
+	up 0 12,34 248 8,12 104 8,0
+	left 0 12,36 249 6,14 105 11,2
+	down 0 12,34 250 8,14 106 8,6
+	right 0 12,36 251 10,14 107 5,2
+end
+frame:
+	up 0 12,34 313 8,14 100 8,2
+	left 0 12,36 245 6,14 101 11,3
+	down 0 12,34 246 8,14 102 8,6
+	right 0 12,36 247 10,14 103 5,3
+end
+frame wait=1:
+	up 0 12,34 313 8,14 100 8,1
+	left 0 12,36 245 6,14 101 11,2
+	down 0 12,34 246 8,14 102 8,5
+	right 0 12,36 247 10,14 103 5,2
+end
+frame:
+	up 0 12,34 300 8,16 100 8,2
+	left 0 12,36 241 6,16 101 10,2
+	down 0 12,34 242 8,14 102 8,4
+	right 0 12,36 243 10,16 103 6,2
+end

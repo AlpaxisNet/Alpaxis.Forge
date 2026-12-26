@@ -118,7 +118,7 @@ public class ForgeSurface : Control
 			_dismisses = false;
 			Screen?.Draw(ui);
 			LastContext = ui;
-			Cursor = new Cursor(Map(_router.Cursor));
+			Cursor = _router.Cursor == PointerCursor.Grabbing ? HandCursor.At(scale) : new Cursor(Map(_router.Cursor));
 			OverlayShown?.Invoke(ui.Overlay);
 			_cache.EndFrame();
 			if (_keys.ClipboardOut is { } outgoing)
@@ -288,7 +288,7 @@ public class ForgeSurface : Control
 		PointerCursor.RowResize => StandardCursorType.SizeNorthSouth,
 		PointerCursor.Crosshair => StandardCursorType.Cross,
 		PointerCursor.Move => StandardCursorType.SizeAll,
-		PointerCursor.Grab or PointerCursor.Grabbing => StandardCursorType.Hand,
+		PointerCursor.Grab => StandardCursorType.Hand,
 		PointerCursor.ResizeNwse => StandardCursorType.TopLeftCorner,
 		PointerCursor.ResizeNesw => StandardCursorType.TopRightCorner,
 		_ => StandardCursorType.Arrow,

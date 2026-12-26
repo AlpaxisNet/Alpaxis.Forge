@@ -4,6 +4,7 @@ using System.Linq;
 using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using Alpaxis.Forge.Formats;
 using Alpaxis.Forge.Theme;
 using Alpaxis.Forge.UI.Toolkit;
 
@@ -53,7 +54,7 @@ public sealed class PlayerSettings
 		Sword = "sword1.png",
 		Nick = "unknown",
 		Colors = ["", "", "", "", ""],
-		Ganis = ["idle.gani", "walk.gani", "sit.gani", "push.gani", "pull.gani", "grab.gani", "sword.gani", "sleep.gani"],
+		Ganis = ["idle.apa", "walk.apa", "sit.apa", "push.apa", "pull.apa", "grab.apa", "sword.apa", "sleep.apa"],
 	};
 
 	/// <summary>The settings a fresh install starts with for terrain maps: the human2 look and animations; the hat is the hair.</summary>
@@ -66,7 +67,7 @@ public sealed class PlayerSettings
 		Hat = "khairs0.png",
 		Nick = "unknown",
 		Colors = ["", "", "", "", ""],
-		Ganis = ["human2_idle.gani", "human2_walk.gani", "human2_sit.gani", "human2_push.gani", "human2_pull.gani", "human2_grab.gani", "human2_sword_swing.gani", "sleep.gani"],
+		Ganis = ["human2_idle.apa", "human2_walk.apa", "human2_sit.apa", "human2_push.apa", "human2_pull.apa", "human2_grab.apa", "human2_sword_swing.apa", "sleep.apa"],
 	};
 
 	/// <summary>A copy that shares nothing with this one.</summary>
@@ -82,15 +83,16 @@ public sealed class PlayerSettings
 		Ganis = [.. Ganis],
 	};
 
-	/// <summary>Makes the arrays the right length after a read.</summary>
-	internal void Normalize()
+	/// <summary>Makes the arrays the right length after a read and gives untouched animations their names of today.</summary>
+	/// <param name="shipped">The settings a fresh install starts with.</param>
+	internal void Normalize(PlayerSettings shipped)
 	{
 		var colors = new string[5];
 		var ganis = new string[8];
 		for (var index = 0; index < colors.Length; index++)
 			colors[index] = index < Colors.Length ? Colors[index] ?? "" : "";
 		for (var index = 0; index < ganis.Length; index++)
-			ganis[index] = index < Ganis.Length ? Ganis[index] ?? "" : "";
+			ganis[index] = index >= Ganis.Length ? "" : Ganis[index] == FileTypes.AnimationName(shipped.Ganis[index]) + FileTypes.OldAnimation ? shipped.Ganis[index] : Ganis[index] ?? "";
 		Colors = colors;
 		Ganis = ganis;
 	}
@@ -162,6 +164,18 @@ public sealed class SettingsData
 	/// <summary>The width of the explorer.</summary>
 	[JsonPropertyName("explorerWidth")]
 	public int? ExplorerWidth { get; set; }
+
+	/// <summary>Whether a tileset shows only the type the pointer is on in the list.</summary>
+	[JsonPropertyName("showPointedType")]
+	public bool? ShowPointedType { get; set; }
+
+	/// <summary>Whether the numbers of the types are written on a sheet.</summary>
+	[JsonPropertyName("showTypeNumbers")]
+	public bool? ShowTypeNumbers { get; set; }
+
+	/// <summary>The width of the accounts beside the server list.</summary>
+	[JsonPropertyName("signInWidth")]
+	public int? SignInWidth { get; set; }
 
 	/// <summary>The height of the output.</summary>
 	[JsonPropertyName("outputHeight")]
@@ -530,6 +544,9 @@ public sealed partial class ForgeEditor
 		ShowExplorer = s.ShowExplorer ?? ShowExplorer;
 		ExplorerRight = s.ExplorerRight ?? ExplorerRight;
 		ExplorerWidth = s.ExplorerWidth ?? ExplorerWidth;
+		SignInWidth = s.SignInWidth ?? SignInWidth;
+		ShowPointedType = s.ShowPointedType ?? ShowPointedType;
+		ShowTypeNumbers = s.ShowTypeNumbers ?? ShowTypeNumbers;
 		OutputHeight = s.OutputHeight ?? OutputHeight;
 		LastServer = s.LastServer ?? LastServer;
 		foreach (var (name, value) in s.Options ?? [])
@@ -568,12 +585,12 @@ public sealed partial class ForgeEditor
 		ObjectPickup = s.ObjectPickup ?? ObjectPickup;
 		if (s.Player is not null)
 		{
-			s.Player.Normalize();
+			s.Player.Normalize(PlayerSettings.Default());
 			Player = s.Player;
 		}
 		if (s.TerrainPlayer is not null)
 		{
-			s.TerrainPlayer.Normalize();
+			s.TerrainPlayer.Normalize(PlayerSettings.TerrainDefault());
 			TerrainPlayer = s.TerrainPlayer;
 		}
 		SetUiFont(s.UiFont ?? "", s.UiFontStyle ?? UiFontStyle, s.UiFontSize ?? 0);
@@ -619,6 +636,9 @@ public sealed partial class ForgeEditor
 			ShowExplorer = ShowExplorer,
 			ExplorerRight = ExplorerRight,
 			ExplorerWidth = ExplorerWidth,
+			SignInWidth = SignInWidth,
+			ShowPointedType = ShowPointedType,
+			ShowTypeNumbers = ShowTypeNumbers,
 			OutputHeight = OutputHeight,
 			LastServer = LastServer,
 			Options = _ownOptions.Count == 0 ? null : new Dictionary<string, string>(_ownOptions),

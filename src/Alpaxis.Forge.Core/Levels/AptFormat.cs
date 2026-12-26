@@ -59,7 +59,7 @@ public static class AptFormat
 					break;
 			}
 		if (rules.Image == "")
-			throw new LevelFormatException("the tileset names no image");
+			throw new LevelFormatException("the tileset definition names no image");
 		foreach (var element in elements.Where(element => element.Name == "tiles"))
 			Paint(rules, element);
 		return rules;

@@ -83,6 +83,8 @@ public sealed partial class UiContext
 		if (top < rect.Min.Y + 3)
 			top = rect.Min.Y + 3;
 		var inner = RectI.From(rect.Min.X + inset, top, rect.Max.X - inset, top + lineHeight + 2);
+		var middle = top + lineHeight / 2.0 + Painter.CapOffset(FieldFont(size));
+		var (barTop, barEnd) = (Math.Max(rect.Min.Y + 2, (int)Math.Round(middle - lineHeight / 2.0)), Math.Min(rect.Max.Y - 2, (int)Math.Round(middle + lineHeight / 2.0)));
 		if (info.Started)
 		{
 			Frame.Focus(state);
@@ -112,7 +114,7 @@ public sealed partial class UiContext
 		var textWidth = editor.Text == "" ? 0 : Painter.MeasureText(state.Shown, shape, 1 << 20, TextAlign.Start).X;
 		if (textWidth - state.ScrollX < inner.Dx && state.ScrollX > 0)
 			state.ScrollX = Math.Max(0, textWidth - inner.Dx + 1);
-		Frame.WithClip(inner, () =>
+		Frame.WithClip(RectI.From(inner.Min.X, rect.Min.Y + 1, inner.Max.X, rect.Max.Y - 1), () =>
 		{
 			if (editor.Text == "" && hint != "")
 				Text(inner, hint, size, Th.Placeholder, TextAlign.Start);
@@ -120,12 +122,12 @@ public sealed partial class UiContext
 			{
 				var left = inner.Min.X - state.ScrollX + CaretX(state.Shown, editor.SelectionStart, shape);
 				var right = inner.Min.X - state.ScrollX + CaretX(state.Shown, editor.SelectionEnd, shape);
-				Painter.Fill(RectI.From(left, inner.Min.Y, right, inner.Max.Y), Map(Th.SelectionBg));
+				Painter.Fill(RectI.From(left, barTop, right, barEnd), Map(Th.SelectionBg));
 			}
 			if (editor.Text != "")
 				DrawRawAt(state.Shown, size, Th.InputText, inner.Min.X - state.ScrollX, inner.Min.Y);
 			if (focused)
-				Painter.Fill(RectI.From(inner.Min.X - state.ScrollX + caretX, inner.Min.Y, inner.Min.X - state.ScrollX + caretX + 1, inner.Max.Y), Map(Th.InputText));
+				Painter.Fill(RectI.From(inner.Min.X - state.ScrollX + caretX, barTop, inner.Min.X - state.ScrollX + caretX + 1, barEnd), Map(Th.InputText));
 		});
 		return (editor.Text, true);
 	}

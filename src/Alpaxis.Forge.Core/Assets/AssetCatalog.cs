@@ -18,8 +18,10 @@ namespace Alpaxis.Forge.Assets;
 public sealed class AssetCatalog(IAssetSource data)
 {
 	private const string OwnIcons = "icons/";
+	private static readonly string[] DefaultPictures = ["bodies", "hats", "heads", "horses", "images", "shields", "swords"];
 	private static readonly TimeSpan MissingMemory = TimeSpan.FromSeconds(5);
 
+	private readonly Lazy<Dictionary<string, string>> _defaults = new(() => new[] { "ani", "sounds" }.Concat(DefaultPictures).SelectMany(folder => data.ListFiles("defaults/" + folder)).ToDictionary(file => GoPath.Base(file), file => file, StringComparer.OrdinalIgnoreCase));
 	private readonly object _lock = new();
 	private readonly Dictionary<string, PixelImage> _images = [];
 	private readonly Dictionary<string, (string Error, DateTime At)> _missing = [];
@@ -81,11 +83,14 @@ public sealed class AssetCatalog(IAssetSource data)
 	/// <summary>The time source, replaceable for tests.</summary>
 	public Func<DateTime> Clock { get; set; } = () => DateTime.UtcNow;
 
-	/// <summary>Reads a file of the program's data, else the workspace file of that name, or null.</summary>
-	public byte[]? Read(string name) => data.Read(Normalize(name)) ?? ReadWorkspace(name);
+	/// <summary>Reads a file of the program's data, else the workspace file of that name, else the default file of that name, or null.</summary>
+	public byte[]? Read(string name) => data.Read(Normalize(name)) ?? ReadWorkspace(name) ?? ReadDefault(name);
+
+	/// <summary>Reads one of the default animations, pictures and sounds the program comes with by its file name, or null.</summary>
+	private byte[]? ReadDefault(string name) => _defaults.Value.TryGetValue(GoPath.Base(Normalize(name)), out var file) ? data.Read(file) : null;
 
 	/// <summary>Reads an animation by the name scripts use for it, from the program's data or the workspace, or null.</summary>
-	public byte[]? ReadAnimation(string name) => FileTypes.AnimationFiles(name).Select(file => Read("ganis/" + file)).FirstOrDefault(found => found is not null);
+	public byte[]? ReadAnimation(string name) => FileTypes.AnimationFiles(name).Select(file => data.Read("ganis/" + file) ?? ReadWorkspace(file)).Concat(FileTypes.AnimationFiles(name).Select(ReadDefault)).FirstOrDefault(found => found is not null);
 
 	/// <summary>Reads an animation of the workspace by the name scripts use for it, or null.</summary>
 	public byte[]? ReadWorkspaceAnimation(string name) => FileTypes.AnimationFiles(name).Select(ReadWorkspace).FirstOrDefault(found => found is not null);
@@ -111,6 +116,8 @@ public sealed class AssetCatalog(IAssetSource data)
 		folder = Normalize(folder).TrimEnd('/');
 		var suffix = "/" + folder;
 		var found = data.ListFiles(folder).ToList();
+		foreach (var part in folder switch { "ganis" => ["ani"], "sounds" => [folder], "images" => DefaultPictures, _ => Array.Empty<string>() })
+			found.AddRange(data.ListFiles("defaults/" + part).Where(file => GoPath.Ext(file) != ".txt").Select(file => folder + "/" + GoPath.Base(file)));
 		foreach (var file in WorkspaceFiles())
 		{
 			var parent = Path.GetDirectoryName(file)?.Replace('\\', '/') ?? "";
@@ -356,6 +363,7 @@ public sealed class AssetCatalog(IAssetSource data)
 			_missing.Clear();
 			if (_workspaceIndex is null)
 				return true;
+			Forget(_defaults.Value.Keys.ToHashSet(StringComparer.OrdinalIgnoreCase));
 			if (changes is null)
 			{
 				_workspaceIndex = null;
@@ -457,9 +465,9 @@ public sealed class AssetCatalog(IAssetSource data)
 		}
 		var extension = Path.GetExtension(name).ToLowerInvariant();
 		var candidates = extension == "" ? new[] { name + ".png", name + ".gif", name + ".jpg", name + ".bmp" } : extension == ".png" ? [name, Path.ChangeExtension(name, ".gif")] : [name];
-		foreach (var candidate in candidates)
+		var own = name.StartsWith(OwnIcons, StringComparison.OrdinalIgnoreCase);
+		foreach (var bytes in candidates.Select(candidate => data.Read(candidate) ?? (own ? null : ReadWorkspace(candidate))).Concat(own ? [] : candidates.Select(ReadDefault)))
 		{
-			var bytes = data.Read(candidate) ?? (name.StartsWith(OwnIcons, StringComparison.OrdinalIgnoreCase) ? null : ReadWorkspace(candidate));
 			if (bytes is null)
 				continue;
 			var picture = ImageCodec.Decode(bytes);
@@ -493,7 +501,7 @@ public sealed class AssetCatalog(IAssetSource data)
 			if (_gifs.TryGetValue(name, out var cached))
 				return cached;
 		}
-		var bytes = data.Read(name) ?? ReadWorkspace(name);
+		var bytes = Read(name);
 		var frames = bytes is null ? [] : ImageCodec.DecodeAnimation(bytes);
 		foreach (var (frame, _) in frames)
 			frame.Retained = true;
@@ -645,7 +653,8 @@ public sealed class AssetCatalog(IAssetSource data)
 					UseWorkspaceFiles(found);
 				}
 				if (!found.SequenceEqual(files))
-					ForgetImages("");
+					lock (_lock)
+						ForgetAll();
 				files = found;
 			}
 			cache.Save(folder, files, Current);

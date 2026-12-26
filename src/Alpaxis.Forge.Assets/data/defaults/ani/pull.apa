@@ -1,0 +1,147 @@
+APXANI 1
+loop
+continuous
+default ATTR1 hat0.png
+default HEAD head0.png
+default BODY body.png
+sprite 0 SPRITES at=0,0 size=24,12 name=shadow
+sprite 40 ATTR1 at=0,0 size=48,48 name="hat up"
+sprite 41 ATTR1 at=48,0 size=48,48 name="hat left"
+sprite 42 ATTR1 at=96,0 size=48,48 name="hat down"
+sprite 43 ATTR1 at=144,0 size=48,48 name="hat right"
+sprite 44 ATTR1 at=0,48 size=48,48 name="hat up back"
+sprite 46 ATTR1 at=96,48 size=48,48 name="hat down back"
+sprite 50 ATTR1 at=48,48 size=35,48 name="hat left"
+sprite 51 ATTR1 at=157,48 size=35,48 name="hat right"
+sprite 52 ATTR1 at=48,48 size=34,48 name="hat left"
+sprite 53 ATTR1 at=158,48 size=34,48 name="hat right"
+sprite 104 HEAD at=0,272 size=32,32 name="head up effort"
+sprite 105 HEAD at=0,304 size=32,32 name="head left effort"
+sprite 106 HEAD at=0,336 size=32,32 name="head down effort"
+sprite 107 HEAD at=0,368 size=32,32 name="head right effort"
+sprite 108 HEAD at=0,128 size=32,48 name="head up back"
+sprite 110 HEAD at=0,176 size=32,32 name="head left back"
+sprite 111 HEAD at=0,240 size=32,32 name="head right back"
+sprite 112 HEAD at=0,176 size=32,32 name="head left back"
+sprite 113 HEAD at=0,240 size=32,32 name="head right back"
+sprite 300 BODY at=0,676 size=10,18 name="body row 21 up part"
+sprite 301 BODY at=22,676 size=10,18 name="body row 21 up part"
+sprite 302 BODY at=0,498 size=10,13 name="body arms raised up part"
+sprite 303 BODY at=22,498 size=10,13 name="body arms raised up part"
+sprite 304 BODY at=0,162 size=8,9 name="body step b high up part"
+sprite 305 BODY at=24,38 size=8,9 name="body step a high up part"
+sprite 306 BODY at=0,439 size=32,9 name="body pull up part"
+sprite 307 BODY at=0,416 size=32,24 name="body pull up part"
+sprite 308 BODY at=32,437 size=32,11 name="body pull left part"
+sprite 309 BODY at=38,436 size=2,1 name="body pull left part"
+sprite 310 BODY at=40,416 size=24,19 name="body pull left part"
+sprite 311 BODY at=38,434 size=26,3 name="body pull left part"
+sprite 312 BODY at=32,425 size=9,9 name="body pull left part"
+sprite 313 BODY at=64,416 size=32,24 name="body pull down part"
+sprite 314 BODY at=64,437 size=32,11 name="body pull down part"
+sprite 315 BODY at=96,437 size=32,11 name="body pull right part"
+sprite 316 BODY at=120,436 size=2,1 name="body pull right part"
+sprite 317 BODY at=96,416 size=24,19 name="body pull right part"
+sprite 318 BODY at=96,434 size=26,3 name="body pull right part"
+sprite 319 BODY at=119,425 size=9,9 name="body pull right part"
+sprite 320 BODY at=0,416 size=32,23 name="body pull up part"
+sprite 321 BODY at=32,425 size=10,9 name="body pull left part"
+sprite 322 BODY at=118,425 size=10,9 name="body pull right part"
+sprite 323 BODY at=0,416 size=32,22 name="body pull up part"
+sprite 324 BODY at=38,434 size=26,4 name="body pull left part"
+sprite 325 BODY at=32,425 size=11,9 name="body pull left part"
+sprite 326 BODY at=96,434 size=26,4 name="body pull right part"
+sprite 327 BODY at=117,425 size=11,9 name="body pull right part"
+sprite 600 np_movefx1.png at=0,130 size=9,6 name=dustL1
+sprite 601 np_movefx1.png at=0,116 size=9,6 name=dustR1
+sprite 602 HEAD at=0,208 size=32,32 name="head down back"
+sprite 603 np_movefx1.png at=12,130 size=12,7 name=dustL2
+sprite 604 np_movefx1.png at=12,116 size=12,7 name=dustR2
+sprite 605 np_movefx1.png at=27,130 size=13,9 name=dustL3
+sprite 606 np_movefx1.png at=27,116 size=13,9 name=dustR3
+sprite 607 np_movefx1.png at=43,130 size=14,8 name=dustL4
+sprite 608 np_movefx1.png at=43,116 size=14,8 name=dustR4
+sprite 609 np_movefx1.png at=60,130 size=14,7 name=dustL5
+sprite 610 np_movefx1.png at=60,116 size=14,7 name=dustR5
+attach 104 40 at=-8,-15
+attach 105 41 at=-12,-17
+attach 106 42 at=-8,-15
+attach 107 43 at=-4,-17
+attach 108 44 at=-8,8
+attach 110 50 at=2,-9
+attach 111 51 at=-5,-9
+attach 112 52 at=2,-9
+attach 113 53 at=-4,-9
+attach 602 46 at=-8,-14
+frame wait=1:
+	up 0 12,34 306 8,40 307 8,17 302 8,14 303 30,14 304 9,22 305 31,22 300 8,0 301 30,0 104 8,3
+	left 0 12,36 308 7,37 309 13,36 310 15,16 311 13,34 312 7,25 105 13,1
+	down 0 12,34 313 8,14 314 8,35 106 8,3
+	right 0 12,36 315 9,37 316 33,36 317 9,16 318 9,34 319 32,25 107 3,1
+end
+frame:
+	up 0 12,34 306 8,40 320 8,18 302 8,14 303 30,14 304 9,23 305 31,23 300 8,0 301 30,0 104 8,3
+	left 0 12,36 308 7,37 309 13,36 310 16,16 311 14,34 321 7,25 105 13,1
+	down 0 12,34 313 8,13 314 8,35 106 8,3
+	right 0 12,36 315 9,37 316 33,36 317 8,16 318 8,34 322 31,25 107 3,1
+end
+frame:
+	up 0 12,34 306 8,40 320 8,18 302 8,14 303 30,14 304 9,23 305 31,23 300 8,0 301 30,0 104 8,4
+	left 0 12,36 308 7,37 309 13,36 310 16,16 311 14,34 321 7,25 105 14,1
+	down 0 12,34 313 8,13 314 8,35 106 8,2
+	right 0 12,36 315 9,37 316 33,36 317 8,16 318 8,34 322 31,25 107 2,1
+end
+frame:
+	up 0 12,34 306 8,40 323 8,19 302 8,14 303 30,14 304 9,24 305 31,24 108 8,-4 300 8,0 301 30,0 600 6,40
+	left 0 12,36 308 7,37 309 13,36 310 17,16 324 14,34 325 7,25 110 15,2 601 27,40
+	down 0 12,34 313 8,12 314 8,35 602 8,2 600 6,38
+	right 0 12,36 315 9,37 316 33,36 317 7,16 326 8,34 327 30,25 111 1,2 600 12,40
+end
+frame:
+	up 0 12,34 306 8,40 323 8,19 302 8,14 303 30,14 304 9,24 305 31,24 108 8,-3 300 8,0 301 30,0 603 3,39 601 33,41
+	left 0 12,36 601 31,37 308 7,37 309 13,36 310 17,16 324 14,34 325 7,25 112 16,2 604 27,39
+	down 0 12,34 313 8,12 314 8,35 602 8,1 603 3,37 601 33,39
+	right 0 12,36 600 8,37 315 9,37 316 33,36 317 7,16 326 8,34 327 30,25 113 0,2 603 9,39
+end
+frame:
+	up 0 12,34 306 8,40 323 8,19 302 8,14 303 30,14 304 9,24 305 31,24 108 8,-2 300 8,0 301 30,0 605 1,37 604 33,40
+	left 0 12,36 604 31,36 308 7,37 309 13,36 310 17,16 324 14,34 325 7,25 112 16,3 606 28,37
+	down 0 12,34 313 8,12 314 8,35 602 8,1 605 1,35 604 33,38
+	right 0 12,36 603 5,36 315 9,37 316 33,36 317 7,16 326 8,34 327 30,25 113 0,3 605 7,37
+end
+frame:
+	up 0 12,34 306 8,40 323 8,19 302 8,14 303 30,14 304 9,24 305 31,24 108 8,-2 300 8,0 301 30,0 607 -1,36 606 34,38
+	left 0 12,36 606 32,34 308 7,37 309 13,36 310 17,16 324 14,34 325 7,25 112 16,3 608 29,36
+	down 0 12,34 313 8,12 314 8,35 602 8,1 607 -1,34 606 34,36
+	right 0 12,36 605 3,34 315 9,37 316 33,36 317 7,16 326 8,34 327 30,25 113 0,3 607 5,36
+end
+frame wait=1:
+	up 0 12,34 306 8,40 323 8,19 302 8,14 303 30,14 304 9,24 305 31,24 108 8,-3 300 8,0 301 30,0 609 -2,35 608 35,37
+	left 0 12,36 608 33,33 308 7,37 309 13,36 310 17,16 324 14,34 325 7,25 112 16,2 610 30,35
+	down 0 12,34 313 8,12 314 8,35 602 8,0 609 -2,33 608 35,35
+	right 0 12,36 607 1,33 315 9,37 316 33,36 317 7,16 326 8,34 327 30,25 113 0,2 609 4,35
+end
+frame wait=1:
+	up 0 12,34 306 8,40 323 8,19 302 8,14 303 30,14 304 9,24 305 31,24 108 8,-2 300 8,0 301 30,0
+	left 0 12,36 308 7,37 309 13,36 310 17,16 324 14,34 325 7,25 112 16,3
+	down 0 12,34 313 8,12 314 8,35 602 8,1
+	right 0 12,36 315 9,37 316 33,36 317 7,16 326 8,34 327 30,25 113 0,3
+end
+frame:
+	up 0 12,34 306 8,40 320 8,18 302 8,14 303 30,14 304 9,23 305 31,23 108 8,-4 300 8,0 301 30,0
+	left 0 12,36 308 7,37 309 13,36 310 16,16 311 14,34 321 7,25 110 15,2
+	down 0 12,34 313 8,13 314 8,35 602 8,1
+	right 0 12,36 315 9,37 316 33,36 317 8,16 318 8,34 322 31,25 111 1,2
+end
+frame:
+	up 0 12,34 306 8,40 320 8,18 302 8,14 303 30,14 304 9,23 305 31,23 300 8,0 301 30,0 104 8,3
+	left 0 12,36 308 7,37 309 13,36 310 16,16 311 14,34 321 7,25 105 13,1
+	down 0 12,34 313 8,13 314 8,35 106 8,2
+	right 0 12,36 315 9,37 316 33,36 317 8,16 318 8,34 322 31,25 107 3,1
+end
+frame wait=1:
+	up 0 12,34 306 8,40 307 8,17 302 8,14 303 30,14 304 9,22 305 31,22 300 8,0 301 30,0 104 8,4
+	left 0 12,36 308 7,37 309 13,36 310 15,16 311 13,34 312 7,25 105 13,2
+	down 0 12,34 313 8,14 314 8,35 106 8,3
+	right 0 12,36 315 9,37 316 33,36 317 9,16 318 9,34 319 32,25 107 3,2
+end

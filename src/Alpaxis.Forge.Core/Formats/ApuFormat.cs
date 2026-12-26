@@ -37,7 +37,7 @@ public static class ApuFormat
 					break;
 				case "files":
 					var folder = element.Value(0).TrimEnd('/');
-					files.AddRange((element.Block ?? []).Where(line => !string.IsNullOrWhiteSpace(line)).Select(line => new PackageFile(folder, line.Trim(), element.Text("encrypt") == "no")));
+					files.AddRange((element.Block ?? []).Where(line => !string.IsNullOrWhiteSpace(line)).Select(line => new PackageFile(folder, line.Trim(), element.Text("encrypt") == "no", null, element.Text("license"))));
 					break;
 				case "program":
 					files.Add(PackageFile.At(element.Value(0), false, element.Text("signature")));
@@ -86,9 +86,9 @@ public static class ApuFormat
 				index++;
 				continue;
 			}
-			var block = package.Files.Skip(index).TakeWhile(file => file.Signature is null && file.Folder == first.Folder && file.Readable == first.Readable).Select(file => file.Name).ToList();
+			var block = package.Files.Skip(index).TakeWhile(file => file.Signature is null && file.Folder == first.Folder && file.Readable == first.Readable && file.License == first.License).Select(file => file.Name).ToList();
 			text.Append("files");
-			(first.Folder == "" ? text : text.Value(first.Folder)).Named("encrypt", first.Readable ? "no" : "yes", "yes").Block(block);
+			(first.Folder == "" ? text : text.Value(first.Folder)).Named("encrypt", first.Readable ? "no" : "yes", "yes").Named("license", first.License, "").Block(block);
 			index += block.Count;
 		}
 		return ByteText.Encode(text.ToString());

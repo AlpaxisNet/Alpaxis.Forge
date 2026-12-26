@@ -1,0 +1,109 @@
+APXANI 1
+next ridestill
+default ATTR1 hat0.png
+default HEAD head0.png
+default BODY body.png
+sprite 0 SPRITES at=0,0 size=24,12 name=shadow
+sprite 40 ATTR1 at=0,0 size=48,48 name="hat up"
+sprite 41 ATTR1 at=48,0 size=48,48 name="hat left"
+sprite 42 ATTR1 at=96,0 size=48,48 name="hat down"
+sprite 43 ATTR1 at=144,0 size=48,48 name="hat right"
+sprite 100 HEAD at=0,0 size=32,32 name="head up"
+sprite 101 HEAD at=0,32 size=32,32 name="head left"
+sprite 102 HEAD at=0,64 size=32,32 name="head down"
+sprite 103 HEAD at=0,96 size=32,32 name="head right"
+sprite 105 HEAD at=0,304 size=32,32 name="head left effort"
+sprite 106 HEAD at=0,336 size=32,32 name="head down effort"
+sprite 107 HEAD at=0,368 size=32,32 name="head right effort"
+sprite 140 HORSE at=0,0 size=48,64 name="horse still up"
+sprite 142 HORSE at=48,0 size=48,64 name="horse still down"
+sprite 148 HORSE at=0,384 size=48,64 name="horse short up"
+sprite 150 HORSE at=48,384 size=48,64 name="horse short down"
+sprite 154 HORSE at=48,23 size=48,41 name="horse still down head"
+sprite 160 HORSE at=48,407 size=48,41 name="horse short down head"
+sprite 161 HORSE at=20,103 size=14,25 name="horse still left leg"
+sprite 162 HORSE at=0,64 size=37,40 name="horse still left neck"
+sprite 163 HORSE at=0,128 size=62,64 name="horse still right trunk"
+sprite 164 HORSE at=62,167 size=14,25 name="horse still right leg"
+sprite 165 HORSE at=59,128 size=37,40 name="horse still right neck"
+sprite 172 HORSE at=34,448 size=62,64 name="horse short left trunk"
+sprite 173 HORSE at=20,487 size=14,25 name="horse short left leg"
+sprite 174 HORSE at=0,448 size=37,40 name="horse short left neck"
+sprite 175 HORSE at=0,512 size=62,64 name="horse short right trunk"
+sprite 176 HORSE at=62,551 size=14,25 name="horse short right leg"
+sprite 177 HORSE at=59,512 size=37,40 name="horse short right neck"
+sprite 253 BODY at=32,416 size=32,32 name="body pull left"
+sprite 255 BODY at=96,416 size=32,32 name="body pull right"
+sprite 266 BODY at=64,512 size=32,32 name="body no arms stand down"
+sprite 277 BODY at=32,608 size=32,32 name="body no arms step c left"
+sprite 300 BODY at=66,333 size=9,19 name="body grab down part"
+sprite 301 BODY at=85,333 size=9,19 name="body grab down part"
+sprite 660 np_movefx2.png at=0,60 size=44,12 name=longshadow
+sprite 661 HORSE at=34,64 size=62,64 name="horse still left trunk"
+attach 100 40 at=-8,-18
+attach 101 41 at=-12,-18
+attach 102 42 at=-8,-18
+attach 103 43 at=-4,-18
+attach 105 41 at=-12,-17
+attach 106 42 at=-8,-15
+attach 107 43 at=-4,-17
+frame:
+	up 0 12,45 148 0,-2 277 8,-2 100 8,-11
+	left 660 3,48 172 4,-2 173 -10,37 174 -30,0 253 10,3 105 10,-9
+	down 0 12,48 150 0,-2 266 8,0 160 0,21 300 9,6 301 30,6 106 8,-13
+	right 660 1,48 175 -18,-2 176 44,37 177 41,0 255 6,3 107 6,-9
+end
+frame:
+	up 0 12,45 148 0,-2 277 8,-2 100 8,-11
+	left 660 3,48 172 3,-2 173 -11,37 174 -31,1 253 9,3 105 9,-9
+	down 0 12,48 150 0,-2 266 8,1 160 0,21 300 9,7 301 30,7 106 8,-12
+	right 660 1,48 175 -17,-2 176 45,37 177 42,1 255 7,3 107 7,-9
+end
+frame:
+	up 0 12,45 140 0,-2 277 8,-2 100 8,-11
+	left 660 3,48 661 4,-2 161 -10,37 162 -30,1 253 10,3 105 10,-9
+	down 0 12,48 142 0,-2 266 8,0 154 0,21 300 9,6 301 30,6 106 8,-13
+	right 660 1,48 163 -18,-2 164 44,37 165 41,1 255 6,3 107 6,-9
+end
+frame:
+	up 0 12,45 148 0,-2 277 8,-2 100 8,-13
+	left 660 3,48 172 5,-2 173 -9,37 174 -29,0 253 10,3 101 11,-10
+	down 0 12,48 150 0,-2 266 8,0 160 0,21 300 9,6 301 30,6 102 8,-14
+	right 660 1,48 175 -19,-2 176 43,37 177 40,0 255 6,3 103 5,-10
+end
+frame:
+	up 0 12,45 148 0,-2 277 8,-2 100 8,-13
+	left 660 3,48 172 5,-2 173 -9,37 174 -29,-1 253 11,3 101 12,-10
+	down 0 12,48 150 0,-2 266 8,-1 160 0,21 300 9,5 301 30,5 102 8,-15
+	right 660 1,48 175 -19,-2 176 43,37 177 40,-1 255 5,3 103 4,-10
+end
+frame:
+	up 0 12,45 140 0,-2 277 8,-2 100 8,-12
+	left 660 3,48 661 6,-2 161 -8,37 162 -28,0 253 11,3 101 12,-9
+	down 0 12,48 142 0,-2 266 8,-1 154 0,21 300 9,5 301 30,5 102 8,-14
+	right 660 1,48 163 -20,-2 164 42,37 165 39,0 255 5,3 103 4,-9
+end
+frame:
+	up 0 12,45 140 0,-2 277 8,-2 100 8,-12
+	left 660 3,48 661 6,-2 161 -8,37 162 -28,0 253 11,3 101 12,-9
+	down 0 12,48 142 0,-2 266 8,-1 154 0,21 300 9,5 301 30,5 102 8,-14
+	right 660 1,48 163 -20,-2 164 42,37 165 39,0 255 5,3 103 4,-9
+end
+frame:
+	up 0 12,45 148 0,-2 277 8,-2 100 8,-13
+	left 660 3,48 172 6,-2 173 -8,37 174 -28,-1 253 11,3 101 12,-10
+	down 0 12,48 150 0,-2 266 8,-1 160 0,21 300 9,5 301 30,5 102 8,-15
+	right 660 1,48 175 -20,-2 176 42,37 177 39,-1 255 5,3 103 4,-10
+end
+frame:
+	up 0 12,45 148 0,-2 277 8,-2 100 8,-13
+	left 660 3,48 172 6,-2 173 -8,37 174 -28,-1 253 11,3 101 12,-10
+	down 0 12,48 150 0,-2 266 8,-1 160 0,21 300 9,5 301 30,5 102 8,-15
+	right 660 1,48 175 -20,-2 176 42,37 177 39,-1 255 5,3 103 4,-10
+end
+frame:
+	up 0 12,45 140 0,-2 277 8,-2 100 8,-13
+	left 660 3,48 661 6,-2 161 -8,37 162 -28,-1 253 11,3 101 12,-10
+	down 0 12,48 142 0,-2 266 8,-1 154 0,21 300 9,5 301 30,5 102 8,-15
+	right 660 1,48 163 -20,-2 164 42,37 165 39,-1 255 5,3 103 4,-10
+end

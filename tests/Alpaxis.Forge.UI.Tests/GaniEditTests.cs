@@ -19,7 +19,7 @@ public sealed class GaniEditTests : IDisposable
 	{
 		Directory.CreateDirectory(_folder);
 		File.WriteAllText(Path.Combine(_folder, "walk.apa"), Walk);
-		foreach (var name in new[] { "sprites.png", "body.png", "head19.png" })
+		foreach (var name in new[] { "sprites.png", "body.png", "head0.png" })
 			File.WriteAllBytes(Path.Combine(_folder, name), ImageCodec.EncodePng(new PixelImage(128, 128)));
 		_studio = new Studio(new FileSystemStorage(), "{\"tutorials\":[\"forge\",\"explorer\",\"server\",\"sync\",\"players\",\"tileset\",\"apx\",\"apm\",\"apa\",\"editor\",\"level\",\"script\",\"gani\",\"mcp\",\"npc\"],\"workingDir\":" + JsonValue.Create(_folder).ToJsonString() + "}");
 	}

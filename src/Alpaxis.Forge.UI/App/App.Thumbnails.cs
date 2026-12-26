@@ -75,7 +75,7 @@ public sealed partial class ForgeEditor
 		if (c.Button(Bs("refresh:" + view.Id), again, "Refresh", new ButtonOptions { Kind = ButtonKind.Toolbar }))
 		{
 			view.Known.Clear();
-			LoadNode(view.Folder);
+			Reload(view.Folder);
 		}
 		var filter = c.Input(view.Filter, search, "", "Search").Text.Trim();
 		var nodes = (view.Folder.Children ?? []).Where(node => node.Label.Contains(filter, StringComparison.OrdinalIgnoreCase)).ToList();

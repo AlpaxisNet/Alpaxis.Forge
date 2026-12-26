@@ -54,7 +54,7 @@ end
 
 | Element | Meaning |
 | --- | --- |
-| `tileset <image>` | The tileset: a picture, or an `.apt` ([Tileset](#tileset-apt)). `type` is the tile type table of a picture, default 0 |
+| `tileset <image>` | The tileset: a picture, or an `.apt` ([Tileset definition](#tileset-definition-apt)). `type` is the tile type table of a picture, default 0 |
 | `settings` | What the level sets itself; see below |
 | `layer <number>:` | Rows `x y tiles`: the first tile's position and then two characters for each tile, the same base64 tile numbers as in `.nw` (`A`-`Z`, `a`-`z`, `0`-`9`, `+`, `/`; first character times 64 plus the second). Layer 0 is the ground. Above layer 0 the pair `//` is no tile, and rows and row ends without tiles are left out |
 | `link` | `x`, `y`, `width` (1), `height` (1), `to` (file name with extension), `at` (name of a spot of that level, none), `newx`, `newy` (a number, `playerx` or `playery`; 0), `newlayer` (0), `layer` (0). With `at` the player arrives at the spot. `newx` and `newy` count when the level has no such spot or is not an `.apx` |
@@ -266,7 +266,7 @@ The game plays a level larger than 64x64 as a map of parts, and every floor of a
 
 A real file with such a name is taken instead, so a folder should not have both `hall.apx` and `hall.apm`; the checks of the editor tell it. Areas can lie over the borders of the parts, and a roof with `fade=yes` fades in all of them at once. `heights:` do not count in levels larger than 64x64. `savelevel` on a large level writes the tiles back and leaves every other line as it is.
 
-## Tileset (.apt)
+## Tileset definition (.apt)
 
 ```
 APXTILES 1
@@ -341,7 +341,7 @@ description:
 	Heads, bodies and hats you can open and edit.
 end
 include menus.apu
-files levels/heads encrypt=no:
+files levels/heads encrypt=no license=levels/heads/LICENSE.txt:
 	head1.png
 	cool hat.png
 end
@@ -356,7 +356,7 @@ A package lists files that a server gives the clients of its players.
 | --- | --- |
 | `package <name>` | `version` (0): a client fetches files again when it is higher than the one it has. `mode`: `optional` (default), `required` or `base`. `platform` (`any`): the package counts only on that platform, such as `win`, `linux` or `android`. `check=contents` compares the contents of files instead of their times |
 | `description:` | The text players see |
-| `files <folder>:` | One file name in each line, without quotes; blanks inside are fine and empty lines are skipped. Without a folder the files are at the top. `encrypt=no` keeps them readable on the disk of the player |
+| `files <folder>:` | One file name in each line, without quotes; blanks inside are fine and empty lines are skipped. Without a folder the files are at the top. `encrypt=no` keeps them readable on the disk of the player. `license=<path>` names a text that players get with these files; see below |
 | `include <file>` | Another package that belongs to it, `.apu` or `.gupd` |
 | `accounts <name> <name>` | The accounts it is meant for; everyone without this line |
 | `flag <key> <value>` | A value scripts read from the package |
@@ -365,6 +365,11 @@ A package lists files that a server gives the clients of its players.
 Client and server number the files from top to bottom, over all `files` and `program` lines. Servers find files by their name alone, so a name is in a package once. The name of a package file has lower-case letters, digits, `_` and `-`.
 
 A `.gupd` keeps its version when it is converted, and it stays beside the new file for clients that read only that. `USECHECKSUM` counts only as a bare word, as in the client, and `PROTECTOVERWRITE`, which never did anything, is left out. A `.gupd` whose `PLATFORM` changes between its files is refused, because a package has one platform.
+
+The license of a `files` block is a full path on the server that begins with `levels/`, and it is not listed as a file. Several blocks can name the same one, and blocks of one folder with different licenses stay apart. Clients save it as a readable file in `levels/<server name>/licenses/<package>/<path>`, also when the files are encrypted.
+
+- The path has printable ASCII without `\ : * ? " < > |`, at most 200 characters, and no empty part, `.` or `..`. No part begins or ends with a blank or ends with a dot. The name ends in `.txt` or `.md`, or is `LICENSE` or `COPYING`.
+- The file is UTF-8 text without zero bytes, from 1 byte to 256 KB. Servers do not send any other.
 
 ## Only in these formats
 

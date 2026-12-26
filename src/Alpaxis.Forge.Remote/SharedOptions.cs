@@ -36,6 +36,7 @@ public sealed class SharedOptions
 		["dontsavepassword"] = "false",
 		["checkforupdates"] = "true",
 		["closetotray"] = "true",
+		["closetotrayalone"] = "false",
 		["chatfontfamily"] = "Sans",
 		["chatfontsize"] = "9",
 		["filebrowserhoverpreview"] = "true",

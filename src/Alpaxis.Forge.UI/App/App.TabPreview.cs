@@ -11,18 +11,22 @@ public sealed partial class ForgeEditor
 {
 	private Doc? _snapDoc;
 	private PixelImage? _snapImage;
+	private string _dragTitle = "";
+
+	/// <summary>The document whose picture follows the pointer: that of the dragged tab, or one of the group that is dragged away; -1 for none.</summary>
+	private int DraggedDoc() => _tabBar.GroupAway is not { } group ? DocOfTab(_tabBar.DragFrom) : Active >= 0 && Active < Docs.Count && Docs[Active].Group == group ? Active : Docs.FindIndex(doc => doc.Group == group && doc.View == DocsIn);
 
 	/// <summary>Takes a picture of the document being dragged by its tab, once per drag.</summary>
 	private void CaptureTabPreview(UiContext c, PointI size)
 	{
-		var index = DocOfTab(_tabBar.DragFrom);
+		var index = DraggedDoc();
 		if (index < 0 || _snapDoc == Docs[index] || size.X <= 0 || size.Y <= 0)
 			return;
 		_snapDoc = Docs[index];
 		_snapImage = null;
 		var savedActive = Active;
 		var savedBottom = _tabsBottom;
-		var savedDrag = (_tabBar.DragFrom, _tabBar.DragActive, _tabBar.DragX, _tabBar.DragY);
+		var savedDrag = (_tabBar.DragFrom, _tabBar.DragActive, _tabBar.DragX, _tabBar.DragY, _tabBar.GroupDrag, _tabBar.GroupDragActive, _tabBar.GroupAway);
 		PixelImage shot;
 		try
 		{
@@ -45,13 +49,13 @@ public sealed partial class ForgeEditor
 		{
 			Active = savedActive;
 			_tabsBottom = savedBottom;
-			(_tabBar.DragFrom, _tabBar.DragActive, _tabBar.DragX, _tabBar.DragY) = savedDrag;
+			(_tabBar.DragFrom, _tabBar.DragActive, _tabBar.DragX, _tabBar.DragY, _tabBar.GroupDrag, _tabBar.GroupDragActive, _tabBar.GroupAway) = savedDrag;
 		}
 	}
 
 	private (int Wide, PointI Picture) TabPreviewParts(UiContext c, Doc doc)
 	{
-		var headWidth = c.Measure(doc.Title, _metrics.BodySize, _metrics.FontName, 1 << 20, TextAlign.Start).X + c.Dp(58);
+		var headWidth = c.Measure(_dragTitle, _metrics.BodySize, _metrics.FontName, 1 << 20, TextAlign.Start).X + c.Dp(58);
 		var view = new PointI(0, 0);
 		if (_snapImage is { } snap && snap.Width > 0 && snap.Height > 0)
 		{
@@ -86,7 +90,7 @@ public sealed partial class ForgeEditor
 					c.DrawIcon(icon, RectI.From(tx, (head - Px(18)) / 2, tx + Px(18), (head + Px(18)) / 2));
 					tx += Px(24);
 				}
-				c.TextMid(RectI.From(tx, 1, width - Px(8), head), doc.Title, _metrics.BodySize, new Rgba(0xe0, 0xe0, 0xe0), TextAlign.Start);
+				c.TextMid(RectI.From(tx, 1, width - Px(8), head), _dragTitle, _metrics.BodySize, new Rgba(0xe0, 0xe0, 0xe0), TextAlign.Start);
 				c.Fill(RectI.From(0, head, width, head + 1), new Rgba(0x1a, 0x1a, 0x1a));
 				if (view.Y > 0 && _snapImage is { } image)
 				{

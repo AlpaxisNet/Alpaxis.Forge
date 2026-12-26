@@ -61,7 +61,7 @@ public sealed partial class ForgeEditor
 			LoadSettings();
 			RestoreSession();
 			if (Assets.Workspace == "" && _tutorialsSeen.Contains("forge"))
-				AskConfirm("Forge ships without game art. Choose the folder that holds your own images, ganis, sounds and levels; it is scanned for every file the editor needs.", false, ChooseWorkingDirectory);
+				AskConfirm("Forge comes with a default character, animations and sounds. Choose the folder that holds your own images, animations, sounds and levels; it is scanned for every file the editor needs.", false, ChooseWorkingDirectory);
 			if (Host.CanCheckForUpdates && Shared.On("checkforupdates"))
 				CheckUpdate(false, TimeSpan.FromSeconds(3));
 		}
@@ -109,7 +109,7 @@ public sealed partial class ForgeEditor
 
 	private void DrawNewFile(UiContext c, RectI window)
 	{
-		var r = Centered(window, 223, 242);
+		var r = Centered(window, 243, 242);
 		c.DropShadow(r);
 		c.Fill(r, c.Th.DialogBg);
 		c.Stroke(r, 2, new Rgba(0x40, 0x40, 0x40));
@@ -118,13 +118,13 @@ public sealed partial class ForgeEditor
 		[
 			("newLevel", "Level (" + ApxFormat.Extension + ")", ApxFormat.Extension),
 			("newAnimation", "Animation (" + FileTypes.Animation + ")", FileTypes.Animation),
-			("newTileset", "Tileset (" + AptFormat.Extension + ")", AptFormat.Extension),
+			("newTileset", "Tileset Definition (" + AptFormat.Extension + ")", AptFormat.Extension),
 			("newPackage", "Update Package (" + FileTypes.Package + ")", FileTypes.Package),
 		];
 		var y = r.Min.Y + 49;
 		foreach (var item in items)
 		{
-			var br = RectI.From(r.Min.X + 30, y, r.Min.X + 193, y + 26);
+			var br = RectI.From(r.Min.X + 30, y, r.Min.X + 213, y + 26);
 			c.MarkRect(item.Id, br);
 			if (c.Button(Bs(item.Id), br, item.Label, new ButtonOptions { Kind = ButtonKind.Small, AlignLeft = true, PadX = 5 }))
 			{
@@ -154,7 +154,7 @@ public sealed partial class ForgeEditor
 			}
 			y += 34;
 		}
-		if (c.Button(Bs("newCancel"), RectI.From(r.Min.X + 130, r.Min.Y + 192, r.Min.X + 193, r.Min.Y + 218), "Cancel", new ButtonOptions { Kind = ButtonKind.Small }))
+		if (c.Button(Bs("newCancel"), RectI.From(r.Min.X + 150, r.Min.Y + 192, r.Min.X + 213, r.Min.Y + 218), "Cancel", new ButtonOptions { Kind = ButtonKind.Small }))
 			ShowNewFile = false;
 	}
 

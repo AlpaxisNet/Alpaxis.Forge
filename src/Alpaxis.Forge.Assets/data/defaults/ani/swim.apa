@@ -1,0 +1,443 @@
+APXANI 1
+loop
+continuous
+default ATTR1 hat0.png
+default HEAD head0.png
+default BODY body.png
+sprite 40 ATTR1 at=0,0 size=48,48 name="hat up"
+sprite 41 ATTR1 at=48,0 size=48,48 name="hat left"
+sprite 42 ATTR1 at=96,0 size=48,48 name="hat down"
+sprite 43 ATTR1 at=144,0 size=48,48 name="hat right"
+sprite 50 ATTR1 at=49,0 size=47,48 name="hat left"
+sprite 51 ATTR1 at=144,0 size=47,48 name="hat right"
+sprite 52 ATTR1 at=50,0 size=46,48 name="hat left"
+sprite 53 ATTR1 at=144,0 size=46,48 name="hat right"
+sprite 100 HEAD at=0,0 size=32,32 name="head up"
+sprite 101 HEAD at=0,32 size=32,32 name="head left"
+sprite 102 HEAD at=0,64 size=32,32 name="head down"
+sprite 103 HEAD at=0,96 size=32,32 name="head right"
+sprite 110 HEAD at=0,32 size=32,32 name="head left"
+sprite 111 HEAD at=0,96 size=32,32 name="head right"
+sprite 112 HEAD at=0,32 size=32,32 name="head left"
+sprite 113 HEAD at=0,96 size=32,32 name="head right"
+sprite 300 BODY at=4,518 size=24,8 name="body no arms stand up back"
+sprite 301 BODY at=4,526 size=24,6 name="body no arms stand up back" color=0.64,0.92,1,0.72 mode=1
+sprite 302 BODY at=4,532 size=24,10 name="body no arms stand up hem and shoes" color=0.58,0.84,1,0.54 mode=1
+sprite 303 BODY at=32,466 size=8,6 name="body lift left arm" rotate=1.570796
+sprite 304 BODY at=32,472 size=6,2 name="body lift left arm" rotate=1.570796
+sprite 305 BODY at=36,464 size=4,2 name="body lift left arm" rotate=1.570796
+sprite 306 BODY at=42,461 size=5,1 name="body lift left arm" rotate=1.570796
+sprite 307 BODY at=40,462 size=8,6 name="body lift left arm" rotate=1.570796
+sprite 308 BODY at=40,468 size=6,2 name="body lift left arm" rotate=1.570796
+sprite 309 BODY at=40,470 size=3,1 name="body lift left arm" rotate=1.570796
+sprite 310 BODY at=120,466 size=8,6 name="body lift right arm" rotate=-1.570796
+sprite 311 BODY at=122,472 size=6,2 name="body lift right arm" rotate=-1.570796
+sprite 312 BODY at=120,464 size=4,2 name="body lift right arm" rotate=-1.570796
+sprite 313 BODY at=113,461 size=5,1 name="body lift right arm" rotate=-1.570796
+sprite 314 BODY at=112,462 size=8,6 name="body lift right arm" rotate=-1.570796
+sprite 315 BODY at=114,468 size=6,2 name="body lift right arm" rotate=-1.570796
+sprite 316 BODY at=117,470 size=3,1 name="body lift right arm" rotate=-1.570796
+sprite 317 BODY at=69,19 size=22,1 name="body stand down hem" color=0.58,0.84,1,0.54 mode=1
+sprite 318 BODY at=70,20 size=20,1 name="body stand down hem" color=0.58,0.84,1,0.54 mode=1
+sprite 319 BODY at=71,21 size=18,2 name="body stand down hem" color=0.58,0.84,1,0.54 mode=1
+sprite 320 BODY at=73,23 size=14,1 name="body stand down hem" color=0.58,0.84,1,0.54 mode=1
+sprite 321 BODY at=76,24 size=8,1 name="body stand down hem" color=0.58,0.84,1,0.54 mode=1
+sprite 322 BODY at=74,340 size=12,4 name="body grab down chest" color=0.64,0.92,1,0.72 mode=1
+sprite 323 BODY at=64,324 size=32,16 name="body grab down chest and arms"
+sprite 324 BODY at=64,340 size=11,4 name="body grab down chest and arms"
+sprite 325 BODY at=64,344 size=12,8 name="body grab down chest and arms"
+sprite 326 BODY at=85,340 size=11,4 name="body grab down chest and arms"
+sprite 327 BODY at=84,344 size=12,8 name="body grab down chest and arms"
+sprite 328 BODY at=32,518 size=16,12 name="body no arms stand left belly" rotate=-1.570796 color=0.64,0.92,1,0.72 mode=1
+sprite 329 BODY at=32,530 size=16,14 name="body no arms stand left hem and shoe" rotate=-1.570796 color=0.58,0.84,1,0.54 mode=1
+sprite 330 BODY at=48,518 size=12,12 name="body no arms stand left back" rotate=-1.570796
+sprite 331 BODY at=48,530 size=12,14 name="body no arms stand left hem and shoe" rotate=-1.570796 color=0.95,0.95,1,0.86 mode=1
+sprite 332 BODY at=66,335 size=1,1 name="body grab down outline"
+sprite 333 BODY at=66,336 size=1,6 name="body grab down outline under water" color=0.64,0.92,1,0.72 mode=1
+sprite 334 BODY at=66,335 size=1,2 name="body grab down outline under water" color=0.64,0.92,1,0.72 mode=1
+sprite 335 BODY at=40,494 size=8,18 name="body arms raised left arm" rotate=-1.570796
+sprite 336 BODY at=112,518 size=16,12 name="body no arms stand right belly" rotate=1.570796 color=0.64,0.92,1,0.72 mode=1
+sprite 337 BODY at=112,530 size=16,14 name="body no arms stand right hem and shoe" rotate=1.570796 color=0.58,0.84,1,0.54 mode=1
+sprite 338 BODY at=100,518 size=12,12 name="body no arms stand right back" rotate=1.570796
+sprite 339 BODY at=100,530 size=12,14 name="body no arms stand right hem and shoe" rotate=1.570796 color=0.95,0.95,1,0.86 mode=1
+sprite 340 BODY at=66,336 size=1,2 name="body grab down outline under water" color=0.64,0.92,1,0.72 mode=1
+sprite 341 BODY at=66,335 size=1,4 name="body grab down outline under water" color=0.64,0.92,1,0.72 mode=1
+sprite 342 BODY at=40,494 size=8,18 name="body arms raised left arm" rotate=1.570796
+sprite 343 BODY at=4,552 size=24,8 name="body no arms step a up back"
+sprite 344 BODY at=4,560 size=24,6 name="body no arms step a up back" color=0.64,0.92,1,0.72 mode=1
+sprite 345 BODY at=4,566 size=24,10 name="body no arms step a up hem and shoes" color=0.58,0.84,1,0.54 mode=1
+sprite 346 BODY at=120,466 size=8,6 name="body lift right arm" rotate=3.141593
+sprite 347 BODY at=122,472 size=6,2 name="body lift right arm" rotate=3.141593
+sprite 348 BODY at=120,464 size=4,2 name="body lift right arm" rotate=3.141593
+sprite 349 BODY at=113,461 size=5,1 name="body lift right arm" rotate=3.141593
+sprite 350 BODY at=112,462 size=8,6 name="body lift right arm" rotate=3.141593
+sprite 351 BODY at=114,468 size=6,2 name="body lift right arm" rotate=3.141593
+sprite 352 BODY at=117,470 size=3,1 name="body lift right arm" rotate=3.141593
+sprite 353 BODY at=32,466 size=8,6 name="body lift left arm" rotate=3.141593
+sprite 354 BODY at=32,472 size=6,2 name="body lift left arm" rotate=3.141593
+sprite 355 BODY at=36,464 size=4,2 name="body lift left arm" rotate=3.141593
+sprite 356 BODY at=42,461 size=5,1 name="body lift left arm" rotate=3.141593
+sprite 357 BODY at=40,462 size=8,6 name="body lift left arm" rotate=3.141593
+sprite 358 BODY at=40,468 size=6,2 name="body lift left arm" rotate=3.141593
+sprite 359 BODY at=40,470 size=3,1 name="body lift left arm" rotate=3.141593
+sprite 360 BODY at=74,373 size=12,4 name="body push a down chest" color=0.64,0.92,1,0.72 mode=1
+sprite 361 BODY at=64,356 size=32,17 name="body push a down chest and arms"
+sprite 362 BODY at=64,373 size=11,3 name="body push a down chest and arms"
+sprite 363 BODY at=64,376 size=12,8 name="body push a down chest and arms"
+sprite 364 BODY at=85,373 size=11,3 name="body push a down chest and arms"
+sprite 365 BODY at=84,376 size=12,8 name="body push a down chest and arms"
+sprite 366 BODY at=34,330 size=14,2 name="body grab left arm"
+sprite 367 BODY at=33,331 size=15,1 name="body grab left arm"
+sprite 368 BODY at=32,332 size=17,3 name="body grab left arm"
+sprite 369 BODY at=32,335 size=16,2 name="body grab left arm"
+sprite 370 BODY at=33,336 size=14,1 name="body grab left arm"
+sprite 371 BODY at=34,336 size=10,2 name="body grab left arm"
+sprite 372 BODY at=112,330 size=14,2 name="body grab right arm"
+sprite 373 BODY at=112,331 size=15,1 name="body grab right arm"
+sprite 374 BODY at=111,332 size=17,3 name="body grab right arm"
+sprite 375 BODY at=112,335 size=16,2 name="body grab right arm"
+sprite 376 BODY at=113,336 size=14,1 name="body grab right arm"
+sprite 377 BODY at=116,336 size=10,2 name="body grab right arm"
+sprite 378 BODY at=4,586 size=24,8 name="body no arms step b up back"
+sprite 379 BODY at=4,594 size=24,6 name="body no arms step b up back" color=0.64,0.92,1,0.72 mode=1
+sprite 380 BODY at=4,600 size=24,8 name="body no arms step b up hem and shoes" color=0.58,0.84,1,0.54 mode=1
+sprite 381 BODY at=22,492 size=10,18 name="body arms raised up arm" rotate=-1.570796
+sprite 382 BODY at=0,492 size=10,18 name="body arms raised up arm" rotate=1.570796
+sprite 383 BODY at=67,6 size=26,3 name="body stand down chest"
+sprite 384 BODY at=69,9 size=22,1 name="body stand down chest"
+sprite 385 BODY at=70,10 size=20,5 name="body stand down chest"
+sprite 386 BODY at=70,15 size=20,3 name="body stand down chest under water" color=0.64,0.92,1,0.72 mode=1
+sprite 387 BODY at=69,18 size=22,1 name="body stand down chest under water" color=0.64,0.92,1,0.72 mode=1
+sprite 388 BODY at=65,107 size=4,1 name="body step middle down arm"
+sprite 389 BODY at=64,108 size=6,1 name="body step middle down arm"
+sprite 390 BODY at=64,109 size=7,3 name="body step middle down arm"
+sprite 391 BODY at=64,112 size=8,1 name="body step middle down arm"
+sprite 392 BODY at=64,113 size=8,6 name="body step middle down arm under water" color=0.95,0.95,1,0.86 mode=1
+sprite 393 BODY at=68,119 size=4,1 name="body step middle down arm under water" color=0.95,0.95,1,0.86 mode=1
+sprite 394 BODY at=91,107 size=4,1 name="body step middle down arm"
+sprite 395 BODY at=90,108 size=6,1 name="body step middle down arm"
+sprite 396 BODY at=89,109 size=7,2 name="body step middle down arm"
+sprite 397 BODY at=88,111 size=8,2 name="body step middle down arm"
+sprite 398 BODY at=88,113 size=8,6 name="body step middle down arm under water" color=0.95,0.95,1,0.86 mode=1
+sprite 399 BODY at=88,119 size=4,1 name="body step middle down arm under water" color=0.95,0.95,1,0.86 mode=1
+sprite 400 BODY at=32,466 size=8,6 name="body lift left arm under water" color=0.95,0.95,1,0.86 mode=1
+sprite 401 BODY at=32,472 size=6,2 name="body lift left arm under water" color=0.95,0.95,1,0.86 mode=1
+sprite 402 BODY at=36,464 size=4,2 name="body lift left arm under water" color=0.95,0.95,1,0.86 mode=1
+sprite 403 BODY at=42,461 size=5,1 name="body lift left arm under water" color=0.95,0.95,1,0.86 mode=1
+sprite 404 BODY at=40,462 size=8,6 name="body lift left arm under water" color=0.95,0.95,1,0.86 mode=1
+sprite 405 BODY at=40,468 size=6,2 name="body lift left arm under water" color=0.95,0.95,1,0.86 mode=1
+sprite 406 BODY at=40,470 size=3,1 name="body lift left arm under water" color=0.95,0.95,1,0.86 mode=1
+sprite 407 BODY at=120,466 size=8,6 name="body lift right arm under water" color=0.95,0.95,1,0.86 mode=1
+sprite 408 BODY at=122,472 size=6,2 name="body lift right arm under water" color=0.95,0.95,1,0.86 mode=1
+sprite 409 BODY at=120,464 size=4,2 name="body lift right arm under water" color=0.95,0.95,1,0.86 mode=1
+sprite 410 BODY at=113,461 size=5,1 name="body lift right arm under water" color=0.95,0.95,1,0.86 mode=1
+sprite 411 BODY at=112,462 size=8,6 name="body lift right arm under water" color=0.95,0.95,1,0.86 mode=1
+sprite 412 BODY at=114,468 size=6,2 name="body lift right arm under water" color=0.95,0.95,1,0.86 mode=1
+sprite 413 BODY at=117,470 size=3,1 name="body lift right arm under water" color=0.95,0.95,1,0.86 mode=1
+sprite 414 BODY at=32,466 size=8,2 name="body lift left arm"
+sprite 415 BODY at=32,468 size=8,4 name="body lift left arm under water" color=0.95,0.95,1,0.86 mode=1
+sprite 416 BODY at=36,464 size=4,2 name="body lift left arm"
+sprite 417 BODY at=42,461 size=5,1 name="body lift left arm"
+sprite 418 BODY at=40,462 size=8,6 name="body lift left arm"
+sprite 419 BODY at=120,466 size=8,2 name="body lift right arm"
+sprite 420 BODY at=120,468 size=8,4 name="body lift right arm under water" color=0.95,0.95,1,0.86 mode=1
+sprite 421 BODY at=120,464 size=4,2 name="body lift right arm"
+sprite 422 BODY at=113,461 size=5,1 name="body lift right arm"
+sprite 423 BODY at=112,462 size=8,6 name="body lift right arm"
+sprite 424 BODY at=65,9 size=4,1 name="body stand down arm"
+sprite 425 BODY at=64,10 size=6,1 name="body stand down arm"
+sprite 426 BODY at=64,11 size=7,4 name="body stand down arm"
+sprite 427 BODY at=64,15 size=7,3 name="body stand down arm under water" color=0.95,0.95,1,0.86 mode=1
+sprite 428 BODY at=64,18 size=6,2 name="body stand down arm under water" color=0.95,0.95,1,0.86 mode=1
+sprite 429 BODY at=65,20 size=5,1 name="body stand down arm under water" color=0.95,0.95,1,0.86 mode=1
+sprite 430 BODY at=66,21 size=3,1 name="body stand down arm under water" color=0.95,0.95,1,0.86 mode=1
+sprite 431 BODY at=91,9 size=4,1 name="body stand down arm"
+sprite 432 BODY at=90,10 size=6,1 name="body stand down arm"
+sprite 433 BODY at=89,11 size=7,4 name="body stand down arm"
+sprite 434 BODY at=89,15 size=7,3 name="body stand down arm under water" color=0.95,0.95,1,0.86 mode=1
+sprite 435 BODY at=90,18 size=6,2 name="body stand down arm under water" color=0.95,0.95,1,0.86 mode=1
+sprite 436 BODY at=90,20 size=5,1 name="body stand down arm under water" color=0.95,0.95,1,0.86 mode=1
+sprite 437 BODY at=91,21 size=3,1 name="body stand down arm under water" color=0.95,0.95,1,0.86 mode=1
+sprite 438 BODY at=42,136 size=4,2 name="body step b left arm under water" color=0.95,0.95,1,0.86 mode=1
+sprite 439 BODY at=41,137 size=5,1 name="body step b left arm under water" color=0.95,0.95,1,0.86 mode=1
+sprite 440 BODY at=40,138 size=7,1 name="body step b left arm under water" color=0.95,0.95,1,0.86 mode=1
+sprite 441 BODY at=39,139 size=8,2 name="body step b left arm under water" color=0.95,0.95,1,0.86 mode=1
+sprite 442 BODY at=37,141 size=11,1 name="body step b left arm under water" color=0.95,0.95,1,0.86 mode=1
+sprite 443 BODY at=36,142 size=12,2 name="body step b left arm under water" color=0.95,0.95,1,0.86 mode=1
+sprite 444 BODY at=36,144 size=11,1 name="body step b left arm under water" color=0.95,0.95,1,0.86 mode=1
+sprite 445 BODY at=37,145 size=9,1 name="body step b left arm under water" color=0.95,0.95,1,0.86 mode=1
+sprite 446 BODY at=38,146 size=6,2 name="body step b left arm under water" color=0.95,0.95,1,0.86 mode=1
+sprite 447 BODY at=114,136 size=4,2 name="body step b right arm under water" color=0.95,0.95,1,0.86 mode=1
+sprite 448 BODY at=114,137 size=5,1 name="body step b right arm under water" color=0.95,0.95,1,0.86 mode=1
+sprite 449 BODY at=113,138 size=7,1 name="body step b right arm under water" color=0.95,0.95,1,0.86 mode=1
+sprite 450 BODY at=113,139 size=8,2 name="body step b right arm under water" color=0.95,0.95,1,0.86 mode=1
+sprite 451 BODY at=112,141 size=11,1 name="body step b right arm under water" color=0.95,0.95,1,0.86 mode=1
+sprite 452 BODY at=112,142 size=12,2 name="body step b right arm under water" color=0.95,0.95,1,0.86 mode=1
+sprite 453 BODY at=113,144 size=11,1 name="body step b right arm under water" color=0.95,0.95,1,0.86 mode=1
+sprite 454 BODY at=114,145 size=9,1 name="body step b right arm under water" color=0.95,0.95,1,0.86 mode=1
+sprite 455 BODY at=116,146 size=6,2 name="body step b right arm under water" color=0.95,0.95,1,0.86 mode=1
+sprite 456 BODY at=42,136 size=4,2 name="body step b left arm"
+sprite 457 BODY at=41,137 size=5,1 name="body step b left arm"
+sprite 458 BODY at=40,138 size=7,1 name="body step b left arm"
+sprite 459 BODY at=39,139 size=8,2 name="body step b left arm"
+sprite 460 BODY at=37,141 size=11,1 name="body step b left arm"
+sprite 461 BODY at=36,142 size=12,1 name="body step b left arm"
+sprite 462 BODY at=36,143 size=12,1 name="body step b left arm under water" color=0.95,0.95,1,0.86 mode=1
+sprite 463 BODY at=114,136 size=4,2 name="body step b right arm"
+sprite 464 BODY at=114,137 size=5,1 name="body step b right arm"
+sprite 465 BODY at=113,138 size=7,1 name="body step b right arm"
+sprite 466 BODY at=113,139 size=8,2 name="body step b right arm"
+sprite 467 BODY at=112,141 size=11,1 name="body step b right arm"
+sprite 468 BODY at=112,142 size=12,1 name="body step b right arm"
+sprite 469 BODY at=112,143 size=12,1 name="body step b right arm under water" color=0.95,0.95,1,0.86 mode=1
+sprite 470 BODY at=66,71 size=3,1 name="body step a down arm"
+sprite 471 BODY at=65,72 size=5,2 name="body step a down arm"
+sprite 472 BODY at=64,74 size=8,2 name="body step a down arm"
+sprite 473 BODY at=64,76 size=10,1 name="body step a down arm"
+sprite 474 BODY at=64,77 size=11,1 name="body step a down arm"
+sprite 475 BODY at=64,78 size=12,1 name="body step a down arm"
+sprite 476 BODY at=64,79 size=12,3 name="body step a down arm under water" color=0.95,0.95,1,0.86 mode=1
+sprite 477 BODY at=68,82 size=8,1 name="body step a down arm under water" color=0.95,0.95,1,0.86 mode=1
+sprite 478 BODY at=68,83 size=7,1 name="body step a down arm under water" color=0.95,0.95,1,0.86 mode=1
+sprite 479 BODY at=90,136 size=5,2 name="body step b down arm"
+sprite 480 BODY at=88,138 size=8,2 name="body step b down arm"
+sprite 481 BODY at=86,140 size=10,1 name="body step b down arm"
+sprite 482 BODY at=85,141 size=11,1 name="body step b down arm"
+sprite 483 BODY at=84,142 size=12,1 name="body step b down arm"
+sprite 484 BODY at=84,143 size=12,3 name="body step b down arm under water" color=0.95,0.95,1,0.86 mode=1
+sprite 485 BODY at=84,146 size=9,1 name="body step b down arm under water" color=0.95,0.95,1,0.86 mode=1
+sprite 486 BODY at=85,147 size=7,1 name="body step b down arm under water" color=0.95,0.95,1,0.86 mode=1
+sprite 487 BODY at=35,168 size=5,1 name="body step b high left arm"
+sprite 488 BODY at=35,169 size=7,1 name="body step b high left arm"
+sprite 489 BODY at=35,170 size=13,1 name="body step b high left arm"
+sprite 490 BODY at=35,171 size=13,3 name="body step b high left arm"
+sprite 491 BODY at=36,174 size=11,1 name="body step b high left arm"
+sprite 492 BODY at=38,175 size=9,1 name="body step b high left arm"
+sprite 493 BODY at=39,176 size=7,1 name="body step b high left arm"
+sprite 494 BODY at=40,177 size=5,1 name="body step b high left arm"
+sprite 495 BODY at=120,168 size=5,1 name="body step b high right arm"
+sprite 496 BODY at=118,169 size=7,1 name="body step b high right arm"
+sprite 497 BODY at=112,170 size=13,1 name="body step b high right arm"
+sprite 498 BODY at=112,171 size=13,3 name="body step b high right arm"
+sprite 499 BODY at=113,174 size=11,1 name="body step b high right arm"
+sprite 500 BODY at=113,175 size=9,1 name="body step b high right arm"
+sprite 501 BODY at=114,176 size=7,1 name="body step b high right arm"
+sprite 502 BODY at=115,177 size=5,1 name="body step b high right arm"
+sprite 503 BODY at=0,456 size=8,6 name="body lift up sleeve"
+sprite 504 BODY at=0,462 size=8,2 name="body lift up sleeve under water" color=0.95,0.95,1,0.86 mode=1
+sprite 505 BODY at=24,456 size=8,6 name="body lift up sleeve"
+sprite 506 BODY at=24,462 size=8,2 name="body lift up sleeve under water" color=0.95,0.95,1,0.86 mode=1
+sprite 507 BODY at=0,464 size=7,1 name="body lift up sleeve under water" color=0.95,0.95,1,0.86 mode=1
+sprite 508 BODY at=25,464 size=7,1 name="body lift up sleeve under water" color=0.95,0.95,1,0.86 mode=1
+sprite 509 BODY at=0,465 size=6,1 name="body lift up sleeve under water" color=0.95,0.95,1,0.86 mode=1
+sprite 510 BODY at=26,465 size=6,1 name="body lift up sleeve under water" color=0.95,0.95,1,0.86 mode=1
+sprite 511 BODY at=32,550 size=16,16 name="body no arms step a left belly" rotate=-1.570796 color=0.64,0.92,1,0.72 mode=1
+sprite 512 BODY at=32,566 size=16,10 name="body no arms step a left hem and shoe" rotate=-1.570796 color=0.58,0.84,1,0.54 mode=1
+sprite 513 BODY at=48,550 size=12,16 name="body no arms step a left back" rotate=-1.570796
+sprite 514 BODY at=48,566 size=12,10 name="body no arms step a left hem and shoe" rotate=-1.570796 color=0.95,0.95,1,0.86 mode=1
+sprite 515 BODY at=66,336 size=1,8 name="body grab down outline under water" color=0.64,0.92,1,0.72 mode=1
+sprite 516 BODY at=112,550 size=16,16 name="body no arms step a right belly" rotate=1.570796 color=0.64,0.92,1,0.72 mode=1
+sprite 517 BODY at=112,566 size=16,10 name="body no arms step a right hem and shoe" rotate=1.570796 color=0.58,0.84,1,0.54 mode=1
+sprite 518 BODY at=100,550 size=12,16 name="body no arms step a right back" rotate=1.570796
+sprite 519 BODY at=100,566 size=12,10 name="body no arms step a right hem and shoe" rotate=1.570796 color=0.95,0.95,1,0.86 mode=1
+sprite 520 BODY at=4,616 size=24,8 name="body no arms step c up back"
+sprite 521 BODY at=4,624 size=24,6 name="body no arms step c up back" color=0.64,0.92,1,0.72 mode=1
+sprite 522 BODY at=4,630 size=24,10 name="body no arms step c up hem and shoes" color=0.58,0.84,1,0.54 mode=1
+sprite 523 BODY at=0,360 size=8,6 name="body push a up sleeve"
+sprite 524 BODY at=24,360 size=8,6 name="body push a up sleeve"
+sprite 525 BODY at=0,366 size=7,2 name="body push a up sleeve"
+sprite 526 BODY at=25,366 size=7,2 name="body push a up sleeve"
+sprite 527 BODY at=3,368 size=4,1 name="body push a up sleeve"
+sprite 528 BODY at=25,368 size=4,1 name="body push a up sleeve"
+sprite 529 BODY at=32,582 size=16,16 name="body no arms step b left belly" rotate=-1.570796 color=0.64,0.92,1,0.72 mode=1
+sprite 530 BODY at=32,598 size=16,10 name="body no arms step b left hem and shoe" rotate=-1.570796 color=0.58,0.84,1,0.54 mode=1
+sprite 531 BODY at=48,582 size=12,16 name="body no arms step b left back" rotate=-1.570796
+sprite 532 BODY at=48,598 size=12,10 name="body no arms step b left hem and shoe" rotate=-1.570796
+sprite 533 BODY at=112,582 size=16,16 name="body no arms step b right belly" rotate=1.570796 color=0.64,0.92,1,0.72 mode=1
+sprite 534 BODY at=112,598 size=16,10 name="body no arms step b right hem and shoe" rotate=1.570796 color=0.58,0.84,1,0.54 mode=1
+sprite 535 BODY at=100,582 size=12,16 name="body no arms step b right back" rotate=1.570796
+sprite 536 BODY at=100,598 size=12,10 name="body no arms step b right hem and shoe" rotate=1.570796
+sprite 537 BODY at=4,650 size=24,8 name="body no arms step d up back"
+sprite 538 BODY at=4,658 size=24,6 name="body no arms step d up back" color=0.64,0.92,1,0.72 mode=1
+sprite 539 BODY at=4,664 size=24,8 name="body no arms step d up hem and shoes" color=0.58,0.84,1,0.54 mode=1
+sprite 540 BODY at=0,326 size=8,5 name="body grab up sleeve"
+sprite 541 BODY at=24,326 size=8,5 name="body grab up sleeve"
+sprite 542 BODY at=0,331 size=7,1 name="body grab up sleeve"
+sprite 543 BODY at=25,331 size=7,1 name="body grab up sleeve"
+sprite 544 BODY at=1,332 size=6,2 name="body grab up sleeve"
+sprite 545 BODY at=25,332 size=6,2 name="body grab up sleeve"
+sprite 546 BODY at=1,334 size=5,1 name="body grab up sleeve"
+sprite 547 BODY at=26,334 size=5,1 name="body grab up sleeve"
+sprite 600 np_movefx1.png at=0,24 size=52,20 name="water wakeu1"
+sprite 601 np_movefx1.png at=0,24 size=52,20 name="water wakeu1" rotate=3.141593
+sprite 602 np_movefx1.png at=11,6 size=26,6 name="water ring1a"
+sprite 603 np_movefx1.png at=11,12 size=26,5 name="water ring1b"
+sprite 604 np_movefx1.png at=11,6 size=9,11 name="water ring1c"
+sprite 605 np_movefx1.png at=146,46 size=13,5 name="water fark1"
+sprite 606 np_movefx1.png at=54,46 size=43,14 name="water neark1"
+sprite 607 np_movefx1.png at=28,6 size=9,11 name="water ring1d"
+sprite 608 np_movefx1.png at=161,46 size=13,5 name="water farm1"
+sprite 609 np_movefx1.png at=60,82 size=43,14 name="water nearm1"
+sprite 610 np_movefx1.png at=54,24 size=52,20 name="water wakeu2"
+sprite 611 np_movefx1.png at=54,24 size=52,20 name="water wakeu2" rotate=3.141593
+sprite 612 np_movefx1.png at=146,52 size=13,5 name="water fark2"
+sprite 613 np_movefx1.png at=54,62 size=43,14 name="water neark2"
+sprite 614 np_movefx1.png at=161,52 size=13,5 name="water farm2"
+sprite 615 np_movefx1.png at=105,82 size=43,14 name="water nearm2"
+sprite 616 np_movefx1.png at=55,5 size=34,8 name="water ring2a"
+sprite 617 np_movefx1.png at=55,13 size=34,6 name="water ring2b"
+sprite 618 np_movefx1.png at=55,5 size=13,14 name="water ring2c"
+sprite 619 np_movefx1.png at=76,5 size=13,14 name="water ring2d"
+sprite 620 np_movefx1.png at=108,24 size=52,20 name="water wakeu3"
+sprite 621 np_movefx1.png at=108,24 size=52,20 name="water wakeu3" rotate=3.141593
+sprite 622 np_movefx1.png at=146,58 size=13,5 name="water fark3"
+sprite 623 np_movefx1.png at=99,46 size=43,14 name="water neark3"
+sprite 624 np_movefx1.png at=161,58 size=13,5 name="water farm3"
+sprite 625 np_movefx1.png at=60,98 size=43,14 name="water nearm3"
+sprite 626 np_movefx1.png at=0,46 size=52,20 name="water wakeu4"
+sprite 627 np_movefx1.png at=0,46 size=52,20 name="water wakeu4" rotate=3.141593
+sprite 628 np_movefx1.png at=99,3 size=42,9 name="water ring3a"
+sprite 629 np_movefx1.png at=99,12 size=42,7 name="water ring3b"
+sprite 630 np_movefx1.png at=99,3 size=17,16 name="water ring3c"
+sprite 631 np_movefx1.png at=146,64 size=13,5 name="water fark4"
+sprite 632 np_movefx1.png at=99,62 size=43,14 name="water neark4"
+sprite 633 np_movefx1.png at=124,3 size=17,16 name="water ring3d"
+sprite 634 np_movefx1.png at=161,64 size=13,5 name="water farm4"
+sprite 635 np_movefx1.png at=105,98 size=43,14 name="water nearm4"
+sprite 636 np_movefx1.png at=144,2 size=48,9 name="water ring4a"
+sprite 637 np_movefx1.png at=144,11 size=48,7 name="water ring4b"
+sprite 638 np_movefx1.png at=144,2 size=20,16 name="water ring4c"
+sprite 639 np_movefx1.png at=172,2 size=20,16 name="water ring4d"
+sprite 640 np_movefx1.png at=0,68 size=13,6 name="water foam1"
+sprite 641 np_movefx1.png at=15,68 size=13,6 name="water foam2"
+sprite 642 np_movefx1.png at=30,68 size=13,5 name="water foam3"
+sprite 643 np_movefx1.png at=45,78 size=13,4 name="water foam4"
+attach 100 40 at=-8,-18
+attach 101 41 at=-12,-18
+attach 102 42 at=-8,-18
+attach 103 43 at=-4,-18
+attach 110 50 at=-11,-18
+attach 111 51 at=-4,-18
+attach 112 52 at=-10,-18
+attach 113 53 at=-4,-18
+frame:
+	up 600 -2,33 300 12,33 301 12,41 302 12,47 303 4,23 304 1,24 305 10,27 306 13,34 307 8,31 308 5,32 309 5,31 310 36,23 311 41,24 312 34,27 313 30,34 314 32,31 315 37,32 316 40,31 100 8,13
+	left 604 12,35 605 37,20 328 21,41 329 34,40 330 23,27 331 36,26 332 26,36 333 26,37 334 25,43 606 7,43 101 8,15 335 19,31
+	down 601 -2,13 602 11,39 317 13,46 318 14,47 319 15,48 320 17,50 321 20,51 322 18,42 603 11,45 323 8,26 324 8,42 325 8,46 326 29,42 327 28,46 102 8,13
+	right 607 27,35 608 -2,20 336 11,41 337 -2,40 338 13,27 339 0,26 332 22,36 340 22,37 341 21,39 334 22,43 609 -2,43 103 8,15 342 21,31
+end
+frame:
+	up 600 -2,33 300 12,33 301 12,41 302 12,47 303 4,23 304 1,24 305 10,27 306 13,34 307 8,31 308 5,32 309 5,31 310 36,23 311 41,24 312 34,27 313 30,34 314 32,31 315 37,32 316 40,31 100 8,13
+	left 604 12,35 605 37,20 328 21,41 329 34,40 330 23,27 331 36,26 332 26,36 333 26,37 334 25,43 606 7,43 101 8,15 335 19,31
+	down 601 -2,13 602 11,39 317 13,46 318 14,47 319 15,48 320 17,50 321 20,51 322 18,42 603 11,45 323 8,26 324 8,42 325 8,46 326 29,42 327 28,46 102 8,13
+	right 607 27,35 608 -2,20 336 11,41 337 -2,40 338 13,27 339 0,26 332 22,36 340 22,37 341 21,39 334 22,43 609 -2,43 103 8,15 342 21,31
+end
+frame:
+	up 610 -2,33 300 12,33 301 12,41 302 12,47 303 4,23 304 1,24 305 10,27 306 13,34 307 8,31 308 5,32 309 5,31 310 36,23 311 41,24 312 34,27 313 30,34 314 32,31 315 37,32 316 40,31 100 8,13
+	left 604 12,35 612 37,20 328 21,41 329 34,40 330 23,27 331 36,26 332 26,36 333 26,37 334 25,43 613 7,43 101 8,15 335 19,31
+	down 611 -2,13 602 11,39 317 13,46 318 14,47 319 15,48 320 17,50 321 20,51 322 18,42 603 11,45 323 8,26 324 8,42 325 8,46 326 29,42 327 28,46 102 8,13
+	right 607 27,35 614 -2,20 336 11,41 337 -2,40 338 13,27 339 0,26 332 22,36 340 22,37 341 21,39 334 22,43 615 -2,43 103 8,15 342 21,31
+end
+frame:
+	up 610 -2,33 343 12,33 344 12,41 345 12,47 303 4,23 304 1,24 305 10,27 306 13,34 307 8,31 308 5,32 309 5,31 310 36,23 311 41,24 312 34,27 313 30,34 314 32,31 315 37,32 316 40,31 100 8,12
+	left 618 8,33 612 37,20 328 21,41 329 34,40 330 23,27 331 36,26 332 26,36 333 26,37 334 25,43 613 7,43 101 8,14 335 19,31
+	down 611 -2,13 616 7,37 317 13,46 318 14,47 319 15,48 320 17,50 321 20,51 322 18,42 617 7,45 323 8,26 324 8,42 325 8,46 326 29,42 327 28,46 102 8,13
+	right 619 27,33 614 -2,20 336 11,41 337 -2,40 338 13,27 339 0,26 332 22,36 340 22,37 341 21,39 334 22,43 615 -2,43 103 8,14 342 21,31
+end
+frame:
+	up 620 -2,33 343 12,32 344 12,40 345 12,46 346 1,26 347 1,24 348 5,32 349 11,36 350 9,30 351 9,28 352 9,27 353 39,26 354 41,24 355 39,32 356 32,36 357 31,30 358 33,28 359 36,27 100 8,12
+	left 618 8,33 622 37,20 328 21,40 329 34,39 330 23,26 331 36,25 332 26,35 333 26,36 334 25,42 623 7,43 101 8,14 366 18,36 367 17,37 368 16,38 369 16,41 370 17,42 371 18,42
+	down 621 -2,13 616 7,37 317 13,46 318 14,47 319 15,48 320 17,50 321 20,51 360 18,42 617 7,45 361 8,25 362 8,42 363 8,45 364 29,42 365 28,45 102 8,12
+	right 619 27,33 624 -2,20 336 11,40 337 -2,39 338 13,26 339 0,25 332 22,35 340 22,36 341 21,38 334 22,42 625 -2,43 103 8,14 372 16,36 373 16,37 374 15,38 375 16,41 376 17,42 377 20,42
+end
+frame:
+	up 620 -2,33 378 12,32 379 12,40 380 12,46 381 5,25 382 33,25 100 8,11
+	left 618 8,33 622 37,20 328 21,40 329 34,39 330 23,26 331 36,25 332 26,35 333 26,36 334 25,42 623 7,43 110 7,14 400 16,42 401 16,48 402 20,40 403 26,37 404 24,38 405 24,44 406 24,46
+	down 621 -2,13 616 7,37 383 11,32 384 13,35 385 14,36 386 14,41 387 13,44 317 13,45 318 14,46 319 15,47 320 17,49 321 20,50 617 7,45 388 9,35 389 8,36 390 8,37 391 8,40 392 8,41 393 12,47 394 35,35 395 34,36 396 33,37 397 32,39 398 32,41 399 32,47 102 8,12
+	right 619 27,33 624 -2,20 336 11,40 337 -2,39 338 13,26 339 0,25 332 22,35 340 22,36 341 21,38 334 22,42 625 -2,43 111 9,14 407 24,42 408 26,48 409 24,40 410 17,37 411 16,38 412 18,44 413 21,46
+	sound water.wav at=1.5,2
+end
+frame:
+	up 626 -2,33 378 12,31 379 12,39 380 12,45 366 3,31 367 2,32 368 1,33 369 1,36 370 2,37 371 3,37 372 31,31 373 31,32 374 30,33 375 31,36 376 32,37 377 35,37 100 8,10
+	left 630 4,32 631 37,20 328 20,40 329 33,39 330 22,26 331 35,25 332 25,35 333 25,36 334 24,42 632 7,43 110 7,13 400 15,42 401 15,48 402 19,40 403 25,37 404 23,38 405 23,44 406 23,46
+	down 627 -2,13 628 3,36 383 11,32 384 13,35 385 14,36 386 14,41 387 13,44 317 13,45 318 14,46 319 15,47 320 17,49 321 20,50 629 3,45 388 9,35 389 8,36 390 8,37 391 8,40 392 8,41 393 12,47 394 35,35 395 34,36 396 33,37 397 32,39 398 32,41 399 32,47 102 8,12
+	right 633 27,32 634 -2,20 336 12,40 337 -1,39 338 14,26 339 1,25 332 23,35 340 23,36 341 22,38 334 23,42 635 -2,43 111 9,13 407 25,42 408 27,48 409 25,40 410 18,37 411 17,38 412 19,44 413 22,46
+end
+frame:
+	up 626 -2,33 343 12,30 344 12,38 345 12,44 414 1,36 415 1,38 401 1,42 416 5,34 417 11,31 418 9,32 405 9,38 406 9,40 419 39,36 420 39,38 408 41,42 421 39,34 422 32,31 423 31,32 412 33,38 413 36,40 100 8,9
+	left 630 4,32 631 37,20 328 20,39 329 33,38 330 22,25 331 35,24 332 25,34 333 25,35 334 24,41 632 7,43 112 6,13 400 15,41 401 15,47 402 19,39 403 25,36 404 23,37 405 23,43 406 23,45
+	down 627 -2,13 628 3,36 383 11,32 384 13,35 385 14,36 386 14,41 387 13,44 317 13,45 318 14,46 319 15,47 320 17,49 321 20,50 629 3,45 424 9,35 425 8,36 426 8,37 427 8,41 428 8,44 429 9,46 430 10,47 431 35,35 432 34,36 433 33,37 434 33,41 435 34,44 436 34,46 437 35,47 102 8,11
+	right 633 27,32 634 -2,20 336 12,39 337 -1,38 338 14,25 339 1,24 332 23,34 340 23,35 341 22,37 334 23,41 635 -2,43 113 10,13 407 25,41 408 27,47 409 25,39 410 18,36 411 17,37 412 19,43 413 22,45
+end
+frame:
+	up 600 -2,33 343 12,29 344 12,37 345 12,43 414 1,35 415 1,37 401 1,41 416 5,33 417 11,30 418 9,31 405 9,37 406 9,39 419 39,35 420 39,37 408 41,41 421 39,33 422 32,30 423 31,31 412 33,37 413 36,39 100 8,8
+	left 638 1,32 605 37,20 328 19,39 329 32,38 330 21,25 331 34,24 332 24,34 333 24,35 334 23,41 606 7,43 112 6,12 438 26,36 439 25,37 440 24,38 441 23,39 442 21,41 443 20,42 444 20,44 445 21,45 446 22,46
+	down 601 -2,13 636 0,36 383 11,31 384 13,34 385 14,35 386 14,40 387 13,43 317 13,44 318 14,45 319 15,46 320 17,48 321 20,49 637 0,45 424 9,34 425 8,35 426 8,36 427 8,40 428 8,43 429 9,45 430 10,46 431 35,34 432 34,35 433 33,36 434 33,40 435 34,43 436 34,45 437 35,46 102 8,11
+	right 639 27,32 608 -2,20 336 13,39 337 0,38 338 15,25 339 2,24 332 24,34 340 24,35 341 23,37 334 24,41 609 -2,43 113 10,12 447 18,36 448 18,37 449 17,38 450 17,39 451 16,41 452 16,42 453 17,44 454 18,45 455 20,46
+end
+frame:
+	up 600 -2,33 300 12,28 301 12,36 302 12,42 456 13,29 457 12,30 458 11,31 459 10,32 460 8,34 461 7,35 462 7,36 444 7,37 445 8,38 446 9,39 463 31,29 464 31,30 465 30,31 466 30,32 467 29,34 468 29,35 469 29,36 453 30,37 454 31,38 455 33,39 100 8,8
+	left 638 1,32 605 37,20 328 19,38 329 32,37 330 21,24 331 34,23 332 24,33 333 24,34 334 23,40 606 7,43 112 6,12 438 26,35 439 25,36 440 24,37 441 23,38 442 21,40 443 20,41 444 20,43 445 21,44 446 22,45
+	down 601 -2,13 636 0,36 383 11,31 384 13,34 385 14,35 386 14,40 387 13,43 317 13,44 318 14,45 319 15,46 320 17,48 321 20,49 637 0,45 424 9,34 425 8,35 426 8,36 427 8,40 428 8,43 429 9,45 430 10,46 431 35,34 432 34,35 433 33,36 434 33,40 435 34,43 436 34,45 437 35,46 102 8,11
+	right 639 27,32 608 -2,20 336 13,38 337 0,37 338 15,24 339 2,23 332 24,33 340 24,34 341 23,36 334 24,40 609 -2,43 113 10,12 447 18,35 448 18,36 449 17,37 450 17,38 451 16,40 452 16,41 453 17,43 454 18,44 455 20,45
+end
+frame:
+	up 610 -2,33 300 12,28 301 12,36 302 12,42 456 13,29 457 12,30 458 11,31 459 10,32 460 8,34 461 7,35 462 7,36 444 7,37 445 8,38 446 9,39 463 31,29 464 31,30 465 30,31 466 30,32 467 29,34 468 29,35 469 29,36 453 30,37 454 31,38 455 33,39 100 8,8
+	left 604 12,35 612 37,20 328 19,38 329 32,37 330 21,24 331 34,23 332 24,33 333 24,34 334 23,40 613 7,43 112 6,12 487 18,33 488 18,34 489 18,35 490 18,36 491 19,39 492 21,40 493 22,41 494 23,42
+	down 611 -2,13 602 11,39 383 11,31 384 13,34 385 14,35 386 14,40 387 13,43 317 13,44 318 14,45 319 15,46 320 17,48 321 20,49 603 11,45 470 10,32 471 9,33 472 8,35 473 8,37 474 8,38 475 8,39 476 8,40 477 12,43 478 12,44 479 34,33 480 32,35 481 30,37 482 29,38 483 28,39 484 28,40 485 28,43 486 29,44 102 8,11
+	right 607 27,35 614 -2,20 336 13,38 337 0,37 338 15,24 339 2,23 332 24,33 340 24,34 341 23,36 334 24,40 615 -2,43 113 10,12 495 25,33 496 23,34 497 17,35 498 17,36 499 18,39 500 18,40 501 19,41 502 20,42
+end
+frame:
+	up 610 -2,33 300 12,28 301 12,36 302 12,42 503 8,30 504 8,36 505 32,30 506 32,36 507 8,38 508 33,38 509 8,39 510 34,39 100 8,9
+	left 604 12,35 612 37,20 511 21,36 512 34,39 513 23,22 514 36,25 332 25,33 515 25,34 613 7,43 110 7,12 487 18,33 488 18,34 489 18,35 490 18,36 491 19,39 492 21,40 493 22,41 494 23,42
+	down 611 -2,13 602 11,39 383 11,31 384 13,34 385 14,35 386 14,40 387 13,43 317 13,44 318 14,45 319 15,46 320 17,48 321 20,49 603 11,45 470 10,32 471 9,33 472 8,35 473 8,37 474 8,38 475 8,39 476 8,40 477 12,43 478 12,44 479 34,33 480 32,35 481 30,37 482 29,38 483 28,39 484 28,40 485 28,43 486 29,44 102 8,11
+	right 607 27,35 614 -2,20 516 11,36 517 -2,39 518 13,22 519 0,25 332 22,33 515 22,34 615 -2,43 111 9,12 495 25,33 496 23,34 497 17,35 498 17,36 499 18,39 500 18,40 501 19,41 502 20,42
+end
+frame:
+	up 620 -2,33 520 12,29 521 12,37 522 12,43 503 8,31 504 8,37 505 32,31 506 32,37 507 8,39 508 33,39 509 8,40 510 34,40 100 8,10
+	left 604 12,35 622 37,20 511 22,36 512 35,39 513 24,22 514 37,25 332 26,33 515 26,34 623 7,43 110 7,13 487 19,33 488 19,34 489 19,35 490 19,36 491 20,39 492 22,40 493 23,41 494 24,42
+	down 621 -2,13 602 11,39 383 11,31 384 13,34 385 14,35 386 14,40 387 13,43 317 13,44 318 14,45 319 15,46 320 17,48 321 20,49 603 11,45 470 10,32 471 9,33 472 8,35 473 8,37 474 8,38 475 8,39 476 8,40 477 12,43 478 12,44 479 34,33 480 32,35 481 30,37 482 29,38 483 28,39 484 28,40 485 28,43 486 29,44 102 8,11
+	right 607 27,35 624 -2,20 516 10,36 517 -3,39 518 12,22 519 -1,25 332 21,33 515 21,34 625 -2,43 111 9,13 495 24,33 496 22,34 497 16,35 498 16,36 499 17,39 500 17,40 501 18,41 502 19,42
+end
+frame:
+	up 620 -2,33 520 12,30 521 12,38 522 12,44 523 8,30 524 32,30 525 8,36 526 33,36 527 11,38 528 33,38 100 8,11
+	left 618 8,33 622 37,20 529 22,37 530 35,40 531 24,23 532 37,26 332 28,34 515 28,35 623 7,43 101 8,13 487 19,34 488 19,35 489 19,36 490 19,37 491 20,40 492 22,41 493 23,42 494 24,43
+	down 621 -2,13 616 7,37 383 11,31 384 13,34 385 14,35 386 14,40 387 13,43 317 13,44 318 14,45 319 15,46 320 17,48 321 20,49 617 7,45 470 10,32 471 9,33 472 8,35 473 8,37 474 8,38 475 8,39 476 8,40 477 12,43 478 12,44 479 34,33 480 32,35 481 30,37 482 29,38 483 28,39 484 28,40 485 28,43 486 29,44 102 8,11
+	right 619 27,33 624 -2,20 533 10,37 534 -3,40 535 12,23 536 -1,26 332 19,34 515 19,35 625 -2,43 103 8,13 495 24,34 496 22,35 497 16,36 498 16,37 499 17,40 500 17,41 501 18,42 502 19,43
+end
+frame:
+	up 626 -2,33 537 12,31 538 12,39 539 12,45 523 8,31 524 32,31 525 8,37 526 33,37 527 11,39 528 33,39 100 8,11
+	left 618 8,33 631 37,20 529 23,37 530 36,40 531 25,23 532 38,26 332 29,34 515 29,35 632 7,43 101 8,13 366 18,35 367 17,36 368 16,37 369 16,40 370 17,41 371 18,41
+	down 627 -2,13 616 7,37 317 13,44 318 14,45 319 15,46 320 17,48 321 20,49 360 18,40 617 7,45 361 8,23 362 8,40 363 8,43 364 29,40 365 28,43 102 8,12
+	right 619 27,33 634 -2,20 533 9,37 534 -4,40 535 11,23 536 -2,26 332 18,34 515 18,35 635 -2,43 103 8,13 372 16,35 373 16,36 374 15,37 375 16,40 376 17,41 377 20,41
+end
+frame:
+	up 626 -2,33 537 12,31 538 12,39 539 12,45 540 8,31 541 32,31 542 8,36 543 33,36 544 9,37 545 33,37 546 9,39 547 34,39 640 12,50 100 8,12
+	left 618 8,33 631 37,20 511 23,37 512 36,40 513 25,23 514 38,26 332 27,34 515 27,35 632 7,43 640 40,31 101 8,14 335 19,29
+	down 627 -2,13 616 7,37 317 13,45 318 14,46 319 15,47 320 17,49 321 20,50 360 18,41 617 7,45 361 8,24 362 8,41 363 8,44 364 29,41 365 28,44 102 8,12
+	right 619 27,33 634 -2,20 516 9,37 517 -4,40 518 11,23 519 -2,26 332 20,34 515 20,35 635 -2,43 640 -5,31 103 8,14 342 21,29
+end
+frame:
+	up 600 -2,33 537 12,32 538 12,40 539 12,46 303 4,22 304 1,23 305 10,26 306 13,33 307 8,30 308 5,31 309 5,30 310 36,22 311 41,23 312 34,26 313 30,33 314 32,30 315 37,31 316 40,30 641 12,51 100 8,12
+	left 630 4,32 605 37,20 328 21,40 329 34,39 330 23,26 331 36,25 332 26,35 333 26,36 334 25,42 606 7,43 641 40,32 101 9,14 335 19,30
+	down 601 -2,13 628 3,36 317 13,45 318 14,46 319 15,47 320 17,49 321 20,50 322 18,41 629 3,45 323 8,25 324 8,41 325 8,45 326 29,41 327 28,45 102 8,12
+	right 633 27,32 608 -2,20 336 11,40 337 -2,39 338 13,26 339 0,25 332 22,35 340 22,36 341 21,38 334 22,42 609 -2,43 641 -5,32 103 7,14 342 21,30
+end
+frame:
+	up 600 -2,33 520 12,32 521 12,40 522 12,46 303 4,22 304 1,23 305 10,26 306 13,33 307 8,30 308 5,31 309 5,30 310 36,22 311 41,23 312 34,26 313 30,33 314 32,30 315 37,31 316 40,30 642 12,51 100 8,13
+	left 630 4,32 605 37,20 328 22,40 329 35,39 330 24,26 331 37,25 332 27,35 333 27,36 334 26,42 606 7,43 642 41,32 101 9,15 335 20,30
+	down 601 -2,13 628 3,36 317 13,45 318 14,46 319 15,47 320 17,49 321 20,50 322 18,41 629 3,45 323 8,25 324 8,41 325 8,45 326 29,41 327 28,45 102 8,13
+	right 633 27,32 608 -2,20 336 10,40 337 -3,39 338 12,26 339 -1,25 332 21,35 340 21,36 341 20,38 334 21,42 609 -2,43 642 -6,32 103 7,15 342 20,30
+end
+frame:
+	up 610 -2,33 520 12,33 521 12,41 522 12,47 303 4,23 304 1,24 305 10,27 306 13,34 307 8,31 308 5,32 309 5,31 310 36,23 311 41,24 312 34,27 313 30,34 314 32,31 315 37,32 316 40,31 643 12,52 100 8,13
+	left 638 1,32 612 37,20 328 22,41 329 35,40 330 24,27 331 37,26 332 27,36 333 27,37 334 26,43 613 7,43 643 41,33 101 9,15 335 20,31
+	down 611 -2,13 636 0,36 317 13,46 318 14,47 319 15,48 320 17,50 321 20,51 322 18,42 637 0,45 323 8,26 324 8,42 325 8,46 326 29,42 327 28,46 102 8,13
+	right 639 27,32 614 -2,20 336 10,41 337 -3,40 338 12,27 339 -1,26 332 21,36 340 21,37 341 20,39 334 21,43 615 -2,43 643 -6,33 103 7,15 342 20,31
+end
+frame:
+	up 610 -2,33 300 12,33 301 12,41 302 12,47 303 4,23 304 1,24 305 10,27 306 13,34 307 8,31 308 5,32 309 5,31 310 36,23 311 41,24 312 34,27 313 30,34 314 32,31 315 37,32 316 40,31 100 8,13
+	left 638 1,32 612 37,20 328 22,41 329 35,40 330 24,27 331 37,26 332 27,36 333 27,37 334 26,43 613 7,43 101 8,15 335 20,31
+	down 611 -2,13 636 0,36 317 13,46 318 14,47 319 15,48 320 17,50 321 20,51 322 18,42 637 0,45 323 8,26 324 8,42 325 8,46 326 29,42 327 28,46 102 8,13
+	right 639 27,32 614 -2,20 336 10,41 337 -3,40 338 12,27 339 -1,26 332 21,36 340 21,37 341 20,39 334 21,43 615 -2,43 103 8,15 342 20,31
+end

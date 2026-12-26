@@ -76,7 +76,7 @@ public sealed partial class ForgeEditor
 		});
 	}
 
-	private void DrawTilesetList(UiContext c, RectI list, int count, int chosen, string empty, Action<int, RectI> draw, Action<int> pick)
+	private void DrawTilesetList(UiContext c, RectI list, int count, int chosen, string empty, Action<int, RectI> draw, Action<int> pick, Action<int>? over = null)
 	{
 		var height = c.Dp(26);
 		if (count == 0)
@@ -95,6 +95,8 @@ public sealed partial class ForgeEditor
 				if (index == chosen || info.Hover)
 					c.Fill(row, index == chosen ? c.Th.SelectionBg : c.Th.PanelRaised);
 				draw(index, row);
+				if (info.Hover)
+					over?.Invoke(index);
 				if (!info.Clicked)
 					continue;
 				_levelFields.Clear();
@@ -114,11 +116,12 @@ public sealed partial class ForgeEditor
 		{
 			var name = names[index];
 			var swatch = RectI.From(place.Min.X + c.Dp(8), place.Min.Y + c.Dp(6), place.Min.X + c.Dp(22), place.Min.Y + c.Dp(20));
-			c.Fill(swatch, TypeColor(rules, name));
+			if (index > 0)
+				c.Fill(swatch, TypeColor(rules, name));
 			c.Stroke(swatch, 1, c.Th.Border);
 			c.TextMid(RectI.From(swatch.Max.X + c.Dp(8), place.Min.Y, swatch.Max.X + c.Dp(30), place.Max.Y), rules.NumberOf(name).ToString(CultureInfo.InvariantCulture), c.Metrics.BodySize, c.Th.TextDim, TextAlign.Start);
 			OneLine(c, RectI.From(swatch.Max.X + c.Dp(34), place.Min.Y, place.Max.X, place.Max.Y), name + (rules.OwnType(name) is { } type ? "   like " + TilesetRules.BuiltIn[type.Like] : ""), c.Metrics.BodySize, c.Th.Text);
-		}, index => (tab.Type, tab.Tool) = (names[index], tab.Tool is TilesetTool.Pipette or TilesetTool.Outside ? TilesetTool.Brush : tab.Tool));
+		}, index => (tab.Type, tab.Tool) = (names[index], tab.Tool is TilesetTool.Pipette or TilesetTool.Outside ? TilesetTool.Brush : tab.Tool), index => tab.Shown = ShowPointedType ? names[index] : "");
 		if (own is not null)
 		{
 			void Change(string key, OwnTileType type)

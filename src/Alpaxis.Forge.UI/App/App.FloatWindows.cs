@@ -16,6 +16,10 @@ public sealed partial class ForgeEditor
 	/// <summary>What was clicked to open a window, which then opens next to it.</summary>
 	private RectI? _beside;
 
+	/// <summary>The icon of the side bar that is clicked, and the one whose window closed by itself last.</summary>
+	private string _stripItem = "";
+	private (string Item, DateTime At) _stripLeft = ("", default);
+
 	private PointI PlaceOf(EditorView? view) => view is null ? Host.Place : view.Window?.Place ?? default;
 
 	private PointI SizeOf(EditorView? view) => view == _view ? new PointI(_winW, _winH) : (view?.Now ?? _mainState)?.Size ?? new PointI(_winW, _winH);
@@ -40,7 +44,7 @@ public sealed partial class ForgeEditor
 		_views.Add(view);
 		if (!AnyModal())
 			_front = view;
-		view.Window = Host.OpenWindow(new WindowContent(view, place, size, () => EndView(view), paths => OpenFiles(paths), Units(window.Least), over => MoveApart(view, window, over)));
+		view.Window = Host.OpenWindow(new WindowContent(view, place, size, () => EndView(view), paths => OpenFiles(paths), Units(window.Least), over => MoveApart(view, window, over), Left: () => LeaveFloat(window)));
 	}
 
 	/// <summary>Draws a window that shows one thing only.</summary>
@@ -59,9 +63,25 @@ public sealed partial class ForgeEditor
 		c.DrawTooltip(window);
 	}
 
+	/// <summary>Closes a window of the side bar once something else is used, unless it was moved or a dialog waits for an answer.</summary>
+	private void LeaveFloat(FloatWindow window)
+	{
+		if (window.Strip == "" || !_floats.Contains(window) || AnyModal())
+			return;
+		if (window.HeldAt is { } held && PlaceOf(window.View) - held is var way && Math.Max(Math.Abs(way.X), Math.Abs(way.Y)) > 4)
+		{
+			window.Strip = "";
+			return;
+		}
+		_stripLeft = (window.Strip, DateTime.UtcNow);
+		CloseFloat(null, window);
+		window.View?.Window?.Close();
+	}
+
 	/// <summary>Follows a window that is moved: over tabs it can become one of them.</summary>
 	private void MoveApart(EditorView view, FloatWindow window, bool ended)
 	{
+		window.Strip = "";
 		if (view.Grab is not { } grab || _drawing || !_floats.Contains(window) || (window.Talk is null && window.Icon == ""))
 			return;
 		var at = PlaceOf(view) + grab;

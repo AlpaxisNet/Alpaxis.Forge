@@ -1,0 +1,59 @@
+APXANI 1
+onedirection
+next idle
+default ATTR1 hat0.png
+default HEAD head0.png
+default BODY body.png
+sprite 0 SPRITES at=0,0 size=24,12 name=shadow
+sprite 12 SHIELD at=14,0 size=16,20 name="shield down"
+sprite 42 ATTR1 at=96,0 size=48,48 name="hat down"
+sprite 102 HEAD at=0,64 size=32,32 name="head down"
+sprite 106 HEAD at=0,336 size=32,32 name="head down effort"
+sprite 202 BODY at=64,0 size=32,32 name="body stand down"
+sprite 210 BODY at=64,64 size=32,32 name="body step a down"
+sprite 214 BODY at=64,96 size=32,32 name="body step middle down"
+sprite 266 BODY at=64,512 size=32,32 name="body no arms stand down"
+sprite 300 BODY at=66,333 size=9,19 name="body grab down part"
+sprite 301 BODY at=85,333 size=9,19 name="body grab down part"
+sprite 302 BODY at=66,344 size=11,8 name="body grab down part"
+sprite 303 BODY at=83,344 size=11,8 name="body grab down part"
+sprite 660 np_movefx2.png at=28,32 size=26,16 name=mapopen
+sprite 661 np_movefx2.png at=90,68 size=26,13 name=mapq3
+sprite 662 np_movefx2.png at=0,40 size=24,11 name=maphalf
+sprite 663 np_movefx2.png at=90,56 size=24,9 name=mapq1
+sprite 664 np_movefx2.png at=0,32 size=24,6 name=maproll
+attach 102 42 at=-8,-18
+attach 106 42 at=-8,-15
+frame:
+	all 0 12,34 266 8,16 300 7,22 301 32,22 660 11,25 302 7,33 303 30,33 106 8,2
+end
+frame:
+	all 0 12,34 266 8,16 300 7,22 301 32,22 661 11,28 302 7,33 303 30,33 106 8,2
+end
+frame:
+	all 0 12,34 266 8,16 300 7,22 301 32,22 662 12,29 302 7,33 303 30,33 106 8,2
+end
+frame:
+	all 0 12,34 266 8,16 300 7,22 301 32,22 663 12,31 302 7,33 303 30,33 106 8,2
+end
+frame:
+	all 0 12,34 266 8,16 300 7,22 301 32,22 664 12,33 302 7,33 303 30,33 106 8,2
+end
+frame:
+	all 0 12,34 266 8,16 300 7,23 301 32,23 664 12,34 302 7,34 303 30,34 106 8,3
+end
+frame:
+	all 0 12,34 210 8,17 106 8,6
+end
+frame:
+	all 0 12,34 210 8,17 106 8,5
+end
+frame:
+	all 0 12,34 214 8,16 102 8,4
+end
+frame:
+	all 0 12,34 214 8,16 102 8,3
+end
+frame:
+	all 0 12,34 202 8,16 102 8,3 12 8,24
+end

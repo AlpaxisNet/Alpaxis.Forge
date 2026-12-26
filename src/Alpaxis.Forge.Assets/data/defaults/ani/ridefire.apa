@@ -1,0 +1,84 @@
+APXANI 1
+next ridestill
+default ATTR1 hat0.png
+default HEAD head0.png
+default BODY body.png
+sprite 0 SPRITES at=0,0 size=24,12 name=shadow
+sprite 40 ATTR1 at=0,0 size=48,48 name="hat up"
+sprite 41 ATTR1 at=48,0 size=48,48 name="hat left"
+sprite 42 ATTR1 at=96,0 size=48,48 name="hat down"
+sprite 43 ATTR1 at=144,0 size=48,48 name="hat right"
+sprite 100 HEAD at=0,0 size=32,32 name="head up"
+sprite 101 HEAD at=0,32 size=32,32 name="head left"
+sprite 102 HEAD at=0,64 size=32,32 name="head down"
+sprite 103 HEAD at=0,96 size=32,32 name="head right"
+sprite 105 HEAD at=0,304 size=32,32 name="head left effort"
+sprite 106 HEAD at=0,336 size=32,32 name="head down effort"
+sprite 107 HEAD at=0,368 size=32,32 name="head right effort"
+sprite 140 HORSE at=0,0 size=48,64 name="horse still up"
+sprite 141 HORSE at=0,64 size=96,64 name="horse still left"
+sprite 142 HORSE at=48,0 size=48,64 name="horse still down"
+sprite 143 HORSE at=0,128 size=96,64 name="horse still right"
+sprite 144 HORSE at=0,192 size=48,64 name="horse long up"
+sprite 145 HORSE at=0,256 size=96,64 name="horse long left"
+sprite 146 HORSE at=48,192 size=48,64 name="horse long down"
+sprite 147 HORSE at=0,320 size=96,64 name="horse long right"
+sprite 148 HORSE at=0,384 size=48,64 name="horse short up"
+sprite 149 HORSE at=0,448 size=96,64 name="horse short left"
+sprite 150 HORSE at=48,384 size=48,64 name="horse short down"
+sprite 151 HORSE at=0,512 size=96,64 name="horse short right"
+sprite 154 HORSE at=48,23 size=48,41 name="horse still down head"
+sprite 158 HORSE at=48,215 size=48,41 name="horse long down head"
+sprite 160 HORSE at=48,407 size=48,41 name="horse short down head"
+sprite 253 BODY at=32,416 size=32,32 name="body pull left"
+sprite 255 BODY at=96,416 size=32,32 name="body pull right"
+sprite 266 BODY at=64,512 size=32,32 name="body no arms stand down"
+sprite 277 BODY at=32,608 size=32,32 name="body no arms step c left"
+sprite 300 BODY at=66,333 size=9,19 name="body grab down part"
+sprite 301 BODY at=85,333 size=9,19 name="body grab down part"
+sprite 600 np_movefx1.png at=0,130 size=9,6 name=dustL1
+sprite 601 np_movefx1.png at=0,116 size=9,6 name=dustR1
+sprite 602 np_movefx1.png at=12,130 size=12,7 name=dustL2
+sprite 603 np_movefx1.png at=12,116 size=12,7 name=dustR2
+sprite 604 np_movefx1.png at=27,130 size=13,9 name=dustL3
+sprite 605 np_movefx1.png at=27,116 size=13,9 name=dustR3
+sprite 606 np_movefx1.png at=43,130 size=14,8 name=dustL4
+sprite 607 np_movefx1.png at=43,116 size=14,8 name=dustR4
+sprite 660 np_movefx2.png at=0,60 size=44,12 name=longshadow
+attach 100 40 at=-8,-18
+attach 101 41 at=-12,-18
+attach 102 42 at=-8,-18
+attach 103 43 at=-4,-18
+attach 105 41 at=-12,-17
+attach 106 42 at=-8,-15
+attach 107 43 at=-4,-17
+frame:
+	up 0 12,45 140 0,-2 277 8,-2 100 8,-12
+	left 660 3,48 141 -26,-2 253 12,3 101 13,-9
+	down 0 12,48 142 0,-2 266 8,-1 154 0,21 300 9,5 301 30,5 102 8,-14
+	right 660 1,48 143 -22,-2 255 4,3 103 3,-9
+end
+frame:
+	up 0 12,45 144 0,-5 277 8,-2 100 8,-12
+	left 660 3,48 145 -31,-5 253 10,3 105 12,-10 600 -31,22
+	down 0 12,48 146 0,1 266 8,0 158 0,24 300 9,6 301 30,6 106 8,-14 600 15,55 601 24,55
+	right 660 1,48 147 -17,-5 255 6,3 107 4,-10 601 70,22
+end
+frame:
+	up 0 12,45 144 0,-5 277 8,-2 100 8,-11
+	left 660 3,48 145 -31,-5 253 8,3 105 9,-9 602 -31,20
+	down 0 12,48 146 0,1 266 8,2 158 0,24 300 9,8 301 30,8 106 8,-11 602 12,54 603 24,54
+	right 660 1,48 147 -17,-5 255 8,3 107 7,-9 603 67,20
+end
+frame:
+	up 0 12,45 148 0,-2 277 8,-2 100 8,-11
+	left 660 3,48 149 -27,-2 253 10,3 105 10,-9 604 -31,17
+	down 0 12,48 150 0,-2 266 8,0 160 0,21 300 9,6 301 30,6 106 8,-13 604 11,52 605 24,52
+	right 660 1,48 151 -21,-2 255 6,3 107 6,-9 605 66,17
+end
+frame:
+	up 0 12,45 140 0,-2 277 8,-2 100 8,-13
+	left 660 3,48 141 -28,-2 253 12,3 101 13,-10 606 -31,17
+	down 0 12,48 142 0,-2 266 8,-1 154 0,21 300 9,5 301 30,5 102 8,-15 606 10,53 607 24,53
+	right 660 1,48 143 -20,-2 255 4,3 103 3,-10 607 65,17
+end

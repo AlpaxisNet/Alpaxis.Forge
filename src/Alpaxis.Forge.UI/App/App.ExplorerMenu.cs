@@ -6,6 +6,7 @@ using System.Linq;
 using System.Threading.Tasks;
 using Alpaxis.Forge.Formats;
 using Alpaxis.Forge.Geometry;
+using Alpaxis.Forge.Imaging;
 using Alpaxis.Forge.Protocol.Session;
 using Alpaxis.Forge.Remote;
 using Alpaxis.Forge.Text;
@@ -15,17 +16,19 @@ namespace Alpaxis.Forge.UI.App;
 
 public sealed partial class ForgeEditor
 {
-	private readonly List<(string Label, Action? Run, bool Danger)> _explorerItems = [];
+	private readonly List<(string Label, Action? Run, bool Danger, PixelImage? Icon)> _explorerItems = [];
 	private string? _explorerCopied;
 	private ServerConnection? _menuServer;
 	private string[] _newNpc = ["", "OBJECT", "onlinestartlocal.nw", "30.5", "30"];
 
-	private void AddItem(string label, Action run, bool danger = false) => _explorerItems.Add((label, run, danger));
+	private void AddItem(string label, Action run, bool danger = false) => _explorerItems.Add((label, run, danger, null));
+
+	private void AddPictured(string label, PixelImage? icon, Action run) => _explorerItems.Add((label, run, false, icon));
 
 	private void AddLine()
 	{
 		if (_explorerItems.Count > 0 && _explorerItems[^1].Run is not null)
-			_explorerItems.Add(("", null, false));
+			_explorerItems.Add(("", null, false, null));
 	}
 
 	private void OpenExplorerMenu(UiContext c, ExplorerNode node, PointI at)
@@ -90,7 +93,7 @@ public sealed partial class ForgeEditor
 
 	private void DrawExplorerMenu(UiContext c)
 	{
-		var index = c.DrawMenu(Bs("popupMenu"), MenuRect, [.. _explorerItems.Select(item => new MenuItem { Label = item.Label, Icon = MenuIcon(item.Label, item.Danger), Enabled = true, Danger = item.Danger, Separator = item.Run is null })], MenuKind.Tool);
+		var index = c.DrawMenu(Bs("popupMenu"), MenuRect, [.. _explorerItems.Select(item => new MenuItem { Label = item.Label, Icon = item.Icon ?? MenuIcon(item.Label, item.Danger), Enabled = true, Danger = item.Danger, Separator = item.Run is null })], MenuKind.Tool);
 		if (index < 0 || index >= _explorerItems.Count)
 			return;
 		Menu = "";
@@ -137,7 +140,7 @@ public sealed partial class ForgeEditor
 		else if (older.Count > 1)
 			Add(string.Create(CultureInfo.InvariantCulture, $"Convert {older.Count} Files..."), () => OpenConvert(older[0].Path, [.. older.Select(file => file.Path)]));
 		if (!many && SetshapeImageExtensions.Contains(GoPath.Ext(files[0].Label).ToLowerInvariant()))
-			Add("Make a Tileset...", () => _tilesetPicture = files[0].Path);
+			Add("Make a Tileset Definition...", () => _tilesetPicture = files[0].Path);
 		OfferPackage([.. files.Select(file => file.Path)], Add);
 		line();
 		AddChanges(files, add);
@@ -167,7 +170,7 @@ public sealed partial class ForgeEditor
 		Add("Refresh", () =>
 		{
 			folder.Open = true;
-			LoadNode(folder);
+			Reload(folder);
 		});
 		Add("Show Thumbnails", () => OpenThumbnails(folder));
 		Add("Convert Files in Here...", () => OpenConvert(folder.Path));

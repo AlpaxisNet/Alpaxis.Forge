@@ -37,6 +37,7 @@ public sealed partial class ForgeEditor
 		{
 			var readable = tab.Marked.All(index => files[index].Readable);
 			buttons.Add(("package.encrypt", readable ? "Encrypt" : "Don't Encrypt", readable ? "Encrypts the selected files on the player's disk, so only the game can open them" : "Leaves the selected files as they are on the player's disk, so players can open and edit them (NOENCRYPT)", () => ChangeMarked(tab, file => file with { Readable = !readable && file.Signature is null })));
+			buttons.Add(("package.license", "License...", "A text players get with the selected files and can always open", () => AskLicense(tab)));
 			buttons.Add(("package.folder", "Move To...", "Changes the folder on the server", () => AskPackageFolder(tab)));
 			if (tab.Marked.Count == 1)
 				buttons.Add(("package.program", "Program...", "Makes it the game program itself, which only login servers offer", () => AskSignature(tab)));
@@ -89,8 +90,9 @@ public sealed partial class ForgeEditor
 			c.Fill(row, c.Th.SelectionBg);
 		else if (info.Hover)
 			c.Fill(row, c.Th.PanelRaised);
-		var note = head ? "" : file.Signature is not null ? "game program" : file.Readable ? "not encrypted" : "encrypted";
-		OneLine(c, RectI.From(row.Min.X + c.Dp(head ? 10 : 26), row.Min.Y, row.Max.X - c.Dp(90), row.Max.Y), !head ? file.Name == "" ? "No file, only its version" : file.Name : file.Folder == "" ? "No folder" : file.Folder, c.Metrics.BodySize, head ? c.Th.TextDim : c.Th.Text);
+		var note = head ? "" : file.Signature is not null ? "game program" : (file.Readable ? "not encrypted" : "encrypted") + (file.License == "" ? "" : ", " + GoPath.Base(file.License));
+		var room = note == "" ? c.Dp(10) : Math.Min(row.Dx / 2, c.Measure(note, c.Metrics.SmallSize, c.Metrics.FontName, 1 << 20, TextAlign.Start).X + c.Dp(20));
+		OneLine(c, RectI.From(row.Min.X + c.Dp(head ? 10 : 26), row.Min.Y, row.Max.X - Math.Max(c.Dp(90), room), row.Max.Y), !head ? file.Name == "" ? "No file, only its version" : file.Name : file.Folder == "" ? "No folder" : file.Folder, c.Metrics.BodySize, head ? c.Th.TextDim : c.Th.Text);
 		if (note != "")
 			c.TextMid(RectI.From(row.Min.X, row.Min.Y, row.Max.X - c.Dp(10), row.Max.Y), note, c.Metrics.SmallSize, tab.Marked.Contains(index) ? c.Th.Text : c.Th.TextDim, TextAlign.End);
 		if (!info.Clicked)
@@ -129,9 +131,23 @@ public sealed partial class ForgeEditor
 
 	private void AskSignature(PackageTab tab) => AskText("Game Program", "Apply", [("Signature", tab.Package.Files[tab.Marked.Min()].Signature ?? "")], texts =>
 	{
-		ChangeMarked(tab, file => file with { Signature = texts[0].Trim() is { Length: > 0 } signature ? signature : null, Readable = false });
+		ChangeMarked(tab, file => file with { Signature = texts[0].Trim() is { Length: > 0 } signature ? signature : null, Readable = false, License = "" });
 		return "";
 	});
+
+	/// <summary>Asks for the license of the marked files; an empty text takes it away.</summary>
+	private void AskLicense(PackageTab tab)
+	{
+		var first = tab.Package.Files[tab.Marked.Min()];
+		AskText("License", "Apply", [("File on the server, empty for none", first.License != "" ? first.License : (first.Folder == "" ? "levels" : first.Folder) + "/LICENSE.txt")], texts =>
+		{
+			var license = CleanFolder(texts[0]);
+			if (license != "" && PackageLicense.PathProblem(license) is { Length: > 0 } wrong)
+				return wrong;
+			ChangeMarked(tab, file => file.Signature is null ? file with { License = license } : file);
+			return "";
+		});
+	}
 
 	private void DrawPackageSide(UiContext c, RectI r, PackageTab tab)
 	{

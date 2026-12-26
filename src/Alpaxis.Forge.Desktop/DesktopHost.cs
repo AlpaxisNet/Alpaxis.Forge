@@ -67,7 +67,7 @@ public sealed class DesktopHost(Window window, ForgeSurface surface) : IForgeHos
 				System.IO.File.Delete(path);
 				return true;
 			}
-			System.IO.Directory.CreateDirectory(SettingsFolder);
+			System.IO.Directory.CreateDirectory(System.IO.Path.GetDirectoryName(path)!);
 			System.IO.File.WriteAllBytes(path, content);
 			return true;
 		}
@@ -208,9 +208,9 @@ public sealed class DesktopHost(Window window, ForgeSurface surface) : IForgeHos
 		window.Deactivated += (_, _) => _left = Environment.TickCount64;
 	}
 
-	/// <summary>What a click on the icon beside the clock or the keys do now: hide the window when it is in front, else bring it there.</summary>
+	/// <summary>What a click on the icon beside the clock or the keys do now: hide the program when one of its windows is in front, else bring it there.</summary>
 	/// <param name="icon">Whether the icon was clicked, so that it is known to be there.</param>
-	private Action ShowOrHide(bool icon) => !_hidden && window.WindowState != WindowState.Minimized && (window.IsActive || Environment.TickCount64 - _left < 400) ? () => HideWindow(icon) : ShowWindow;
+	private Action ShowOrHide(bool icon) => !_hidden && (_sides.Exists(side => side.IsActive) || (window.WindowState != WindowState.Minimized && (window.IsActive || Environment.TickCount64 - _left < 400))) ? () => HideWindow(icon) : ShowWindow;
 
 	/// <summary>Takes the window off the screen and the task bar; it is only minimized when there may be no icon to bring it back.</summary>
 	private void HideWindow(bool icon)
@@ -220,7 +220,7 @@ public sealed class DesktopHost(Window window, ForgeSurface surface) : IForgeHos
 			window.WindowState = WindowState.Minimized;
 			return;
 		}
-		(_hidden, _shown) = (true, window.WindowState);
+		(_hidden, _shown) = (true, window.WindowState == WindowState.Minimized ? _shown : window.WindowState);
 		foreach (var side in _sides.ToList())
 			side.Hide();
 		window.Hide();
@@ -228,7 +228,7 @@ public sealed class DesktopHost(Window window, ForgeSurface surface) : IForgeHos
 
 	public bool HasTray => Picture is not null;
 
-	public void HideToTray() => Dispatcher.UIThread.Post(() => HideWindow(false));
+	public void HideToTray(bool icon = false) => Dispatcher.UIThread.Post(() => HideWindow(icon));
 
 	public void ShowWindow()
 	{

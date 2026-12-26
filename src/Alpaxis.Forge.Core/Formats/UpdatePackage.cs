@@ -10,7 +10,8 @@ namespace Alpaxis.Forge.Formats;
 /// <param name="Name">Its name; empty for a game program whose package only names a version.</param>
 /// <param name="Readable">Whether players can open it on their disk.</param>
 /// <param name="Signature">The signature of the game program; null for any other file.</param>
-public sealed record PackageFile(string Folder, string Name, bool Readable = false, string? Signature = null)
+/// <param name="License">The path of the license players get with it; empty for none.</param>
+public sealed record PackageFile(string Folder, string Name, bool Readable = false, string? Signature = null, string License = "")
 {
 	/// <summary>The folder and the name.</summary>
 	public string Path => Folder == "" ? Name : Folder + "/" + Name;
@@ -92,10 +93,27 @@ public sealed record UpdatePackage
 		foreach (var group in fresh.GroupBy(file => file.Folder))
 		{
 			var last = result.FindLastIndex(file => file.Folder == group.Key && file.Signature is null);
-			result.InsertRange(last < 0 ? result.Count : last + 1, last < 0 ? group : group.Select(file => file with { Readable = result[last].Readable }));
+			result.InsertRange(last < 0 ? result.Count : last + 1, last < 0 ? group : group.Select(file => file with { Readable = result[last].Readable, License = file.License == "" ? result[last].License : file.License }));
 		}
 		added = fresh.Count;
 		return this with { Files = result };
+	}
+
+	/// <summary>Adds files, where the license files among them become the licenses of the files in and below their folders.</summary>
+	/// <param name="files">The files.</param>
+	/// <param name="added">How many were added.</param>
+	/// <param name="licenses">How many license files are used.</param>
+	/// <returns>The package with them.</returns>
+	public UpdatePackage WithLicensed(IReadOnlyList<PackageFile> files, out int added, out int licenses)
+	{
+		var found = files.Where(file => PackageLicense.Is(file.Name)).Select(file => file.Path).ToList();
+		PackageFile Licensed(PackageFile file) => file.License != "" || file.Signature is not null ? file : file with { License = PackageLicense.For(found, file.Folder) };
+		var next = (this with { Files = [.. Files.Select(Licensed)] }).With(files.Where(file => !PackageLicense.Is(file.Name)).Select(Licensed), out added);
+		var unused = files.Where(file => PackageLicense.Is(file.Name) && !next.Files.Any(other => other.License == file.Path)).ToList();
+		licenses = found.Count - unused.Count;
+		next = next.With(unused, out var plain);
+		added += plain;
+		return next;
 	}
 
 	/// <summary>Finds what does not work, without looking for the files.</summary>
@@ -119,6 +137,7 @@ public sealed record UpdatePackage
 			else if (FileTypes.IsPackage(entry.Name))
 				found.Add($"{entry.Name} is a package. It belongs to the included packages, not to the files.");
 		found.AddRange(Files.Select(entry => entry.Folder).Distinct().Where(folder => !folder.All(letter => char.IsAsciiLetterOrDigit(letter) || letter is '_' or '-' or '/' or '%')).Select(folder => $"Clients refuse the folder {folder}: a folder may only have letters, digits, _ and -."));
+		found.AddRange(Files.Select(entry => entry.License).Where(license => license != "").Distinct().Select(license => (Path: license, Problem: PackageLicense.PathProblem(license))).Where(license => license.Problem != "").Select(license => $"The license {license.Path} is refused. {license.Problem}"));
 		if (Files.Count(entry => entry.Signature is not null) > 1)
 			found.Add("The package has more than one game program.");
 		found.AddRange(Includes.Where(include => !FileTypes.IsPackage(include)).Select(include => $"The included {include} is not a package."));

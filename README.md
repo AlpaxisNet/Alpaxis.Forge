@@ -28,8 +28,8 @@ One program with its own title bar and toolkit, built in layers so that the edit
 | Server connection | Edit levels, animations, scripts, text files, options, flags and the folder config of a server in the same tabs as local ones, with staff and NPC server chat in the Output and a tab for each chat channel; saving asks first when someone else changed the file or script; files that scripts name but the server misses can be found and uploaded |
 | Gani editor | Edit `.apa` and `.gani` animations, sprites, effects, sounds and Movie Mode scenes, and export GIF or video previews |
 | Level editor | Build `.apx`, `.nw` and binary levels with layers, NPC scripts, tiles and objects, and try them in play mode |
-| Tileset editor | Draw on a tileset picture what each tile does, and save it as an `.apt`: own tile types with their speed, moving tiles, and things that break or can be lifted |
-| Update packages | Make an `.apu`, the list of files a server gives its players: add files or folders, choose which ones players can open, raise the version, and check for missing files and what clients refuse; older `.gupd` packages open in it too |
+| Tileset definitions | Draw on a tileset picture what each tile does, and save it as an `.apt`: own tile types with their speed, moving tiles, and things that break or can be lifted |
+| Update packages | Make an `.apu`, the list of files a server gives its players: add files or folders, choose which ones players can open, give them a license, raise the version, and check for missing files and what clients refuse; older `.gupd` packages open in it too |
 | Level generator | Paint a terrain map, then generate linked `.nw` levels and a `.gmap` |
 | Format converter | Turn `.nw`, `.gani`, `.gmap` and `.gupd` files into the Alpaxis formats `.apx`, `.apa`, `.apm` and `.apu`, one file or a whole folder at a time, in a tab that goes on while you work; [FORMATS.md](FORMATS.md) describes them |
 | Map Gen | Makes connected levels (`.apx`) and their map (`.apm`), with terrain when wanted |

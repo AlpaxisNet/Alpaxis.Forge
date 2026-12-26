@@ -143,6 +143,13 @@ internal sealed class Studio : IDisposable
 		Draw();
 	}
 
+	/// <summary>Moves the pointer to a point.</summary>
+	public void HoverAt(Point at)
+	{
+		_window.MouseMove(at);
+		Draw();
+	}
+
 	/// <summary>Lets the button go over a place.</summary>
 	public void LetGo(string over)
 	{
@@ -171,17 +178,17 @@ internal sealed class Studio : IDisposable
 	}
 
 	/// <summary>Drags from one point of the window to another.</summary>
-	public void Drag(Point from, Point to)
+	public void Drag(Point from, Point to, MouseButton button = MouseButton.Left)
 	{
 		Draw();
 		_window.MouseMove(from);
-		_window.MouseDown(from, MouseButton.Left);
+		_window.MouseDown(from, button);
 		Draw();
 		_window.MouseMove(new Point((from.X + to.X) / 2, (from.Y + to.Y) / 2));
 		Draw();
 		_window.MouseMove(to);
 		Draw();
-		_window.MouseUp(to, MouseButton.Left);
+		_window.MouseUp(to, button);
 		Draw();
 	}
 
@@ -202,7 +209,7 @@ internal sealed class Studio : IDisposable
 		Draw();
 	}
 
-	public void Wheel(string rect, int steps, RawInputModifiers held = RawInputModifiers.None)
+	public void Wheel(string rect, int steps, RawInputModifiers held = RawInputModifiers.None, int frames = 2)
 	{
 		var area = Rects[rect];
 		var at = new Point((area.Min.X + area.Max.X) / 2, (area.Min.Y + area.Max.Y) / 2);
@@ -210,8 +217,8 @@ internal sealed class Studio : IDisposable
 		Draw();
 		for (var step = 0; step < Math.Abs(steps); step++)
 			_window.MouseWheel(at, new Vector(0, steps > 0 ? -1 : 1), held);
-		Draw();
-		Draw();
+		for (var frame = 0; frame < frames; frame++)
+			Draw();
 	}
 
 	public void Open(string rect)

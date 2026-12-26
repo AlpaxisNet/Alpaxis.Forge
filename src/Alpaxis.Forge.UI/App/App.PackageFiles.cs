@@ -146,11 +146,11 @@ public sealed partial class ForgeEditor
 	{
 		void Add(string folder)
 		{
-			var next = tab.Package.With(files.Select(file => PackageFile.At(PlaceInLevels(file.Path) ?? (folder == "" ? "" : folder + "/") + file.Below, tab.Readable)), out var added);
-			if (added > 0)
+			var next = tab.Package.WithLicensed([.. files.Select(file => PackageFile.At(PlaceInLevels(file.Path) ?? (folder == "" ? "" : folder + "/") + file.Below, tab.Readable))], out var added, out var licenses);
+			if (added + licenses > 0)
 				ChangePackage(tab, "", next);
-			var left = files.Count - added;
-			_status = string.Create(CultureInfo.InvariantCulture, $"Added {added} {(added == 1 ? "file" : "files")}") + (left == 0 ? "" : string.Create(CultureInfo.InvariantCulture, $"; {left} left out, because the name is in the package already or it is a package itself"));
+			var left = files.Count - added - licenses;
+			_status = string.Create(CultureInfo.InvariantCulture, $"Added {added} {(added == 1 ? "file" : "files")}") + (licenses == 0 ? "" : string.Create(CultureInfo.InvariantCulture, $" and {licenses} {(licenses == 1 ? "license" : "licenses")}")) + (left == 0 ? "" : string.Create(CultureInfo.InvariantCulture, $"; {left} left out, because the name is in the package already or it is a package itself"));
 			Host.RequestFrame();
 		}
 		if (files.TrueForAll(file => PlaceInLevels(file.Path) is not null))
@@ -233,6 +233,24 @@ public sealed partial class ForgeEditor
 			missing.AddRange(group.Where(file => !there.Contains(file.Name)).Select(file => file.Path));
 			if (!server)
 				newer.AddRange(group.Where(file => there.Contains(file.Name) && File.GetLastWriteTimeUtc(root + file.Path) > saved).Select(file => file.Name));
+		}
+		foreach (var license in package.Files.Select(file => file.License).Where(license => PackageLicense.PathProblem(license) == "").Distinct())
+		{
+			byte[]? data;
+			try
+			{
+				data = await Storage.ReadAsync(root + license).ConfigureAwait(false);
+			}
+			catch (Exception failure) when (failure is IOException or UnauthorizedAccessException)
+			{
+				data = null;
+			}
+			if (data is null)
+				missing.Add(license);
+			else if (PackageLicense.ContentProblem(data) is { Length: > 0 } wrong)
+				found.Add($"The license {license} {wrong}, so servers do not send it.");
+			else if (!server && File.GetLastWriteTimeUtc(root + license) > saved)
+				newer.Add(GoPath.Base(license));
 		}
 		if (missing.Count > 0)
 			found.Add((missing.Count == 1 ? "This file was not found: " : string.Create(CultureInfo.InvariantCulture, $"{missing.Count} files were not found: ")) + NameFiles(missing));

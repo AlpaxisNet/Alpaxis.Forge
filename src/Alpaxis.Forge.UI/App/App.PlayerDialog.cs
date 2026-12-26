@@ -188,7 +188,7 @@ public sealed partial class ForgeEditor
 		}
 		var mx = mid.Min.X + 10;
 		var my = mid.Min.Y + 10;
-		c.Text(RectI.From(mx, my, mid.Max.X - 8, my + 16), "GANIS", 11, heading, TextAlign.Start);
+		c.Text(RectI.From(mx, my, mid.Max.X - 8, my + 16), "ANIMATIONS", 11, heading, TextAlign.Start);
 		my += 20;
 		var mlw = mid.Dx - 20;
 		for (var index = 0; index < 8; index++)

@@ -56,7 +56,14 @@ public sealed partial class ServerConnection : IDisposable
 		Tools = new McpSessionTarget(name, session, new McpSessionJournal());
 		Tools.Journal.Attach(session);
 		Classes = new ServerClassIndex(() => session, OpenScripts, () => DateTime.UtcNow, ServerClassIndexOptions.Default);
-		session.RcChatReceived += (_, e) => Add(OutputSource.Rc, e.Text);
+		session.RcChatReceived += (_, e) =>
+		{
+			Add(OutputSource.Rc, e.Text);
+			if (!NamesOwnRights(e.Text))
+				return;
+			Files.ForgetFolders();
+			RightsChanged?.Invoke();
+		};
 		session.NcChatReceived += (_, e) => Add(OutputSource.Nc, e.Text);
 		session.AdminMessageReceived += (_, e) => Add(OutputSource.Message, e.Text);
 		session.ToAllReceived += (_, e) => Add(OutputSource.Message, "Toall from " + e.Text);
@@ -101,6 +108,26 @@ public sealed partial class ServerConnection : IDisposable
 		session.PlayerJoined += (_, _) => Changed?.Invoke();
 		session.PlayerUpdated += (_, _) => Changed?.Invoke();
 		session.PlayerLeft += (_, _) => Changed?.Invoke();
+	}
+
+	/// <summary>Whether a line of the staff chat says that the rights of this account were set.</summary>
+	private bool NamesOwnRights(string line)
+	{
+		const string Words = " has set rights of ";
+		var at = line.IndexOf(Words, StringComparison.Ordinal);
+		return at > 0 && line[(at + Words.Length)..].Split([' ', '(', ')', '.', ','], StringSplitOptions.RemoveEmptyEntries).Contains(_account, StringComparer.OrdinalIgnoreCase);
+	}
+
+	/// <summary>Asks for the list of weapons again.</summary>
+	public Task<bool> RefreshWeaponsAsync() => _session.RequestWeaponListAsync();
+
+	/// <summary>Signs in to the NPC server again, which is when it lists the classes and NPCs.</summary>
+	public async Task RefreshScriptsAsync()
+	{
+		_scriptsOff = _scriptsLost = false;
+		_session.DisconnectNc();
+		if (!await _session.ConnectNcAsync(_closing.Token).ConfigureAwait(true))
+			throw new IOException("The NPC server of " + Name + " did not answer.");
 	}
 
 	/// <summary>The server's name.</summary>
@@ -171,6 +198,9 @@ public sealed partial class ServerConnection : IDisposable
 
 	/// <summary>Raised when a list or the output changed.</summary>
 	public event Action? Changed;
+
+	/// <summary>Raised when the rights of this account were changed, and with them the folders it sees.</summary>
+	public event Action? RightsChanged;
 
 	/// <summary>Raised when something arrived that the options want to be heard: a private message or an alert of the staff chat.</summary>
 	public event Action? Alerted;

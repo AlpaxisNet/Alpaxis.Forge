@@ -40,6 +40,11 @@ internal sealed class SideWindow : IForgeWindow
 			if (_moves)
 				_moved(false);
 		};
+		_window.Deactivated += (_, _) => Dispatcher.UIThread.Post(() =>
+		{
+			if (!IsClosed && !_window.IsActive)
+				content.Left?.Invoke();
+		}, DispatcherPriority.Background);
 		_window.Opened += (_, _) => WindowFrame.Round(_window);
 		_window.Closed += (_, _) =>
 		{

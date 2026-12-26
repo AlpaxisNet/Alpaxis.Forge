@@ -13,7 +13,8 @@ namespace Alpaxis.Forge.UI.App;
 
 public sealed partial class ForgeEditor
 {
-	private static readonly Dictionary<int, uint> PlayTileColors = new() { [0] = 0xa0a0a0, [22] = 0xff0000, [20] = 0xff8c00, [21] = 0xb4ff00, [2] = 0xff00c8, [3] = 0x00b4ff, [4] = 0x00dcdc, [5] = 0x00b4b4, [6] = 0x00a03c, [7] = 0xc85000, [8] = 0x50a0ff, [9] = 0x0050b4, [10] = 0x0050b4, [11] = 0x0064dc, [12] = 0xff5000 };
+	/// <summary>The color of each tile type wherever types are shown.</summary>
+	private static readonly Dictionary<int, uint> TileTypeColors = new() { [0] = 0xa0a0a0, [2] = 0xff30d0, [3] = 0x9a48ff, [4] = 0x50f8e0, [5] = 0x00a090, [6] = 0x1f9a38, [7] = 0x9a5a20, [8] = 0x80c8ff, [9] = 0xffb488, [10] = 0x8a88c8, [11] = 0x1860ff, [12] = 0xff8000, [20] = 0xffe600, [21] = 0x90ff20, [22] = 0xe81010 };
 
 	/// <summary>Draws the collision overlay and the mouse tile; returns the text they add to the debug line.</summary>
 	private string DrawPlayDebug(UiContext c, RectI r, LevelDocument level, double zoom)
@@ -48,7 +49,7 @@ public sealed partial class ForgeEditor
 						if (!has)
 							continue;
 						var kind = level.TileTypeAt(tx * 16, ty * 16);
-						var rgb = PlayTileColors.GetValueOrDefault(kind, 0xc8c8c8u);
+						var rgb = TileTypeColors.GetValueOrDefault(kind, 0xc8c8c8u);
 						var cell = At(tx * 16, ty * 16, tx * 16 + 16, ty * 16 + 16);
 						Box(cell, rgb, 64, 204);
 						var size = Math.Max(6, 16 * 0.55) * zoom;

@@ -1,0 +1,159 @@
+APXANI 1
+next idle
+default ATTR1 hat0.png
+default HEAD head0.png
+default BODY body.png
+sprite 0 SPRITES at=0,0 size=24,12 name=shadow
+sprite 10 SHIELD at=0,0 size=6,18 name="shield up"
+sprite 11 SHIELD at=6,0 size=8,20 name="shield left"
+sprite 12 SHIELD at=14,0 size=16,20 name="shield down"
+sprite 13 SHIELD at=30,0 size=8,20 name="shield right"
+sprite 40 ATTR1 at=0,0 size=48,48 name="hat up"
+sprite 41 ATTR1 at=48,0 size=48,48 name="hat left"
+sprite 42 ATTR1 at=96,0 size=48,48 name="hat down"
+sprite 43 ATTR1 at=144,0 size=48,48 name="hat right"
+sprite 100 HEAD at=0,0 size=32,32 name="head up"
+sprite 101 HEAD at=0,32 size=32,32 name="head left"
+sprite 102 HEAD at=0,64 size=32,32 name="head down"
+sprite 103 HEAD at=0,96 size=32,32 name="head right"
+sprite 200 BODY at=0,0 size=32,32 name="body stand up"
+sprite 201 BODY at=32,0 size=32,32 name="body stand left"
+sprite 202 BODY at=64,0 size=32,32 name="body stand down"
+sprite 203 BODY at=96,0 size=32,32 name="body stand right"
+sprite 204 BODY at=0,32 size=32,32 name="body step a high up"
+sprite 206 BODY at=64,32 size=32,32 name="body step a high down"
+sprite 208 BODY at=0,64 size=32,32 name="body step a up"
+sprite 212 BODY at=0,96 size=32,32 name="body step middle up"
+sprite 213 BODY at=32,96 size=32,32 name="body step middle left"
+sprite 214 BODY at=64,96 size=32,32 name="body step middle down"
+sprite 215 BODY at=96,96 size=32,32 name="body step middle right"
+sprite 216 BODY at=0,128 size=32,32 name="body step b up"
+sprite 218 BODY at=64,128 size=32,32 name="body step b down"
+sprite 233 BODY at=32,256 size=32,32 name="body lunge c left"
+sprite 235 BODY at=96,256 size=32,32 name="body lunge c right"
+sprite 279 BODY at=96,608 size=32,32 name="body no arms step c right"
+sprite 300 BODY at=4,177 size=10,13 name="body step b high up part"
+sprite 600 np_movefx1.png at=0,130 size=9,6 name=dustL1
+sprite 601 np_movefx1.png at=0,116 size=9,6 name=dustR1
+sprite 602 np_movefx1.png at=12,130 size=12,7 name=dustL2
+sprite 603 np_movefx1.png at=12,116 size=12,7 name=dustR2
+sprite 604 np_movefx1.png at=27,130 size=13,9 name=dustL3
+sprite 605 np_movefx1.png at=27,116 size=13,9 name=dustR3
+sprite 700 BODY at=32,128 size=32,32 name="body step b left turned" rotate=-0.069813
+sprite 701 HEAD at=0,32 size=32,32 name="head left calm turned" rotate=-0.069813
+sprite 702 ATTR1 at=48,0 size=48,48 name="hat left turned" rotate=-0.069813
+sprite 703 BODY at=96,128 size=32,32 name="body step b right turned" rotate=0.069813
+sprite 704 HEAD at=0,96 size=32,32 name="head right calm turned" rotate=0.069813
+sprite 705 ATTR1 at=144,0 size=48,48 name="hat right turned" rotate=0.069813
+sprite 706 BODY at=32,128 size=32,32 name="body step b left turned" rotate=-0.139626
+sprite 707 HEAD at=0,32 size=32,32 name="head left calm turned" rotate=-0.139626
+sprite 708 ATTR1 at=48,0 size=48,48 name="hat left turned" rotate=-0.139626
+sprite 709 BODY at=96,128 size=32,32 name="body step b right turned" rotate=0.139626
+sprite 710 HEAD at=0,96 size=32,32 name="head right calm turned" rotate=0.139626
+sprite 711 ATTR1 at=144,0 size=48,48 name="hat right turned" rotate=0.139626
+sprite 712 BODY at=32,32 size=32,32 name="body step a high left turned" rotate=0.10472
+sprite 713 HEAD at=0,32 size=32,32 name="head left calm turned" rotate=0.10472
+sprite 714 ATTR1 at=48,0 size=48,48 name="hat left turned" rotate=0.10472
+sprite 715 BODY at=96,32 size=32,32 name="body step a high right turned" rotate=-0.10472
+sprite 716 HEAD at=0,96 size=32,32 name="head right calm turned" rotate=-0.10472
+sprite 717 ATTR1 at=144,0 size=48,48 name="hat right turned" rotate=-0.10472
+sprite 718 BODY at=32,32 size=32,32 name="body step a high left turned" rotate=0.349066
+sprite 719 HEAD at=0,32 size=32,32 name="head left calm turned" rotate=0.349066
+sprite 720 ATTR1 at=48,0 size=48,48 name="hat left turned" rotate=0.349066
+sprite 721 BODY at=96,32 size=32,32 name="body step a high right turned" rotate=-0.349066
+sprite 722 HEAD at=0,96 size=32,32 name="head right calm turned" rotate=-0.349066
+sprite 723 ATTR1 at=144,0 size=48,48 name="hat right turned" rotate=-0.349066
+sprite 724 BODY at=32,32 size=32,32 name="body step a high left turned" rotate=0.575959
+sprite 725 HEAD at=0,32 size=32,32 name="head left calm turned" rotate=0.575959
+sprite 726 ATTR1 at=48,0 size=48,48 name="hat left turned" rotate=0.575959
+sprite 727 BODY at=96,32 size=32,32 name="body step a high right turned" rotate=-0.575959
+sprite 728 HEAD at=0,96 size=32,32 name="head right calm turned" rotate=-0.575959
+sprite 729 ATTR1 at=144,0 size=48,48 name="hat right turned" rotate=-0.575959
+sprite 730 BODY at=32,32 size=32,32 name="body step a high left turned" rotate=0.663225
+sprite 731 HEAD at=0,32 size=32,32 name="head left calm turned" rotate=0.663225
+sprite 732 ATTR1 at=48,0 size=48,48 name="hat left turned" rotate=0.663225
+sprite 733 BODY at=96,32 size=32,32 name="body step a high right turned" rotate=-0.663225
+sprite 734 HEAD at=0,96 size=32,32 name="head right calm turned" rotate=-0.663225
+sprite 735 ATTR1 at=144,0 size=48,48 name="hat right turned" rotate=-0.663225
+attach 100 40 at=-8,-18
+attach 101 41 at=-12,-18
+attach 102 42 at=-8,-18
+attach 103 43 at=-4,-18
+frame:
+	up 0 12,34 10 36,17 212 8,18 100 8,5
+	left 0 13,36 700 14,17 701 13,5 702 0,-13
+	down 0 12,34 214 8,17 102 8,5 12 8,25
+	right 0 11,36 703 2,17 704 3,5 705 0,-13
+end
+frame:
+	up 0 12,34 10 36,18 212 8,19 100 8,7
+	left 0 14,36 706 15,17 707 12,6 708 -1,-11
+	down 0 12,34 214 8,18 102 8,7 12 8,26
+	right 0 10,36 709 1,17 710 4,6 711 1,-11
+end
+frame:
+	up 0 12,34 10 36,15 216 8,16 100 8,2
+	left 0 12,36 213 12,15 101 12,2
+	down 0 12,34 218 8,15 102 8,2 12 8,23
+	right 0 12,36 215 4,15 103 4,2
+end
+frame:
+	up 0 12,34 10 36,12 204 8,13 100 8,-1
+	left 0 11,36 712 10,12 713 12,0 714 2,-18
+	down 0 12,34 206 8,12 102 8,-1 12 8,20
+	right 0 13,36 715 6,12 716 4,0 717 -2,-18
+end
+frame:
+	up 0 12,34 10 36,13 208 9,15 300 10,29 100 9,1
+	left 0 9,36 718 9,9 719 15,-1 720 6,-20
+	down 0 12,34 279 8,14 102 8,-1 12 8,21
+	right 0 15,36 721 7,9 722 1,-1 723 -6,-20
+end
+frame:
+	up 0 12,34 10 36,11 208 9,13 300 7,24 100 9,-1
+	left 0 8,36 724 7,7 725 16,-2 726 10,-20
+	down 0 12,34 279 8,12 102 8,-4 12 8,19
+	right 0 16,36 727 9,7 728 0,-2 729 -10,-20
+end
+frame:
+	up 0 12,34 10 36,10 208 9,12 300 6,22 100 9,-2
+	left 0 7,36 730 7,7 731 16,-2 732 11,-20
+	down 0 12,34 279 8,11 102 8,-5 12 8,18
+	right 0 17,36 733 9,7 734 0,-2 735 -11,-20
+end
+frame:
+	up 0 12,34 10 36,10 208 9,12 300 6,22 100 9,-2
+	left 0 7,36 724 7,7 725 15,-2 726 9,-21
+	down 0 12,34 279 8,11 102 8,-5 12 8,18
+	right 0 17,36 727 9,7 728 1,-2 729 -9,-21
+end
+frame:
+	up 0 12,34 10 36,11 208 9,13 300 9,26 100 9,-1
+	left 0 8,36 718 7,8 719 13,-2 720 4,-21
+	down 0 12,34 279 8,12 102 8,-3 12 8,19
+	right 0 16,36 721 9,8 722 3,-2 723 -4,-21
+end
+frame:
+	up 0 12,34 10 36,12 204 8,13 100 8,0
+	left 0 8,36 712 7,12 713 9,0 714 -1,-18
+	down 0 12,34 206 8,12 102 8,0 12 8,20
+	right 0 16,36 715 9,12 716 7,0 717 1,-18
+end
+frame:
+	up 0 12,34 600 3,41 601 36,41 10 36,16 212 8,17 100 8,4
+	left 0 9,36 600 3,41 601 36,41 233 8,14 101 9,4
+	down 0 12,34 600 3,41 601 36,41 214 8,16 102 8,4 12 8,24
+	right 0 15,36 600 3,41 601 36,41 235 8,14 103 7,4
+end
+frame:
+	up 0 12,34 602 0,40 603 36,40 10 36,17 212 8,18 100 8,5
+	left 0 11,36 602 0,40 603 36,40 213 10,17 101 10,5
+	down 0 12,34 602 0,40 603 36,40 214 8,17 102 8,5 12 8,25
+	right 0 13,36 602 0,40 603 36,40 215 6,17 103 6,5
+end
+frame:
+	up 0 12,34 604 -2,38 605 37,38 10 36,16 200 8,16 100 8,3
+	left 0 12,36 604 -2,38 605 37,38 11 6,16 201 12,16 101 12,3
+	down 0 12,34 604 -2,38 605 37,38 202 8,16 102 8,3 12 8,24
+	right 0 12,36 604 -2,38 605 37,38 13 34,16 203 4,16 103 4,3
+end

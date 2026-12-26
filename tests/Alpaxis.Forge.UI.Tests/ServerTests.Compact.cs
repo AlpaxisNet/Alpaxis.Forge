@@ -1,5 +1,6 @@
 using System.Text;
 using Alpaxis.Forge.Geometry;
+using Alpaxis.Forge.Protocol.Testing;
 using Alpaxis.Forge.Protocol.Wire;
 using Alpaxis.Forge.UI.App;
 using Avalonia;
@@ -13,6 +14,48 @@ public sealed partial class ServerTests
 	private (int Width, int Height) WindowSize => (_studio.LastFrame.Window.Dx, _studio.LastFrame.Window.Dy);
 
 	private bool SavedCompact => Encoding.UTF8.GetString(_studio.Host.Stored["settings.json"]).Replace(" ", "", StringComparison.Ordinal).Contains("\"compact\":true", StringComparison.Ordinal);
+
+	[AvaloniaFact]
+	public async Task The_list_windows_ask_the_server_again()
+	{
+		_nc.Weapons["-Shop"] = ("sword1.png", "");
+		_nc.Classes["door"] = "";
+		await ConnectAsync();
+		_studio.Host.CanOpenWindows = true;
+		_studio.Editor.SetCompact(true);
+		async Task<TestWindow> OpenAsync(string list, string holds)
+		{
+			_studio.Click("titlebar:tbLists");
+			_studio.Click("menu:" + list);
+			var window = _studio.Host.Windows[^1];
+			await ShowsAsync(window, holds);
+			return window;
+		}
+		Task ShowsAsync(TestWindow window, string name) => _studio.WaitAsync(() =>
+		{
+			window.Draw();
+			return window.Rects.ContainsKey("explorer:" + name);
+		}, name);
+		var files = await OpenAsync("Server Files", "levels");
+		_game.FolderRights.Add("rw uploads/*");
+		files.Click("list.refresh");
+		await ShowsAsync(files, "uploads");
+		Studio.Picture(files.Window, "419-list-refresh");
+		_game.FolderRights.Add("rw sounds/*");
+		await FakeGameServer.SendRcChatAsync(_game.Connections[^1], "boss has set rights of player other");
+		await FakeGameServer.SendRcChatAsync(_game.Connections[^1], "boss has set rights of player " + _studio.Editor.Connections[0].Account);
+		await ShowsAsync(files, "sounds");
+		var weapons = await OpenAsync("Weapons", "-Shop");
+		_nc.Weapons["-Bow"] = ("bow.png", "");
+		weapons.Click("list.refresh");
+		await ShowsAsync(weapons, "-Bow");
+		var classes = await OpenAsync("Classes", "door");
+		_nc.Classes["window"] = "";
+		_nc.Classes.TryRemove("door", out _);
+		classes.Click("list.refresh");
+		await ShowsAsync(classes, "window");
+		Assert.DoesNotContain("explorer:door", classes.Rects.Keys);
+	}
 
 	[AvaloniaFact]
 	public async Task The_small_window_opens_lists_and_scripts_in_windows_beside_it()
@@ -141,6 +184,45 @@ public sealed partial class ServerTests
 	}
 
 	[AvaloniaFact]
+	public async Task Windows_of_the_side_bar_close_by_themselves_until_they_are_moved()
+	{
+		await ConnectAsync();
+		_studio.Host.CanOpenWindows = true;
+		_studio.Editor.ExplorerWidth = 46;
+		_studio.Draw();
+		TestWindow Open(string icon)
+		{
+			_studio.Click(icon);
+			var window = _studio.Host.Windows[^1];
+			window.Draw();
+			return window;
+		}
+		Open("strip:Weapons").Leave();
+		_studio.Draw();
+		Assert.Empty(_studio.Host.Windows);
+		_studio.Click("strip:Weapons");
+		_studio.Draw();
+		Assert.Empty(_studio.Host.Windows);
+		Open("strip:Weapons");
+		Open("strip:NPCs");
+		_studio.Draw();
+		Assert.StartsWith("NPCs", Assert.Single(_studio.Host.Windows).Title, StringComparison.Ordinal);
+		_studio.Click("output.command");
+		_studio.Draw();
+		Assert.Empty(_studio.Host.Windows);
+		var kept = Open("strip:Weapons");
+		kept.MoveTitle(kept.Rects.Keys.First(name => name.StartsWith("float.title:", StringComparison.Ordinal)), new Geometry.PointI(900, 500));
+		kept.Leave();
+		_studio.Click("output.command");
+		_studio.Draw();
+		Assert.Same(kept, Assert.Single(_studio.Host.Windows));
+		_studio.Click("strip:Weapons");
+		Assert.Same(kept, Assert.Single(_studio.Host.Windows));
+		kept.Close();
+		_studio.Draw();
+	}
+
+	[AvaloniaFact]
 	public async Task Icons_of_the_side_bar_open_windows_in_the_normal_view()
 	{
 		_nc.Weapons["-Shop"] = ("sword1.png", "function onCreated() {\n}\n");
@@ -230,12 +312,12 @@ public sealed partial class ServerTests
 		Assert.StartsWith("Weapons", list.Title, StringComparison.Ordinal);
 		_studio.Click("strip.server:Test Land");
 		_studio.Draw();
-		Assert.Single(_studio.Host.Windows);
+		Assert.Empty(_studio.Host.Windows);
 		_studio.Click("strip.own");
 		var explorer = _studio.Host.Windows[^1];
 		explorer.Draw();
 		Studio.Picture(explorer.Window, "423-explorer-window");
-		Assert.Equal((2, "Explorer"), (_studio.Host.Windows.Count, explorer.Title));
+		Assert.Equal((1, "Explorer"), (_studio.Host.Windows.Count, explorer.Title));
 		Assert.Contains("explorer.search", explorer.Rects.Keys);
 		Assert.DoesNotContain("flyout", _studio.Rects.Keys);
 	}
