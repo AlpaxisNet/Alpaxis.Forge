@@ -138,6 +138,44 @@ public sealed partial class ServerTests
 	}
 
 	[AvaloniaFact]
+	public async Task The_explorer_shrinks_to_a_strip_of_icons_that_open_it_beside_them()
+	{
+		await ConnectAsync();
+		void Pull(int to)
+		{
+			var edge = _studio.Rects.TryGetValue("strip", out var strip) ? strip.Max.X : _studio.Editor.ExplorerWidth;
+			_studio.Drag(new Avalonia.Point(edge + 2, 500), new Avalonia.Point(to, 500));
+		}
+		Pull(150);
+		Assert.InRange(_studio.Editor.ExplorerWidth, 130, 160);
+		Assert.True(_studio.Rects["explorer.search"].Dx > 100);
+		_studio.Picture("410-explorer-narrow");
+		Pull(60);
+		Assert.Equal(46, _studio.Rects["strip"].Dx);
+		Assert.DoesNotContain("explorer.search", _studio.Rects.Keys);
+		Assert.Equal(46, _studio.Editor.ExplorerWidth);
+		_studio.Picture("411-explorer-strip");
+		_studio.Click("strip:Weapons");
+		Assert.Contains("explorer:Weapons", _studio.Rects.Keys);
+		Assert.Equal(46, _studio.Rects["flyout"].Min.X);
+		_studio.Picture("412-explorer-beside-strip");
+		_studio.Click("explorer.search");
+		Assert.Contains("flyout", _studio.Rects.Keys);
+		_studio.Click(new Avalonia.Point(1000, 400));
+		Assert.DoesNotContain("flyout", _studio.Rects.Keys);
+		_studio.Click("strip.server:Test Land");
+		Assert.Contains("flyout", _studio.Rects.Keys);
+		_studio.Click("strip.server:Test Land");
+		Assert.DoesNotContain("flyout", _studio.Rects.Keys);
+		_studio.Click("strip.own");
+		Assert.DoesNotContain("explorer:Weapons", _studio.Rects.Keys);
+		_studio.Click(new Avalonia.Point(1000, 400));
+		Pull(260);
+		Assert.DoesNotContain("strip", _studio.Rects.Keys);
+		Assert.InRange(_studio.Editor.ExplorerWidth, 240, 270);
+	}
+
+	[AvaloniaFact]
 	public async Task The_sync_button_is_always_there_and_says_what_it_is()
 	{
 		_studio.Draw();

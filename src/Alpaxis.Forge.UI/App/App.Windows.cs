@@ -32,11 +32,17 @@ public sealed partial class ForgeEditor
 	private (EditorView? View, bool Is) _heldOver;
 	private bool _dragShown;
 
-	/// <summary>How many windows there are beside the main one.</summary>
-	public int WindowCount => _views.Count;
+	/// <summary>How many windows with tabs there are beside the main one.</summary>
+	public int WindowCount => _views.Count(view => view.Float is null);
 
 	/// <summary>The documents that have a tab in a window beside the main one.</summary>
-	public IReadOnlyList<Doc> DocsOfWindow(int index) => Docs.FindAll(doc => doc.View == _views[index]);
+	public IReadOnlyList<Doc> DocsOfWindow(int index) => Docs.FindAll(doc => doc.View == _views.FindAll(view => view.Float is null)[index]);
+
+	/// <summary>The window with tabs that a window belongs to: itself, or the one it was opened from.</summary>
+	private EditorView? HomeOf(EditorView? view) => view?.Float is null ? view : view.Home is { } home && _views.Contains(home) ? home : null;
+
+	/// <summary>The window whose documents the one that is drawn works with.</summary>
+	private EditorView? DocsIn => HomeOf(_view);
 
 	private EditorView.State Keep() => new()
 	{
@@ -47,15 +53,15 @@ public sealed partial class ForgeEditor
 	{
 		_ownDoc = state.Own;
 		(_tabBar, _docTabs, _winW, _winH, _shownTitle, _snapDoc, _snapImage, Compact, _maximized) = (state.Tabs, state.DocTabs, state.Size.X, state.Size.Y, state.Title, state.SnapDoc, state.Snap, state.Compact, state.Maximized);
-		_active = state.Shown is { } shown && Docs.IndexOf(shown) is >= 0 and var at && shown.View == _view ? at : state.Shown is null && _view is null ? -1 : NearDoc(Docs.Count - 1);
+		_active = state.Shown is { } shown && Docs.IndexOf(shown) is >= 0 and var at && shown.View == DocsIn ? at : state.Shown is null && DocsIn is null ? -1 : NearDoc(Docs.Count - 1);
 		_activeDoc = _active >= 0 ? Docs[_active] : null;
 	}
 
 	/// <summary>The document of the window that is drawn at a position, or the nearest one after or before it; -1 when it has none.</summary>
 	private int NearDoc(int from)
 	{
-		var next = from < 0 ? -1 : Docs.FindIndex(Math.Min(from, Docs.Count), doc => doc.View == _view);
-		return next >= 0 ? next : Docs.FindLastIndex(doc => doc.View == _view);
+		var next = from < 0 ? -1 : Docs.FindIndex(Math.Min(from, Docs.Count), doc => doc.View == DocsIn);
+		return next >= 0 ? next : Docs.FindLastIndex(doc => doc.View == DocsIn);
 	}
 
 	/// <summary>Draws a window beside the main one.</summary>
@@ -66,14 +72,23 @@ public sealed partial class ForgeEditor
 		ShowOwnDoc();
 		_mainState = Keep();
 		_view = view;
+		if (view.Float is not null)
+			view.Now.Shown = (DocsIn?.Now ?? _mainState).Shown;
 		Use(view.Now);
+		var before = _activeDoc;
 		try
 		{
-			if (Active >= 0)
+			if (view.Float is Dialog dialog ? dialog.IsOpen() : view.Float is FloatWindow window ? window.View == view && _floats.Contains(window) : Active >= 0)
 				Draw(c);
-			else
+			else if (view.Float is not Dialog)
 				view.Window?.Close();
+			EndDialogs();
 			view.Now = Keep();
+			if (view.Float is not null && _activeDoc is { } chosen && chosen != before)
+			{
+				ShowIn(DocsIn, chosen);
+				ShowWindowOf(DocsIn);
+			}
 		}
 		finally
 		{
@@ -92,14 +107,14 @@ public sealed partial class ForgeEditor
 			(Menu, DropdownId) = ("", "");
 			_front = _view;
 		}
-		if (_front == _view && _selectionIn != _view && ActiveLevel() is not null)
+		if (_front == _view && _selectionIn != DocsIn && ActiveLevel() is not null)
 		{
 			ResetLevelSelection();
-			_selectionIn = _view;
+			_selectionIn = DocsIn;
 		}
 		_playsElsewhere = PlayMode && _playIn != _view;
 		PlayMode &= !_playsElsewhere;
-		var kept = _selectionIn == _view ? null : HideSelection();
+		var kept = _selectionIn == DocsIn ? null : HideSelection();
 		try
 		{
 			ShowOwnDoc();
@@ -138,12 +153,12 @@ public sealed partial class ForgeEditor
 	/// <summary>When a document of another window was chosen, shows it there and stays with the one of this window.</summary>
 	private void ShowOwnDoc()
 	{
-		if (Active < 0 || Active >= Docs.Count || Docs[Active] is not { } doc || doc.View == _view)
+		if (Active < 0 || Active >= Docs.Count || Docs[Active] is not { } doc || doc.View == DocsIn)
 		{
 			_ownDoc = Active >= 0 && Active < Docs.Count ? Docs[Active] : null;
 			return;
 		}
-		_active = _ownDoc is { } own && own.View == _view && Docs.IndexOf(own) is >= 0 and var at ? at : NearDoc(Active);
+		_active = _ownDoc is { } own && own.View == DocsIn && Docs.IndexOf(own) is >= 0 and var at ? at : NearDoc(Active);
 		_activeDoc = _active >= 0 ? Docs[_active] : null;
 		_ownDoc = _activeDoc;
 		ShowIn(doc.View, doc);
@@ -188,7 +203,10 @@ public sealed partial class ForgeEditor
 			_activeDoc = _active >= 0 ? Docs[_active] : null;
 		}
 		foreach (var window in _floats.Where(window => window.Doc == doc))
-			window.View = view;
+			if (window.View is { Float: not null } apart)
+				apart.Home = view;
+			else
+				window.View = view;
 		ShowIn(view, doc);
 		Host.RequestFrame();
 	}
@@ -204,7 +222,7 @@ public sealed partial class ForgeEditor
 		GiveTab(doc, view);
 		if (!AnyModal())
 			_front = view;
-		view.Window = Host.OpenWindow(new WindowContent(view, place, size, () => EndView(view), paths => OpenFiles(paths)));
+		view.Window = Host.OpenWindow(new WindowContent(view, place, size, () => EndView(view), paths => OpenFiles(paths), new PointI((int)(MinCompactWidth * _unit), (int)(MinCompactHeight * _unit)), _ => { }));
 	}
 
 	/// <summary>Gives the tabs of a closed window back to the main one.</summary>
@@ -214,8 +232,21 @@ public sealed partial class ForgeEditor
 			return;
 		if (PlayMode && _playIn == view)
 			EndPlay();
-		if (_front == view)
-			_front = null;
+		LeaveDialog(view);
+		if (view.Float is Dialog dialog)
+		{
+			if (!view.Ends && dialog.IsOpen())
+				dialog.Close();
+			Host.RequestFrame();
+			return;
+		}
+		if (view.Float is FloatWindow shows)
+		{
+			if (shows.View == view && _floats.Remove(shows))
+				shows.Closed?.Invoke();
+			Host.RequestFrame();
+			return;
+		}
 		if (_selectionIn == view)
 		{
 			ResetLevelSelection();
@@ -246,23 +277,22 @@ public sealed partial class ForgeEditor
 	private void DropTab(UiContext c, Doc doc)
 	{
 		var at = new PointI(_tabBar.DragX, _tabBar.DragY);
-		var inside = at.In(c.Frame.Window);
 		if (Host.CanOpenWindows && TabsAt(WindowPlace + at) is { Is: true } over)
 		{
 			GiveTab(doc, over.View);
 			ShowWindowOf(over.View);
 		}
-		else if (Host.CanOpenWindows && !inside)
+		else if (doc.Panel is not null)
+		{
+			PopOut(c, doc, at);
+		}
+		else if (Host.CanOpenWindows && !at.In(c.Frame.Window))
 		{
 			var place = WindowPlace + at - new PointI(c.Dp(80), c.Dp(_metrics.TitleBarHeight + 68));
 			if (_view is { Window: { } own } && TabbedDocs().Count == 1)
 				own.MoveTo(place);
 			else
 				OpenWindowFor(doc, place, _view is null ? new PointI(Math.Min(_winW, c.Dp(1100)), Math.Min(_winH, c.Dp(750))) : new PointI(_winW, _winH));
-		}
-		else if (doc.Panel is not null)
-		{
-			PopOut(c, doc, at);
 		}
 	}
 
@@ -307,11 +337,14 @@ public sealed partial class ForgeEditor
 	/// <summary>Marks the tabs of this window while a tab of another one is held over them.</summary>
 	private void DrawTabOver(UiContext c)
 	{
-		if (!_heldOver.Is || _heldOver.View != _view)
+		if (!_heldOver.Is || _heldOver.View != _view || _view?.Float is not null)
 			return;
-		c.MarkRect("tabs.over", _docTabs);
-		c.Fill(_docTabs, c.Th.Accent.WithAlpha(70));
-		c.Stroke(_docTabs, 1, c.Th.Accent);
+		var head = _heldTalk ? _outputHead : _docTabs;
+		c.MarkRect("tabs.over", head);
+		c.Fill(head, c.Th.Accent.WithAlpha(70));
+		c.Stroke(head, 1, c.Th.Accent);
+		if (_movedFloat)
+			c.TextMid(head, _heldTalk ? "Drop here to pin" : "Drop here to make it a tab", c.Metrics.BodySize, c.Th.Text, TextAlign.Center);
 	}
 
 	/// <summary>The picture of a tab that is dragged.</summary>

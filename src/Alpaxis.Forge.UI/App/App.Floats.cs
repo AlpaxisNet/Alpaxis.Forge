@@ -73,9 +73,17 @@ public sealed partial class ForgeEditor
 	{
 		var open = _floats.Find(known => known.Id == window.Id);
 		if (open is null)
-			(open = window).View = _drawing ? _view : _front;
-		else if (open.View != _view && _drawing)
+		{
+			open = window;
+			if (Host.CanOpenWindows)
+				OpenApart(window, _drawing ? _view : _front);
+			else
+				window.View = HomeOf(_drawing ? _view : _front);
+		}
+		else if (open.View != _view)
+		{
 			ShowWindowOf(open.View);
+		}
 		open.WantsKeys = true;
 		Raise(open);
 		Host.RequestFrame();
@@ -87,19 +95,20 @@ public sealed partial class ForgeEditor
 		_floats.Add(window);
 	}
 
-	private void CloseFloat(UiContext c, FloatWindow window)
+	private void CloseFloat(UiContext? c, FloatWindow window)
 	{
 		_floats.Remove(window);
-		if (window.Field is { } field && c.Frame.IsFocused(field))
+		if (window.Field is { } field && c?.Frame.IsFocused(field) == true)
 			c.Frame.Focus(null);
 		window.Closed?.Invoke();
-		c.Invalidate();
+		Host.RequestFrame();
 	}
 
 	private void DrawFloats(UiContext c, RectI body)
 	{
 		CloseLeftPanels();
-		_floats.RemoveAll(window => window.Doc is { } doc ? !Docs.Contains(doc) : window.Server != "" && TabNamed(window.Server) is null);
+		if (_floats.RemoveAll(window => window.Doc is { } doc ? !Docs.Contains(doc) : window.Server != "" && TabNamed(window.Server) is null) > 0)
+			Host.RequestFrame();
 		var (x, y) = c.Frame.Router.Position;
 		if (c.Frame.Router.PressedThisFrame && _floats.FindLast(window => window.View == _view && new PointI((int)x, (int)y).In(window.Rect)) is { } pressed)
 			Raise(pressed);
@@ -114,6 +123,9 @@ public sealed partial class ForgeEditor
 	private void DrawFloat(UiContext c, RectI body, FloatWindow window)
 	{
 		var front = window == _floats.FindLast(other => other.View == _view);
+		var apart = _view?.Float == window;
+		if (apart)
+			window.Rect = body;
 		var least = new PointI(Math.Min(c.Dp(window.Least.X), body.Dx), Math.Min(c.Dp(window.Least.Y), body.Dy));
 		if (window.Rect.IsEmpty)
 		{
@@ -127,17 +139,23 @@ public sealed partial class ForgeEditor
 		var r = window.Rect = RectI.From(left, top, left + wide, top + high);
 		Area("float:" + window.Id).Update(c.Frame, r);
 		c.MarkRect("float:" + window.Id, r);
-		c.DropShadow(r);
+		if (!apart)
+			c.DropShadow(r);
 		c.Fill(r, c.Th.DialogBg);
 		var bar = RectI.From(r.Min.X, r.Min.Y, r.Max.X, r.Min.Y + c.Dp(27));
 		c.Fill(bar, front ? c.Th.DialogTitle : c.Th.PanelHeader);
 		var move = Area("float.move:" + window.Id).Update(c.Frame, bar);
 		if (move.Started)
 			window.Grabbed = r;
-		if (move.Dragging)
+		if (apart && move.Started)
+		{
+			_view!.Grab = move.Position + bar.Min;
+			_view.Window?.BeginMove();
+		}
+		if (move.Dragging && !apart)
 			window.Rect = window.Grabbed.Add(move.Position - move.Origin);
 		var pins = window.Talk is not null || window.Icon != "";
-		var dropped = pins && DropsOnTabs(c, window, move);
+		var dropped = pins && !apart && DropsOnTabs(c, window, move);
 		var close = RectI.From(bar.Max.X - c.Dp(27), bar.Min.Y + 3, bar.Max.X - 4, bar.Max.Y - 3);
 		c.MarkRect("float.title:" + window.Id, bar);
 		c.MarkRect("float.close:" + window.Id, close);
@@ -156,7 +174,10 @@ public sealed partial class ForgeEditor
 		var inside = RectI.From(r.Min.X + 1, bar.Max.Y, r.Max.X - 1, r.Max.Y - 1);
 		c.WithClip(inside, () => window.Draw(c, inside));
 		c.Stroke(r, 1, front ? c.Th.BorderHover : c.Th.Border);
-		SizeFloat(c, window, r, least);
+		if (apart)
+			_floatSizes[window.Kind] = new PointI(r.Dx, r.Dy);
+		else
+			SizeFloat(c, window, r, least);
 		if (closes)
 			CloseFloat(c, window);
 		else if (dropped && window.Talk is null)

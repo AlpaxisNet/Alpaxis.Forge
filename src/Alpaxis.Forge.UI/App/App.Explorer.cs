@@ -134,7 +134,7 @@ public sealed partial class ForgeEditor
 		{
 			var button = RectI.From(r.Min.X + 6, y + 6, r.Max.X - 6, y + 6 + c.Dp(26));
 			c.MarkRect("explorer.connect", button);
-			if (c.Button(Bs("explorerConnect"), button, "Connect to a server", new ButtonOptions { AlignLeft = true, Kind = ButtonKind.Toolbar, Icon = Icon("link", c.Th.Text), IconSize = 13 }))
+			if (c.Button(Bs("explorerConnect"), button, r.Dx < c.Dp(170) ? "Connect" : "Connect to a server", new ButtonOptions { AlignLeft = true, Kind = ButtonKind.Toolbar, Icon = Icon("link", c.Th.Text), IconSize = 13 }))
 				ToggleSignIn();
 			y = button.Max.Y;
 		}
@@ -159,6 +159,8 @@ public sealed partial class ForgeEditor
 		if (c.Button(Bs("explorerRefresh"), fresh, "", new ButtonOptions { Kind = ButtonKind.Toolbar, Icon = Icon("sync", c.Th.Text), IconSize = 12, Disabled = ListedServer is { IsOpen: false } || (ListedServer is null && Tree.Folder == ""), Tooltip = "Refresh the files" }))
 			RefreshExplorer();
 		var search = RectI.From(r.Min.X + 6, y + 6, fresh.Min.X - 4, y + 6 + c.Dp(24));
+		if (search.Dx < c.Dp(80))
+			search = RectI.From(r.Min.X + 6, fresh.Max.Y + 4, r.Max.X - 6, fresh.Max.Y + 4 + c.Dp(24));
 		c.MarkRect("explorer.search", search);
 		var (filter, _) = c.Input(Tree.Filter, search, "", "Search");
 		if (LeavesSearch(Tree.Filter))
@@ -186,7 +188,7 @@ public sealed partial class ForgeEditor
 		{
 			var at = rows.Count;
 			rows.Add((node, depth));
-			var match = filter == "" || (node.Kind != NodeKind.Action && depth > 0 && node.Label.Contains(filter, StringComparison.OrdinalIgnoreCase));
+			var match = filter == "" || (node.Kind != NodeKind.Action && (depth > 0 || Tree.Key != "") && node.Label.Contains(filter, StringComparison.OrdinalIgnoreCase));
 			var below = false;
 			if (node.Children is { } children && (node.Open || filter != ""))
 				foreach (var child in children)
@@ -200,10 +202,10 @@ public sealed partial class ForgeEditor
 			Add(root, 0);
 		var height = c.Dp(20);
 		if (Tree.Finds && rows.Count > 0)
-			GoToRow(rows, Math.Max(0, rows.FindIndex(row => filter == "" || (row.Depth > 0 && row.Node.Label.Contains(filter, StringComparison.OrdinalIgnoreCase)))), false, view, height);
+			GoToRow(rows, Math.Max(0, rows.FindIndex(row => filter == "" || ((row.Depth > 0 || Tree.Key != "") && row.Node.Label.Contains(filter, StringComparison.OrdinalIgnoreCase)))), false, view, height);
 		Tree.Finds = false;
 		HandleExplorerKeys(c, rows, view, height);
-		Tree.Scroll.Offset += Area("explorer.scroll").UpdateScroll(c.Frame, view);
+		Tree.Scroll.Offset += Area(Tree.Key + "explorer.scroll").UpdateScroll(c.Frame, view);
 		Tree.Scroll.Clamp(Math.Max(0, rows.Count * height - view.Dy));
 		var right = view.Max.X - (rows.Count * height > view.Dy ? c.BarWidth + 4 : 12);
 		ExplorerNode? toggled = null, opened = null;
@@ -223,7 +225,7 @@ public sealed partial class ForgeEditor
 				var place = row.Intersect(view);
 				var number = index - Tree.Scroll.Offset / height;
 				drawn = number + 1;
-				var info = Area("explorer.row:" + number.ToString(CultureInfo.InvariantCulture)).Update(c.Frame, place, PointerCursor.Pointer);
+				var info = Area(Tree.Key + "explorer.row:" + number.ToString(CultureInfo.InvariantCulture)).Update(c.Frame, place, PointerCursor.Pointer);
 				c.MarkRect("explorer:" + node.Label, row);
 				_explorerShown.Add((node, place));
 				if (Tree.Marked.Contains(node))
@@ -267,7 +269,7 @@ public sealed partial class ForgeEditor
 				}
 				held |= info.Pressed || info.Released;
 				var way = info.Position - info.Origin;
-				if (_explorerDrag is null && info.Dragging && node.Kind == NodeKind.File && Math.Max(Math.Abs(way.X), Math.Abs(way.Y)) > c.Dp(5))
+				if (_explorerDrag is null && Tree.Key == "" && info.Dragging && node.Kind == NodeKind.File && Math.Max(Math.Abs(way.X), Math.Abs(way.Y)) > c.Dp(5))
 					(_explorerDrag, _dragRow) = (FilesWith(node), (number, place));
 				if (_explorerDrag is not null && (info.Pressed || info.Released))
 					_dropAt = info.Position + place.Min;
@@ -284,16 +286,16 @@ public sealed partial class ForgeEditor
 					opened = node;
 			}
 		});
-		if (_explorerDrag is not null && _dragRow.Number >= drawn)
+		if (_explorerDrag is not null && Tree.Key == "" && _dragRow.Number >= drawn)
 		{
 			var info = Area("explorer.row:" + _dragRow.Number.ToString(CultureInfo.InvariantCulture)).Update(c.Frame, _dragRow.Place, PointerCursor.Pointer);
 			(held, dropped) = (info.Pressed || info.Released, info.Released);
 			_dropAt = held ? info.Position + _dragRow.Place.Min : _dropAt;
 		}
-		ScrollBar(c, "explorer.bar", view, Tree.Scroll, rows.Count * height);
-		if (_dropAt is { } at)
+		ScrollBar(c, Tree.Key + "explorer.bar", view, Tree.Scroll, rows.Count * height);
+		if (Tree.Key == "" && _dropAt is { } at)
 			FollowDrag(c, at);
-		if (_explorerDrag is { } dragged && (dropped || !held))
+		if (Tree.Key == "" && _explorerDrag is { } dragged && (dropped || !held))
 		{
 			var end = _dropAt;
 			(_explorerDrag, _dropAt) = (null, null);

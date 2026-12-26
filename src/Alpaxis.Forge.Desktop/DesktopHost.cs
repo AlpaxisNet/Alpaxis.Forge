@@ -302,12 +302,9 @@ public sealed class DesktopHost(Window window, ForgeSurface surface) : IForgeHos
 
 	public bool CanResize => window.WindowState == WindowState.Normal;
 
-	public void ResizeWindow(int width, int height) => Dispatcher.UIThread.Post(() =>
-	{
-		var scale = window.RenderScaling;
-		window.Width = width / scale;
-		window.Height = height / scale;
-	});
+	public void PlaceWindow(RectI place) => Dispatcher.UIThread.Post(() => WindowPlace.Set(window, place));
+
+	public PointI PointerOnScreen(PointI local) => WindowPlace.Pointer(Place + local);
 
 	private (double Width, double Height, WindowState State) _full = (1280, 800, WindowState.Normal);
 
@@ -329,7 +326,7 @@ public sealed class DesktopHost(Window window, ForgeSurface surface) : IForgeHos
 		}, DispatcherPriority.Background);
 	});
 
-	public void BeginMove() => window.BeginMoveDrag(surface.LastPointerPressed!);
+	public void BeginMove() => Dispatcher.UIThread.Post(() => window.BeginMoveDrag(surface.LastPointerPressed!), DispatcherPriority.Input);
 
 	private readonly List<SideWindow> _sides = [];
 	private readonly DragWindow _dragged = new();
@@ -348,7 +345,7 @@ public sealed class DesktopHost(Window window, ForgeSurface surface) : IForgeHos
 		{
 			_sides.Remove(side!);
 			content.Closed();
-		} }, window.Icon);
+		} }, window);
 		_sides.Add(side);
 		return side;
 	}

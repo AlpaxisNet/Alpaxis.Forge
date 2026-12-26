@@ -24,6 +24,8 @@ public sealed partial class ForgeEditor
 			OpenFloat(window);
 		else if (PanelTab(panel.Kind, panel.Server) is { } tab)
 			(Active, PanelOf(tab)!.WantsKeys) = (Docs.IndexOf(tab), true);
+		else if (Compact && Host.CanOpenWindows)
+			OpenFloat(panel);
 		else
 			DockPanel(panel);
 		Host.RequestFrame();

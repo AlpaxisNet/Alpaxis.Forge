@@ -45,6 +45,9 @@ public sealed partial class ForgeEditor
 		/// <summary>Whether the first row that was found gets marked.</summary>
 		public bool Finds { get; set; }
 		public string Folder { get; set; } = "\n";
+
+		/// <summary>Names the areas of its rows; empty for the explorer.</summary>
+		public string Key { get; init; } = "";
 		public IReadOnlyList<SyncedFolder>? Synced { get; set; }
 		public bool Stale { get; set; } = true;
 	}
@@ -55,6 +58,9 @@ public sealed partial class ForgeEditor
 		public string Tab { get; set; } = "";
 		public string Wanted { get; set; } = "";
 		public bool ToNc { get; set; }
+
+		/// <summary>Whether the file transfers have their tab; it opens by itself when files are sent or fetched.</summary>
+		public bool ShowsFiles { get; set; }
 
 		/// <summary>The private conversations that are tabs, by account.</summary>
 		public Dictionary<string, TalkView> Talks { get; } = new(StringComparer.OrdinalIgnoreCase);
@@ -93,7 +99,7 @@ public sealed partial class ForgeEditor
 	/// <summary>The server the explorer lists; null while it lists the files of this computer.</summary>
 	private ServerConnection? ListedServer => _columnShowsOwn ? null : Server;
 
-	private ExplorerTree Tree => _columnShowsOwn ? _ownTree : _tab?.Tree ?? _ownTree;
+	private ExplorerTree Tree => _listTree ?? (_columnShowsOwn ? _ownTree : _tab?.Tree ?? _ownTree);
 
 	private IEnumerable<ExplorerTree> Trees => _servers.Select(tab => tab.Tree).Prepend(_ownTree);
 
@@ -269,7 +275,8 @@ public sealed partial class ForgeEditor
 	/// <summary>Uses the pictures of the server the active document is on or synced from; another document of this computer gets those of the tab that is shown.</summary>
 	private void SyncArt()
 	{
-		var front = _front is not null && UsesArt(_front == _view ? _activeDoc : _front.Now.Shown) ? _front : null;
+		var used = HomeOf(_front);
+		var front = used is not null && UsesArt(used == _view ? _activeDoc : used.Now.Shown) ? used : null;
 		if (front != _view)
 			return;
 		var doc = UsesArt(_activeDoc) ? _activeDoc : null;

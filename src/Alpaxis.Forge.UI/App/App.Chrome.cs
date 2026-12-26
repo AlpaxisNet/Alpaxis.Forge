@@ -76,21 +76,25 @@ public sealed partial class ForgeEditor
 			else
 				_view.Window?.Minimize();
 		}
-		List<UtilityButton> tools = _view is null ? [.. UtilityButtons(), .. McpTitleButtons()] : [];
+		List<UtilityButton> tools = _view is null ? UtilityButtons() : [];
 		if (_view is null)
 			tools.Add(new UtilityButton("tbAbout", Icon("circle-question", titleInk), "About Forge", 16, true, ToggleAbout));
+		var begin = r.Min.X;
+		var lists = _view is null && Compact;
+		if (lists)
+			tools.Add(new UtilityButton("tbLists", Icon("layer-group", IconWhite), "Lists; right click shows or hides the explorer", 14, true, () => _listsAsked = true));
 		for (var index = tools.Count - 1; index >= 0; index--)
 		{
 			var tool = tools[index];
+			var leads = tool.Id == "tbLists";
 			var buttonWidth = tool.Id switch
 			{
-				"tbMcp" => 36,
 				"tbAbout" => 41,
 				_ => 39,
 			};
 			buttonWidth = c.Dp(buttonWidth);
-			var rect = RectI.From(x - buttonWidth, r.Min.Y, x, r.Max.Y - 1);
-			x -= buttonWidth;
+			var rect = leads ? RectI.From(begin, r.Min.Y, begin + buttonWidth, r.Max.Y - 1) : RectI.From(x - buttonWidth, r.Min.Y, x, r.Max.Y - 1);
+			(begin, x) = leads ? (rect.Max.X, x) : (begin, rect.Min.X);
 			c.MarkRect("titlebar:" + tool.Id, rect);
 			var area = Area("title:" + tool.Id);
 			var info = area.Update(c.Frame, rect, PointerCursor.Pointer);
@@ -106,7 +110,7 @@ public sealed partial class ForgeEditor
 			c.Fill(RectI.From(rect.Max.X - 1, rect.Min.Y, rect.Max.X, rect.Max.Y), new Rgba(0x2a, 0x2a, 0x2a));
 			var size = tool.Id switch
 			{
-				"tbMcp" or "tbTools" => 15,
+				"tbTools" => 15,
 				"tbAbout" => 16,
 				_ => 14,
 			};
@@ -121,15 +125,21 @@ public sealed partial class ForgeEditor
 				_menuTrig.Add(rect);
 				_toolsAt = new PointI(rect.Min.X, rect.Max.Y + 1);
 			}
+			if (tool.Id == "tbLists")
+				_listsAt = new PointI(rect.Min.X, rect.Max.Y + 1);
 			if (info.Clicked)
 				tool.Act();
+			else if (leads && info.RightClick)
+				ToggleExplorer();
 		}
+		if (_listsAsked)
+			ShowLists(c);
 		var title = _shownTitle;
 		var titleSize = c.Measure(title, _metrics.TitleSize, _metrics.FontName, 1 << 20, TextAlign.Start);
 		const int TitleIcon = 24;
 		const int TitleGap = 6;
 		var groupWidth = TitleIcon + TitleGap + titleSize.X;
-		var start = Math.Max(r.Min.X, Math.Min(r.Min.X + (r.Dx - groupWidth) / 2, x - TitleGap - groupWidth));
+		var start = Math.Max(begin, Math.Min(r.Min.X + (r.Dx - groupWidth) / 2, x - TitleGap - groupWidth));
 		var iconY = r.Min.Y + (r.Dy - TitleIcon) / 2;
 		c.DrawImage(Assets.Favicon(), RectI.From(start, iconY, start + TitleIcon, iconY + TitleIcon), true);
 		var textY = r.Min.Y + (r.Dy - titleSize.Y) / 2 + 1;
@@ -140,7 +150,7 @@ public sealed partial class ForgeEditor
 		c.Text(text, name, _metrics.TitleSize, _theme.TitleText, TextAlign.Start);
 		if (name != title)
 			c.Text(RectI.From(text.Max.X - 2 - c.Measure(place.TrimStart(), _metrics.TitleSize, _metrics.FontName, 1 << 20, TextAlign.Start).X, text.Min.Y, text.Max.X, text.Max.Y), place.TrimStart(), _metrics.TitleSize, titleInk, TextAlign.Start);
-		var drag = RectI.From(r.Min.X, r.Min.Y, x, r.Max.Y);
+		var drag = RectI.From(begin, r.Min.Y, x, r.Max.Y);
 		var dragInfo = Area("titleDrag").Update(c.Frame, drag);
 		if (dragInfo.Double)
 			ToggleMaximize();
@@ -158,7 +168,7 @@ public sealed partial class ForgeEditor
 	private List<UtilityButton> UtilityButtons()
 	{
 		if (Compact)
-			return [new("tbExplorer", Icon("list", IconWhite), "Explorer", 14, true, ToggleExplorer), new("tbSettings", Icon("gear", IconWhite), "Settings", 14, true, ToggleSettings)];
+			return [new("tbSettings", Icon("gear", IconWhite), "Settings", 14, true, ToggleSettings)];
 		return [new("tbTools", Icon("screwdriver-wrench", IconWhite), "Tools", 15, true, ToggleTools)];
 	}
 

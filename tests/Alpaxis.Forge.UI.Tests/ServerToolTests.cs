@@ -79,9 +79,11 @@ public sealed partial class ServerTests
 		Assert.Contains("rc_read_script", offered);
 		Assert.DoesNotContain("rc_write_script", offered);
 		Assert.Contains("turned off", await AnswerAsync(Call("rc_write_script", """{"kind":"weapon","name":"-Shop","script":"//"}"""), true), StringComparison.OrdinalIgnoreCase);
-		_studio.Click("titlebar:tbMcp");
-		await _studio.ShownAsync("mcp.dialog");
+		(_studio.Editor.ShowSettings, _studio.Editor.SettingsTab) = (true, 5);
+		await _studio.ShownAsync("mcp.body");
 		_studio.Picture("20-agents");
+		for (var turn = 0; turn < 20 && _studio.Rects["mcp.mcpwrite"].Max.Y > _studio.Rects["mcp.body"].Max.Y; turn++)
+			_studio.Wheel("mcp.body", 1);
 		_studio.Click("mcp.mcpwrite");
 		Assert.Equal("true", _studio.Editor.Logins!.Option("mcpwrite"));
 		Assert.Contains("rc_write_script", await OfferedAsync());

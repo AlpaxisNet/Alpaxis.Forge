@@ -205,6 +205,10 @@ public sealed partial class ServerTests
 		Assert.True(shown);
 		_studio.Draw();
 		Assert.DoesNotContain("status.progress", _studio.Rects.Keys);
+		_studio.Picture("413-files-tab");
+		Assert.Contains("output:RC", _studio.Rects.Keys);
+		_studio.Click("output.close:Files");
+		Assert.DoesNotContain("output.tab:Files", _studio.Rects.Keys);
 	}
 
 	[AvaloniaFact]

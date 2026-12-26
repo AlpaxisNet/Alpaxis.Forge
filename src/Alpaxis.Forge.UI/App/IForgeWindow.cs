@@ -17,8 +17,11 @@ public interface IForgeWindow
 	/// <summary>Moves it on the screen.</summary>
 	void MoveTo(PointI place);
 
-	/// <summary>Sets its size in device pixels.</summary>
-	void Resize(int width, int height);
+	/// <summary>Moves and sizes it at once, in device pixels of the screen.</summary>
+	void SetPlace(RectI place);
+
+	/// <summary>Where the pointer is on the screen when it is at a place of the window.</summary>
+	PointI PointerOnScreen(PointI local) => Place + local;
 
 	/// <summary>Names it.</summary>
 	void SetTitle(string title);
@@ -45,4 +48,7 @@ public interface IForgeWindow
 /// <param name="Size">Its size in device pixels.</param>
 /// <param name="Closed">Runs once it is closed.</param>
 /// <param name="Dropped">Gets the files dropped on it.</param>
-public sealed record WindowContent(IForgeScreen Screen, PointI Place, PointI Size, Action Closed, Action<IReadOnlyList<string>> Dropped);
+/// <param name="Least">The smallest size it can have, in device pixels.</param>
+/// <param name="Moved">Runs while the user moves it, and with true once it is let go; hosts that can not tell never call it.</param>
+/// <param name="Dialog">Whether it is a dialog, which stays above the main window and has no place of its own in the task bar.</param>
+public sealed record WindowContent(IForgeScreen Screen, PointI Place, PointI Size, Action Closed, Action<IReadOnlyList<string>> Dropped, PointI Least, Action<bool> Moved, bool Dialog = false);

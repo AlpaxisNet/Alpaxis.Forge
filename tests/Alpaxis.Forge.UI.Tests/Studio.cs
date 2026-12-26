@@ -98,6 +98,15 @@ internal sealed class Studio : IDisposable
 		Draw();
 	}
 
+	public void Click(Point at)
+	{
+		_window.MouseMove(at);
+		Draw();
+		_window.MouseDown(at, MouseButton.Left);
+		_window.MouseUp(at, MouseButton.Left);
+		Draw();
+	}
+
 	/// <summary>Clicks a place while keys are held.</summary>
 	public void ClickWith(string rect, RawInputModifiers keys)
 	{

@@ -33,7 +33,7 @@ public sealed partial class ForgeEditor
 	public bool ShowConfirm { get; set; }
 
 	/// <summary>Whether any dialog that blocks the editor is open.</summary>
-	public bool AnyDialogOpen() => McpOpen || ShowMapGen || ShowPlayer || NpcModal is not null || SmallDialogOpen();
+	public bool AnyDialogOpen() => ShowMapGen || ShowPlayer || NpcModal is not null || SmallDialogOpen();
 
 	/// <summary>Whether a dialog without a tutorial is open.</summary>
 	private bool SmallDialogOpen() => ShowAbout || ShowSettings || ShowNewFile || ShowDefaults || ShowSignIn || ShowPrompt || ShowConfirm || _questions.Count > 0 || ShowGaniExport || ShowGaniImport || ShowGaniImages || ShowParticleExport || ShowObject || _cssEditor is not null || _tsDlg is not null || _tileDlg != TileDlgNone;
@@ -45,7 +45,6 @@ public sealed partial class ForgeEditor
 		NpcModal = null;
 		ShowPlayer = false;
 		RefuseConfirm();
-		McpOpen = false;
 		ShowSignIn = false;
 		ShowPrompt = false;
 		DropdownId = "";
@@ -72,9 +71,13 @@ public sealed partial class ForgeEditor
 				OpenStudioFile(path);
 			_openLater.Clear();
 		}
-		var titleHeight = Host.DrawsTitleBar ? c.Dp(_metrics.TitleBarHeight) : 0;
+		var titleHeight = Host.DrawsTitleBar && _view?.Float is null ? c.Dp(_metrics.TitleBarHeight) : 0;
 		var body = RectI.From(window.Min.X, window.Min.Y + titleHeight, window.Max.X, window.Max.Y);
-		DrawFloats(c, body);
+		EndDialogs();
+		if (_view is { Float: Dialog dialog } own)
+			DrawDialogWindow(c, own, dialog);
+		else
+			DrawFloats(c, body);
 		if (_front != _view)
 		{
 			_menuTrig.Clear();
@@ -83,49 +86,7 @@ public sealed partial class ForgeEditor
 				FinishSessionFrame(c.Frame.Now);
 			return;
 		}
-		if (ShowAbout)
-			DrawAbout(c, body);
-		if (McpOpen)
-			DrawMcp(c, body);
-		if (ShowSettings)
-			DrawSettings(c, body);
-		if (ShowNewFile)
-			DrawNewFile(c, body);
-		if (ShowSignIn)
-			DrawSignIn(c, body);
-		if (ShowDefaults)
-			DrawOpenDefault(c, body);
-		if (ShowObject)
-			DrawObjectDialog(c, body);
-		if (NpcModal is not null)
-			DrawNpcDialog(c, body);
-		if (_tileDlg != TileDlgNone)
-			DrawTileObjectDialog(c, body);
-		if (ShowMapGen)
-			DrawMapGenDialog(c, body);
-		DrawReference(c, body);
-		if (ShowGaniExport)
-			DrawGaniExport(c, window);
-		if (ShowGaniImport)
-			DrawGaniImport(c, window);
-		if (ShowGaniImages)
-			DrawGaniImages(c, window);
-		if (ShowParticleExport)
-			DrawParticleExport(c, window);
-		if (_shotOpen)
-			DrawScreenshotDialog(c, window);
-		DrawTilesetDialog(c, body);
-		if (_cssEditor is not null)
-			DrawCssDialog(c, body);
-		if (ShowPlayer)
-			DrawPlayerSettings(c, body);
-		if (ShowPrompt)
-			DrawPrompt(c, body);
-		if (ShowConfirm)
-			DrawConfirm(c, body);
-		DrawToolQuestion(c, body);
-		if (_colorDlg is not null)
-			DrawColorDialog(c, body);
+		ShowDialogs(c, body);
 		AskTilesetStart(c);
 		DrawProposals(c);
 		DrawEmoji(c);
@@ -135,7 +96,6 @@ public sealed partial class ForgeEditor
 			_menuSeen = "";
 		DrawDropdownOverlay(c, body);
 		DrawLinkHelper(c, body);
-		DrawUpdateDialog(c, body);
 		_menuTrig.Clear();
 		_dropdownTrig.Clear();
 		if (_view is null)

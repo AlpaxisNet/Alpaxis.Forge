@@ -1,3 +1,4 @@
+using System;
 using Alpaxis.Forge.Geometry;
 using Alpaxis.Forge.UI.Toolkit;
 
@@ -5,8 +6,8 @@ namespace Alpaxis.Forge.UI.App;
 
 public sealed partial class ForgeEditor
 {
-	private const int MinWindowWidth = 760;
-	private const int MinWindowHeight = 520;
+	private const int MinWindowWidth = 900;
+	private const int MinWindowHeight = 600;
 
 	/// <summary>The least width of the small window.</summary>
 	public const int MinCompactWidth = 560;
@@ -35,18 +36,32 @@ public sealed partial class ForgeEditor
 		foreach (var (id, rect, cursor, dw, dh) in zones)
 		{
 			var info = Area(id).Update(c.Frame, rect, cursor);
+			var pointer = _view is null ? Host.PointerOnScreen(info.Position + rect.Min) : _view.Window!.PointerOnScreen(info.Position + rect.Min);
+			if (info.Started)
+			{
+				var start = PlaceOf(_view);
+				_resizeFrom = (new RectI(start, start + new PointI(_winW, _winH)), pointer, default);
+			}
 			if (!info.Dragging)
 				continue;
-			var deltaW = info.DragDelta.X * dw;
-			var deltaH = info.DragDelta.Y * dh;
-			if (deltaW == 0 && deltaH == 0)
-				continue;
+			var (from, way) = (_resizeFrom.Place, pointer - _resizeFrom.Pointer);
 			var small = Compact || _view is not null;
-			var (width, height) = (System.Math.Max(small ? MinCompactWidth : MinWindowWidth, _winW + deltaW), System.Math.Max(small ? MinCompactHeight : MinWindowHeight, _winH + deltaH));
+			var least = _view?.Float is FloatWindow apart ? new PointI(c.Dp(apart.Least.X), c.Dp(apart.Least.Y)) : new PointI(c.Dp(small ? MinCompactWidth : MinWindowWidth), c.Dp(small ? MinCompactHeight : MinWindowHeight));
+			var place = RectI.From(
+				dw < 0 ? Math.Min(from.Min.X + way.X, from.Max.X - least.X) : from.Min.X,
+				dh < 0 ? Math.Min(from.Min.Y + way.Y, from.Max.Y - least.Y) : from.Min.Y,
+				dw > 0 ? Math.Max(from.Max.X + way.X, from.Min.X + least.X) : from.Max.X,
+				dh > 0 ? Math.Max(from.Max.Y + way.Y, from.Min.Y + least.Y) : from.Max.Y);
+			if (place == _resizeFrom.Now)
+				continue;
+			_resizeFrom.Now = place;
 			if (_view is null)
-				Host.ResizeWindow(width, height);
+				Host.PlaceWindow(place);
 			else
-				_view.Window?.Resize(width, height);
+				_view.Window?.SetPlace(place);
 		}
 	}
+
+	/// <summary>Where the window was on the screen when an edge was taken, where the pointer was, and where the window was put last.</summary>
+	private (RectI Place, PointI Pointer, RectI Now) _resizeFrom;
 }

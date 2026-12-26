@@ -16,14 +16,21 @@ internal sealed class SideWindow : IForgeWindow
 {
 	private readonly Window _window;
 	private readonly ForgeSurface _surface;
+	private readonly Action<bool> _moved;
 	private PointI _place;
+	private bool _moves;
 
-	public SideWindow(WindowContent content, WindowIcon? icon)
+	public SideWindow(WindowContent content, Window main)
 	{
-		_place = content.Place;
+		(_place, _moved) = (content.Place, content.Moved);
 		_surface = new ForgeSurface { Screen = content.Screen };
-		_window = new Window { Title = "Alpaxis Forge", SystemDecorations = SystemDecorations.None, WindowStartupLocation = WindowStartupLocation.Manual, Position = At(content.Place), MinWidth = 420, MinHeight = 270, Content = _surface, Icon = icon };
+		_window = new Window { Title = "Alpaxis Forge", SystemDecorations = SystemDecorations.None, WindowStartupLocation = WindowStartupLocation.Manual, Position = At(content.Place), Content = _surface, Icon = main.Icon, ShowInTaskbar = !content.Dialog };
 		_surface.FilesDropped += (paths, _) => content.Dropped(paths);
+		_window.PositionChanged += (_, _) =>
+		{
+			if (_moves)
+				_moved(false);
+		};
 		_window.Opened += (_, _) => WindowFrame.Round(_window);
 		_window.Closed += (_, _) =>
 		{
@@ -37,9 +44,13 @@ internal sealed class SideWindow : IForgeWindow
 			var screen = _window.Screens.ScreenFromPoint(At(content.Place)) ?? _window.Screens.Primary;
 			var scale = screen?.Scaling ?? 1;
 			(_window.Width, _window.Height) = (content.Size.X / scale, content.Size.Y / scale);
+			(_window.MinWidth, _window.MinHeight) = (content.Least.X / scale, content.Least.Y / scale);
 			if (screen?.WorkingArea is { } room)
 				MoveTo(new PointI(Math.Max(room.X, Math.Min(content.Place.X, room.Right - 200)), Math.Max(room.Y, Math.Min(content.Place.Y, room.Bottom - 100))));
-			_window.Show();
+			if (content.Dialog && main.IsVisible)
+				_window.Show(main);
+			else
+				_window.Show();
 			_window.Activate();
 		});
 	}
@@ -64,7 +75,9 @@ internal sealed class SideWindow : IForgeWindow
 		_window.Position = At(place);
 	}
 
-	public void Resize(int width, int height) => Dispatcher.UIThread.Post(() => (_window.Width, _window.Height) = (width / _window.RenderScaling, height / _window.RenderScaling));
+	public void SetPlace(RectI place) => Dispatcher.UIThread.Post(() => WindowPlace.Set(_window, place));
+
+	public PointI PointerOnScreen(PointI local) => WindowPlace.Pointer(Place + local);
 
 	public void SetTitle(string title) => Dispatcher.UIThread.Post(() => _window.Title = title);
 
@@ -77,7 +90,17 @@ internal sealed class SideWindow : IForgeWindow
 		_window.Activate();
 	});
 
-	public void BeginMove() => _window.BeginMoveDrag(_surface.LastPointerPressed!);
+	public void BeginMove() => Dispatcher.UIThread.Post(() =>
+	{
+		if (IsClosed || _surface.LastPointerPressed is not { } pressed)
+			return;
+		_moves = OperatingSystem.IsWindows();
+		_window.BeginMoveDrag(pressed);
+		if (!_moves)
+			return;
+		_moves = false;
+		_moved(true);
+	}, DispatcherPriority.Input);
 
 	public void Minimize() => Dispatcher.UIThread.Post(() => _window.WindowState = WindowState.Minimized);
 

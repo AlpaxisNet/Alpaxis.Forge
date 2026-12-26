@@ -118,6 +118,9 @@ public sealed class InputRouter
 		}
 	}
 
+	/// <summary>The buttons that are down.</summary>
+	public PointerButtons Buttons => _held;
+
 	/// <summary>Whether any event is waiting for the next frame.</summary>
 	public bool HasPending => _raw.Count > 0;
 

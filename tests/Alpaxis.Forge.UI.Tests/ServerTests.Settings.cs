@@ -144,7 +144,9 @@ public sealed partial class ServerTests
 		_studio.Press(PhysicalKey.A, RawInputModifiers.Control);
 		_studio.Press(PhysicalKey.C, RawInputModifiers.Control);
 		Assert.DoesNotContain("File Browser", await _studio.ClipboardAsync(), StringComparison.Ordinal);
-		_studio.Click("output.tab:Files");
+		Assert.DoesNotContain("output.tab:Files", _studio.Rects.Keys);
+		_studio.Click("output:Files");
+		Assert.Contains("output.tab:Files", _studio.Rects.Keys);
 		_studio.Picture("46-output-files");
 		_studio.Click("output.lines");
 		_studio.Press(PhysicalKey.A, RawInputModifiers.Control);

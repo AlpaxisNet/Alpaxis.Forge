@@ -22,7 +22,7 @@ public sealed partial class ForgeEditor
 		: [.. accounts.Select(account => tab.View.Talks.TryGetValue(account, out var view) ? view : tab.View.Talks[account] = new TalkView(tab.Name, tab.Connection.TalkTo(account)))];
 
 	/// <summary>Makes the conversation of a window a tab of the output.</summary>
-	private void PinTalk(UiContext c, FloatWindow window)
+	private void PinTalk(UiContext? c, FloatWindow window)
 	{
 		if (window.Talk is not { } view || TabNamed(view.Server) is not { } tab)
 			return;

@@ -133,7 +133,6 @@ public sealed partial class ForgeEditor
 		ShowGaniImages = false;
 		ShowGaniExport = false;
 		_shotOpen = false;
-		McpOpen = false;
 		ShowPrompt = false;
 		DropdownId = "";
 		Menu = "";
@@ -304,7 +303,7 @@ public sealed partial class ForgeEditor
 			{
 				(ShowAbout, "about"), (ShowSettings, "settings"), (ShowNewFile, "newFile"), (ShowDefaults, "openDefault"), (ShowMapGen, "mapGen"), (ShowPlayer, "player"), (ShowConfirm, "confirm"),
 				(ShowParticleExport, "particleExport"), (ShowGaniImport, "ganiImport"), (ShowGaniImages, "ganiImages"), (ShowGaniExport, "ganiExport"), (ShowObject, "levelObject"), (_shotOpen, "screenshotOptions"),
-				(McpOpen, "mcpServer"), (ShowPrompt, "textPrompt"), (NpcModal is not null, "npcEditor"), (_cssEditor is not null, "customCSS"), (_tsDlg is not null, "tilesets"), (_tileDlg != TileDlgNone, "tileObject"), (_ref.Open, "gscriptReference"),
+				(ShowPrompt, "textPrompt"), (NpcModal is not null, "npcEditor"), (_cssEditor is not null, "customCSS"), (_tsDlg is not null, "tilesets"), (_tileDlg != TileDlgNone, "tileObject"), (_ref.Open, "gscriptReference"),
 			})
 			{
 				if (!open)

@@ -80,10 +80,15 @@ public sealed partial class ForgeEditor : IThemedScreen
 		set
 		{
 			var doc = value >= 0 && value < Docs.Count ? Docs[value] : null;
-			if (!ReferenceEquals(doc, _activeDoc) && _selectionIn == _view)
+			if (!ReferenceEquals(doc, _activeDoc) && _selectionIn == DocsIn)
 				ResetLevelSelection();
 			if (doc is { Placed: false })
-				(doc.Placed, doc.View) = (true, _drawing ? _view : _front);
+				(doc.Placed, doc.View) = (true, HomeOf(_drawing ? _view : _front));
+			if (doc is { Settled: false })
+			{
+				doc.Settled = true;
+				KeepBeside(doc);
+			}
 			_active = value;
 			_activeDoc = doc;
 		}
@@ -162,7 +167,7 @@ public sealed partial class ForgeEditor : IThemedScreen
 				return;
 			}
 		}
-		if (Active >= Docs.Count || Docs[Active].View != _view)
+		if (Active >= Docs.Count || Docs[Active].View != DocsIn)
 			Active = NearDoc(Active);
 	}
 
@@ -203,9 +208,18 @@ public sealed partial class ForgeEditor : IThemedScreen
 		_winW = window.Dx;
 		_winH = window.Dy;
 		if (_view is null)
+		{
+			OpenBeside(c);
 			KeepCompact();
+		}
 		c.Fill(window, _theme.WindowBg);
+		_unit = c.Dp(1000) / 1000.0;
 		SyncTitle();
+		if (_view?.Float is not null)
+		{
+			DrawApartWindow(c, window);
+			return;
+		}
 		var titleHeight = 0;
 		if (Host.DrawsTitleBar)
 		{
@@ -221,10 +235,11 @@ public sealed partial class ForgeEditor : IThemedScreen
 		if (c.Frame.Keys.Focus is null)
 			c.Frame.Focus(this);
 		HandlePlayKeys(c);
-		_explorerView = default;
 		if (_view is null)
 		{
+			_explorerView = default;
 			DrawStudio(c, body);
+			DrawFlyout(c, body);
 		}
 		else
 		{
@@ -243,8 +258,10 @@ public sealed partial class ForgeEditor : IThemedScreen
 			DrawPlayOverlays(c, window);
 		if (PlayMode)
 			c.WithClip(_playArea, () => DrawPlayMenu(c, _playArea));
-		if (_view is null)
+		if (TutorialIsHere)
 			DrawTutorial(c, window);
+		else if (_view is null)
+			TutorialShown = false;
 		CaptureTabPreview(c, new PointI(window.Dx, window.Dy));
 		DrawTabOver(c);
 		FollowDraggedTab(c);
@@ -269,6 +286,10 @@ public sealed partial class ForgeEditor : IThemedScreen
 		var title = "Alpaxis Forge";
 		if (Active >= 0 && Active < Docs.Count && Docs[Active].Title != "")
 			title = Docs[Active].Title + PlaceOf(Docs[Active]);
+		if (_view?.Float is FloatWindow apart)
+			title = apart.Title();
+		else if (_view?.Float is Dialog dialog)
+			title = dialog.Title;
 		if (title != _shownTitle)
 			(_view is null ? Host.SetTitle : _view.Window is { } own ? own.SetTitle : new Action<string>(_ => { }))(title);
 		_shownTitle = title;

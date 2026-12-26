@@ -97,14 +97,17 @@ public sealed class WindowTests : IDisposable
 		Assert.Equal("", _studio.Editor.Menu);
 		window.Click("mainToolbar:new");
 		_studio.Draw();
-		Assert.Contains("newLevel", window.Rects.Keys);
-		Assert.DoesNotContain("newLevel", _studio.Rects.Keys);
-		var raised = window.Raised;
+		var dialog = _studio.Host.Windows[^1];
+		dialog.Draw();
+		Assert.Equal((2, "New File"), (_studio.Host.Windows.Count, dialog.Title));
+		Assert.Contains("newLevel", dialog.Rects.Keys);
+		var raised = dialog.Raised;
 		_studio.Click("tab:0");
-		Assert.True(window.Raised > raised);
+		Assert.True(dialog.Raised > raised);
 		Assert.True(_studio.Editor.ShowNewFile);
-		window.Click("newLevel");
+		dialog.Click("newLevel");
 		window.Draw();
+		Assert.Same(window, Assert.Single(_studio.Host.Windows));
 		Assert.Equal(2, _studio.Editor.DocsOfWindow(0).Count);
 		Picture(window, "402-two-tabs");
 		_studio.Draw();
@@ -168,6 +171,26 @@ public sealed class WindowTests : IDisposable
 		window.Click("winClose");
 		_studio.Draw();
 		Assert.False(_studio.Editor.PlayMode);
+	}
+
+	[AvaloniaTheory]
+	[InlineData(3, 3, 60, 40, 160, 140, 1600, 1000)]
+	[InlineData(1497, 3, 1550, -30, 100, 70, 1653, 1000)]
+	[InlineData(3, 897, -40, 950, 57, 100, 1600, 1053)]
+	[InlineData(1497, 897, 1550, 950, 100, 100, 1653, 1053)]
+	[InlineData(2, 400, -48, 460, 50, 100, 1600, 1000)]
+	[InlineData(700, 2, 760, -48, 100, 50, 1600, 1000)]
+	[InlineData(3, 3, 2000, 2000, 700, 400, 1600, 1000)]
+	public void The_edge_that_is_dragged_moves_and_the_opposite_one_stays(int fromX, int fromY, int toX, int toY, int left, int top, int right, int bottom)
+	{
+		_studio.Host.CanResize = true;
+		_studio.Host.Place = new PointI(100, 100);
+		_studio.Draw();
+		_studio.Drag(new Point(fromX, fromY), new Point(toX, toY));
+		Assert.InRange(_studio.Host.Placed.Min.X, left - 4, left + 4);
+		Assert.InRange(_studio.Host.Placed.Min.Y, top - 4, top + 4);
+		Assert.InRange(_studio.Host.Placed.Max.X, right - 4, right + 4);
+		Assert.InRange(_studio.Host.Placed.Max.Y, bottom - 4, bottom + 4);
 	}
 
 	private static void Picture(TestWindow window, string name)

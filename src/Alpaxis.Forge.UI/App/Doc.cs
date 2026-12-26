@@ -72,6 +72,9 @@ public sealed class Doc
 	/// <summary>Whether it was shown in a window yet.</summary>
 	internal bool Placed { get; set; }
 
+	/// <summary>Whether it was looked at if it belongs beside the small window.</summary>
+	internal bool Settled { get; set; }
+
 	/// <summary>The picture of a picture document.</summary>
 	public PixelImage? Picture { get; set; }
 

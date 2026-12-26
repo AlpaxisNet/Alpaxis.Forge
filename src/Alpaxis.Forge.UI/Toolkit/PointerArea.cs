@@ -124,6 +124,9 @@ public sealed class PointerArea
 		_inbox.Enqueue(data);
 	}
 
+	/// <summary>Whether a button that was pressed on it is still down.</summary>
+	public bool IsHeld => _pressed;
+
 	/// <summary>Whether the pointer is on the area in another window that shows it too.</summary>
 	private bool Elsewhere(Frame frame) => _by is not null && _by != frame.Router;
 

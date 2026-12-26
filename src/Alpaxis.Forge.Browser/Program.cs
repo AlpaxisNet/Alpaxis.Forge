@@ -241,7 +241,7 @@ internal sealed partial class BrowserHost(ForgeSurface surface) : IForgeHost
 
 	public void RequestFrame() => Dispatcher.UIThread.Post(surface.RequestFrame);
 
-	public void ResizeWindow(int width, int height)
+	public void PlaceWindow(Alpaxis.Forge.Geometry.RectI place)
 	{
 	}
 

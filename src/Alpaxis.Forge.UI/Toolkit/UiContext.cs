@@ -232,7 +232,16 @@ public sealed partial class UiContext
 
 	/// <summary>Paints the wide, soft shadow of a window or dialog; it is drawn over the shadow.</summary>
 	/// <param name="rect">The window.</param>
-	public void DropShadow(RectI rect) => SoftShadow(rect, Dp(18), Math.Max(1, Dp(2)), Dp(6));
+	public void DropShadow(RectI rect)
+	{
+		if (ShadowTaker is { } taker)
+			taker(rect);
+		else
+			SoftShadow(rect, Dp(18), Math.Max(1, Dp(2)), Dp(6));
+	}
+
+	/// <summary>Gets the places of dialogs instead of their shadows being painted, for dialogs that have a window of their own.</summary>
+	internal Action<RectI>? ShadowTaker { get; set; }
 
 	private void SoftShadow(RectI rect, int reach, int step, int down)
 	{

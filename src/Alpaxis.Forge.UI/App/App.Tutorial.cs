@@ -276,7 +276,7 @@ public sealed partial class ForgeEditor
 		SaveSettings();
 	}
 
-	private string ToolWindow() => _ref.Open ? "reference" : NpcModal is not null ? "npc" : ShowMapGen ? "map" : McpOpen ? "mcp" : ShowPlayer ? "player" : "";
+	private string ToolWindow() => _ref.Open ? "reference" : NpcModal is not null ? "npc" : ShowMapGen ? "map" : ShowSettings && McpAvailable && SettingsTab == Array.IndexOf(SettingsTabs, "MCP") ? "mcp" : ShowPlayer ? "player" : "";
 
 	private string NextTutorial()
 	{
@@ -373,7 +373,7 @@ public sealed partial class ForgeEditor
 	{
 		TutorialShown = false;
 		var next = NextTutorial();
-		if (next == "" || SmallDialogOpen() || _shotOpen || UpdateOpen || Menu != "" || DropdownId != "" || _colorDlg is not null || LinkPickIsOwnedBy(Active))
+		if (next == "" || (SmallDialogOpen() && next != "mcp") || _shotOpen || UpdateOpen || Menu != "" || DropdownId != "" || _colorDlg is not null || LinkPickIsOwnedBy(Active))
 		{
 			if (c.Frame.IsFocused(_tutorialTag))
 				c.Frame.Focus(this);

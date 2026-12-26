@@ -182,19 +182,28 @@ public sealed partial class ForgeEditor
 			throw new IOException($"{twice.Count()} of the files are named {twice.Key}; one folder cannot hold them.");
 		var taken = files.Where(file => names.Contains(file.Name)).Select(file => file.Name).ToList();
 		var (doing, done) = up ? ("Uploading", "Uploaded") : files.Any(file => ServerPath.IsServer(file.From)) ? ("Downloading", "Downloaded") : ("Copying", "Copied");
+		var other = up ? ServerNamed(server) : files.Select(file => ServerAt(file.From)).FirstOrDefault(from => from is not null);
 		void Run() => WorkThrough(files, file => file.Name, doing, done, async (file, stop) =>
 		{
+			ShowTransfers(other);
 			var data = await file.ReadAsync(stop).ConfigureAwait(true) ?? throw new IOException(file.Name + " does not exist any more.");
 			if (up)
 				await OpenServer(server).Files.UploadAsync(place + "/" + file.Name, data, stop).ConfigureAwait(true);
 			else
 				await Storage.WriteAsync(Target(file), data).ConfigureAwait(true);
-		}, up ? ServerNamed(server) : files.Select(file => ServerAt(file.From)).FirstOrDefault(from => from is not null), folder);
+		}, other, folder);
 		if (taken.Count > 0)
 			AskConfirm($"{(up ? place : GoPath.Base(folder))} has {NameFiles(taken)} already. Replace {(taken.Count == 1 ? "it" : "them")}?", false, Run);
 		else if (files.Count > 0)
 			Run();
 	});
+
+	/// <summary>Gives the file transfers of a server their tab, without going to it.</summary>
+	private void ShowTransfers(ServerConnection? server)
+	{
+		if (_servers.Find(tab => tab.Connection == server) is { } used)
+			used.View.ShowsFiles = true;
+	}
 
 	/// <summary>How far the files are that are worked through.</summary>
 	private sealed class FileWork(int files)
@@ -432,6 +441,7 @@ public sealed partial class ForgeEditor
 				CopyFiles([.. files.Select(file => Incoming(file.Path))], folder);
 			return;
 		}
+		ShowTransfers(ServerAt(files[0].Path));
 		_status = "Downloading " + files[0].Label;
 		var data = await Storage.ReadAsync(files[0].Path).ConfigureAwait(true) ?? throw new IOException(files[0].Label + " does not exist any more.");
 		var saved = await Host.SaveFileAsync(files[0].Label, data).ConfigureAwait(true);

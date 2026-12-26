@@ -104,8 +104,11 @@ public interface IForgeHost
 	/// <summary>Whether the window can be resized by dragging its edges inside the editor.</summary>
 	bool CanResize { get; }
 
-	/// <summary>Sets the size of the window's client area, in device pixels.</summary>
-	void ResizeWindow(int width, int height);
+	/// <summary>Moves and sizes the window at once, in device pixels of the screen.</summary>
+	void PlaceWindow(RectI place);
+
+	/// <summary>Where the pointer is on the screen when it is at a place of the window.</summary>
+	PointI PointerOnScreen(PointI local) => Place + local;
 
 	/// <summary>Makes the window small, or gives it back the size it had before.</summary>
 	/// <param name="small">Whether it becomes small.</param>

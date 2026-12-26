@@ -27,6 +27,27 @@ internal sealed class EditorView(ForgeEditor editor) : IThemedScreen
 	/// <summary>Its tabs and what else it remembers.</summary>
 	public State Now { get; set; } = new();
 
+	/// <summary>What it shows when it is no window with tabs: a conversation or something else that has a window of its own.</summary>
+	public object? Float { get; init; }
+
+	/// <summary>The window with tabs it was opened from; null for the main one.</summary>
+	public EditorView? Home { get; set; }
+
+	/// <summary>Where its title was taken to move it; null while it is not moved.</summary>
+	public PointI? Grab { get; set; }
+
+	/// <summary>The area its dialog is drawn in the middle of, placed so that the dialog begins where the window does.</summary>
+	public RectI Room { get; set; }
+
+	/// <summary>The size of its dialog.</summary>
+	public PointI Extent { get; set; }
+
+	/// <summary>What gets the keys in its first frame.</summary>
+	public object? Keys { get; set; }
+
+	/// <summary>Whether it is being closed because its dialog is done.</summary>
+	public bool Ends { get; set; }
+
 	/// <summary>The window.</summary>
 	public IForgeWindow? Window { get; set; }
 

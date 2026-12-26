@@ -103,29 +103,4 @@ public sealed partial class ForgeEditor
 	/// <summary>The name agents use for the type of a document: level, gani, particleemu, levelgen, mapgen, setshape, beautify or script.</summary>
 	/// <param name="doc">The document.</param>
 	public static string McpDocType(Doc doc) => McpTabTypes.GetValueOrDefault(doc.Kind, "");
-
-	/// <summary>The button of the title bar that shows the server and opens its dialog; none when the host has no server.</summary>
-	private List<UtilityButton> McpTitleButtons()
-	{
-		if (_mcpHost is null)
-			return [];
-		var status = McpStatusNow();
-		var color = Rgba.Rgb(0x777777);
-		var tip = "MCP server: off";
-		if (status.Error != "")
-		{
-			color = Rgba.Rgb(0xff7b72);
-			tip = "MCP server: " + status.Error;
-		}
-		else if (status.Running)
-		{
-			color = Rgba.Rgb(0x56d364);
-			tip = "MCP server: " + status.Url;
-			if (status.Client != "")
-				tip += " (last client: " + status.Client + ")";
-			if (_mcpHost.McpRegistry.Recent(0).Busy > 0)
-				color = Rgba.Rgb(0xffa657);
-		}
-		return [new UtilityButton("tbMcp", Assets.IconTinted("mcp", 64, color), tip, 15, true, ToggleMcp)];
-	}
 }

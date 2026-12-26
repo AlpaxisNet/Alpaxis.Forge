@@ -49,6 +49,8 @@ public sealed partial class ForgeEditor
 				break;
 			case NodeKind.Group:
 				AddGroupItems(node, AddItem);
+				if (_menuServer is { } lists && node.Id is not ("Players" or "Staff"))
+					Add("Open in a Window", () => OpenList(lists, node.Label));
 				break;
 			case NodeKind.Script:
 				AddScriptItems(node.Script!, AddItem, AddLine);

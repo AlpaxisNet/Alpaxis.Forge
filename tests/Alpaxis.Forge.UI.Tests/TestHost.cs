@@ -110,7 +110,9 @@ internal sealed class TestHost(ForgeSurface surface) : IForgeHost, IForgeMcpHost
 		return window;
 	}
 	public void ShowDragged(IForgeScreen? screen, Geometry.PointI place, Geometry.PointI size) => (Dragged, DraggedAt) = (screen, (place, size));
-	public void ResizeWindow(int width, int height) => surface.RequestFrame();
+	public Geometry.PointI Place { get; set; }
+	public Geometry.RectI Placed { get; private set; }
+	public void PlaceWindow(Geometry.RectI place) => Placed = place;
 	public void FitWindow(bool small, int width, int height) => Dispatcher.UIThread.Post(() =>
 	{
 		if (Avalonia.Controls.TopLevel.GetTopLevel(surface) is Avalonia.Controls.Window window)
