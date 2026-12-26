@@ -80,8 +80,8 @@ public sealed partial class ForgeEditor
 		var lines = _explorerItems.Count(item => item.Run is null);
 		var height = 10 + 26 * (_explorerItems.Count - lines) + 8 * lines;
 		var width = Math.Max(170, 24 + _explorerItems.Max(item => c.Measure(item.Label, c.Metrics.BodySize, c.Metrics.FontName, 1 << 20, TextAlign.Start).X));
-		var x = Math.Max(0, Math.Min(at.X, _winW - width - 4));
-		var y = Math.Max(0, Math.Min(at.Y, _winH - height - 4));
+		var x = Math.Max(_room.Min.X, Math.Min(at.X, _room.Max.X - width - 4));
+		var y = Math.Max(_room.Min.Y, Math.Min(at.Y, _room.Max.Y - height - 4));
 		Menu = "explorer";
 		MenuRect = RectI.From(x, y, x + width, y + height);
 		_menuSeen = "";

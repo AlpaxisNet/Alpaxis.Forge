@@ -66,6 +66,9 @@ internal sealed class Studio : IDisposable
 		}
 	}
 
+	/// <summary>The surface of the main window.</summary>
+	public ForgeSurface Surface => _surface;
+
 	public void Resize(int width, int height)
 	{
 		(_window.Width, _window.Height) = (width, height);

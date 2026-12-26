@@ -55,6 +55,37 @@ public sealed partial class ServerTests
 	}
 
 	[AvaloniaFact]
+	public async Task Icons_of_the_side_bar_open_windows_in_the_normal_view()
+	{
+		_nc.Weapons["-Shop"] = ("sword1.png", "function onCreated() {\n}\n");
+		await ConnectAsync();
+		_studio.Host.CanOpenWindows = true;
+		_studio.Editor.ExplorerWidth = 46;
+		_studio.Draw();
+		Assert.False(_studio.Editor.Compact);
+		Assert.NotNull(_studio.Editor.ActiveLevel());
+		_studio.Click("strip.objects");
+		var objects = Assert.Single(_studio.Host.Windows);
+		objects.Draw();
+		objects.Draw();
+		Studio.Picture(objects.Window, "431-objects-window");
+		Assert.DoesNotContain("explorer.search", objects.Rects.Keys);
+		Assert.DoesNotContain("flyout", _studio.Rects.Keys);
+		_studio.Click("strip.server:Test Land");
+		objects.Draw();
+		Studio.Picture(objects.Window, "432-explorer-window");
+		Assert.Single(_studio.Host.Windows);
+		_studio.Click("strip:Weapons");
+		var list = _studio.Host.Windows[^1];
+		list.Draw();
+		Assert.StartsWith("Weapons (", list.Title, StringComparison.Ordinal);
+		Assert.DoesNotContain("flyout", _studio.Rects.Keys);
+		foreach (var window in _studio.Host.Windows.ToList())
+			window.Close();
+		_studio.Draw();
+	}
+
+	[AvaloniaFact]
 	public async Task Dialogs_of_the_small_window_have_windows_of_their_own()
 	{
 		await ConnectAsync();

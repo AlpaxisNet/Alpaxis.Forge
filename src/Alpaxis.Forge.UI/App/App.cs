@@ -207,6 +207,7 @@ public sealed partial class ForgeEditor : IThemedScreen
 		var window = c.Frame.Window;
 		_winW = window.Dx;
 		_winH = window.Dy;
+		_room = c.Frame.Room;
 		if (_view is null)
 		{
 			OpenBeside(c);

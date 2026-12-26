@@ -56,7 +56,7 @@ public sealed partial class ForgeEditor
 		}
 		void Show(bool active)
 		{
-			if (Compact && Host.CanOpenWindows)
+			if (Host.CanOpenWindows)
 			{
 				OpenColumn();
 				return;
@@ -97,9 +97,11 @@ public sealed partial class ForgeEditor
 			}
 			if (ActiveLevel() is not null && Item("strip.objects", "Saved Objects", false, Icon("object-group", c.Th.Text)).Clicked)
 			{
-				_columnShowsObjects = !_flyoutOpen || !_columnShowsObjects;
-				_flyoutOpen = _columnShowsObjects;
-				_flyoutDoc = _activeDoc;
+				_columnShowsObjects = Host.CanOpenWindows || !_flyoutOpen || !_columnShowsObjects;
+				if (Host.CanOpenWindows)
+					OpenColumn();
+				else
+					(_flyoutOpen, _flyoutDoc) = (_columnShowsObjects, _activeDoc);
 			}
 			if (ListedServer is null)
 				return;
@@ -107,7 +109,7 @@ public sealed partial class ForgeEditor
 			foreach (var node in Tree.Roots.ToList())
 				if (Item("strip:" + node.Label, node.Note == "" ? node.Label : node.Label + " (" + node.Note + ")", false, node.Id == "files" ? Icon("folder", new Rgba(0xe2, 0xb8, 0x5c)) : node.Id == "Staff" && node.Children?.Exists(child => child.Talk is { Unread: > 0 }) != true ? Icon("screwdriver-wrench", new Rgba(0x6f, 0xa8, 0xdc)) : NodeIcon(node, c.Th)).Clicked)
 				{
-					if (Compact && Host.CanOpenWindows)
+					if (Host.CanOpenWindows)
 					{
 						OpenList(ListedServer!, node.Label);
 						continue;

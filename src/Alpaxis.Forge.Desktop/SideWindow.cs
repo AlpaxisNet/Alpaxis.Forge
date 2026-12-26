@@ -25,6 +25,7 @@ internal sealed class SideWindow : IForgeWindow
 		(_place, _moved) = (content.Place, content.Moved);
 		_surface = new ForgeSurface { Screen = content.Screen };
 		_window = new Window { Title = "Alpaxis Forge", SystemDecorations = SystemDecorations.None, WindowStartupLocation = WindowStartupLocation.Manual, Position = At(content.Place), Content = _surface, Icon = main.Icon, ShowInTaskbar = !content.Dialog };
+		OverlayWindow.Follow(_window, _surface);
 		_surface.FilesDropped += (paths, _) => content.Dropped(paths);
 		_window.PositionChanged += (_, _) =>
 		{

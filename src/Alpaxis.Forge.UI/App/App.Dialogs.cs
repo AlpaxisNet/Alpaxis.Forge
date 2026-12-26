@@ -88,13 +88,18 @@ public sealed partial class ForgeEditor
 		}
 		ShowDialogs(c, body);
 		AskTilesetStart(c);
-		DrawProposals(c);
-		DrawEmoji(c);
-		if (Menu != "")
-			DrawMenu(c, body);
-		if (Menu == "")
-			_menuSeen = "";
-		DrawDropdownOverlay(c, body);
+		if (c.DismissesOverlays)
+			(Menu, DropdownId, _emojiAt) = ("", "", null);
+		c.WithOverlay(() =>
+		{
+			DrawProposals(c);
+			DrawEmoji(c);
+			if (Menu != "")
+				DrawMenu(c, body);
+			if (Menu == "")
+				_menuSeen = "";
+			DrawDropdownOverlay(c, body);
+		});
 		DrawLinkHelper(c, body);
 		_menuTrig.Clear();
 		_dropdownTrig.Clear();
@@ -421,6 +426,7 @@ public sealed partial class ForgeEditor
 			Menu = "";
 			return;
 		}
+		var room = _room == c.Frame.Window ? window : _room;
 		if (Menu == "explorer")
 		{
 			DrawExplorerMenu(c);
@@ -428,7 +434,7 @@ public sealed partial class ForgeEditor
 		}
 		if (Menu == "theme")
 		{
-			DrawThemeMenu(c, window);
+			DrawThemeMenu(c, room);
 			return;
 		}
 		var items = new List<MenuItem>();
@@ -467,7 +473,7 @@ public sealed partial class ForgeEditor
 				break;
 		}
 		var height = UiContext.MenuHeight(items, MenuKind.Tool);
-		var top = Math.Max(window.Min.Y, Math.Min(MenuRect.Min.Y, window.Max.Y - height));
+		var top = Math.Max(room.Min.Y, Math.Min(MenuRect.Min.Y, room.Max.Y - height));
 		MenuRect = RectI.From(MenuRect.Min.X, top, MenuRect.Max.X, top + height);
 		var index = c.DrawMenu(Bs("popupMenu"), MenuRect, items, MenuKind.Tool);
 		if (index < 0)

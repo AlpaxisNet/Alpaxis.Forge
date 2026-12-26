@@ -57,6 +57,7 @@ internal sealed class DesktopApp : ForgeApplication
 			var host = new DesktopHost(window, surface) { Picture = catalog.Image("favicon.png") };
 			var editor = new ForgeEditor(host, new FileSystemStorage(RecycleBin.Put), catalog) { Logins = new SavedLogins(SavedLogins.UserFolder) };
 			surface.Screen = editor;
+			OverlayWindow.Follow(window, surface);
 			editor.StartMcp();
 			editor.UseExtensions();
 			editor.UseHotkey();

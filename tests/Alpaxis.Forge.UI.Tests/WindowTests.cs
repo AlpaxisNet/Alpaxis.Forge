@@ -1,3 +1,7 @@
+using Avalonia.Threading;
+using Avalonia.Headless;
+using Avalonia.Controls;
+using Alpaxis.Forge.UI.Toolkit;
 using Alpaxis.Forge.Geometry;
 using Alpaxis.Forge.UI.App;
 using Alpaxis.Forge.Editing;
@@ -112,6 +116,43 @@ public sealed class WindowTests : IDisposable
 		Picture(window, "402-two-tabs");
 		_studio.Draw();
 		Assert.Equal(0, _studio.Editor.Active);
+	}
+
+	[AvaloniaFact]
+	public void A_menu_reaches_beyond_a_small_window()
+	{
+		_studio.Surface.Room = () => RectI.From(-400, -300, 2400, 1500);
+		Overlay? shown = null;
+		_studio.Surface.OverlayShown = overlay => shown = overlay;
+		_studio.Resize(900, 160);
+		Assert.Null(shown);
+		_studio.Click("tab:0", MouseButton.Right);
+		_studio.Draw();
+		Assert.NotNull(shown);
+		Assert.True(_studio.Editor.MenuRect.Max.Y > 160 && _studio.Editor.MenuRect.Intersect(shown.Place) == _studio.Editor.MenuRect);
+		var surface = new OverlaySurface(_studio.Surface) { Shown = shown };
+		var window = new Window { Width = shown.Place.Dx, Height = shown.Place.Dy, Content = surface };
+		window.Show();
+		Dispatcher.UIThread.RunJobs();
+		AvaloniaHeadlessPlatform.ForceRenderTimerTick();
+		Studio.Picture(window, "430-menu-window");
+		var last = _studio.Rects.Where(rect => rect.Key.StartsWith("menu:", StringComparison.Ordinal)).MaxBy(rect => rect.Value.Max.Y);
+		Assert.True(last.Value.Min.Y > 160, last.Key);
+		var tabs = _studio.Editor.Docs.Count;
+		var close = _studio.Rects["menu:Close"];
+		var at = new Point(close.Min.X + 20 - shown.Place.Min.X, close.Min.Y + 10 - shown.Place.Min.Y);
+		window.MouseMove(at);
+		_studio.Draw();
+		window.MouseDown(at, MouseButton.Left);
+		window.MouseUp(at, MouseButton.Left);
+		_studio.Draw();
+		Assert.Equal(("", tabs - 1), (_studio.Editor.Menu, _studio.Editor.Docs.Count));
+		Assert.Null(shown);
+		_studio.Click("tab:0", MouseButton.Right);
+		_studio.Surface.DismissOverlays();
+		_studio.Draw();
+		Assert.Equal("", _studio.Editor.Menu);
+		window.Close();
 	}
 
 	[AvaloniaFact]
