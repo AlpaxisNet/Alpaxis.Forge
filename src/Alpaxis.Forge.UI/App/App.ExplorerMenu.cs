@@ -79,7 +79,7 @@ public sealed partial class ForgeEditor
 			return;
 		var lines = _explorerItems.Count(item => item.Run is null);
 		var height = 10 + 26 * (_explorerItems.Count - lines) + 8 * lines;
-		var width = Math.Max(170, 24 + _explorerItems.Max(item => c.Measure(item.Label, c.Metrics.BodySize, c.Metrics.FontName, 1 << 20, TextAlign.Start).X));
+		var width = Math.Max(170, 48 + _explorerItems.Max(item => c.Measure(item.Label, c.Metrics.BodySize, c.Metrics.FontName, 1 << 20, TextAlign.Start).X));
 		var x = Math.Max(_room.Min.X, Math.Min(at.X, _room.Max.X - width - 4));
 		var y = Math.Max(_room.Min.Y, Math.Min(at.Y, _room.Max.Y - height - 4));
 		Menu = "explorer";
@@ -90,11 +90,14 @@ public sealed partial class ForgeEditor
 
 	private void DrawExplorerMenu(UiContext c)
 	{
-		var index = c.DrawMenu(Bs("popupMenu"), MenuRect, [.. _explorerItems.Select(item => new MenuItem { Label = item.Label, Enabled = true, Danger = item.Danger, Separator = item.Run is null })], MenuKind.Tool);
+		var index = c.DrawMenu(Bs("popupMenu"), MenuRect, [.. _explorerItems.Select(item => new MenuItem { Label = item.Label, Icon = MenuIcon(item.Label, item.Danger), Enabled = true, Danger = item.Danger, Separator = item.Run is null })], MenuKind.Tool);
 		if (index < 0 || index >= _explorerItems.Count)
 			return;
 		Menu = "";
+		var (x, y) = c.Frame.Router.Position;
+		_beside = RectI.From((int)x, (int)y, (int)x, (int)y);
 		_explorerItems[index].Run?.Invoke();
+		_beside = null;
 		TakeCopied(c);
 	}
 

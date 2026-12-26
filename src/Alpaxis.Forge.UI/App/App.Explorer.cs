@@ -314,12 +314,11 @@ public sealed partial class ForgeEditor
 
 	private PixelImage? NodeIcon(ExplorerNode node, Palette theme)
 	{
-		var folder = new Rgba(0xe2, 0xb8, 0x5c);
 		return node.Kind switch
 		{
-			NodeKind.Folder => Icon(node.Open ? "folder-open" : "folder", folder),
+			NodeKind.Folder => Icon(node.Open ? "folder-open" : "folder", FolderColor),
 			NodeKind.Group when node is { Id: "Players" or "Staff", Open: false } && node.Children?.Find(child => child.Talk is { Unread: > 0 }) is { } waits && Blinks() => PlayerIcon(waits.Player, waits.Talk),
-			NodeKind.Group => Icon(node.Id switch { "Weapons" => "magic", "Classes" => "layer-group", "NPCs" => "box", "Servers" => "link", "Channels" => "list", "Configuration" => "gear", _ => "user" }, new Rgba(0x6f, 0xa8, 0xdc)),
+			NodeKind.Group => GroupIcon(node.Id == "Staff" ? "Players" : node.Id),
 			NodeKind.Script => Icon("code", new Rgba(0x9c, 0xcc, 0x65)),
 			NodeKind.Player => PlayerIcon(node.Player, node.Talk),
 			NodeKind.Channel => Icon("list", theme.TextDim),

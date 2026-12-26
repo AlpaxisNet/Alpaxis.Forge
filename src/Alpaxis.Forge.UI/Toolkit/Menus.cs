@@ -129,6 +129,7 @@ public sealed partial class UiContext
 		FillRounded(rect, 4, Th.BorderHover);
 		FillRounded(body, 3, Th.MenuBg);
 		var rowTop = rect.Min.Y + 5;
+		var pictures = items.Any(item => item.Icon is not null);
 		for (var index = 0; index < items.Count; index++)
 		{
 			var item = items[index];
@@ -169,6 +170,10 @@ public sealed partial class UiContext
 			if (item.Icon is { } icon)
 			{
 				DrawIconSmooth(icon, RectI.From(textX, row.Min.Y + (height - 16) / 2, textX + 16, row.Min.Y + (height - 16) / 2 + 16));
+				textX += 24;
+			}
+			else if (pictures)
+			{
 				textX += 24;
 			}
 			var textHeight = Measure(item.Label, Metrics.BodySize, Metrics.FontName, 1 << 20, TextAlign.Start).Y;

@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using Alpaxis.Forge.Geometry;
+using Alpaxis.Forge.Imaging;
 using Alpaxis.Forge.Remote;
 using Alpaxis.Forge.UI.Toolkit;
 
@@ -48,6 +49,9 @@ public sealed partial class ForgeEditor
 
 		/// <summary>The picture of its tab; empty when it is always a window.</summary>
 		public string Icon { get; init; } = "";
+
+		/// <summary>Gives the picture before its title; windows that can be a tab show the one of the tab.</summary>
+		public Func<PixelImage?>? Picture { get; init; }
 
 		/// <summary>Its title without what changes.</summary>
 		public string Name { get; init; } = "";
@@ -160,7 +164,16 @@ public sealed partial class ForgeEditor
 		c.MarkRect("float.title:" + window.Id, bar);
 		c.MarkRect("float.close:" + window.Id, close);
 		var pin = !pins ? close : RectI.From(close.Min.X - c.Dp(25), close.Min.Y, close.Min.X - 2, close.Max.Y);
-		OneLine(c, RectI.From(bar.Min.X + c.Dp(10), bar.Min.Y, pin.Min.X - 4, bar.Max.Y), window.Title(), c.Metrics.BodySize, c.Th.Text);
+		var textAt = bar.Min.X + c.Dp(10);
+		if ((window.Picture?.Invoke() ?? (window.Icon != "" ? Icon(window.Icon, GroupColor) : null)) is { } picture)
+		{
+			var (side, middle) = (c.Dp(14), (bar.Min.Y + bar.Max.Y) / 2);
+			var place = RectI.From(textAt, middle - side / 2, textAt + side, middle - side / 2 + side);
+			c.MarkRect("float.icon:" + window.Id, place);
+			c.DrawIconSmooth(picture, place);
+			textAt = place.Max.X + c.Dp(6);
+		}
+		OneLine(c, RectI.From(textAt, bar.Min.Y, pin.Min.X - 4, bar.Max.Y), window.Title(), c.Metrics.BodySize, c.Th.Text);
 		if (pins)
 			c.MarkRect("float.pin:" + window.Id, pin);
 		dropped |= pins && c.Button(Bs("float.pin:" + window.Id), pin, "", new ButtonOptions { Kind = ButtonKind.Flat, Icon = Icon("map-pin", c.Th.Text), IconSize = 12, Tooltip = window.Talk is null ? "Make it a tab" : "Pin to the tabs at the bottom" });

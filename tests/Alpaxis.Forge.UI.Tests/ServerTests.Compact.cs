@@ -1,4 +1,5 @@
 using System.Text;
+using Alpaxis.Forge.Geometry;
 using Alpaxis.Forge.Protocol.Wire;
 using Alpaxis.Forge.UI.App;
 using Avalonia.Headless.XUnit;
@@ -66,6 +67,8 @@ public sealed partial class ServerTests
 		Assert.NotNull(_studio.Editor.ActiveLevel());
 		_studio.Click("strip.objects");
 		var objects = Assert.Single(_studio.Host.Windows);
+		var icon = _studio.Rects["strip.objects"];
+		Assert.Equal(_studio.Host.Place + new PointI(icon.Max.X + 6, icon.Min.Y), objects.Place);
 		objects.Draw();
 		objects.Draw();
 		Studio.Picture(objects.Window, "431-objects-window");
@@ -78,6 +81,8 @@ public sealed partial class ServerTests
 		_studio.Click("strip:Weapons");
 		var list = _studio.Host.Windows[^1];
 		list.Draw();
+		Studio.Picture(list.Window, "433-weapons-window");
+		Assert.Contains(list.Rects.Keys, name => name.StartsWith("float.icon:", StringComparison.Ordinal));
 		Assert.StartsWith("Weapons (", list.Title, StringComparison.Ordinal);
 		Assert.DoesNotContain("flyout", _studio.Rects.Keys);
 		foreach (var window in _studio.Host.Windows.ToList())

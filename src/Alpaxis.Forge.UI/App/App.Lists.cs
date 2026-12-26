@@ -61,6 +61,7 @@ public sealed partial class ForgeEditor
 			Id = id,
 			Server = place,
 			Title = () => name + Count() + (_servers.Count > 1 ? " - " + place : ""),
+			Picture = () => GroupIcon(name),
 			Size = new PointI(300, 420),
 			Least = new PointI(180, 160),
 			Field = tree.Filter,
@@ -69,7 +70,7 @@ public sealed partial class ForgeEditor
 	}
 
 	/// <summary>Opens the whole explorer in a window.</summary>
-	private void OpenColumn() => OpenFloat(new FloatWindow { Kind = "explorer", Id = "explorer", Server = "", Title = () => "Explorer", Size = new PointI(300, 460), Least = new PointI(180, 200), Draw = DrawColumnWindow });
+	private void OpenColumn() => OpenFloat(new FloatWindow { Kind = "explorer", Id = "explorer", Server = "", Title = () => "Explorer", Picture = () => _columnShowsObjects ? Icon("object-group", _theme.Text) : _columnShowsOwn || _servers.Count == 0 ? Icon("folder", FolderColor) : Icon("list", GroupColor), Size = new PointI(300, 460), Least = new PointI(180, 200), Draw = DrawColumnWindow });
 
 	private void DrawColumnWindow(UiContext c, RectI r)
 	{

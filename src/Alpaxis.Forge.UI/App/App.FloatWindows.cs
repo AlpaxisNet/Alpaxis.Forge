@@ -13,6 +13,9 @@ public sealed partial class ForgeEditor
 	private bool _movedFloat;
 	private bool _heldTalk;
 
+	/// <summary>What was clicked to open a window, which then opens next to it.</summary>
+	private RectI? _beside;
+
 	private PointI PlaceOf(EditorView? view) => view is null ? Host.Place : view.Window?.Place ?? default;
 
 	private PointI SizeOf(EditorView? view) => view == _view ? new PointI(_winW, _winH) : (view?.Now ?? _mainState)?.Size ?? new PointI(_winW, _winH);
@@ -25,6 +28,13 @@ public sealed partial class ForgeEditor
 		var around = SizeOf(from);
 		var shift = (int)(24 * _unit) * (_floats.Count % 8);
 		var place = PlaceOf(from) + (!window.Rect.IsEmpty ? window.Rect.Min : new PointI((around.X - size.X) / 2 + shift, (around.Y - size.Y) / 3 + shift));
+		if (window.Rect.IsEmpty && _beside is { } clicked)
+		{
+			var (gap, room) = ((int)(6 * _unit), _room);
+			var (before, after) = (clicked.Min.X - gap - size.X, clicked.Max.X + gap);
+			var goesLeft = after + size.X > room.Max.X || (ExplorerRight && !clicked.IsEmpty && before >= room.Min.X);
+			place = PlaceOf(from) + new PointI(Math.Max(room.Min.X, goesLeft ? before : after), Math.Max(room.Min.Y, Math.Min(clicked.Min.Y, room.Max.Y - size.Y)));
+		}
 		var view = new EditorView(this) { Float = window, Home = HomeOf(from) };
 		window.View = view;
 		_views.Add(view);

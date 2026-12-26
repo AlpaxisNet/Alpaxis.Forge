@@ -38,6 +38,8 @@ public sealed partial class ForgeEditor
 			y += size + gap;
 			var info = Area(id).Update(c.Frame, place.Intersect(view), PointerCursor.Pointer);
 			c.MarkRect(id, place);
+			if (info.Clicked)
+				_beside = place;
 			c.Fill(place, info.Hover ? c.Th.PanelRaised : letters != "" ? c.Th.Panel : c.Th.PanelHeader);
 			if (active)
 				c.Fill(RectI.From(r.Min.X, place.Min.Y + c.Dp(4), r.Min.X + c.Dp(3), place.Max.Y - c.Dp(4)), c.Th.Accent);
@@ -89,7 +91,7 @@ public sealed partial class ForgeEditor
 				ToggleSignIn();
 			var ownShown = _columnShowsOwn || _servers.Count == 0;
 			var at = new PointI(r.Min.X + (r.Dx - size) / 2, y);
-			var own = Item("strip.own", "My Files", ownShown, Icon("folder", new Rgba(0xe2, 0xb8, 0x5c)));
+			var own = Item("strip.own", "My Files", ownShown, Icon("folder", FolderColor));
 			if (!HoldColumn(c, "strip.own", own, at) && own.Clicked)
 			{
 				_columnShowsOwn = _servers.Count > 0;
@@ -107,7 +109,7 @@ public sealed partial class ForgeEditor
 				return;
 			Line();
 			foreach (var node in Tree.Roots.ToList())
-				if (Item("strip:" + node.Label, node.Note == "" ? node.Label : node.Label + " (" + node.Note + ")", false, node.Id == "files" ? Icon("folder", new Rgba(0xe2, 0xb8, 0x5c)) : node.Id == "Staff" && node.Children?.Exists(child => child.Talk is { Unread: > 0 }) != true ? Icon("screwdriver-wrench", new Rgba(0x6f, 0xa8, 0xdc)) : NodeIcon(node, c.Th)).Clicked)
+				if (Item("strip:" + node.Label, node.Note == "" ? node.Label : node.Label + " (" + node.Note + ")", false, node.Children?.Exists(child => child.Talk is { Unread: > 0 }) == true ? NodeIcon(node, c.Th) : GroupIcon(node.Label)).Clicked)
 				{
 					if (Host.CanOpenWindows)
 					{
@@ -121,6 +123,7 @@ public sealed partial class ForgeEditor
 					OpenFlyout();
 				}
 		});
+		_beside = null;
 		_stripScroll.Clamp(Math.Max(0, y - top + gap - view.Dy));
 		if (_work is not { } work)
 			return;
