@@ -86,6 +86,20 @@ public sealed class SavedLoginsTests : IDisposable
 		Assert.Equal(["Ann", "Bob", "Cid"], Again().Accounts.Select(account => account.Name));
 	}
 
+	[Theory]
+	[InlineData("{0}")]
+	[InlineData(" {0}. ")]
+	public async Task A_refused_list_server_is_neither_saved_nor_used(string form)
+	{
+		var name = Encoding.ASCII.GetString(Convert.FromHexString("6c6973747365727665722e677261616c6f6e6c696e652e636f6d"));
+		foreach (var host in new[] { name, name.ToUpperInvariant() }.Select(host => form.Replace("{0}", host, StringComparison.Ordinal)))
+		{
+			Assert.Throws<IOException>(() => _logins.SavePlace("", Other with { Host = host }));
+			Assert.Contains("cannot be used", (await Assert.ThrowsAsync<IOException>(() => ServerConnection.SignInAsync(host, 1, "a", "b", false))).Message, StringComparison.Ordinal);
+		}
+		Assert.False(ListServerPlace.IsRefused(ListServerPlace.Main.Host));
+	}
+
 	[Fact]
 	public void Keeps_list_servers()
 	{

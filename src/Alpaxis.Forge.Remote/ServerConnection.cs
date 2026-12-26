@@ -187,6 +187,8 @@ public sealed partial class ServerConnection : IDisposable
 	/// <param name="cancel">Ends the wait.</param>
 	public static async Task<IReadOnlyList<ServerInfo>> SignInAsync(string host, int port, string account, string password, bool staffOnly, CancellationToken cancel = default)
 	{
+		if (ListServerPlace.IsRefused(host))
+			throw new IOException("This list server cannot be used with Forge.");
 		var result = await ListServerClient.LoginAsync(host, port, account, password, null, cancel, staffOnly).ConfigureAwait(false);
 		return result.Success ? result.Servers : throw new IOException(result.Error ?? "The sign-in failed.");
 	}

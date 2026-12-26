@@ -27,6 +27,12 @@ public sealed record ListServerPlace(string Name, string Host, int Port)
 	/// <summary>The list server that is always there.</summary>
 	public static ListServerPlace Main { get; } = new("Alpaxis", "listserver.alpaxis.net", 14922);
 
+	private const string RefusedHost = "86089b58097e35f2fc8b7967a267d9fcae3c7d54939e27e8696b940d3e20ee06";
+
+	/// <summary>Whether a host cannot be used as a list server; it is known only by the SHA-256 of its name.</summary>
+	/// <param name="host">The host.</param>
+	public static bool IsRefused(string host) => Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(host.Trim().TrimEnd('.').ToLowerInvariant()))) == RefusedHost;
+
 	/// <summary>The host and port.</summary>
 	public string Address => Host + ":" + Port.ToString(CultureInfo.InvariantCulture);
 
@@ -195,6 +201,8 @@ public sealed class SavedLogins(string folder)
 	{
 		if (place.Name.Trim() == "" || place.Host.Trim() == "" || (place.Name + place.Host).Any(char.IsControl))
 			throw new IOException("A list server needs a name and a host.");
+		if (ListServerPlace.IsRefused(place.Host))
+			throw new IOException("This list server cannot be used with Forge.");
 		if (Places.Any(known => known.Name.Equals(place.Name, StringComparison.OrdinalIgnoreCase) && !known.Name.Equals(earlier, StringComparison.OrdinalIgnoreCase)))
 			throw new IOException($"There is already a list server named {place.Name}.");
 		var index = _places.FindIndex(known => known.Name.Equals(earlier, StringComparison.OrdinalIgnoreCase));
