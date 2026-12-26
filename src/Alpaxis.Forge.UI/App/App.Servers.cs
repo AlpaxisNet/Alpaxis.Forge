@@ -264,10 +264,15 @@ public sealed partial class ForgeEditor
 		};
 	}
 
+	private static bool UsesArt(Doc? doc) => doc is { Kind: not (DocKind.Script or DocKind.Picture or DocKind.Beautify or DocKind.Convert or DocKind.Panel) };
+
 	/// <summary>Uses the pictures of the server the active document is on or synced from; another document of this computer gets those of the tab that is shown.</summary>
 	private void SyncArt()
 	{
-		var doc = Active >= 0 && Active < Docs.Count && Docs[Active] is { Kind: not (DocKind.Script or DocKind.Picture or DocKind.Beautify or DocKind.Convert or DocKind.Panel) } shown ? shown : null;
+		var front = _front is not null && UsesArt(_front == _view ? _activeDoc : _front.Now.Shown) ? _front : null;
+		if (front != _view)
+			return;
+		var doc = UsesArt(_activeDoc) ? _activeDoc : null;
 		if (doc is null && _syncedUsed == (_synced, _tab?.Name))
 			return;
 		var path = doc is null ? "" : PathOf(doc);

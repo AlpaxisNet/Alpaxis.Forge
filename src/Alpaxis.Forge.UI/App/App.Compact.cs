@@ -35,7 +35,7 @@ public sealed partial class ForgeEditor
 		if (on && PlayMode)
 			EndPlay();
 		if (!on && Active < 0)
-			Active = _behind is not null && Docs.IndexOf(_behind) is >= 0 and var behind ? behind : Docs.Count - 1;
+			Active = _behind is not null && Docs.IndexOf(_behind) is >= 0 and var behind ? behind : NearDoc(Docs.Count - 1);
 		_fullSize = on ? (_winW, _winH) : _fullSize;
 		(Compact, _compactSettled, _behind) = (on, false, null);
 		CloseModals();
@@ -69,14 +69,14 @@ public sealed partial class ForgeEditor
 				return;
 			}
 			_behind = Docs[Active];
-			Active = Docs.FindLastIndex(FitsCompact);
+			Active = Docs.FindLastIndex(doc => doc.View is null && FitsCompact(doc));
 		}
 		_compactSettled = true;
 		_compactShown = Active >= 0 && Active < Docs.Count ? Docs[Active] : null;
 	}
 
 	/// <summary>The positions of the documents that have a tab now.</summary>
-	private List<int> TabbedDocs() => [.. Enumerable.Range(0, Docs.Count).Where(index => !Compact || FitsCompact(Docs[index]))];
+	private List<int> TabbedDocs() => [.. Enumerable.Range(0, Docs.Count).Where(index => Docs[index].View == _view && (!Compact || FitsCompact(Docs[index])))];
 
 	/// <summary>The position of the document a tab belongs to; -1 when there is none.</summary>
 	private int DocOfTab(int tab) => TabbedDocs() is var shown && tab >= 0 && tab < shown.Count ? shown[tab] : -1;

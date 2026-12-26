@@ -56,7 +56,7 @@ public sealed partial class ForgeEditor
 	/// <summary>Draws the dialogs and menus on top of everything, in the order they stack.</summary>
 	private void DrawOverlays(UiContext c, RectI window)
 	{
-		if (!_frameHooked)
+		if (!_frameHooked && _view is null)
 		{
 			_frameHooked = true;
 			LoadSettings();
@@ -66,12 +66,23 @@ public sealed partial class ForgeEditor
 			if (Host.CanCheckForUpdates && Shared.On("checkforupdates"))
 				CheckUpdate(false, TimeSpan.FromSeconds(3));
 		}
-		foreach (var path in _openLater)
-			OpenStudioFile(path);
-		_openLater.Clear();
+		if (_view is null)
+		{
+			foreach (var path in _openLater)
+				OpenStudioFile(path);
+			_openLater.Clear();
+		}
 		var titleHeight = Host.DrawsTitleBar ? c.Dp(_metrics.TitleBarHeight) : 0;
 		var body = RectI.From(window.Min.X, window.Min.Y + titleHeight, window.Max.X, window.Max.Y);
 		DrawFloats(c, body);
+		if (_front != _view)
+		{
+			_menuTrig.Clear();
+			_dropdownTrig.Clear();
+			if (_view is null)
+				FinishSessionFrame(c.Frame.Now);
+			return;
+		}
 		if (ShowAbout)
 			DrawAbout(c, body);
 		if (McpOpen)
@@ -127,7 +138,8 @@ public sealed partial class ForgeEditor
 		DrawUpdateDialog(c, body);
 		_menuTrig.Clear();
 		_dropdownTrig.Clear();
-		FinishSessionFrame(c.Frame.Now);
+		if (_view is null)
+			FinishSessionFrame(c.Frame.Now);
 	}
 
 	private void DrawNewFile(UiContext c, RectI window)

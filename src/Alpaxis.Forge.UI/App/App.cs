@@ -18,7 +18,7 @@ public sealed partial class ForgeEditor : IThemedScreen
 	private readonly Dictionary<string, ButtonState> _btn = [];
 	private readonly Dictionary<string, PointerArea> _areas = [];
 	private readonly Dictionary<string, InputState> _inputs = [];
-	private readonly TabBarState _tabBar = new();
+	private TabBarState _tabBar = new();
 	private string _shownTitle = "";
 	private Palette _theme = Palette.Default;
 	private Metrics _metrics = Metrics.Default;
@@ -80,8 +80,10 @@ public sealed partial class ForgeEditor : IThemedScreen
 		set
 		{
 			var doc = value >= 0 && value < Docs.Count ? Docs[value] : null;
-			if (!ReferenceEquals(doc, _activeDoc))
+			if (!ReferenceEquals(doc, _activeDoc) && _selectionIn == _view)
 				ResetLevelSelection();
+			if (doc is { Placed: false })
+				(doc.Placed, doc.View) = (true, _drawing ? _view : _front);
 			_active = value;
 			_activeDoc = doc;
 		}
@@ -160,8 +162,8 @@ public sealed partial class ForgeEditor : IThemedScreen
 				return;
 			}
 		}
-		if (Active >= Docs.Count)
-			Active = Docs.Count - 1;
+		if (Active >= Docs.Count || Docs[Active].View != _view)
+			Active = NearDoc(Active);
 	}
 
 	/// <summary>Moves a tab to another position.</summary>
@@ -184,17 +186,24 @@ public sealed partial class ForgeEditor : IThemedScreen
 	}
 
 	/// <summary>Draws one frame.</summary>
-	public void Draw(UiContext c)
+	public void Draw(UiContext c) => DrawApart(c, () => DrawFrame(c));
+
+	private void DrawFrame(UiContext c)
 	{
 		_frameNo++;
 		_lastInput = c.Frame.LastInput;
 		var frameStart = DateTime.UtcNow;
-		PollFileChanges(c);
-		PollAutosave(c);
+		if (_view is null)
+		{
+			PollFileChanges(c);
+			PollAutosave(c);
+		}
+		_docTabs = default;
 		var window = c.Frame.Window;
 		_winW = window.Dx;
 		_winH = window.Dy;
-		KeepCompact();
+		if (_view is null)
+			KeepCompact();
 		c.Fill(window, _theme.WindowBg);
 		SyncTitle();
 		var titleHeight = 0;
@@ -213,22 +222,36 @@ public sealed partial class ForgeEditor : IThemedScreen
 			c.Frame.Focus(this);
 		HandlePlayKeys(c);
 		_explorerView = default;
-		DrawStudio(c, body);
+		if (_view is null)
+		{
+			DrawStudio(c, body);
+		}
+		else
+		{
+			SyncArt();
+			DrawDocument(c, body);
+		}
 		DrawOverlays(c, window);
 		HandleResize(c, window);
 		DrawPaletteGhost(c, window);
-		DrawDraggedFiles(c);
-		DrawColumnDrag(c);
+		if (_view is null)
+		{
+			DrawDraggedFiles(c);
+			DrawColumnDrag(c);
+		}
 		if (PlayMode)
 			DrawPlayOverlays(c, window);
 		if (PlayMode)
 			c.WithClip(_playArea, () => DrawPlayMenu(c, _playArea));
-		DrawTutorial(c, window);
+		if (_view is null)
+			DrawTutorial(c, window);
 		CaptureTabPreview(c, new PointI(window.Dx, window.Dy));
-		DrawTabDragPreview(c);
+		DrawTabOver(c);
+		FollowDraggedTab(c);
 		DrawPicture(c, window);
 		c.DrawTooltip(window);
-		DrawPerfOverlay(c, window);
+		if (_view is null)
+			DrawPerfOverlay(c, window);
 		if (ShouldAnimate())
 			c.Invalidate();
 		else if (ActiveGaniDoc() is { GaniView: { Playing: true } view, Gani: { } playing } && playing.LeftAt((int)(c.Frame.Now - view.PlayStart).TotalMilliseconds) is var left and > 0)
@@ -247,7 +270,7 @@ public sealed partial class ForgeEditor : IThemedScreen
 		if (Active >= 0 && Active < Docs.Count && Docs[Active].Title != "")
 			title = Docs[Active].Title + PlaceOf(Docs[Active]);
 		if (title != _shownTitle)
-			Host.SetTitle(title);
+			(_view is null ? Host.SetTitle : _view.Window is { } own ? own.SetTitle : new Action<string>(_ => { }))(title);
 		_shownTitle = title;
 	}
 

@@ -66,6 +66,12 @@ public sealed class Doc
 	/// <summary>What a tab shows that can also be a window.</summary>
 	internal object? Panel { get; set; }
 
+	/// <summary>The window its tab is in; null for the main one.</summary>
+	internal EditorView? View { get; set; }
+
+	/// <summary>Whether it was shown in a window yet.</summary>
+	internal bool Placed { get; set; }
+
 	/// <summary>The picture of a picture document.</summary>
 	public PixelImage? Picture { get; set; }
 

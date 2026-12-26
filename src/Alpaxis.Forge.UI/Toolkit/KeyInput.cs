@@ -97,11 +97,15 @@ public sealed class KeyInput
 	/// <summary>Whether anything waits for the next frame.</summary>
 	public bool HasPending => _keys.Count > 0 || _typed.Count > 0 || _pasted.Count > 0;
 
+	/// <summary>Whether a key was used since the frame before.</summary>
+	public bool PressedThisFrame { get; private set; }
+
 	/// <summary>Moves what was queued into the frame that starts.</summary>
 	public void BeginFrame()
 	{
 		_frameKeys = [.. _keys];
 		_frameTyped = [.. _typed];
+		PressedThisFrame = _frameKeys.Exists(key => key.Pressed);
 		_framePasted = [.. _pasted];
 		TypedAfter = [.. _typedAfter];
 		_keys.Clear();

@@ -187,7 +187,7 @@ public sealed class InputRouter
 	{
 		if ((registration.Kinds & data.Kind) == 0)
 			return;
-		registration.Area.Post(new AreaEvent(data, data.X - registration.Origin.X, data.Y - registration.Origin.Y));
+		registration.Area.Post(new AreaEvent(data, data.X - registration.Origin.X, data.Y - registration.Origin.Y), this);
 	}
 
 	private Registration? HitTop(double x, double y, PointerKinds kind)

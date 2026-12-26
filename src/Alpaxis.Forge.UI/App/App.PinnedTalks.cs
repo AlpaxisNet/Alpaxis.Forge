@@ -75,7 +75,7 @@ public sealed partial class ForgeEditor
 		var (x, y) = c.Frame.Router.Position;
 		var way = move.Position - move.Origin;
 		if (move.Dragging)
-			_pinning = (Server is not null || window.Talk is null) && Math.Max(Math.Abs(way.X), Math.Abs(way.Y)) > c.Dp(5) && new PointI((int)x, (int)y).In(window.Talk is null ? _docTabs : _outputHead) ? window : _pinning == window ? null : _pinning;
+			_pinning = (Server is not null || window.Talk is null) && Math.Max(Math.Abs(way.X), Math.Abs(way.Y)) > c.Dp(5) && new PointI((int)x, (int)y).In(window.Talk is null ? _docTabs : _view is null ? _outputHead : default) ? window : _pinning == window ? null : _pinning;
 		if (move.Dragging || _pinning != window)
 			return false;
 		_pinning = null;
@@ -97,6 +97,8 @@ public sealed partial class ForgeEditor
 	/// <summary>Shows where a conversation goes while it is dragged onto the tabs or away from them.</summary>
 	private void DrawPinDrag(UiContext c)
 	{
+		if (_pinning is { } held && held.View != _view)
+			return;
 		if (_pinning is { } window && !_floats.Contains(window))
 			_pinning = null;
 		if (_unpinning is { } gone && _tab?.View.Talks.ContainsValue(gone) != true)
@@ -108,7 +110,7 @@ public sealed partial class ForgeEditor
 			c.Stroke(head, 1, c.Th.Accent);
 			c.TextMid(head, moved.Talk is null ? "Drop here to make it a tab" : "Drop here to pin", c.Metrics.BodySize, c.Th.Text, TextAlign.Center);
 		}
-		if (_unpinning is not { } view)
+		if (_view is not null || _unpinning is not { } view)
 			return;
 		var (x, y) = c.Frame.Router.Position;
 		var name = "PM: " + view.Talk.Name;

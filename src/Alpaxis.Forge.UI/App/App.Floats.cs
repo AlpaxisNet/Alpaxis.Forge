@@ -55,6 +55,9 @@ public sealed partial class ForgeEditor
 		/// <summary>The conversation it shows.</summary>
 		public TalkView? Talk { get; init; }
 
+		/// <summary>The window of the program it lies in; null for the main one.</summary>
+		public EditorView? View { get; set; }
+
 		public RectI Rect { get; set; }
 		public RectI Grabbed { get; set; }
 		public bool WantsKeys { get; set; } = true;
@@ -68,7 +71,11 @@ public sealed partial class ForgeEditor
 	/// <summary>Opens a window, or brings the one with the same name to the front.</summary>
 	private void OpenFloat(FloatWindow window)
 	{
-		var open = _floats.Find(known => known.Id == window.Id) ?? window;
+		var open = _floats.Find(known => known.Id == window.Id);
+		if (open is null)
+			(open = window).View = _drawing ? _view : _front;
+		else if (open.View != _view && _drawing)
+			ShowWindowOf(open.View);
 		open.WantsKeys = true;
 		Raise(open);
 		Host.RequestFrame();
@@ -94,20 +101,19 @@ public sealed partial class ForgeEditor
 		CloseLeftPanels();
 		_floats.RemoveAll(window => window.Doc is { } doc ? !Docs.Contains(doc) : window.Server != "" && TabNamed(window.Server) is null);
 		var (x, y) = c.Frame.Router.Position;
-		if (c.Frame.Router.PressedThisFrame && _floats.FindLast(window => new PointI((int)x, (int)y).In(window.Rect)) is { } pressed)
+		if (c.Frame.Router.PressedThisFrame && _floats.FindLast(window => window.View == _view && new PointI((int)x, (int)y).In(window.Rect)) is { } pressed)
 			Raise(pressed);
-		foreach (var window in _floats.ToList().Where(_floats.Contains))
+		foreach (var window in _floats.Where(window => window.View == _view).ToList().Where(_floats.Contains))
 			if (window == _pinning)
 				c.WithOpacity(0.5, () => DrawFloat(c, body, window));
 			else
 				DrawFloat(c, body, window);
 		DrawPinDrag(c);
-		_docTabs = default;
 	}
 
 	private void DrawFloat(UiContext c, RectI body, FloatWindow window)
 	{
-		var front = window == _floats.LastOrDefault();
+		var front = window == _floats.FindLast(other => other.View == _view);
 		var least = new PointI(Math.Min(c.Dp(window.Least.X), body.Dx), Math.Min(c.Dp(window.Least.Y), body.Dy));
 		if (window.Rect.IsEmpty)
 		{

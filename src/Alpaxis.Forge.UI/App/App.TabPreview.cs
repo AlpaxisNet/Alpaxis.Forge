@@ -49,24 +49,26 @@ public sealed partial class ForgeEditor
 		}
 	}
 
-	/// <summary>Paints the floating tab and scaled document picture that follow the pointer during a tab drag.</summary>
-	private void DrawTabDragPreview(UiContext c)
+	private (int Wide, PointI Picture) TabPreviewParts(UiContext c, Doc doc)
 	{
-		var index = DocOfTab(_tabBar.DragFrom);
-		if (!_tabBar.DragActive || index < 0 || _snapDoc != Docs[index])
-			return;
-		var doc = Docs[index];
-		int Px(int value) => c.Dp(value);
-		var head = Px(28);
-		var headWidth = c.Measure(doc.Title, _metrics.BodySize, _metrics.FontName, 1 << 20, TextAlign.Start).X + Px(58);
+		var headWidth = c.Measure(doc.Title, _metrics.BodySize, _metrics.FontName, 1 << 20, TextAlign.Start).X + c.Dp(58);
 		var view = new PointI(0, 0);
 		if (_snapImage is { } snap && snap.Width > 0 && snap.Height > 0)
 		{
-			var scale = Math.Min(Math.Min(Px(360) / (double)snap.Width, Px(220) / (double)snap.Height), 1);
+			var scale = Math.Min(Math.Min(c.Dp(360) / (double)snap.Width, c.Dp(220) / (double)snap.Height), 1);
 			view = new PointI(Math.Max(1, (int)GoMath.Round(snap.Width * scale)), Math.Max(1, (int)GoMath.Round(snap.Height * scale)));
 		}
-		var width = Math.Max(view.X, Math.Min(Math.Max(headWidth, Px(180)), Px(360))) + 2;
-		var origin = new PointI(_tabBar.DragX + 14, _tabBar.DragY + 16);
+		return (Math.Max(view.X, Math.Min(Math.Max(headWidth, c.Dp(180)), c.Dp(360))) + 2, view);
+	}
+
+	private PointI TabPreviewSize(UiContext c, Doc doc) => TabPreviewParts(c, doc) is var (wide, picture) ? new PointI(wide, c.Dp(28) + picture.Y + 2) : default;
+
+	/// <summary>Paints the floating tab and scaled document picture that follow the pointer during a tab drag.</summary>
+	private void DrawTabPreview(UiContext c, Doc doc, PointI origin)
+	{
+		int Px(int value) => c.Dp(value);
+		var head = Px(28);
+		var (width, view) = TabPreviewParts(c, doc);
 		var box = RectI.From(0, 0, width, head + view.Y + 2);
 		c.WithOffset(origin.X, origin.Y, () =>
 		{

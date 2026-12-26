@@ -288,6 +288,25 @@ internal sealed class Studio : IDisposable
 		frame?.Save(Path.Combine(Pictures, name + ".png"));
 	}
 
+	/// <summary>Saves what another window shows.</summary>
+	public static void Picture(Window window, string name)
+	{
+		if (string.IsNullOrEmpty(Pictures))
+			return;
+		using var frame = window.CaptureRenderedFrame();
+		frame?.Save(Path.Combine(Pictures, name + ".png"));
+	}
+
+	/// <summary>Moves a held button to a place and lets it go.</summary>
+	public void Release(string rect)
+	{
+		var at = Middle(rect);
+		_window.MouseMove(at);
+		Draw();
+		_window.MouseUp(at, MouseButton.Left);
+		Draw();
+	}
+
 	public void Dispose()
 	{
 		Editor.Disconnect();

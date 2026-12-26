@@ -17,7 +17,7 @@ public sealed partial class ForgeEditor
 	/// <summary>Lets the edges and corners of the window be dragged to resize it.</summary>
 	private void HandleResize(UiContext c, RectI window)
 	{
-		if (!Host.CanResize)
+		if (!(_view is null ? Host.CanResize : _view.Window?.CanResize == true))
 			return;
 		const int edge = 4;
 		const int corner = 12;
@@ -41,7 +41,12 @@ public sealed partial class ForgeEditor
 			var deltaH = info.DragDelta.Y * dh;
 			if (deltaW == 0 && deltaH == 0)
 				continue;
-			Host.ResizeWindow(System.Math.Max(Compact ? MinCompactWidth : MinWindowWidth, _winW + deltaW), System.Math.Max(Compact ? MinCompactHeight : MinWindowHeight, _winH + deltaH));
+			var small = Compact || _view is not null;
+			var (width, height) = (System.Math.Max(small ? MinCompactWidth : MinWindowWidth, _winW + deltaW), System.Math.Max(small ? MinCompactHeight : MinWindowHeight, _winH + deltaH));
+			if (_view is null)
+				Host.ResizeWindow(width, height);
+			else
+				_view.Window?.Resize(width, height);
 		}
 	}
 }

@@ -14,7 +14,7 @@ public sealed partial class ForgeEditor
 	private Doc? PanelTab(string kind, string server) => Docs.Find(doc => PanelOf(doc) is { } panel && panel.Kind == kind && panel.Server == server);
 
 	/// <summary>Whether something that can be a tab or a window is seen now.</summary>
-	private bool PanelShown(string kind, string server) => _floats.Exists(window => window.Kind == kind && window.Server == server) || (Active >= 0 && Active < Docs.Count && Docs[Active] == PanelTab(kind, server));
+	private bool PanelShown(string kind, string server) => _floats.Exists(window => window.Kind == kind && window.Server == server) || (PanelTab(kind, server) is { } tab && (tab == _activeDoc || tab.View?.Now.Shown == tab));
 
 	/// <summary>Opens something in a tab, or shows its tab or window when it is open already.</summary>
 	private void OpenPanel(FloatWindow panel)

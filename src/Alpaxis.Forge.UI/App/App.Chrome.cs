@@ -61,14 +61,24 @@ public sealed partial class ForgeEditor
 			}
 		}
 		if (Control("winClose", closeRect, new Rgba(0xc4, 0x2b, 0x1c), white, (p, ink) => Strokes(p, ink, 1.44, [(1, 1), (9, 9)], [(9, 1), (1, 9)])))
-			CloseProgram();
+		{
+			if (_view is null)
+				CloseProgram();
+			else
+				_view.Window?.Close();
+		}
 		if (Control("winMax", maxRect, titleHover, hoverInk, (p, ink) => Strokes(p, ink, 1.2, [(0.5, 0.5), (9.5, 0.5), (9.5, 9.5), (0.5, 9.5), (0.5, 0.5), (9.5, 0.5)])))
 			ToggleMaximize();
 		if (Control("winMin", minRect, titleHover, hoverInk, (p, ink) => Strokes(p, ink, 1.2, [(0, 5), (10, 5)])))
-			Host.Minimize();
-		var tools = new List<UtilityButton>(UtilityButtons());
-		tools.AddRange(McpTitleButtons());
-		tools.Add(new UtilityButton("tbAbout", Icon("circle-question", titleInk), "About Forge", 16, true, ToggleAbout));
+		{
+			if (_view is null)
+				Host.Minimize();
+			else
+				_view.Window?.Minimize();
+		}
+		List<UtilityButton> tools = _view is null ? [.. UtilityButtons(), .. McpTitleButtons()] : [];
+		if (_view is null)
+			tools.Add(new UtilityButton("tbAbout", Icon("circle-question", titleInk), "About Forge", 16, true, ToggleAbout));
 		for (var index = tools.Count - 1; index >= 0; index--)
 		{
 			var tool = tools[index];
@@ -135,7 +145,12 @@ public sealed partial class ForgeEditor
 		if (dragInfo.Double)
 			ToggleMaximize();
 		else if (dragInfo.Started)
-			Host.BeginMove();
+		{
+			if (_view is null)
+				Host.BeginMove();
+			else
+				_view.Window?.BeginMove();
+		}
 	}
 
 	private PointI _toolsAt;
@@ -192,7 +207,10 @@ public sealed partial class ForgeEditor
 
 	private void ToggleMaximize()
 	{
-		Host.ToggleMaximize();
+		if (_view is null)
+			Host.ToggleMaximize();
+		else
+			_view.Window?.ToggleMaximize();
 		_maximized = !_maximized;
 	}
 
@@ -262,9 +280,9 @@ public sealed partial class ForgeEditor
 		c.WithClip(place, () => action = c.TabBar(_tabBar, place, items, shown.IndexOf(Active), Icon("times", c.Th.TextDim)));
 		if (_tabBar.Asked >= 0)
 			OpenTabMenu(c, Docs[shown[_tabBar.Asked]], _tabBar.AskedAt);
-		if (_tabBar.Dropped >= 0 && Docs[shown[_tabBar.Dropped]] is { Panel: not null } dropped)
+		if (_tabBar.Dropped >= 0 && Docs[shown[_tabBar.Dropped]] is { } dropped)
 		{
-			PopOut(c, dropped, new PointI(_tabBar.DragX, _tabBar.DragY));
+			DropTab(c, dropped);
 			return;
 		}
 		if (action == -1)

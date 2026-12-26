@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
+using Alpaxis.Forge.Geometry;
+using Alpaxis.Forge.UI.Toolkit;
 
 namespace Alpaxis.Forge.UI.App;
 
@@ -113,6 +115,23 @@ public interface IForgeHost
 
 	/// <summary>Starts moving the window with the pointer.</summary>
 	void BeginMove();
+
+	/// <summary>Whether the host can open more windows.</summary>
+	bool CanOpenWindows => false;
+
+	/// <summary>Where the content of the main window begins on the screen, in device pixels.</summary>
+	PointI Place => default;
+
+	/// <summary>Opens another window.</summary>
+	IForgeWindow OpenWindow(WindowContent content) => throw new NotSupportedException("this host has one window");
+
+	/// <summary>Shows a picture above all windows that the pointer goes through, such as a tab that is dragged; null takes it away.</summary>
+	/// <param name="screen">What it draws.</param>
+	/// <param name="place">Where it is on the screen, in device pixels.</param>
+	/// <param name="size">Its size in device pixels.</param>
+	void ShowDragged(IForgeScreen? screen, PointI place, PointI size)
+	{
+	}
 
 	/// <summary>Plays a WAV sound without waiting for it; a host that cannot play sound ignores it.</summary>
 	/// <param name="wav">The file.</param>

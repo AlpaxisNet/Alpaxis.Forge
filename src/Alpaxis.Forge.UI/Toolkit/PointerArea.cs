@@ -75,6 +75,7 @@ public struct ClickInfo
 public sealed class PointerArea
 {
 	private readonly Queue<AreaEvent> _inbox = new();
+	private InputRouter? _by;
 	private bool _hover;
 	private bool _pressed;
 	private bool _clicked;
@@ -114,12 +115,24 @@ public sealed class PointerArea
 		_scrollSteps = 0;
 	}
 
-	internal void Post(AreaEvent data) => _inbox.Enqueue(data);
+	/// <summary>Takes an event of a window; what another window did with the area before is forgotten.</summary>
+	internal void Post(AreaEvent data, InputRouter by)
+	{
+		if (_by != by)
+			Reset();
+		_by = by;
+		_inbox.Enqueue(data);
+	}
+
+	/// <summary>Whether the pointer is on the area in another window that shows it too.</summary>
+	private bool Elsewhere(Frame frame) => _by is not null && _by != frame.Router;
 
 	/// <summary>Reads what the area saw since the last frame and registers it for the next; the cursor is the pointer shape while over it.</summary>
 	public ClickInfo Update(Frame frame, RectI area, PointerCursor cursor = PointerCursor.Default)
 	{
 		frame.RegisterArea(this, area, false, PointerKinds.All, cursor);
+		if (Elsewhere(frame))
+			return new ClickInfo { Position = new PointI(-1, -1) };
 		while (_inbox.Count > 0)
 		{
 			var received = _inbox.Dequeue();
@@ -253,7 +266,7 @@ public sealed class PointerArea
 		frame.RegisterArea(this, area, false, PointerKinds.Enter | PointerKinds.Leave | PointerKinds.Move | PointerKinds.Release | PointerKinds.Drag | PointerKinds.Cancel, PointerCursor.Default);
 		var position = new PointI(-1, -1);
 		var released = false;
-		while (_inbox.Count > 0)
+		while (_inbox.Count > 0 && !Elsewhere(frame))
 		{
 			var received = _inbox.Dequeue();
 			position = new PointI((int)received.X, (int)received.Y) + area.Min;
@@ -269,7 +282,7 @@ public sealed class PointerArea
 		frame.RegisterArea(this, area, false, PointerKinds.Scroll, PointerCursor.Default);
 		var total = 0;
 		var position = new PointI(-1, -1);
-		while (_inbox.Count > 0)
+		while (_inbox.Count > 0 && !Elsewhere(frame))
 		{
 			var received = _inbox.Dequeue();
 			total += (int)received.Data.ScrollY;
@@ -286,7 +299,7 @@ public sealed class PointerArea
 	{
 		frame.RegisterArea(this, area, true, PointerKinds.Scroll, PointerCursor.Default);
 		var scroll = default(PointI);
-		while (_inbox.Count > 0)
+		while (_inbox.Count > 0 && !Elsewhere(frame))
 		{
 			var received = _inbox.Dequeue();
 			scroll += new PointI((int)received.Data.ScrollX, (int)received.Data.ScrollY);

@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Alpaxis.Forge.Assets;
 using Alpaxis.Forge.Data;
+using Alpaxis.Forge.Geometry;
 using Alpaxis.Forge.Mcp;
 using Alpaxis.Forge.Storage;
 using Alpaxis.Forge.UI;
@@ -23,7 +24,7 @@ public sealed class DesktopHost(Window window, ForgeSurface surface) : IForgeHos
 	public async System.Threading.Tasks.Task<string?> PickMotionFileAsync()
 	{
 		var options = new Avalonia.Platform.Storage.FilePickerOpenOptions { AllowMultiple = false, FileTypeFilter = [new Avalonia.Platform.Storage.FilePickerFileType("Videos, animations, images and motion setups") { Patterns = ["*.motion", "*.rig", "*.apa", "*.gani", "*.mp4", "*.mov", "*.m4v", "*.webm", "*.mkv", "*.avi", "*.png", "*.gif", "*.jpg", "*.jpeg", "*.bmp"] }] };
-		var files = await window.StorageProvider.OpenFilePickerAsync(options).ConfigureAwait(true);
+		var files = await Used.StorageProvider.OpenFilePickerAsync(options).ConfigureAwait(true);
 		return files.Count == 0 ? null : files[0].TryGetLocalPath();
 	}
 
@@ -101,7 +102,7 @@ public sealed class DesktopHost(Window window, ForgeSurface surface) : IForgeHos
 
 	public async System.Threading.Tasks.Task<string?> PickFolderAsync(Action<string>? report = null)
 	{
-		var folders = await window.StorageProvider.OpenFolderPickerAsync(new Avalonia.Platform.Storage.FolderPickerOpenOptions { AllowMultiple = false }).ConfigureAwait(true);
+		var folders = await Used.StorageProvider.OpenFolderPickerAsync(new Avalonia.Platform.Storage.FolderPickerOpenOptions { AllowMultiple = false }).ConfigureAwait(true);
 		return folders.Count == 0 ? null : folders[0].TryGetLocalPath();
 	}
 
@@ -247,7 +248,7 @@ public sealed class DesktopHost(Window window, ForgeSurface surface) : IForgeHos
 
 	public async System.Threading.Tasks.Task<PickedFile?> SaveFileAsync(string suggestedName, Func<string, System.Threading.Tasks.Task<byte[]?>> content)
 	{
-		var file = await window.StorageProvider.SaveFilePickerAsync(new Avalonia.Platform.Storage.FilePickerSaveOptions
+		var file = await Used.StorageProvider.SaveFilePickerAsync(new Avalonia.Platform.Storage.FilePickerSaveOptions
 		{
 			SuggestedFileName = suggestedName,
 			DefaultExtension = System.IO.Path.GetExtension(suggestedName).TrimStart('.'),
@@ -267,7 +268,7 @@ public sealed class DesktopHost(Window window, ForgeSurface surface) : IForgeHos
 
 	public async System.Threading.Tasks.Task<IReadOnlyList<PickedFile>> PickFilesAsync()
 	{
-		var files = await window.StorageProvider.OpenFilePickerAsync(new Avalonia.Platform.Storage.FilePickerOpenOptions { AllowMultiple = true }).ConfigureAwait(true);
+		var files = await Used.StorageProvider.OpenFilePickerAsync(new Avalonia.Platform.Storage.FilePickerOpenOptions { AllowMultiple = true }).ConfigureAwait(true);
 		var picked = new List<PickedFile>();
 		foreach (var file in files)
 		{
@@ -282,7 +283,7 @@ public sealed class DesktopHost(Window window, ForgeSurface surface) : IForgeHos
 	public async System.Threading.Tasks.Task<PickedFile?> PickFileAsync(params string[] extensions)
 	{
 		var options = new Avalonia.Platform.Storage.FilePickerOpenOptions { AllowMultiple = false, FileTypeFilter = [new Avalonia.Platform.Storage.FilePickerFileType("Files") { Patterns = [.. System.Linq.Enumerable.Select(extensions, extension => "*" + extension)] }] };
-		var files = await window.StorageProvider.OpenFilePickerAsync(options).ConfigureAwait(true);
+		var files = await Used.StorageProvider.OpenFilePickerAsync(options).ConfigureAwait(true);
 		if (files.Count == 0)
 			return null;
 		await using var stream = await files[0].OpenReadAsync().ConfigureAwait(true);
@@ -330,7 +331,44 @@ public sealed class DesktopHost(Window window, ForgeSurface surface) : IForgeHos
 
 	public void BeginMove() => window.BeginMoveDrag(surface.LastPointerPressed!);
 
-	public void RequestFrame() => Dispatcher.UIThread.Post(surface.RequestFrame);
+	private readonly List<SideWindow> _sides = [];
+	private readonly DragWindow _dragged = new();
+
+	/// <summary>The window that is used now, which the dialogs of the system belong to.</summary>
+	private Window Used => _sides.Find(side => side.IsActive)?.Window ?? window;
+
+	public bool CanOpenWindows => true;
+
+	public PointI Place => new(window.Position.X, window.Position.Y);
+
+	public IForgeWindow OpenWindow(WindowContent content)
+	{
+		SideWindow? side = null;
+		side = new SideWindow(content with { Closed = () =>
+		{
+			_sides.Remove(side!);
+			content.Closed();
+		} }, window.Icon);
+		_sides.Add(side);
+		return side;
+	}
+
+	public void ShowDragged(IForgeScreen? screen, PointI place, PointI size) => _dragged.Show(screen, place, size);
+
+	/// <summary>Closes the windows beside the main one.</summary>
+	public void EndWindows()
+	{
+		_dragged.Show(null, default, default);
+		foreach (var side in _sides.ToList())
+			side.End();
+	}
+
+	public void RequestFrame() => Dispatcher.UIThread.Post(() =>
+	{
+		surface.RequestFrame();
+		foreach (var side in _sides)
+			side.RequestFrame();
+	});
 
 	public void PlaySound(byte[] wav, double rate)
 	{

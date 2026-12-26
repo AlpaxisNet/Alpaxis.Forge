@@ -73,6 +73,7 @@ internal sealed class DesktopApp : ForgeApplication
 				closed.Cancel();
 				host.EndTray();
 				editor.SaveSession();
+				host.EndWindows();
 				editor.StopMcp();
 				editor.EndExtensions();
 			};
