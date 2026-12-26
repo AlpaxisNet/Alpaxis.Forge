@@ -14,7 +14,7 @@ public sealed partial class ForgeEditor
 {
 	private static readonly Dictionary<string, string[]> PageOptions = new()
 	{
-		["Server"] = ["afkenabled", "afktimeout", "attachaway", "globalhotkey", "nomassmessages", "nomassifclienton", "globalpms", "buddytracking", "nohtmlinpms", "nohtmlimages", "usenewbantype", "newpmalerts", "notificationsounds", "autoreconnectnc", "syncenabled", "closetotray", "separatenc", "separatefindresults", "rctimestamps", "logrcchat", "chatlogfile", "chatfontfamily", "chatfontsize", "filebrowserhoverpreview", "downloadfolder", "checkforupdates"],
+		["Server"] = ["afkenabled", "afktimeout", "attachaway", "globalhotkey", "nomassmessages", "nomassifclienton", "globalpms", "buddytracking", "nohtmlinpms", "nohtmlimages", "usenewbantype", "newpmalerts", "notificationsounds", "autoreconnectnc", "syncenabled", "closetotray", "closetotrayalone", "separatenc", "separatefindresults", "rctimestamps", "logrcchat", "chatlogfile", "chatfontfamily", "chatfontsize", "filebrowserhoverpreview", "downloadfolder", "checkforupdates"],
 		["Script"] =
 		[
 			"syntaxhighlighting", "autoindenting", "smarthomeend", "showbrackets", "highlightchanges", "showlinenumbers", "scriptdiagnostics", "lsp", "lspcontext", "lspfinders", "lsphover", "lspsignature", "lspclasses", "lsplivetext",
@@ -75,7 +75,7 @@ public sealed partial class ForgeEditor
 		rows.Gap("Connection");
 		rows.Options(("autoreconnectnc", "Reconnect to the NPC server"), ("usenewbantype", "Use the new ban types"), ("syncenabled", "Sync and git backups"));
 		if (Host.HasTray)
-			rows.Options(("closetotray", "Close to the tray while connected"));
+			rows.Options(("closetotray", "Close to the tray while connected"), ("closetotrayalone", "Close to the tray while not connected"));
 		rows.Check("staffserversonly", "List only servers I am staff on", StaffServersOnly, on => StaffServersOnly = on);
 		rows.Gap("Output");
 		rows.Options(("rctimestamps", "Show times"));

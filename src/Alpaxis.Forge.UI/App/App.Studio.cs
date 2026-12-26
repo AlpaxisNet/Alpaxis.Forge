@@ -370,9 +370,9 @@ public sealed partial class ForgeEditor
 		c.TextMid(RectI.From(status.Min.X + 8, status.Min.Y, status.Max.X - 8, status.Max.Y), $"{picture.Width} x {picture.Height}", c.Metrics.SmallSize, c.Th.Text, TextAlign.Start);
 		if (!IsSheet(picture))
 			return;
-		var make = RectI.From(status.Max.X - LabelWidth(c, "Make a Tileset") - c.Dp(8), status.Min.Y + 2, status.Max.X - c.Dp(8), status.Max.Y - 2);
+		var make = RectI.From(status.Max.X - LabelWidth(c, "Make a Tileset Definition") - c.Dp(8), status.Min.Y + 2, status.Max.X - c.Dp(8), status.Max.Y - 2);
 		c.MarkRect("picture.tileset", make);
-		if (c.Button(Bs("picture.tileset"), make, "Make a Tileset", new ButtonOptions { Kind = ButtonKind.Small, Tooltip = "Say what each tile of this picture does" }))
+		if (c.Button(Bs("picture.tileset"), make, "Make a Tileset Definition", new ButtonOptions { Kind = ButtonKind.Small, Tooltip = "Say what each tile of this picture does" }))
 			_tilesetPicture = doc.PicturePath;
 	}
 }

@@ -3,6 +3,7 @@ using Alpaxis.Forge.Imaging;
 using Alpaxis.Forge.Protocol.ListServer;
 using Alpaxis.Forge.Protocol.Testing;
 using Alpaxis.Forge.Remote;
+using Alpaxis.Forge.UI.App;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
 
@@ -296,6 +297,68 @@ public sealed partial class ServerTests
 		Assert.Equal(["Test Land", "Second Land"], _studio.Editor.ServerNames);
 		Assert.Equal(("Staff", "secret"), (_game.Logins[^1].Account, _game.Logins[^1].Password));
 		Assert.False(second.Connections[^1].IsClosed);
+	}
+
+	[AvaloniaFact]
+	public async Task A_server_gets_an_icon_of_its_own()
+	{
+		await ConnectAsync();
+		var plain = _studio.Rects["server.tab:Test Land"].Dx;
+		_studio.Host.PickedOne = new PickedFile("notes.png", "", [1, 2, 3]);
+		_studio.Click("server.tab:Test Land", MouseButton.Right);
+		Assert.DoesNotContain("menu:Remove Icon", _studio.Rects.Keys);
+		_studio.Click("menu:Set Icon...");
+		_studio.Draw();
+		Assert.DoesNotContain(_studio.Host.Stored.Keys, name => name.StartsWith("server-icons/", StringComparison.Ordinal));
+		var pixels = new byte[300 * 150 * 4];
+		for (var index = 0; index < pixels.Length; index += 4)
+			(pixels[index], pixels[index + 1], pixels[index + 3]) = (0xff, (byte)(index / 1200 % 2 * 0xc0), 0xff);
+		_studio.Host.PickedOne = new PickedFile("logo.png", "", ImageCodec.EncodePng(new PixelImage(300, 150, pixels, false)));
+		_studio.Click("server.tab:Test Land", MouseButton.Right);
+		_studio.Click("menu:Set Icon...");
+		await _studio.WaitAsync(() => _studio.Host.Stored.ContainsKey("server-icons/test_20_land.png"), "the icon");
+		var kept = ImageCodec.Decode(_studio.Host.Stored["server-icons/test_20_land.png"])!;
+		Assert.Equal((128, 64), (kept.Width, kept.Height));
+		_studio.Draw();
+		Assert.True(_studio.Rects["server.tab:Test Land"].Dx > plain);
+		_studio.Picture("66-server-icon-tab");
+		_studio.Editor.ExplorerWidth = 46;
+		_studio.Picture("67-server-icon-strip");
+		_studio.Click("strip.server:Test Land", MouseButton.Right);
+		_studio.Picture("68-server-icon-menu");
+		_studio.Click("menu:Remove Icon");
+		_studio.Draw();
+		Assert.DoesNotContain("server-icons/test_20_land.png", _studio.Host.Stored.Keys);
+	}
+
+	[AvaloniaFact]
+	public async Task A_lost_server_is_connected_again_from_the_side_bar_and_the_output()
+	{
+		await ConnectAsync();
+		_studio.Editor.ExplorerWidth = 46;
+		_studio.Click("strip.server:Test Land", MouseButton.Right);
+		Assert.DoesNotContain("menu:Reconnect", _studio.Rects.Keys);
+		_studio.Press(PhysicalKey.Escape);
+		foreach (var part in new[] { "menu", "output" })
+		{
+			var logins = _game.Logins.Count;
+			_game.Connections[^1].Close();
+			await _studio.ShownAsync("output.reconnect");
+			if (part == "menu")
+			{
+				_studio.Click("strip.server:Test Land", MouseButton.Right);
+				_studio.Picture("64-reconnect-menu");
+				_studio.Click("menu:Reconnect");
+			}
+			else
+			{
+				_studio.Click("output.reconnect");
+			}
+			await _studio.WaitAsync(() => _studio.Editor.Connections[0].IsOpen, "the connection");
+			_studio.Draw();
+			Assert.Equal(logins + 1, _game.Logins.Count);
+			Assert.DoesNotContain("output.reconnect", _studio.Rects.Keys);
+		}
 	}
 
 	[AvaloniaFact]

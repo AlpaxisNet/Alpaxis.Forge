@@ -435,9 +435,26 @@ public sealed class ServerStorage : IFarFiles, IDisposable
 	private static FileBrowserEntry? Named(IReadOnlyList<FileBrowserEntry> entries, string file) =>
 		entries.FirstOrDefault(entry => !entry.IsDirectory && string.Equals(entry.Name, file[FolderOf(file).Length..], StringComparison.OrdinalIgnoreCase));
 
-	private async Task<IReadOnlyList<FileBrowserFolder>> RightsAsync(CancellationToken cancel) => _files.Folders.Count > 0
-		? _files.Folders
-		: (await AskAsync<ValueEventArgs<IReadOnlyList<FileBrowserFolder>>>(handler => _files.FoldersReceived += handler, handler => _files.FoldersReceived -= handler, _ => true, _files.StartAsync, "the folder list", cancel).ConfigureAwait(false)).Value;
+	private volatile bool _foldersOld;
+
+	/// <summary>Makes the next use of the files ask the server again which folders the account may see.</summary>
+	public void ForgetFolders() => _foldersOld = true;
+
+	private async Task<IReadOnlyList<FileBrowserFolder>> RightsAsync(CancellationToken cancel)
+	{
+		if (_files.Folders.Count > 0 && !_foldersOld)
+			return _files.Folders;
+		_foldersOld = false;
+		try
+		{
+			return (await AskAsync<ValueEventArgs<IReadOnlyList<FileBrowserFolder>>>(handler => _files.FoldersReceived += handler, handler => _files.FoldersReceived -= handler, _ => true, _files.StartAsync, "the folder list", cancel).ConfigureAwait(false)).Value;
+		}
+		catch
+		{
+			_foldersOld = true;
+			throw;
+		}
+	}
 
 	/// <summary>How long a list of a folder is used again to show files, in milliseconds.</summary>
 	private const int ListedTime = 60_000;

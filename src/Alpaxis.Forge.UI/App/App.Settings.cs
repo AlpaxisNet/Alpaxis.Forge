@@ -4,6 +4,7 @@ using System.Linq;
 using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using Alpaxis.Forge.Formats;
 using Alpaxis.Forge.Theme;
 using Alpaxis.Forge.UI.Toolkit;
 
@@ -53,20 +54,19 @@ public sealed class PlayerSettings
 		Sword = "sword1.png",
 		Nick = "unknown",
 		Colors = ["", "", "", "", ""],
-		Ganis = ["idle.gani", "walk.gani", "sit.gani", "push.gani", "pull.gani", "grab.gani", "sword.gani", "sleep.gani"],
+		Ganis = ["idle.apa", "walk.apa", "sit.apa", "push.apa", "pull.apa", "grab.apa", "sword.apa", "sleep.apa"],
 	};
 
-	/// <summary>The settings a fresh install starts with for terrain maps: the human2 look and animations; the hat is the hair.</summary>
+	/// <summary>The settings a fresh install starts with for terrain maps: the human animations, with the look of the character until another is chosen.</summary>
 	public static PlayerSettings TerrainDefault() => new()
 	{
-		Head = "khead0.png",
-		Body = "kmbody100.png",
-		Shield = "bshield0.png",
+		Head = "head0.png",
+		Body = "body.png",
+		Shield = "no-shield.png",
 		Sword = "sword1.png",
-		Hat = "khairs0.png",
 		Nick = "unknown",
 		Colors = ["", "", "", "", ""],
-		Ganis = ["human2_idle.gani", "human2_walk.gani", "human2_sit.gani", "human2_push.gani", "human2_pull.gani", "human2_grab.gani", "human2_sword_swing.gani", "sleep.gani"],
+		Ganis = ["human_idle.apa", "human_walk.apa", "human_sit.apa", "human_push.apa", "human_pull.apa", "human_grab.apa", "human_sword_swing.apa", "human_sleep.apa"],
 	};
 
 	/// <summary>A copy that shares nothing with this one.</summary>
@@ -82,15 +82,27 @@ public sealed class PlayerSettings
 		Ganis = [.. Ganis],
 	};
 
-	/// <summary>Makes the arrays the right length after a read.</summary>
-	internal void Normalize()
+	/// <summary>Gives the names that terrain settings were shipped with before those of today; names that were chosen stay.</summary>
+	internal void RenameHuman()
+	{
+		var today = TerrainDefault();
+		(Head, Body, Shield, Hat) = (Head == "khead0.png" ? today.Head : Head, Body == "kmbody100.png" ? today.Body : Body, Shield == "bshield0.png" ? today.Shield : Shield, Hat == "khairs0.png" ? "" : Hat);
+		string[] before = ["human2_idle", "human2_walk", "human2_sit", "human2_push", "human2_pull", "human2_grab", "human2_sword_swing", "sleep"];
+		for (var index = 0; index < Math.Min(before.Length, Ganis.Length); index++)
+			if (FileTypes.AnimationName(Ganis[index]) == before[index])
+				Ganis[index] = today.Ganis[index];
+	}
+
+	/// <summary>Makes the arrays the right length after a read and gives untouched animations their names of today.</summary>
+	/// <param name="shipped">The settings a fresh install starts with.</param>
+	internal void Normalize(PlayerSettings shipped)
 	{
 		var colors = new string[5];
 		var ganis = new string[8];
 		for (var index = 0; index < colors.Length; index++)
 			colors[index] = index < Colors.Length ? Colors[index] ?? "" : "";
 		for (var index = 0; index < ganis.Length; index++)
-			ganis[index] = index < Ganis.Length ? Ganis[index] ?? "" : "";
+			ganis[index] = index >= Ganis.Length ? "" : Ganis[index] == FileTypes.AnimationName(shipped.Ganis[index]) + FileTypes.OldAnimation ? shipped.Ganis[index] : Ganis[index] ?? "";
 		Colors = colors;
 		Ganis = ganis;
 	}
@@ -163,6 +175,18 @@ public sealed class SettingsData
 	[JsonPropertyName("explorerWidth")]
 	public int? ExplorerWidth { get; set; }
 
+	/// <summary>Whether a tileset shows only the type the pointer is on in the list.</summary>
+	[JsonPropertyName("showPointedType")]
+	public bool? ShowPointedType { get; set; }
+
+	/// <summary>Whether the numbers of the types are written on a sheet.</summary>
+	[JsonPropertyName("showTypeNumbers")]
+	public bool? ShowTypeNumbers { get; set; }
+
+	/// <summary>The width of the accounts beside the server list.</summary>
+	[JsonPropertyName("signInWidth")]
+	public int? SignInWidth { get; set; }
+
 	/// <summary>The height of the output.</summary>
 	[JsonPropertyName("outputHeight")]
 	public int? OutputHeight { get; set; }
@@ -211,9 +235,9 @@ public sealed class SettingsData
 	[JsonPropertyName("showHud")]
 	public bool? ShowHud { get; set; }
 
-	/// <summary>Whether terrain maps dress the player in the human2 animations.</summary>
-	[JsonPropertyName("human2Terrain")]
-	public bool? Human2Terrain { get; set; }
+	/// <summary>Whether terrain maps dress the player in the human animations.</summary>
+	[JsonPropertyName("humanTerrain")]
+	public bool? HumanTerrain { get; set; }
 
 	/// <summary>The canvas background colour as #rrggbb.</summary>
 	[JsonPropertyName("voidColor")]
@@ -398,7 +422,7 @@ public sealed partial class ForgeEditor
 	/// <summary>The player character of play mode.</summary>
 	public PlayerSettings Player { get; set; } = PlayerSettings.Default();
 
-	/// <summary>The player character of play mode in terrain maps, when <see cref="Human2Terrain"/> is on.</summary>
+	/// <summary>The player character of play mode in terrain maps, when <see cref="HumanTerrain"/> is on.</summary>
 	public PlayerSettings TerrainPlayer { get; set; } = PlayerSettings.TerrainDefault();
 
 	/// <summary>The custom style sheet laid over the colour scheme.</summary>
@@ -530,6 +554,9 @@ public sealed partial class ForgeEditor
 		ShowExplorer = s.ShowExplorer ?? ShowExplorer;
 		ExplorerRight = s.ExplorerRight ?? ExplorerRight;
 		ExplorerWidth = s.ExplorerWidth ?? ExplorerWidth;
+		SignInWidth = s.SignInWidth ?? SignInWidth;
+		ShowPointedType = s.ShowPointedType ?? ShowPointedType;
+		ShowTypeNumbers = s.ShowTypeNumbers ?? ShowTypeNumbers;
 		OutputHeight = s.OutputHeight ?? OutputHeight;
 		LastServer = s.LastServer ?? LastServer;
 		foreach (var (name, value) in s.Options ?? [])
@@ -545,7 +572,7 @@ public sealed partial class ForgeEditor
 		Clock24 = s.Clock24 ?? Clock24;
 		OutputHidden.UnionWith(s.OutputHidden ?? []);
 		ShowHud = s.ShowHud ?? ShowHud;
-		Human2Terrain = s.Human2Terrain ?? Human2Terrain;
+		HumanTerrain = s.HumanTerrain ?? HumanTerrain;
 		if (s.VoidColor is not null && ParseHexColor(s.VoidColor, out var voidColor))
 			VoidColor = voidColor;
 		if (s.SelBorderColor is not null && ParseHexColor(s.SelBorderColor, out var borderColor))
@@ -568,12 +595,13 @@ public sealed partial class ForgeEditor
 		ObjectPickup = s.ObjectPickup ?? ObjectPickup;
 		if (s.Player is not null)
 		{
-			s.Player.Normalize();
+			s.Player.Normalize(PlayerSettings.Default());
 			Player = s.Player;
 		}
 		if (s.TerrainPlayer is not null)
 		{
-			s.TerrainPlayer.Normalize();
+			s.TerrainPlayer.Normalize(PlayerSettings.TerrainDefault());
+			s.TerrainPlayer.RenameHuman();
 			TerrainPlayer = s.TerrainPlayer;
 		}
 		SetUiFont(s.UiFont ?? "", s.UiFontStyle ?? UiFontStyle, s.UiFontSize ?? 0);
@@ -619,6 +647,9 @@ public sealed partial class ForgeEditor
 			ShowExplorer = ShowExplorer,
 			ExplorerRight = ExplorerRight,
 			ExplorerWidth = ExplorerWidth,
+			SignInWidth = SignInWidth,
+			ShowPointedType = ShowPointedType,
+			ShowTypeNumbers = ShowTypeNumbers,
 			OutputHeight = OutputHeight,
 			LastServer = LastServer,
 			Options = _ownOptions.Count == 0 ? null : new Dictionary<string, string>(_ownOptions),
@@ -631,7 +662,7 @@ public sealed partial class ForgeEditor
 			Clock24 = Clock24,
 			OutputHidden = [.. OutputHidden],
 			ShowHud = ShowHud,
-			Human2Terrain = Human2Terrain,
+			HumanTerrain = HumanTerrain,
 			VoidColor = HexColor(VoidColor),
 			SelBorderColor = HexColor(SelBorderColor),
 			SelBorderWidth = SelBorderWidth,

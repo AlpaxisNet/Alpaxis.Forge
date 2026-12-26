@@ -13,6 +13,9 @@ public sealed class Doc
 	/// <summary>The title shown in the tab.</summary>
 	public string Title { get; set; } = "";
 
+	/// <summary>The group its tab is in; null for none.</summary>
+	public Alpaxis.Forge.UI.Toolkit.TabGroup? Group { get; set; }
+
 	/// <summary>Which pictures of which server it was last drawn with.</summary>
 	internal int ArtVersion { get; set; }
 

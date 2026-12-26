@@ -37,6 +37,8 @@ public sealed partial class ForgeEditor
 		if (tabs.Count > 1)
 			AddItem("Close All", () => CloseDocs(tabs));
 		AddLine();
+		AddGroupChoices(doc);
+		AddLine();
 		if (doc.Panel is not null)
 			AddItem("Pop Out", () => PopOut(c, doc, null));
 		if (Host.CanOpenWindows && !(_view is not null && tabs.Count == 1))

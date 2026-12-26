@@ -352,18 +352,35 @@ public sealed partial class ForgeEditor
 	/// <summary>Lists every folder again that is shown, and the players of the server.</summary>
 	private void RefreshExplorer()
 	{
-		void Again(ExplorerNode node)
-		{
-			if (node.Kind != NodeKind.Folder || node.Children is not { } children)
-				return;
-			LoadNode(node);
-			children.Where(child => child.Open).ToList().ForEach(Again);
-		}
 		if (ListedServer is null && Assets.Workspace != "")
 			Assets.SetWorkspace(Assets.Workspace);
 		if (ListedServer is { IsOpen: true } server)
 			Fire(server.RefreshPlayersAsync);
-		Tree.Roots.ToList().ForEach(Again);
+		Tree.Roots.ToList().ForEach(ReloadOpen);
+	}
+
+	/// <summary>Lists a folder and the open ones in it again.</summary>
+	private void ReloadOpen(ExplorerNode node)
+	{
+		if (node.Kind != NodeKind.Folder || node.Children is not { } children)
+			return;
+		Reload(node);
+		children.Where(child => child.Open).ToList().ForEach(Again);
+		void Again(ExplorerNode inner)
+		{
+			if (inner.Kind != NodeKind.Folder || inner.Children is not { } deeper)
+				return;
+			LoadNode(inner);
+			deeper.Where(child => child.Open).ToList().ForEach(Again);
+		}
+	}
+
+	/// <summary>Lists a folder again; one of a server asks anew which folders the account may see.</summary>
+	private void Reload(ExplorerNode node)
+	{
+		if (ServerPath.TryParse(node.Path, out var name, out _) && TabNamed(name) is { } tab)
+			tab.Connection.Files.ForgetFolders();
+		LoadNode(node);
 	}
 
 	/// <summary>Lists the folder of a node; folders that were open inside it stay open.</summary>

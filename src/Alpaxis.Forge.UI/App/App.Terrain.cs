@@ -196,6 +196,7 @@ public sealed partial class ForgeEditor
 	{
 		(level.Turn, tile) = (TileTurn.Of(tile), TileTurn.Index(tile));
 		level.Primary = tile;
+		_fillsCopied = false;
 		level.Selected = tile;
 		level.BrushW = 1;
 		level.BrushH = 1;

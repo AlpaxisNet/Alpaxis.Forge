@@ -1,0 +1,124 @@
+APXANI 1
+next idle
+default ATTR1 hat0.png
+default HEAD head0.png
+default BODY body.png
+sprite 0 SPRITES at=0,0 size=24,12 name=shadow
+sprite 10 SHIELD at=0,0 size=6,18 name="shield up"
+sprite 11 SHIELD at=6,0 size=8,20 name="shield left"
+sprite 40 ATTR1 at=0,0 size=48,48 name="hat up"
+sprite 41 ATTR1 at=48,0 size=48,48 name="hat left"
+sprite 42 ATTR1 at=96,0 size=48,48 name="hat down"
+sprite 43 ATTR1 at=144,0 size=48,48 name="hat right"
+sprite 100 HEAD at=0,0 size=32,32 name="head up"
+sprite 101 HEAD at=0,32 size=32,32 name="head left"
+sprite 102 HEAD at=0,64 size=32,32 name="head down"
+sprite 103 HEAD at=0,96 size=32,32 name="head right"
+sprite 224 BODY at=0,192 size=32,32 name="body lunge a up"
+sprite 226 BODY at=64,192 size=32,32 name="body lunge a down"
+sprite 228 BODY at=0,224 size=32,32 name="body lunge b up"
+sprite 230 BODY at=64,224 size=32,32 name="body lunge b down"
+sprite 232 BODY at=0,256 size=32,32 name="body lunge c up"
+sprite 234 BODY at=64,256 size=32,32 name="body lunge c down"
+sprite 236 BODY at=0,288 size=32,32 name="body lunge d up"
+sprite 300 BODY at=32,211 size=32,13 name="body lunge a left part"
+sprite 301 BODY at=45,192 size=19,20 name="body lunge a left part"
+sprite 302 BODY at=32,199 size=13,13 name="body lunge a left part"
+sprite 303 BODY at=96,211 size=32,13 name="body lunge a right part"
+sprite 304 BODY at=96,192 size=19,20 name="body lunge a right part"
+sprite 305 BODY at=115,199 size=13,13 name="body lunge a right part"
+sprite 306 BODY at=66,335 size=1,1 name="body grab down outline"
+sprite 307 BODY at=66,335 size=1,5 name="body grab down outline"
+sprite 308 BODY at=43,224 size=21,32 name="body lunge b left part"
+sprite 309 BODY at=32,216 size=14,8 name="body lunge a left part"
+sprite 310 BODY at=32,224 size=11,24 name="body lunge b left part"
+sprite 311 BODY at=40,494 size=8,14 name="body arms raised left arm" rotate=-1.570796
+sprite 312 BODY at=96,224 size=21,32 name="body lunge b right part"
+sprite 313 BODY at=114,216 size=14,8 name="body lunge a right part"
+sprite 314 BODY at=117,224 size=11,24 name="body lunge b right part"
+sprite 315 BODY at=112,494 size=8,14 name="body arms raised right arm" rotate=1.570796
+sprite 316 BODY at=41,224 size=23,32 name="body lunge b left part"
+sprite 317 BODY at=34,244 size=7,4 name="body lunge b left part"
+sprite 318 BODY at=32,466 size=8,6 name="body lift left arm"
+sprite 319 BODY at=32,472 size=6,2 name="body lift left arm"
+sprite 320 BODY at=36,464 size=4,2 name="body lift left arm"
+sprite 321 BODY at=42,461 size=5,1 name="body lift left arm"
+sprite 322 BODY at=40,462 size=8,6 name="body lift left arm"
+sprite 323 BODY at=40,468 size=6,2 name="body lift left arm"
+sprite 324 BODY at=40,470 size=3,1 name="body lift left arm"
+sprite 325 BODY at=96,224 size=23,32 name="body lunge b right part"
+sprite 326 BODY at=119,244 size=7,4 name="body lunge b right part"
+sprite 327 BODY at=120,466 size=8,6 name="body lift right arm"
+sprite 328 BODY at=122,472 size=6,2 name="body lift right arm"
+sprite 329 BODY at=120,464 size=4,2 name="body lift right arm"
+sprite 330 BODY at=113,461 size=5,1 name="body lift right arm"
+sprite 331 BODY at=112,462 size=8,6 name="body lift right arm"
+sprite 332 BODY at=114,468 size=6,2 name="body lift right arm"
+sprite 333 BODY at=117,470 size=3,1 name="body lift right arm"
+sprite 334 BODY at=66,335 size=1,6 name="body grab down outline"
+sprite 335 BODY at=120,466 size=8,6 name="body lift right arm" rotate=1.570796
+sprite 336 BODY at=122,472 size=6,2 name="body lift right arm" rotate=1.570796
+sprite 337 BODY at=120,464 size=4,2 name="body lift right arm" rotate=1.570796
+sprite 338 BODY at=113,461 size=5,1 name="body lift right arm" rotate=1.570796
+sprite 339 BODY at=112,462 size=8,6 name="body lift right arm" rotate=1.570796
+sprite 340 BODY at=114,468 size=6,2 name="body lift right arm" rotate=1.570796
+sprite 341 BODY at=117,470 size=3,1 name="body lift right arm" rotate=1.570796
+sprite 342 BODY at=32,466 size=8,6 name="body lift left arm" rotate=-1.570796
+sprite 343 BODY at=32,472 size=6,2 name="body lift left arm" rotate=-1.570796
+sprite 344 BODY at=36,464 size=4,2 name="body lift left arm" rotate=-1.570796
+sprite 345 BODY at=42,461 size=5,1 name="body lift left arm" rotate=-1.570796
+sprite 346 BODY at=40,462 size=8,6 name="body lift left arm" rotate=-1.570796
+sprite 347 BODY at=40,468 size=6,2 name="body lift left arm" rotate=-1.570796
+sprite 348 BODY at=40,470 size=3,1 name="body lift left arm" rotate=-1.570796
+sprite 480 SWORD at=0,12 size=12,24 name="sword down"
+sprite 481 SWORD at=0,36 size=14,24 name="sword down right"
+sprite 482 SWORD at=0,60 size=10,24 name="sword up left"
+sprite 483 SWORD at=10,76 size=14,20 name="sword up right"
+sprite 484 SWORD at=14,20 size=24,28 name="sword right low sweep"
+sprite 485 SWORD at=14,48 size=24,28 name="sword right high sweep"
+sprite 486 SWORD at=38,28 size=28,24 name="sword down right sweep"
+sprite 487 SWORD at=38,52 size=28,28 name="sword up right sweep"
+sprite 488 SWORD at=56,84 size=34,12 name="sword left"
+sprite 489 SWORD at=62,0 size=28,28 name="sword low left sweep"
+sprite 490 SWORD at=66,28 size=28,28 name="sword low right sweep"
+sprite 491 SWORD at=66,56 size=24,28 name="sword left high sweep"
+sprite 492 SWORD at=90,0 size=28,24 name="sword down left sweep"
+sprite 493 SWORD at=94,24 size=34,12 name="sword right"
+sprite 494 SWORD at=94,36 size=28,28 name="sword up left sweep"
+sprite 495 SWORD at=112,64 size=16,28 name="sword up right behind the head"
+sprite 496 SWORD at=118,0 size=10,22 name="sword up"
+attach 100 40 at=-8,-18
+attach 101 41 at=-12,-18
+attach 102 42 at=-8,-18
+attach 103 43 at=-4,-18
+frame:
+	up 0 12,34 10 36,15 495 37,0 224 8,14 100 8,2
+	left 0 12,36 300 9,33 301 22,14 302 9,20 101 12,2 494 -1,1
+	down 0 12,34 11 5,11 226 8,13 102 8,3 489 0,18
+	right 0 12,36 303 7,33 304 7,14 305 26,20 103 4,2 487 21,1
+	sound sword.wav at=1.5,2
+end
+frame:
+	up 0 12,34 10 36,14 483 19,-16 228 8,15 100 8,0
+	left 0 12,36 300 9,33 301 22,14 302 9,23 101 11,2 491 -5,5
+	down 0 12,34 11 5,12 226 8,14 102 8,4 492 1,30
+	right 0 12,36 303 7,33 304 7,14 305 26,23 103 5,2 485 29,5
+end
+frame:
+	up 0 12,34 10 36,10 496 10,-24 232 8,15 306 11,14 306 36,14 100 8,-5
+	left 0 12,36 308 23,14 310 12,14 309 9,38 488 -18,24 311 8,23 101 9,3
+	down 0 12,34 11 2,26 230 6,20 307 5,32 306 14,31 102 8,9 480 24,45
+	right 0 12,36 312 7,14 314 28,14 313 28,38 493 38,24 315 39,23 103 10,3
+end
+frame:
+	up 0 12,34 10 36,13 482 3,-15 228 8,15 100 8,-1
+	left 0 12,36 316 21,14 317 14,34 309 9,38 318 8,30 319 8,36 320 12,28 321 18,25 322 16,26 323 16,32 324 16,34 101 9,4 489 -11,22
+	down 0 12,34 11 2,23 230 6,17 307 5,29 102 8,7 481 25,39
+	right 0 12,36 325 4,14 326 27,34 313 25,38 327 32,30 328 34,36 329 32,28 330 25,25 331 24,26 332 26,32 333 29,34 103 7,4 490 31,22
+end
+frame:
+	up 0 12,34 10 36,16 491 -14,2 236 8,16 334 7,23 100 8,2
+	left 0 12,36 316 21,14 317 14,34 309 9,38 306 20,33 335 11,34 336 8,37 337 17,34 338 20,28 339 15,26 340 12,29 341 12,31 101 10,4 492 -10,33
+	down 0 12,34 11 1,18 234 6,13 307 5,25 334 38,24 102 8,3 484 34,22
+	right 0 12,36 325 4,14 326 27,34 313 25,38 306 27,33 342 29,34 343 34,37 344 27,34 345 23,28 346 25,26 347 30,29 348 33,31 103 6,4 486 30,33
+end

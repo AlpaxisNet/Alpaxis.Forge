@@ -138,6 +138,30 @@ public sealed partial class ServerTests
 	}
 
 	[AvaloniaFact]
+	public async Task The_strip_scrolls_over_its_icons_and_stays_within_its_ends()
+	{
+		await ConnectAsync();
+		_studio.Drag(new Avalonia.Point(_studio.Editor.ExplorerWidth + 2, 500), new Avalonia.Point(60, 500));
+		_studio.Resize(700, 330);
+		_studio.Draw();
+		var (strip, first) = (_studio.Rects["strip"], _studio.Rects["strip.server:Test Land"].Min.Y);
+		int End() => _studio.Rects.Where(rect => rect.Key.StartsWith("strip:", StringComparison.Ordinal)).Max(rect => rect.Value.Max.Y);
+		Assert.True(End() > strip.Max.Y, "everything fits");
+		_studio.Wheel("strip.own", 1);
+		Assert.True(_studio.Rects["strip.server:Test Land"].Min.Y < first);
+		_studio.Wheel("strip", 20, frames: 1);
+		Assert.InRange(End(), strip.Max.Y - 12, strip.Max.Y + 400);
+		_studio.Draw();
+		var last = End();
+		Assert.InRange(last, strip.Max.Y - 12, strip.Max.Y);
+		_studio.Wheel("strip", 5, frames: 1);
+		Assert.Equal(last, End());
+		_studio.Wheel("strip", -20, frames: 1);
+		_studio.Wheel("strip", -5, frames: 1);
+		Assert.Equal(first, _studio.Rects["strip.server:Test Land"].Min.Y);
+	}
+
+	[AvaloniaFact]
 	public async Task The_explorer_shrinks_to_a_strip_of_icons_that_open_it_beside_them()
 	{
 		await ConnectAsync();

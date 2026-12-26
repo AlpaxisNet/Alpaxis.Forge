@@ -1,0 +1,128 @@
+APXANI 1
+next idle
+default ATTR1 hat0.png
+default PARAM1 wbow1.png
+default HEAD head0.png
+default BODY body.png
+sprite 0 SPRITES at=0,0 size=24,12 name=shadow
+sprite 10 SHIELD at=0,0 size=6,18 name="shield up"
+sprite 11 SHIELD at=6,0 size=8,20 name="shield left"
+sprite 12 SHIELD at=14,0 size=16,20 name="shield down"
+sprite 13 SHIELD at=30,0 size=8,20 name="shield right"
+sprite 40 ATTR1 at=0,0 size=48,48 name="hat up"
+sprite 41 ATTR1 at=48,0 size=48,48 name="hat left"
+sprite 42 ATTR1 at=96,0 size=48,48 name="hat down"
+sprite 43 ATTR1 at=144,0 size=48,48 name="hat right"
+sprite 50 ATTR1 at=48,0 size=47,48 name="hat left"
+sprite 60 PARAM1 at=0,32 size=13,32 name="bow left wood"
+sprite 61 PARAM1 at=13,32 size=3,8 name="bow left tip"
+sprite 62 PARAM1 at=13,56 size=3,8 name="bow left tip"
+sprite 63 PARAM1 at=13,40 size=2,16 name="bow left string"
+sprite 64 PARAM1 at=0,19 size=32,13 name="bow down wood"
+sprite 65 PARAM1 at=0,16 size=8,3 name="bow down tip"
+sprite 66 PARAM1 at=24,16 size=8,3 name="bow down tip"
+sprite 67 PARAM1 at=8,17 size=16,2 name="bow down string"
+sprite 68 PARAM1 at=19,32 size=13,32 name="bow right wood"
+sprite 69 PARAM1 at=16,32 size=3,8 name="bow right tip"
+sprite 70 PARAM1 at=16,56 size=3,8 name="bow right tip"
+sprite 71 PARAM1 at=17,40 size=2,16 name="bow right string"
+sprite 90 PARAM1 at=0,0 size=32,16 name="bow up"
+sprite 91 PARAM1 at=0,32 size=16,32 name="bow left"
+sprite 92 PARAM1 at=0,16 size=32,16 name="bow down"
+sprite 93 PARAM1 at=16,32 size=16,32 name="bow right"
+sprite 100 HEAD at=0,0 size=32,32 name="head up"
+sprite 101 HEAD at=0,32 size=32,32 name="head left"
+sprite 102 HEAD at=0,64 size=32,32 name="head down"
+sprite 103 HEAD at=0,96 size=32,32 name="head right"
+sprite 110 HEAD at=0,32 size=32,32 name="head left"
+sprite 200 BODY at=0,0 size=32,32 name="body stand up"
+sprite 201 BODY at=32,0 size=32,32 name="body stand left"
+sprite 202 BODY at=64,0 size=32,32 name="body stand down"
+sprite 203 BODY at=96,0 size=32,32 name="body stand right"
+sprite 240 BODY at=0,320 size=32,32 name="body grab up"
+sprite 241 BODY at=32,320 size=32,32 name="body grab left"
+sprite 243 BODY at=96,320 size=32,32 name="body grab right"
+sprite 300 BODY at=32,211 size=32,13 name="body lunge a left part"
+sprite 301 BODY at=32,320 size=32,19 name="body grab left part"
+sprite 302 BODY at=32,330 size=15,8 name="body grab left part"
+sprite 303 BODY at=64,608 size=32,22 name="body no arms step c down part"
+sprite 304 BODY at=64,213 size=32,11 name="body lunge a down part"
+sprite 305 BODY at=64,196 size=9,15 name="body lunge a down part"
+sprite 306 BODY at=82,460 size=12,11 name="body lift down part"
+sprite 307 BODY at=82,467 size=7,9 name="body lift down part"
+sprite 308 BODY at=96,211 size=32,13 name="body lunge a right part"
+sprite 309 BODY at=96,320 size=32,19 name="body grab right part"
+sprite 310 BODY at=113,330 size=15,8 name="body grab right part"
+sprite 311 BODY at=64,460 size=14,16 name="body lift down part"
+sprite 312 BODY at=71,467 size=7,9 name="body lift down part"
+attach 100 40 at=-8,-18
+attach 101 41 at=-12,-18
+attach 102 42 at=-8,-18
+attach 103 43 at=-4,-18
+attach 110 50 at=-12,-18
+frame:
+	up 0 12,34 90 -2,16 240 9,15 100 8,2
+	left 0 12,36 300 9,33 301 6,16 110 13,2 60 0,14 61 13,14 62 13,38 63 12,22 302 6,26
+	down 0 12,34 303 8,15 304 8,36 305 8,19 306 24,29 102 8,2 64 11,33 65 11,30 66 35,30 67 19,32 307 24,36
+	right 0 12,36 308 7,33 309 10,16 103 3,2 68 35,14 69 32,14 70 32,38 71 34,22 310 27,26
+end
+frame:
+	up 0 12,34 90 -2,17 240 9,16 100 8,4
+	left 0 12,36 300 9,33 301 7,16 110 13,3 60 0,14 61 13,14 62 13,38 63 14,22 302 7,26
+	down 0 12,34 303 8,14 304 8,36 305 8,18 306 24,28 102 8,3 64 11,32 65 11,29 66 35,29 67 19,29 307 24,35
+	right 0 12,36 308 7,33 309 9,16 103 3,3 68 35,14 69 32,14 70 32,38 71 32,22 310 26,26
+end
+frame:
+	up 0 12,34 90 -2,18 240 9,16 100 8,4
+	left 0 12,36 300 9,33 301 7,16 110 13,3 60 1,14 61 14,14 62 14,38 63 13,22 302 7,26
+	down 0 12,34 303 8,14 304 8,36 305 8,18 306 24,27 102 8,3 64 11,31 65 11,28 66 35,28 67 19,30 307 24,34
+	right 0 12,36 308 7,33 309 9,16 103 3,3 68 34,14 69 31,14 70 31,38 71 33,22 310 26,26
+end
+frame:
+	up 0 12,34 90 -2,17 240 9,16 100 8,3
+	left 0 12,36 300 9,33 301 7,16 110 13,2 91 0,14 302 7,26
+	down 0 12,34 303 8,14 304 8,36 305 8,18 306 24,28 102 8,2 92 11,29 307 24,35
+	right 0 12,36 308 7,33 309 9,16 103 3,2 93 32,14 310 26,26
+end
+frame:
+	up 0 12,34 90 -2,18 240 9,16 100 8,3
+	left 0 12,36 300 9,33 301 7,16 110 13,2 91 1,14 302 7,26
+	down 0 12,34 303 8,14 304 8,36 305 8,18 306 24,27 102 8,2 92 11,28 307 24,34
+	right 0 12,36 308 7,33 309 9,16 103 3,2 93 31,14 310 26,26
+end
+frame:
+	up 0 12,34 90 -2,18 240 9,15 100 8,2
+	left 0 12,36 300 9,33 301 6,16 110 13,2 91 1,14 302 6,26
+	down 0 12,34 303 8,15 304 8,36 305 8,19 306 24,27 102 8,2 92 11,28 307 24,34
+	right 0 12,36 308 7,33 309 10,16 103 3,2 93 31,14 310 27,26
+end
+frame:
+	up 0 12,34 90 -2,18 240 9,15 100 8,2
+	left 0 12,36 300 9,33 301 6,16 110 13,2 91 1,14 302 6,26
+	down 0 12,34 303 8,15 304 8,36 305 8,19 306 24,27 102 8,2 92 11,28 307 24,34
+	right 0 12,36 308 7,33 309 10,16 103 3,2 93 31,14 310 27,26
+end
+frame:
+	up 0 12,34 90 -2,18 240 9,15 100 8,3
+	left 0 12,36 300 9,33 301 6,16 110 13,3 91 1,14 302 6,26
+	down 0 12,34 303 8,15 304 8,36 305 8,19 306 24,27 102 8,3 92 11,28 307 24,34
+	right 0 12,36 308 7,33 309 10,16 103 3,3 93 31,14 310 27,26
+end
+frame:
+	up 0 12,34 90 -2,19 240 9,15 100 8,3
+	left 0 12,36 300 9,33 301 6,16 110 13,3 91 1,15 302 6,26
+	down 0 12,34 303 8,15 304 8,36 305 8,19 306 24,28 102 8,3 92 11,29 307 24,35
+	right 0 12,36 308 7,33 309 10,16 103 3,3 93 31,15 310 27,26
+end
+frame:
+	up 0 12,34 90 -2,20 240 9,15 100 8,3
+	left 0 12,36 241 7,16 110 13,3 91 2,16 302 7,26
+	down 0 12,34 303 8,15 304 8,36 311 8,27 306 24,28 102 8,2 92 11,29 307 24,35 312 15,34
+	right 0 12,36 243 9,16 103 3,3 93 30,16 310 26,26
+end
+frame:
+	up 0 12,34 10 36,16 200 8,16 100 8,3
+	left 0 12,36 11 6,16 201 12,16 101 12,3
+	down 0 12,34 202 8,16 102 8,3 12 8,24
+	right 0 12,36 13 34,16 203 4,16 103 4,3
+end

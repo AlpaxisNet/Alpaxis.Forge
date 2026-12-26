@@ -114,6 +114,8 @@ public sealed partial class RcSession
             connection.PacketReceived = packet => _poster.Post(() => HandleNcPacket(packet, generation));
             connection.Closed = reason => _poster.Post(() => EndNc(reason, requested: false, generation));
             _nc = connection;
+            _classes.Clear();
+            _npcs.Clear();
             _ncConnected = true;
             connection.Start();
             started = true;

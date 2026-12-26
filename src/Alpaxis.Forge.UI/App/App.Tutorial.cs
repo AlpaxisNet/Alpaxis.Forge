@@ -32,7 +32,7 @@ public sealed partial class ForgeEditor
 			new("Start with your files", "Click this folder and choose the one that holds your images, animations, sounds and levels. Forge finds everything in it by name.", FolderStep),
 			new("New and Open", "Make a blank level, animation, tileset, update package or script, open a single file, or pick any level or animation from your folder with the book.", "mainToolbar:new", "mainToolbar:open", "mainToolbar:defaults"),
 			new("Save", "Save, Save As and Save All. Auto Save in the settings does it for files on your computer.", "mainToolbar:save", "mainToolbar:saveAs", "mainToolbar:saveAll"),
-			new("Tabs", "Everything you open gets a tab. Drag tabs to reorder them, or right-click one to rename it, compare it or close the others.", "tabs"),
+			new("Tabs", "Everything you open gets a tab. Drag tabs to reorder them, or right-click one to rename it, compare it, put it in a group or close the others. A click on the label of a group folds it.", "tabs"),
 			new("More tools", "Particles, Level Generator, Map Gen, Setshape2, update packages, Code Beautify and the GameScript Reference are in this menu.", "titlebar:tbTools"),
 			new("Import Motion", "Turns a video of a person into an animation.", "mainToolbar:importMotion"),
 			new("Settings", "Fonts, canvas options, script keys, extensions and every shortcut. You can start this tutorial again from here.", "mainToolbar:settings"),
@@ -120,6 +120,7 @@ public sealed partial class ForgeEditor
 			new("Add and convert", "Pick files or a whole folder, or open an older .gupd in the new format.", "package.add", "package.addFolder", "package.old"),
 			new("Version", "Players get changed files only when it is higher. Saving raises it when the list of files changed.", "settings.package.version", "package.raise"),
 			new("Encryption", "Players cannot open encrypted files on their disk. Turn it off for the whole package here, or for marked files above the list.", "package.readable"),
+			new("Licenses", "A LICENSE or COPYING file in a folder you add goes to the players with the files of that folder. Mark files and click License... to choose one yourself.", "package.files"),
 			new("Settings", "Who gets the package, on which platform and which other packages belong to it.", "package.side"),
 			new("Check", "Looks for missing files and what clients refuse.", "package.check"),
 		],
@@ -233,7 +234,7 @@ public sealed partial class ForgeEditor
 		["player"] =
 		[
 			new("Your look", "The images and colors of your character in play mode.", "player.look"),
-			new("Ganis", "The animations your character uses.", "player.ganis"),
+			new("Animations", "The animations your character uses. The default ones come with Forge; files of your folder or server with the same name are used first.", "player.ganis"),
 			new("Character and Terrain", "Terrain is a second look for terrain maps.", "player.tabs"),
 			new("Keep it", "OK saves your changes and closes. Cancel puts everything back.", "player.footer"),
 		],

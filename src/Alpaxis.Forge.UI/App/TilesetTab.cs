@@ -107,7 +107,13 @@ public sealed class TilesetTab(string path, TilesetRules rules)
 	public int Step { get; set; }
 
 	/// <summary>The colors over the sheet, a pixel for each tile, and the change and strength they were made for.</summary>
-	internal (int Revision, double Strength, PixelImage Picture)? Colors { get; set; }
+	internal (int Revision, double Strength, string Shown, PixelImage Picture)? Colors { get; set; }
+
+	/// <summary>The outlines and numbers of the types on the sheet, and what they were made for.</summary>
+	internal ((int Revision, double Strength, string Shown, int Cell, int Scale) Key, Dictionary<string, List<(RectI Tiles, int Side)>> Edges, List<(RectI Tiles, string Number)> Numbers)? Marks { get; set; }
+
+	/// <summary>The type the pointer is on in the list, which is shown alone; empty for none.</summary>
+	public string Shown { get; internal set; } = "";
 
 	/// <summary>Begins a step to undo that takes all changes up to the next one.</summary>
 	public void Begin() => (_before, _key) = (Rules.Clone(), "");

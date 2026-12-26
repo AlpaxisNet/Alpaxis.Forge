@@ -1,0 +1,93 @@
+APXANI 1
+next carrystill
+default ATTR1 hat0.png
+default HEAD head0.png
+default BODY body.png
+sprite 0 SPRITES at=0,0 size=24,12 name=shadow
+sprite 40 ATTR1 at=0,0 size=48,48 name="hat up"
+sprite 41 ATTR1 at=48,0 size=48,48 name="hat left"
+sprite 42 ATTR1 at=96,0 size=48,48 name="hat down"
+sprite 43 ATTR1 at=144,0 size=48,48 name="hat right"
+sprite 50 ATTR1 at=50,0 size=46,48 name="hat left"
+sprite 51 ATTR1 at=144,0 size=46,48 name="hat right"
+sprite 52 ATTR1 at=49,0 size=47,48 name="hat left"
+sprite 53 ATTR1 at=144,0 size=47,48 name="hat right"
+sprite 54 ATTR1 at=49,0 size=47,48 name="hat left"
+sprite 55 ATTR1 at=144,0 size=47,48 name="hat right"
+sprite 100 HEAD at=0,0 size=32,32 name="head up"
+sprite 102 HEAD at=0,64 size=32,32 name="head down"
+sprite 104 HEAD at=0,272 size=32,32 name="head up effort"
+sprite 105 HEAD at=0,304 size=32,32 name="head left effort"
+sprite 106 HEAD at=0,336 size=32,32 name="head down effort"
+sprite 107 HEAD at=0,368 size=32,32 name="head right effort"
+sprite 110 HEAD at=0,32 size=32,32 name="head left"
+sprite 111 HEAD at=0,96 size=32,32 name="head right"
+sprite 112 HEAD at=0,304 size=32,32 name="head left effort"
+sprite 113 HEAD at=0,368 size=32,32 name="head right effort"
+sprite 114 HEAD at=0,32 size=32,32 name="head left"
+sprite 115 HEAD at=0,96 size=32,32 name="head right"
+sprite 241 BODY at=32,320 size=32,32 name="body grab left"
+sprite 242 BODY at=64,320 size=32,32 name="body grab down"
+sprite 243 BODY at=96,320 size=32,32 name="body grab right"
+sprite 256 BODY at=0,448 size=32,32 name="body lift up"
+sprite 257 BODY at=32,448 size=32,32 name="body lift left"
+sprite 258 BODY at=64,448 size=32,32 name="body lift down"
+sprite 259 BODY at=96,448 size=32,32 name="body lift right"
+sprite 260 BODY at=0,480 size=32,32 name="body arms raised up"
+sprite 262 BODY at=64,480 size=32,32 name="body arms raised down"
+sprite 264 BODY at=0,512 size=32,32 name="body no arms stand up"
+sprite 265 BODY at=32,512 size=32,32 name="body no arms stand left"
+sprite 266 BODY at=64,512 size=32,32 name="body no arms stand down"
+sprite 267 BODY at=96,512 size=32,32 name="body no arms stand right"
+sprite 300 BODY at=0,320 size=32,30 name="body grab up part"
+sprite 301 BODY at=39,493 size=10,19 name="body arms raised left part"
+sprite 302 BODY at=111,493 size=10,19 name="body arms raised right part"
+attach 100 40 at=-8,-18
+attach 102 42 at=-8,-18
+attach 104 40 at=-8,-15
+attach 105 41 at=-12,-17
+attach 106 42 at=-8,-15
+attach 107 43 at=-4,-17
+attach 110 50 at=-10,-18
+attach 111 51 at=-4,-18
+attach 112 52 at=-11,-17
+attach 113 53 at=-4,-17
+attach 114 54 at=-11,-18
+attach 115 55 at=-4,-18
+frame:
+	up 0 12,34 256 8,15 100 8,4
+	left 0 12,36 257 8,15 110 10,4
+	down 0 12,34 258 8,14 102 8,4
+	right 0 12,36 259 8,15 111 6,4
+	sound lift.wav at=1.5,2
+end
+frame:
+	up 0 12,34 256 8,16 104 8,5
+	left 0 12,36 257 8,16 112 11,4
+	down 0 12,34 258 8,15 106 8,5
+	right 0 12,36 259 8,16 113 5,4
+end
+frame:
+	up 0 12,34 256 8,16 104 8,6
+	left 0 12,36 257 8,16 112 11,5
+	down 0 12,34 258 8,15 106 8,6
+	right 0 12,36 259 8,16 113 5,5
+end
+frame:
+	up 0 12,34 256 8,15 104 8,4
+	left 0 12,36 257 8,15 112 11,3
+	down 0 12,34 258 8,14 106 8,4
+	right 0 12,36 259 8,15 113 5,3
+end
+frame:
+	up 0 12,34 300 8,14 104 8,2
+	left 0 12,36 241 6,16 105 12,1
+	down 0 12,34 242 8,13 106 8,2
+	right 0 12,36 243 10,16 107 4,1
+end
+frame:
+	up 0 12,34 264 8,16 100 8,3 260 8,1
+	left 0 12,36 265 11,16 114 11,3 301 21,13
+	down 0 12,34 266 8,16 102 8,3 262 8,1
+	right 0 12,36 267 5,16 115 5,3 302 17,13
+end

@@ -73,6 +73,14 @@ public sealed partial class ForgeEditor
 		var whole = OutView.Tab == "";
 		var only = own.FirstOrDefault(tab => tab.Name == OutView.Tab).Source;
 		var tabs = (whole ? parts : clear.Min.X) - c.Dp(8);
+		if (!server.IsOpen && _tab is { } lost)
+		{
+			var again = RectI.From(tabs - c.Dp(94), header.Min.Y + 2, tabs, header.Max.Y - 3);
+			tabs = again.Min.X - c.Dp(8);
+			c.MarkRect("output.reconnect", again);
+			if (c.Button(Bs("outputReconnect"), again, _signBusy != "" ? "..." : "Reconnect", new ButtonOptions { Kind = ButtonKind.Toolbar, Icon = Icon("link", c.Th.Text), IconSize = 12, Active = true, Disabled = _signBusy != "", Tooltip = "Connect to " + lost.Name + " again" }))
+				Reconnect(lost);
+		}
 		if (server.Conversations.Sum(talk => talk.Unread) is > 0 and var unread)
 		{
 			var mail = RectI.From(tabs - c.Dp(44), header.Min.Y + 2, tabs, header.Max.Y - 3);

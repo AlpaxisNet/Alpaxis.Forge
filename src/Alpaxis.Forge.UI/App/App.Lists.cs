@@ -98,7 +98,16 @@ public sealed partial class ForgeEditor
 			_listTree = tree;
 			tree.Roots.Clear();
 			tree.Roots.AddRange(node.Children ?? []);
-			var search = RectI.From(r.Min.X + 6, r.Min.Y + 6, r.Max.X - 6, r.Min.Y + 6 + c.Dp(24));
+			var high = c.Dp(24);
+			var asks = RefreshOf(tab.Connection, name, node);
+			var search = RectI.From(r.Min.X + 6, r.Min.Y + 6, r.Max.X - 6 - (asks is null ? 0 : high + 4), r.Min.Y + 6 + high);
+			if (asks is var (hint, ready, ask))
+			{
+				var again = RectI.From(search.Max.X + 4, search.Min.Y, search.Max.X + 4 + high, search.Max.Y);
+				c.MarkRect("list.refresh", again);
+				if (c.Button(Bs(tree.Key + "refresh"), again, "", new ButtonOptions { Kind = ButtonKind.Toolbar, Icon = Icon("sync", ready ? c.Th.Text : c.Th.TextFaint), IconSize = 12, Disabled = !ready, Tooltip = hint }) && ready)
+					ask();
+			}
 			c.MarkRect("list.search", search);
 			var (filter, _) = c.Input(tree.Filter, search, "", "Search");
 			if (LeavesSearch(tree.Filter))
@@ -122,6 +131,16 @@ public sealed partial class ForgeEditor
 			_explorerShown.AddRange(shown);
 		}
 	}
+
+	/// <summary>What asks the server for a list again, with its hint and whether it can now; null for lists the server cannot be asked for.</summary>
+	private (string Hint, bool Ready, Action Ask)? RefreshOf(ServerConnection server, string name, ExplorerNode node) => name switch
+	{
+		"Server Files" => ("Refresh", server.IsOpen, () => ReloadOpen(node)),
+		"Weapons" => ("Refresh", server is { IsOpen: true, HasScripts: true }, () => Fire(server.RefreshWeaponsAsync)),
+		"Classes" or "NPCs" => ("Refresh: signs in to the NPC server again", server is { IsOpen: true, NamesScripts: true }, () => Fire(server.RefreshScriptsAsync)),
+		"Servers" or "Staff" or "Players" => ("Refresh", server.IsOpen, () => Fire(server.RefreshPlayersAsync)),
+		_ => null,
+	};
 
 	/// <summary>Draws the buttons that add, open and delete scripts; those of NPCs have more.</summary>
 	private void DrawListButtons(UiContext c, RectI r, ExplorerNode group, ExplorerTree tree)

@@ -1,0 +1,407 @@
+APXANI 1
+loop
+continuous
+default ATTR1 hat0.png
+default HEAD head0.png
+default BODY body.png
+sprite 40 ATTR1 at=0,0 size=48,48 name="hat up"
+sprite 41 ATTR1 at=48,0 size=48,48 name="hat left"
+sprite 42 ATTR1 at=96,0 size=48,48 name="hat down"
+sprite 43 ATTR1 at=144,0 size=48,48 name="hat right"
+sprite 100 HEAD at=0,0 size=32,32 name="head up"
+sprite 101 HEAD at=0,32 size=32,32 name="head left"
+sprite 102 HEAD at=0,64 size=32,32 name="head down"
+sprite 103 HEAD at=0,96 size=32,32 name="head right"
+sprite 300 BODY at=4,518 size=24,8 name="body no arms stand up back"
+sprite 301 BODY at=4,526 size=24,6 name="body no arms stand up back" color=0.64,0.92,1,0.72 mode=1
+sprite 302 BODY at=4,532 size=24,10 name="body no arms stand up hem and shoes" color=0.58,0.84,1,0.54 mode=1
+sprite 303 BODY at=32,466 size=8,2 name="body lift left arm"
+sprite 304 BODY at=32,468 size=8,4 name="body lift left arm under water" color=0.95,0.95,1,0.86 mode=1
+sprite 305 BODY at=32,472 size=6,2 name="body lift left arm under water" color=0.95,0.95,1,0.86 mode=1
+sprite 306 BODY at=36,464 size=4,2 name="body lift left arm"
+sprite 307 BODY at=42,461 size=5,1 name="body lift left arm"
+sprite 308 BODY at=40,462 size=8,6 name="body lift left arm"
+sprite 309 BODY at=40,468 size=6,2 name="body lift left arm under water" color=0.95,0.95,1,0.86 mode=1
+sprite 310 BODY at=40,470 size=3,1 name="body lift left arm under water" color=0.95,0.95,1,0.86 mode=1
+sprite 311 BODY at=120,466 size=8,2 name="body lift right arm"
+sprite 312 BODY at=120,468 size=8,4 name="body lift right arm under water" color=0.95,0.95,1,0.86 mode=1
+sprite 313 BODY at=122,472 size=6,2 name="body lift right arm under water" color=0.95,0.95,1,0.86 mode=1
+sprite 314 BODY at=120,464 size=4,2 name="body lift right arm"
+sprite 315 BODY at=113,461 size=5,1 name="body lift right arm"
+sprite 316 BODY at=112,462 size=8,6 name="body lift right arm"
+sprite 317 BODY at=114,468 size=6,2 name="body lift right arm under water" color=0.95,0.95,1,0.86 mode=1
+sprite 318 BODY at=117,470 size=3,1 name="body lift right arm under water" color=0.95,0.95,1,0.86 mode=1
+sprite 319 BODY at=68,530 size=24,14 name="body no arms stand down hem and shoes" color=0.58,0.84,1,0.54 mode=1
+sprite 320 BODY at=67,6 size=26,3 name="body stand down chest"
+sprite 321 BODY at=69,9 size=22,1 name="body stand down chest"
+sprite 322 BODY at=70,10 size=20,5 name="body stand down chest"
+sprite 323 BODY at=70,15 size=20,3 name="body stand down chest under water" color=0.64,0.92,1,0.72 mode=1
+sprite 324 BODY at=65,107 size=4,1 name="body step middle down arm"
+sprite 325 BODY at=64,108 size=6,1 name="body step middle down arm"
+sprite 326 BODY at=64,109 size=7,3 name="body step middle down arm"
+sprite 327 BODY at=64,112 size=8,2 name="body step middle down arm"
+sprite 328 BODY at=64,114 size=8,5 name="body step middle down arm under water" color=0.95,0.95,1,0.86 mode=1
+sprite 329 BODY at=68,119 size=4,1 name="body step middle down arm under water" color=0.95,0.95,1,0.86 mode=1
+sprite 330 BODY at=91,107 size=4,1 name="body step middle down arm"
+sprite 331 BODY at=90,108 size=6,1 name="body step middle down arm"
+sprite 332 BODY at=89,109 size=7,2 name="body step middle down arm"
+sprite 333 BODY at=88,111 size=8,3 name="body step middle down arm"
+sprite 334 BODY at=88,114 size=8,5 name="body step middle down arm under water" color=0.95,0.95,1,0.86 mode=1
+sprite 335 BODY at=88,119 size=4,1 name="body step middle down arm under water" color=0.95,0.95,1,0.86 mode=1
+sprite 336 BODY at=32,518 size=28,9 name="body no arms stand left chest"
+sprite 337 BODY at=32,527 size=28,3 name="body no arms stand left belly" color=0.64,0.92,1,0.72 mode=1
+sprite 338 BODY at=32,530 size=28,14 name="body no arms stand left hem and shoes" color=0.58,0.84,1,0.54 mode=1
+sprite 339 BODY at=45,73 size=4,2 name="body step a left arm"
+sprite 340 BODY at=44,74 size=6,2 name="body step a left arm"
+sprite 341 BODY at=43,75 size=9,3 name="body step a left arm"
+sprite 342 BODY at=43,78 size=9,1 name="body step a left arm under water" color=0.95,0.95,1,0.86 mode=1
+sprite 343 BODY at=44,79 size=8,4 name="body step a left arm under water" color=0.95,0.95,1,0.86 mode=1
+sprite 344 BODY at=45,82 size=6,2 name="body step a left arm under water" color=0.95,0.95,1,0.86 mode=1
+sprite 345 BODY at=45,84 size=6,2 name="body step a left arm under water" color=0.95,0.95,1,0.86 mode=1
+sprite 346 BODY at=100,518 size=28,9 name="body no arms stand right chest"
+sprite 347 BODY at=100,527 size=28,3 name="body no arms stand right belly" color=0.64,0.92,1,0.72 mode=1
+sprite 348 BODY at=100,530 size=28,14 name="body no arms stand right hem and shoes" color=0.58,0.84,1,0.54 mode=1
+sprite 349 BODY at=111,73 size=4,2 name="body step a right arm"
+sprite 350 BODY at=110,74 size=6,2 name="body step a right arm"
+sprite 351 BODY at=108,75 size=9,3 name="body step a right arm"
+sprite 352 BODY at=108,78 size=9,1 name="body step a right arm under water" color=0.95,0.95,1,0.86 mode=1
+sprite 353 BODY at=108,79 size=8,4 name="body step a right arm under water" color=0.95,0.95,1,0.86 mode=1
+sprite 354 BODY at=109,82 size=6,2 name="body step a right arm under water" color=0.95,0.95,1,0.86 mode=1
+sprite 355 BODY at=109,84 size=6,2 name="body step a right arm under water" color=0.95,0.95,1,0.86 mode=1
+sprite 356 BODY at=4,552 size=24,8 name="body no arms step a up back"
+sprite 357 BODY at=4,560 size=24,6 name="body no arms step a up back" color=0.64,0.92,1,0.72 mode=1
+sprite 358 BODY at=4,566 size=24,10 name="body no arms step a up hem and shoes" color=0.58,0.84,1,0.54 mode=1
+sprite 359 BODY at=68,564 size=24,12 name="body no arms step a down hem and shoes" color=0.58,0.84,1,0.54 mode=1
+sprite 360 BODY at=64,112 size=8,1 name="body step middle down arm"
+sprite 361 BODY at=64,113 size=8,6 name="body step middle down arm under water" color=0.95,0.95,1,0.86 mode=1
+sprite 362 BODY at=88,111 size=8,2 name="body step middle down arm"
+sprite 363 BODY at=88,113 size=8,6 name="body step middle down arm under water" color=0.95,0.95,1,0.86 mode=1
+sprite 364 BODY at=32,550 size=28,11 name="body no arms step a left chest"
+sprite 365 BODY at=32,561 size=28,5 name="body no arms step a left belly" color=0.64,0.92,1,0.72 mode=1
+sprite 366 BODY at=32,566 size=28,10 name="body no arms step a left hem and shoes" color=0.58,0.84,1,0.54 mode=1
+sprite 367 BODY at=100,550 size=28,11 name="body no arms step a right chest"
+sprite 368 BODY at=100,561 size=28,5 name="body no arms step a right belly" color=0.64,0.92,1,0.72 mode=1
+sprite 369 BODY at=100,566 size=28,10 name="body no arms step a right hem and shoes" color=0.58,0.84,1,0.54 mode=1
+sprite 370 BODY at=44,12 size=4,2 name="body stand left arm"
+sprite 371 BODY at=43,13 size=6,2 name="body stand left arm"
+sprite 372 BODY at=42,14 size=8,3 name="body stand left arm"
+sprite 373 BODY at=42,17 size=8,1 name="body stand left arm under water" color=0.95,0.95,1,0.86 mode=1
+sprite 374 BODY at=41,17 size=9,5 name="body stand left arm under water" color=0.95,0.95,1,0.86 mode=1
+sprite 375 BODY at=42,21 size=8,2 name="body stand left arm under water" color=0.95,0.95,1,0.86 mode=1
+sprite 376 BODY at=43,22 size=6,2 name="body stand left arm under water" color=0.95,0.95,1,0.86 mode=1
+sprite 377 BODY at=44,23 size=4,2 name="body stand left arm under water" color=0.95,0.95,1,0.86 mode=1
+sprite 378 BODY at=112,12 size=4,2 name="body stand right arm"
+sprite 379 BODY at=111,13 size=6,2 name="body stand right arm"
+sprite 380 BODY at=110,14 size=8,3 name="body stand right arm"
+sprite 381 BODY at=110,17 size=8,1 name="body stand right arm under water" color=0.95,0.95,1,0.86 mode=1
+sprite 382 BODY at=110,17 size=9,5 name="body stand right arm under water" color=0.95,0.95,1,0.86 mode=1
+sprite 383 BODY at=110,21 size=8,2 name="body stand right arm under water" color=0.95,0.95,1,0.86 mode=1
+sprite 384 BODY at=111,22 size=6,2 name="body stand right arm under water" color=0.95,0.95,1,0.86 mode=1
+sprite 385 BODY at=112,23 size=4,2 name="body stand right arm under water" color=0.95,0.95,1,0.86 mode=1
+sprite 386 BODY at=4,586 size=24,8 name="body no arms step b up back"
+sprite 387 BODY at=4,594 size=24,6 name="body no arms step b up back" color=0.64,0.92,1,0.72 mode=1
+sprite 388 BODY at=4,600 size=24,8 name="body no arms step b up hem and shoes" color=0.58,0.84,1,0.54 mode=1
+sprite 389 BODY at=42,136 size=4,2 name="body step b left arm"
+sprite 390 BODY at=41,137 size=5,1 name="body step b left arm"
+sprite 391 BODY at=40,138 size=7,1 name="body step b left arm"
+sprite 392 BODY at=39,139 size=8,2 name="body step b left arm"
+sprite 393 BODY at=37,141 size=11,1 name="body step b left arm"
+sprite 394 BODY at=36,142 size=12,1 name="body step b left arm"
+sprite 395 BODY at=36,143 size=12,1 name="body step b left arm under water" color=0.95,0.95,1,0.86 mode=1
+sprite 396 BODY at=36,144 size=11,1 name="body step b left arm under water" color=0.95,0.95,1,0.86 mode=1
+sprite 397 BODY at=37,145 size=9,1 name="body step b left arm under water" color=0.95,0.95,1,0.86 mode=1
+sprite 398 BODY at=38,146 size=6,2 name="body step b left arm under water" color=0.95,0.95,1,0.86 mode=1
+sprite 399 BODY at=114,136 size=4,2 name="body step b right arm"
+sprite 400 BODY at=114,137 size=5,1 name="body step b right arm"
+sprite 401 BODY at=113,138 size=7,1 name="body step b right arm"
+sprite 402 BODY at=113,139 size=8,2 name="body step b right arm"
+sprite 403 BODY at=112,141 size=11,1 name="body step b right arm"
+sprite 404 BODY at=112,142 size=12,1 name="body step b right arm"
+sprite 405 BODY at=112,143 size=12,1 name="body step b right arm under water" color=0.95,0.95,1,0.86 mode=1
+sprite 406 BODY at=113,144 size=11,1 name="body step b right arm under water" color=0.95,0.95,1,0.86 mode=1
+sprite 407 BODY at=114,145 size=9,1 name="body step b right arm under water" color=0.95,0.95,1,0.86 mode=1
+sprite 408 BODY at=116,146 size=6,2 name="body step b right arm under water" color=0.95,0.95,1,0.86 mode=1
+sprite 409 BODY at=68,598 size=24,10 name="body no arms step b down hem and shoes" color=0.58,0.84,1,0.54 mode=1
+sprite 410 BODY at=65,9 size=4,1 name="body stand down arm"
+sprite 411 BODY at=64,10 size=6,1 name="body stand down arm"
+sprite 412 BODY at=64,11 size=7,4 name="body stand down arm"
+sprite 413 BODY at=64,15 size=7,3 name="body stand down arm under water" color=0.95,0.95,1,0.86 mode=1
+sprite 414 BODY at=64,18 size=6,2 name="body stand down arm under water" color=0.95,0.95,1,0.86 mode=1
+sprite 415 BODY at=65,20 size=5,1 name="body stand down arm under water" color=0.95,0.95,1,0.86 mode=1
+sprite 416 BODY at=66,21 size=3,1 name="body stand down arm under water" color=0.95,0.95,1,0.86 mode=1
+sprite 417 BODY at=91,9 size=4,1 name="body stand down arm"
+sprite 418 BODY at=90,10 size=6,1 name="body stand down arm"
+sprite 419 BODY at=89,11 size=7,4 name="body stand down arm"
+sprite 420 BODY at=89,15 size=7,3 name="body stand down arm under water" color=0.95,0.95,1,0.86 mode=1
+sprite 421 BODY at=90,18 size=6,2 name="body stand down arm under water" color=0.95,0.95,1,0.86 mode=1
+sprite 422 BODY at=90,20 size=5,1 name="body stand down arm under water" color=0.95,0.95,1,0.86 mode=1
+sprite 423 BODY at=91,21 size=3,1 name="body stand down arm under water" color=0.95,0.95,1,0.86 mode=1
+sprite 424 BODY at=32,582 size=28,13 name="body no arms step b left chest"
+sprite 425 BODY at=32,595 size=28,3 name="body no arms step b left belly" color=0.64,0.92,1,0.72 mode=1
+sprite 426 BODY at=32,598 size=28,10 name="body no arms step b left hem and shoes" color=0.58,0.84,1,0.54 mode=1
+sprite 427 BODY at=100,582 size=28,13 name="body no arms step b right chest"
+sprite 428 BODY at=100,595 size=28,3 name="body no arms step b right belly" color=0.64,0.92,1,0.72 mode=1
+sprite 429 BODY at=100,598 size=28,10 name="body no arms step b right hem and shoes" color=0.58,0.84,1,0.54 mode=1
+sprite 430 BODY at=39,139 size=8,1 name="body step b left arm"
+sprite 431 BODY at=39,140 size=8,1 name="body step b left arm under water" color=0.95,0.95,1,0.86 mode=1
+sprite 432 BODY at=37,141 size=11,1 name="body step b left arm under water" color=0.95,0.95,1,0.86 mode=1
+sprite 433 BODY at=36,142 size=12,2 name="body step b left arm under water" color=0.95,0.95,1,0.86 mode=1
+sprite 434 BODY at=113,139 size=8,1 name="body step b right arm"
+sprite 435 BODY at=113,140 size=8,1 name="body step b right arm under water" color=0.95,0.95,1,0.86 mode=1
+sprite 436 BODY at=112,141 size=11,1 name="body step b right arm under water" color=0.95,0.95,1,0.86 mode=1
+sprite 437 BODY at=112,142 size=12,2 name="body step b right arm under water" color=0.95,0.95,1,0.86 mode=1
+sprite 438 BODY at=0,456 size=8,6 name="body lift up sleeve"
+sprite 439 BODY at=0,462 size=8,2 name="body lift up sleeve under water" color=0.95,0.95,1,0.86 mode=1
+sprite 440 BODY at=24,456 size=8,6 name="body lift up sleeve"
+sprite 441 BODY at=24,462 size=8,2 name="body lift up sleeve under water" color=0.95,0.95,1,0.86 mode=1
+sprite 442 BODY at=0,464 size=7,1 name="body lift up sleeve under water" color=0.95,0.95,1,0.86 mode=1
+sprite 443 BODY at=25,464 size=7,1 name="body lift up sleeve under water" color=0.95,0.95,1,0.86 mode=1
+sprite 444 BODY at=0,465 size=6,1 name="body lift up sleeve under water" color=0.95,0.95,1,0.86 mode=1
+sprite 445 BODY at=26,465 size=6,1 name="body lift up sleeve under water" color=0.95,0.95,1,0.86 mode=1
+sprite 446 BODY at=66,71 size=3,1 name="body step a down arm"
+sprite 447 BODY at=65,72 size=5,2 name="body step a down arm"
+sprite 448 BODY at=64,74 size=8,2 name="body step a down arm"
+sprite 449 BODY at=64,76 size=10,1 name="body step a down arm"
+sprite 450 BODY at=64,77 size=11,1 name="body step a down arm"
+sprite 451 BODY at=64,78 size=12,4 name="body step a down arm under water" color=0.95,0.95,1,0.86 mode=1
+sprite 452 BODY at=68,82 size=8,1 name="body step a down arm under water" color=0.95,0.95,1,0.86 mode=1
+sprite 453 BODY at=68,83 size=7,1 name="body step a down arm under water" color=0.95,0.95,1,0.86 mode=1
+sprite 454 BODY at=90,136 size=5,2 name="body step b down arm"
+sprite 455 BODY at=88,138 size=8,2 name="body step b down arm"
+sprite 456 BODY at=86,140 size=10,1 name="body step b down arm"
+sprite 457 BODY at=85,141 size=11,1 name="body step b down arm"
+sprite 458 BODY at=84,142 size=12,4 name="body step b down arm under water" color=0.95,0.95,1,0.86 mode=1
+sprite 459 BODY at=84,146 size=9,1 name="body step b down arm under water" color=0.95,0.95,1,0.86 mode=1
+sprite 460 BODY at=85,147 size=7,1 name="body step b down arm under water" color=0.95,0.95,1,0.86 mode=1
+sprite 461 BODY at=64,78 size=12,1 name="body step a down arm"
+sprite 462 BODY at=64,79 size=12,3 name="body step a down arm under water" color=0.95,0.95,1,0.86 mode=1
+sprite 463 BODY at=84,142 size=12,1 name="body step b down arm"
+sprite 464 BODY at=84,143 size=12,3 name="body step b down arm under water" color=0.95,0.95,1,0.86 mode=1
+sprite 465 BODY at=35,168 size=5,1 name="body step b high left arm"
+sprite 466 BODY at=35,169 size=7,1 name="body step b high left arm"
+sprite 467 BODY at=35,170 size=13,1 name="body step b high left arm"
+sprite 468 BODY at=35,171 size=13,3 name="body step b high left arm"
+sprite 469 BODY at=36,174 size=11,1 name="body step b high left arm"
+sprite 470 BODY at=38,175 size=9,1 name="body step b high left arm under water" color=0.95,0.95,1,0.86 mode=1
+sprite 471 BODY at=39,176 size=7,1 name="body step b high left arm under water" color=0.95,0.95,1,0.86 mode=1
+sprite 472 BODY at=40,177 size=5,1 name="body step b high left arm under water" color=0.95,0.95,1,0.86 mode=1
+sprite 473 BODY at=120,168 size=5,1 name="body step b high right arm"
+sprite 474 BODY at=118,169 size=7,1 name="body step b high right arm"
+sprite 475 BODY at=112,170 size=13,1 name="body step b high right arm"
+sprite 476 BODY at=112,171 size=13,3 name="body step b high right arm"
+sprite 477 BODY at=113,174 size=11,1 name="body step b high right arm"
+sprite 478 BODY at=113,175 size=9,1 name="body step b high right arm under water" color=0.95,0.95,1,0.86 mode=1
+sprite 479 BODY at=114,176 size=7,1 name="body step b high right arm under water" color=0.95,0.95,1,0.86 mode=1
+sprite 480 BODY at=115,177 size=5,1 name="body step b high right arm under water" color=0.95,0.95,1,0.86 mode=1
+sprite 481 BODY at=4,616 size=24,8 name="body no arms step c up back"
+sprite 482 BODY at=4,624 size=24,6 name="body no arms step c up back" color=0.64,0.92,1,0.72 mode=1
+sprite 483 BODY at=4,630 size=24,10 name="body no arms step c up hem and shoes" color=0.58,0.84,1,0.54 mode=1
+sprite 484 BODY at=68,628 size=24,12 name="body no arms step c down hem and shoes" color=0.58,0.84,1,0.54 mode=1
+sprite 485 BODY at=4,650 size=24,8 name="body no arms step d up back"
+sprite 486 BODY at=4,658 size=24,6 name="body no arms step d up back" color=0.64,0.92,1,0.72 mode=1
+sprite 487 BODY at=4,664 size=24,8 name="body no arms step d up hem and shoes" color=0.58,0.84,1,0.54 mode=1
+sprite 488 BODY at=68,662 size=24,10 name="body no arms step d down hem and shoes" color=0.58,0.84,1,0.54 mode=1
+sprite 600 np_movefx1.png at=11,6 size=26,6 name="water ring1a"
+sprite 601 np_movefx1.png at=11,12 size=26,5 name="water ring1b"
+sprite 602 np_movefx1.png at=55,5 size=34,8 name="water ring2a"
+sprite 603 np_movefx1.png at=55,13 size=34,6 name="water ring2b"
+sprite 604 np_movefx1.png at=99,3 size=42,9 name="water ring3a"
+sprite 605 np_movefx1.png at=99,12 size=42,7 name="water ring3b"
+sprite 606 np_movefx1.png at=144,2 size=48,9 name="water ring4a"
+sprite 607 np_movefx1.png at=144,11 size=48,7 name="water ring4b"
+attach 100 40 at=-8,-18
+attach 101 41 at=-12,-18
+attach 102 42 at=-8,-18
+attach 103 43 at=-4,-18
+frame:
+	up 600 11,36 300 12,29 301 12,37 302 12,43 601 11,42 303 1,35 304 1,37 305 1,41 306 5,33 307 11,30 308 9,31 309 9,37 310 9,39 311 39,35 312 39,37 313 41,41 314 39,33 315 32,30 316 31,31 317 33,37 318 36,39 100 8,11
+	left 600 11,38 336 12,31 337 12,40 338 12,43 339 24,35 340 23,36 341 22,37 342 22,40 343 23,41 344 24,44 345 24,46 601 11,44 101 10,12
+	down 600 11,38 319 12,43 320 11,31 321 13,34 322 14,35 323 14,40 324 9,33 325 8,34 326 8,35 327 8,38 328 8,40 329 12,45 330 35,33 331 34,34 332 33,35 333 32,37 334 32,40 335 32,45 601 11,44 102 8,12
+	right 600 11,38 346 8,31 347 8,40 348 8,43 349 20,35 350 19,36 351 17,37 352 17,40 353 17,41 354 18,44 355 18,46 601 11,44 103 6,12
+end
+frame:
+	up 600 11,36 300 12,29 301 12,37 302 12,43 601 11,42 303 1,35 304 1,37 305 1,41 306 5,33 307 11,30 308 9,31 309 9,37 310 9,39 311 39,35 312 39,37 313 41,41 314 39,33 315 32,30 316 31,31 317 33,37 318 36,39 100 8,11
+	left 600 11,38 336 12,31 337 12,40 338 12,43 339 24,35 340 23,36 341 22,37 342 22,40 343 23,41 344 24,44 345 24,46 601 11,44 101 10,12
+	down 600 11,38 319 12,43 320 11,31 321 13,34 322 14,35 323 14,40 324 9,33 325 8,34 326 8,35 327 8,38 328 8,40 329 12,45 330 35,33 331 34,34 332 33,35 333 32,37 334 32,40 335 32,45 601 11,44 102 8,12
+	right 600 11,38 346 8,31 347 8,40 348 8,43 349 20,35 350 19,36 351 17,37 352 17,40 353 17,41 354 18,44 355 18,46 601 11,44 103 6,12
+end
+frame:
+	up 600 11,36 300 12,30 301 12,38 302 12,44 601 11,42 303 1,36 304 1,38 305 1,42 306 5,34 307 11,31 308 9,32 309 9,38 310 9,40 311 39,36 312 39,38 313 41,42 314 39,34 315 32,31 316 31,32 317 33,38 318 36,40 100 8,11
+	left 600 11,38 336 12,32 337 12,41 338 12,44 339 24,36 340 23,37 341 22,38 342 22,41 343 23,42 344 24,45 345 24,47 601 11,44 101 10,12
+	down 600 11,38 319 12,44 320 11,32 321 13,35 322 14,36 323 14,41 324 9,34 325 8,35 326 8,36 327 8,39 328 8,41 329 12,46 330 35,34 331 34,35 332 33,36 333 32,38 334 32,41 335 32,46 601 11,44 102 8,12
+	right 600 11,38 346 8,32 347 8,41 348 8,44 349 20,36 350 19,37 351 17,38 352 17,41 353 17,42 354 18,45 355 18,47 601 11,44 103 6,12
+end
+frame:
+	up 600 11,36 300 12,30 301 12,38 302 12,44 601 11,42 303 1,36 304 1,38 305 1,42 306 5,34 307 11,31 308 9,32 309 9,38 310 9,40 311 39,36 312 39,38 313 41,42 314 39,34 315 32,31 316 31,32 317 33,38 318 36,40 100 8,12
+	left 600 11,38 336 12,32 337 12,41 338 12,44 339 24,36 340 23,37 341 22,38 342 22,41 343 23,42 344 24,45 345 24,47 601 11,44 101 10,13
+	down 600 11,38 319 12,44 320 11,32 321 13,35 322 14,36 323 14,41 324 9,34 325 8,35 326 8,36 327 8,39 328 8,41 329 12,46 330 35,34 331 34,35 332 33,36 333 32,38 334 32,41 335 32,46 601 11,44 102 8,13
+	right 600 11,38 346 8,32 347 8,41 348 8,44 349 20,36 350 19,37 351 17,38 352 17,41 353 17,42 354 18,45 355 18,47 601 11,44 103 6,13
+end
+frame:
+	up 602 7,34 356 12,30 357 12,38 358 12,44 603 7,42 303 1,36 304 1,38 305 1,42 306 5,34 307 11,31 308 9,32 309 9,38 310 9,40 311 39,36 312 39,38 313 41,42 314 39,34 315 32,31 316 31,32 317 33,38 318 36,40 100 8,12
+	left 602 7,36 364 12,30 365 12,41 366 12,46 339 24,36 340 23,37 341 22,38 342 22,41 343 23,42 344 24,45 345 24,47 603 7,44 101 10,13
+	down 602 7,36 359 12,44 320 11,32 321 13,35 322 14,36 323 14,41 324 9,35 325 8,36 326 8,37 360 8,40 361 8,41 329 12,47 330 35,35 331 34,36 332 33,37 362 32,39 363 32,41 335 32,47 603 7,44 102 8,13
+	right 602 7,36 367 8,30 368 8,41 369 8,46 349 20,36 350 19,37 351 17,38 352 17,41 353 17,42 354 18,45 355 18,47 603 7,44 103 6,13
+end
+frame:
+	up 602 7,34 356 12,30 357 12,38 358 12,44 603 7,42 303 1,36 304 1,38 305 1,42 306 5,34 307 11,31 308 9,32 309 9,38 310 9,40 311 39,36 312 39,38 313 41,42 314 39,34 315 32,31 316 31,32 317 33,38 318 36,40 100 8,12
+	left 602 7,36 364 12,30 365 12,41 366 12,46 370 25,36 371 24,37 372 23,38 373 23,41 374 22,41 375 23,45 376 24,46 377 25,47 603 7,44 101 10,13
+	down 602 7,36 359 12,44 320 11,32 321 13,35 322 14,36 323 14,41 324 9,35 325 8,36 326 8,37 360 8,40 361 8,41 329 12,47 330 35,35 331 34,36 332 33,37 362 32,39 363 32,41 335 32,47 603 7,44 102 8,13
+	right 602 7,36 367 8,30 368 8,41 369 8,46 378 19,36 379 18,37 380 17,38 381 17,41 382 17,41 383 17,45 384 18,46 385 19,47 603 7,44 103 6,13
+end
+frame:
+	up 602 7,34 356 12,31 357 12,39 358 12,45 603 7,42 303 1,37 304 1,39 305 1,43 306 5,35 307 11,32 308 9,33 309 9,39 310 9,41 311 39,37 312 39,39 313 41,43 314 39,35 315 32,32 316 31,33 317 33,39 318 36,41 100 8,12
+	left 602 7,36 364 12,31 365 12,42 366 12,47 370 25,37 371 24,38 372 23,39 373 23,42 374 22,42 375 23,46 376 24,47 377 25,48 603 7,44 101 10,13
+	down 602 7,36 359 12,45 320 11,33 321 13,36 322 14,37 323 14,42 324 9,36 325 8,37 326 8,38 360 8,41 361 8,42 329 12,48 330 35,36 331 34,37 332 33,38 362 32,40 363 32,42 335 32,48 603 7,44 102 8,13
+	right 602 7,36 367 8,31 368 8,42 369 8,47 378 19,37 379 18,38 380 17,39 381 17,42 382 17,42 383 17,46 384 18,47 385 19,48 603 7,44 103 6,13
+end
+frame:
+	up 602 7,34 356 12,31 357 12,39 358 12,45 603 7,42 303 1,37 304 1,39 305 1,43 306 5,35 307 11,32 308 9,33 309 9,39 310 9,41 311 39,37 312 39,39 313 41,43 314 39,35 315 32,32 316 31,33 317 33,39 318 36,41 100 8,12
+	left 602 7,36 364 12,31 365 12,42 366 12,47 370 25,37 371 24,38 372 23,39 373 23,42 374 22,42 375 23,46 376 24,47 377 25,48 603 7,44 101 10,13
+	down 602 7,36 359 12,45 320 11,33 321 13,36 322 14,37 323 14,42 324 9,36 325 8,37 326 8,38 360 8,41 361 8,42 329 12,48 330 35,36 331 34,37 332 33,38 362 32,40 363 32,42 335 32,48 603 7,44 102 8,13
+	right 602 7,36 367 8,31 368 8,42 369 8,47 378 19,37 379 18,38 380 17,39 381 17,42 382 17,42 383 17,46 384 18,47 385 19,48 603 7,44 103 6,13
+end
+frame:
+	up 604 3,33 386 12,31 387 12,39 388 12,45 605 3,42 389 13,32 390 12,33 391 11,34 392 10,35 393 8,37 394 7,38 395 7,39 396 7,40 397 8,41 398 9,42 399 31,32 400 31,33 401 30,34 402 30,35 403 29,37 404 29,38 405 29,39 406 30,40 407 31,41 408 33,42 100 8,12
+	left 604 3,35 424 12,29 425 12,42 426 12,45 370 25,37 371 24,38 372 23,39 373 23,42 374 22,42 375 23,46 376 24,47 377 25,48 605 3,44 101 10,13
+	down 604 3,35 409 12,45 320 11,33 321 13,36 322 14,37 323 14,42 410 9,36 411 8,37 412 8,38 413 8,42 414 8,45 415 9,47 416 10,48 417 35,36 418 34,37 419 33,38 420 33,42 421 34,45 422 34,47 423 35,48 605 3,44 102 8,13
+	right 604 3,35 427 8,29 428 8,42 429 8,45 378 19,37 379 18,38 380 17,39 381 17,42 382 17,42 383 17,46 384 18,47 385 19,48 605 3,44 103 6,13
+end
+frame:
+	up 604 3,33 386 12,31 387 12,39 388 12,45 605 3,42 389 13,32 390 12,33 391 11,34 392 10,35 393 8,37 394 7,38 395 7,39 396 7,40 397 8,41 398 9,42 399 31,32 400 31,33 401 30,34 402 30,35 403 29,37 404 29,38 405 29,39 406 30,40 407 31,41 408 33,42 100 8,12
+	left 604 3,35 424 12,29 425 12,42 426 12,45 389 24,38 390 23,39 391 22,40 430 21,41 431 21,42 432 19,43 433 18,44 396 18,46 397 19,47 398 20,48 605 3,44 101 10,13
+	down 604 3,35 409 12,45 320 11,33 321 13,36 322 14,37 323 14,42 410 9,36 411 8,37 412 8,38 413 8,42 414 8,45 415 9,47 416 10,48 417 35,36 418 34,37 419 33,38 420 33,42 421 34,45 422 34,47 423 35,48 605 3,44 102 8,13
+	right 604 3,35 427 8,29 428 8,42 429 8,45 399 20,38 400 20,39 401 19,40 434 19,41 435 19,42 436 18,43 437 18,44 406 19,46 407 20,47 408 22,48 605 3,44 103 6,13
+end
+frame:
+	up 604 3,33 386 12,31 387 12,39 388 12,45 605 3,42 389 13,32 390 12,33 391 11,34 392 10,35 393 8,37 394 7,38 395 7,39 396 7,40 397 8,41 398 9,42 399 31,32 400 31,33 401 30,34 402 30,35 403 29,37 404 29,38 405 29,39 406 30,40 407 31,41 408 33,42 100 8,12
+	left 604 3,35 424 12,29 425 12,42 426 12,45 389 24,38 390 23,39 391 22,40 430 21,41 431 21,42 432 19,43 433 18,44 396 18,46 397 19,47 398 20,48 605 3,44 101 10,13
+	down 604 3,35 409 12,45 320 11,33 321 13,36 322 14,37 323 14,42 410 9,36 411 8,37 412 8,38 413 8,42 414 8,45 415 9,47 416 10,48 417 35,36 418 34,37 419 33,38 420 33,42 421 34,45 422 34,47 423 35,48 605 3,44 102 8,13
+	right 604 3,35 427 8,29 428 8,42 429 8,45 399 20,38 400 20,39 401 19,40 434 19,41 435 19,42 436 18,43 437 18,44 406 19,46 407 20,47 408 22,48 605 3,44 103 6,13
+end
+frame:
+	up 604 3,33 386 12,31 387 12,39 388 12,45 605 3,42 438 8,33 439 8,39 440 32,33 441 32,39 442 8,41 443 33,41 444 8,42 445 34,42 100 8,12
+	left 604 3,35 424 12,29 425 12,42 426 12,45 389 24,38 390 23,39 391 22,40 430 21,41 431 21,42 432 19,43 433 18,44 396 18,46 397 19,47 398 20,48 605 3,44 101 10,13
+	down 604 3,35 409 12,45 320 11,33 321 13,36 322 14,37 323 14,42 446 10,35 447 9,36 448 8,38 449 8,40 450 8,41 451 8,42 452 12,46 453 12,47 454 34,36 455 32,38 456 30,40 457 29,41 458 28,42 459 28,46 460 29,47 605 3,44 102 8,13
+	right 604 3,35 427 8,29 428 8,42 429 8,45 399 20,38 400 20,39 401 19,40 434 19,41 435 19,42 436 18,43 437 18,44 406 19,46 407 20,47 408 22,48 605 3,44 103 6,13
+end
+frame:
+	up 606 0,33 356 12,31 357 12,39 358 12,45 607 0,42 438 8,33 439 8,39 440 32,33 441 32,39 442 8,41 443 33,41 444 8,42 445 34,42 100 8,12
+	left 606 0,35 364 12,31 365 12,42 366 12,47 389 24,37 390 23,38 391 22,39 392 21,40 432 19,42 433 18,43 396 18,45 397 19,46 398 20,47 607 0,44 101 10,13
+	down 606 0,35 359 12,45 320 11,33 321 13,36 322 14,37 323 14,42 446 10,35 447 9,36 448 8,38 449 8,40 450 8,41 451 8,42 452 12,46 453 12,47 454 34,36 455 32,38 456 30,40 457 29,41 458 28,42 459 28,46 460 29,47 607 0,44 102 8,13
+	right 606 0,35 367 8,31 368 8,42 369 8,47 399 20,37 400 20,38 401 19,39 402 19,40 436 18,42 437 18,43 406 19,45 407 20,46 408 22,47 607 0,44 103 6,13
+end
+frame:
+	up 606 0,33 356 12,31 357 12,39 358 12,45 607 0,42 438 8,33 439 8,39 440 32,33 441 32,39 442 8,41 443 33,41 444 8,42 445 34,42 100 8,12
+	left 606 0,35 364 12,31 365 12,42 366 12,47 389 24,37 390 23,38 391 22,39 392 21,40 432 19,42 433 18,43 396 18,45 397 19,46 398 20,47 607 0,44 101 10,13
+	down 606 0,35 359 12,45 320 11,33 321 13,36 322 14,37 323 14,42 446 10,35 447 9,36 448 8,38 449 8,40 450 8,41 451 8,42 452 12,46 453 12,47 454 34,36 455 32,38 456 30,40 457 29,41 458 28,42 459 28,46 460 29,47 607 0,44 102 8,13
+	right 606 0,35 367 8,31 368 8,42 369 8,47 399 20,37 400 20,38 401 19,39 402 19,40 436 18,42 437 18,43 406 19,45 407 20,46 408 22,47 607 0,44 103 6,13
+end
+frame:
+	up 606 0,33 356 12,31 357 12,39 358 12,45 607 0,42 438 8,33 439 8,39 440 32,33 441 32,39 442 8,41 443 33,41 444 8,42 445 34,42 100 8,11
+	left 606 0,35 364 12,31 365 12,42 366 12,47 389 24,37 390 23,38 391 22,39 392 21,40 432 19,42 433 18,43 396 18,45 397 19,46 398 20,47 607 0,44 101 10,12
+	down 606 0,35 359 12,45 320 11,33 321 13,36 322 14,37 323 14,42 446 10,35 447 9,36 448 8,38 449 8,40 450 8,41 451 8,42 452 12,46 453 12,47 454 34,36 455 32,38 456 30,40 457 29,41 458 28,42 459 28,46 460 29,47 607 0,44 102 8,12
+	right 606 0,35 367 8,31 368 8,42 369 8,47 399 20,37 400 20,38 401 19,39 402 19,40 436 18,42 437 18,43 406 19,45 407 20,46 408 22,47 607 0,44 103 6,12
+end
+frame:
+	up 606 0,33 356 12,31 357 12,39 358 12,45 607 0,42 438 8,33 439 8,39 440 32,33 441 32,39 442 8,41 443 33,41 444 8,42 445 34,42 100 8,11
+	left 606 0,35 364 12,31 365 12,42 366 12,47 465 16,35 466 16,36 467 16,37 468 16,38 469 17,41 470 19,42 471 20,43 472 21,44 607 0,44 101 10,12
+	down 606 0,35 359 12,45 320 11,33 321 13,36 322 14,37 323 14,42 446 10,34 447 9,35 448 8,37 449 8,39 450 8,40 461 8,41 462 8,42 452 12,45 453 12,46 454 34,35 455 32,37 456 30,39 457 29,40 463 28,41 464 28,42 459 28,45 460 29,46 607 0,44 102 8,12
+	right 606 0,35 367 8,31 368 8,42 369 8,47 473 27,35 474 25,36 475 19,37 476 19,38 477 20,41 478 20,42 479 21,43 480 22,44 607 0,44 103 6,12
+end
+frame:
+	up 600 11,36 300 12,31 301 12,39 302 12,45 601 11,42 438 8,33 439 8,39 440 32,33 441 32,39 442 8,41 443 33,41 444 8,42 445 34,42 100 8,11
+	left 600 11,38 336 12,33 337 12,42 338 12,45 465 16,35 466 16,36 467 16,37 468 16,38 469 17,41 470 19,42 471 20,43 472 21,44 601 11,44 101 10,12
+	down 600 11,38 319 12,45 320 11,33 321 13,36 322 14,37 323 14,42 446 10,34 447 9,35 448 8,37 449 8,39 450 8,40 461 8,41 462 8,42 452 12,45 453 12,46 454 34,35 455 32,37 456 30,39 457 29,40 463 28,41 464 28,42 459 28,45 460 29,46 601 11,44 102 8,12
+	right 600 11,38 346 8,33 347 8,42 348 8,45 473 27,35 474 25,36 475 19,37 476 19,38 477 20,41 478 20,42 479 21,43 480 22,44 601 11,44 103 6,12
+end
+frame:
+	up 600 11,36 300 12,31 301 12,39 302 12,45 601 11,42 438 8,33 439 8,39 440 32,33 441 32,39 442 8,41 443 33,41 444 8,42 445 34,42 100 8,11
+	left 600 11,38 336 12,33 337 12,42 338 12,45 465 16,35 466 16,36 467 16,37 468 16,38 469 17,41 470 19,42 471 20,43 472 21,44 601 11,44 101 10,12
+	down 600 11,38 319 12,45 320 11,33 321 13,36 322 14,37 323 14,42 446 10,34 447 9,35 448 8,37 449 8,39 450 8,40 461 8,41 462 8,42 452 12,45 453 12,46 454 34,35 455 32,37 456 30,39 457 29,40 463 28,41 464 28,42 459 28,45 460 29,46 601 11,44 102 8,12
+	right 600 11,38 346 8,33 347 8,42 348 8,45 473 27,35 474 25,36 475 19,37 476 19,38 477 20,41 478 20,42 479 21,43 480 22,44 601 11,44 103 6,12
+end
+frame:
+	up 600 11,36 300 12,30 301 12,38 302 12,44 601 11,42 438 8,32 439 8,38 440 32,32 441 32,38 442 8,40 443 33,40 444 8,41 445 34,41 100 8,11
+	left 600 11,38 336 12,32 337 12,41 338 12,44 465 16,34 466 16,35 467 16,36 468 16,37 469 17,40 470 19,41 471 20,42 472 21,43 601 11,44 101 10,12
+	down 600 11,38 319 12,44 320 11,32 321 13,35 322 14,36 323 14,41 446 10,33 447 9,34 448 8,36 449 8,38 450 8,39 461 8,40 462 8,41 452 12,44 453 12,45 454 34,34 455 32,36 456 30,38 457 29,39 463 28,40 464 28,41 459 28,44 460 29,45 601 11,44 102 8,12
+	right 600 11,38 346 8,32 347 8,41 348 8,44 473 27,34 474 25,35 475 19,36 476 19,37 477 20,40 478 20,41 479 21,42 480 22,43 601 11,44 103 6,12
+end
+frame:
+	up 600 11,36 300 12,30 301 12,38 302 12,44 601 11,42 438 8,32 439 8,38 440 32,32 441 32,38 442 8,40 443 33,40 444 8,41 445 34,41 100 8,10
+	left 600 11,38 336 12,32 337 12,41 338 12,44 465 16,34 466 16,35 467 16,36 468 16,37 469 17,40 470 19,41 471 20,42 472 21,43 601 11,44 101 10,11
+	down 600 11,38 319 12,44 320 11,32 321 13,35 322 14,36 323 14,41 446 10,34 447 9,35 448 8,37 449 8,39 450 8,40 451 8,41 452 12,45 453 12,46 454 34,35 455 32,37 456 30,39 457 29,40 458 28,41 459 28,45 460 29,46 601 11,44 102 8,11
+	right 600 11,38 346 8,32 347 8,41 348 8,44 473 27,34 474 25,35 475 19,36 476 19,37 477 20,40 478 20,41 479 21,42 480 22,43 601 11,44 103 6,11
+end
+frame:
+	up 602 7,34 481 12,30 482 12,38 483 12,44 603 7,42 438 8,32 439 8,38 440 32,32 441 32,38 442 8,40 443 33,40 444 8,41 445 34,41 100 8,10
+	left 602 7,36 364 12,30 365 12,41 366 12,46 465 16,34 466 16,35 467 16,36 468 16,37 469 17,40 470 19,41 471 20,42 472 21,43 603 7,44 101 10,11
+	down 602 7,36 484 12,44 320 11,32 321 13,35 322 14,36 323 14,41 446 10,34 447 9,35 448 8,37 449 8,39 450 8,40 451 8,41 452 12,45 453 12,46 454 34,35 455 32,37 456 30,39 457 29,40 458 28,41 459 28,45 460 29,46 603 7,44 102 8,11
+	right 602 7,36 367 8,30 368 8,41 369 8,46 473 27,34 474 25,35 475 19,36 476 19,37 477 20,40 478 20,41 479 21,42 480 22,43 603 7,44 103 6,11
+end
+frame:
+	up 602 7,34 481 12,30 482 12,38 483 12,44 603 7,42 438 8,32 439 8,38 440 32,32 441 32,38 442 8,40 443 33,40 444 8,41 445 34,41 100 8,10
+	left 602 7,36 364 12,30 365 12,41 366 12,46 389 24,36 390 23,37 391 22,38 392 21,39 432 19,41 433 18,42 396 18,44 397 19,45 398 20,46 603 7,44 101 10,11
+	down 602 7,36 484 12,44 320 11,32 321 13,35 322 14,36 323 14,41 446 10,34 447 9,35 448 8,37 449 8,39 450 8,40 451 8,41 452 12,45 453 12,46 454 34,35 455 32,37 456 30,39 457 29,40 458 28,41 459 28,45 460 29,46 603 7,44 102 8,11
+	right 602 7,36 367 8,30 368 8,41 369 8,46 399 20,36 400 20,37 401 19,38 402 19,39 436 18,41 437 18,42 406 19,44 407 20,45 408 22,46 603 7,44 103 6,11
+end
+frame:
+	up 602 7,34 481 12,29 482 12,37 483 12,43 603 7,42 389 13,30 390 12,31 391 11,32 392 10,33 393 8,35 394 7,36 395 7,37 396 7,38 397 8,39 398 9,40 399 31,30 400 31,31 401 30,32 402 30,33 403 29,35 404 29,36 405 29,37 406 30,38 407 31,39 408 33,40 100 8,10
+	left 602 7,36 364 12,29 365 12,40 366 12,45 389 24,35 390 23,36 391 22,37 392 21,38 432 19,40 433 18,41 396 18,43 397 19,44 398 20,45 603 7,44 101 10,11
+	down 602 7,36 484 12,43 320 11,31 321 13,34 322 14,35 323 14,40 410 9,34 411 8,35 412 8,36 413 8,40 414 8,43 415 9,45 416 10,46 417 35,34 418 34,35 419 33,36 420 33,40 421 34,43 422 34,45 423 35,46 603 7,44 102 8,11
+	right 602 7,36 367 8,29 368 8,40 369 8,45 399 20,35 400 20,36 401 19,37 402 19,38 436 18,40 437 18,41 406 19,43 407 20,44 408 22,45 603 7,44 103 6,11
+end
+frame:
+	up 602 7,34 481 12,29 482 12,37 483 12,43 603 7,42 389 13,30 390 12,31 391 11,32 392 10,33 393 8,35 394 7,36 395 7,37 396 7,38 397 8,39 398 9,40 399 31,30 400 31,31 401 30,32 402 30,33 403 29,35 404 29,36 405 29,37 406 30,38 407 31,39 408 33,40 100 8,10
+	left 602 7,36 364 12,29 365 12,40 366 12,45 389 24,35 390 23,36 391 22,37 392 21,38 432 19,40 433 18,41 396 18,43 397 19,44 398 20,45 603 7,44 101 10,11
+	down 602 7,36 484 12,43 320 11,31 321 13,34 322 14,35 323 14,40 410 9,34 411 8,35 412 8,36 413 8,40 414 8,43 415 9,45 416 10,46 417 35,34 418 34,35 419 33,36 420 33,40 421 34,43 422 34,45 423 35,46 603 7,44 102 8,11
+	right 602 7,36 367 8,29 368 8,40 369 8,45 399 20,35 400 20,36 401 19,37 402 19,38 436 18,40 437 18,41 406 19,43 407 20,44 408 22,45 603 7,44 103 6,11
+end
+frame:
+	up 604 3,33 485 12,29 486 12,37 487 12,43 605 3,42 389 13,30 390 12,31 391 11,32 392 10,33 393 8,35 394 7,36 395 7,37 396 7,38 397 8,39 398 9,40 399 31,30 400 31,31 401 30,32 402 30,33 403 29,35 404 29,36 405 29,37 406 30,38 407 31,39 408 33,40 100 8,10
+	left 604 3,35 424 12,27 425 12,40 426 12,43 389 24,36 390 23,37 391 22,38 430 21,39 431 21,40 432 19,41 433 18,42 396 18,44 397 19,45 398 20,46 605 3,44 101 10,11
+	down 604 3,35 488 12,43 320 11,31 321 13,34 322 14,35 323 14,40 410 9,34 411 8,35 412 8,36 413 8,40 414 8,43 415 9,45 416 10,46 417 35,34 418 34,35 419 33,36 420 33,40 421 34,43 422 34,45 423 35,46 605 3,44 102 8,11
+	right 604 3,35 427 8,27 428 8,40 429 8,43 399 20,36 400 20,37 401 19,38 434 19,39 435 19,40 436 18,41 437 18,42 406 19,44 407 20,45 408 22,46 605 3,44 103 6,11
+end
+frame:
+	up 604 3,33 485 12,29 486 12,37 487 12,43 605 3,42 303 1,35 304 1,37 305 1,41 306 5,33 307 11,30 308 9,31 309 9,37 310 9,39 311 39,35 312 39,37 313 41,41 314 39,33 315 32,30 316 31,31 317 33,37 318 36,39 100 8,10
+	left 604 3,35 424 12,27 425 12,40 426 12,43 389 24,36 390 23,37 391 22,38 430 21,39 431 21,40 432 19,41 433 18,42 396 18,44 397 19,45 398 20,46 605 3,44 101 10,11
+	down 604 3,35 488 12,43 320 11,31 321 13,34 322 14,35 323 14,40 324 9,34 325 8,35 326 8,36 360 8,39 361 8,40 329 12,46 330 35,34 331 34,35 332 33,36 362 32,38 363 32,40 335 32,46 605 3,44 102 8,11
+	right 604 3,35 427 8,27 428 8,40 429 8,43 399 20,36 400 20,37 401 19,38 434 19,39 435 19,40 436 18,41 437 18,42 406 19,44 407 20,45 408 22,46 605 3,44 103 6,11
+end
+frame:
+	up 604 3,33 485 12,29 486 12,37 487 12,43 605 3,42 303 1,35 304 1,37 305 1,41 306 5,33 307 11,30 308 9,31 309 9,37 310 9,39 311 39,35 312 39,37 313 41,41 314 39,33 315 32,30 316 31,31 317 33,37 318 36,39 100 8,10
+	left 604 3,35 424 12,27 425 12,40 426 12,43 370 25,35 371 24,36 372 23,37 373 23,40 374 22,40 375 23,44 376 24,45 377 25,46 605 3,44 101 10,11
+	down 604 3,35 488 12,43 320 11,31 321 13,34 322 14,35 323 14,40 324 9,34 325 8,35 326 8,36 360 8,39 361 8,40 329 12,46 330 35,34 331 34,35 332 33,36 362 32,38 363 32,40 335 32,46 605 3,44 102 8,11
+	right 604 3,35 427 8,27 428 8,40 429 8,43 378 19,35 379 18,36 380 17,37 381 17,40 382 17,40 383 17,44 384 18,45 385 19,46 605 3,44 103 6,11
+end
+frame:
+	up 604 3,33 485 12,29 486 12,37 487 12,43 605 3,42 303 1,35 304 1,37 305 1,41 306 5,33 307 11,30 308 9,31 309 9,37 310 9,39 311 39,35 312 39,37 313 41,41 314 39,33 315 32,30 316 31,31 317 33,37 318 36,39 100 8,10
+	left 604 3,35 424 12,27 425 12,40 426 12,43 370 25,35 371 24,36 372 23,37 373 23,40 374 22,40 375 23,44 376 24,45 377 25,46 605 3,44 101 10,11
+	down 604 3,35 488 12,43 320 11,31 321 13,34 322 14,35 323 14,40 324 9,34 325 8,35 326 8,36 360 8,39 361 8,40 329 12,46 330 35,34 331 34,35 332 33,36 362 32,38 363 32,40 335 32,46 605 3,44 102 8,11
+	right 604 3,35 427 8,27 428 8,40 429 8,43 378 19,35 379 18,36 380 17,37 381 17,40 382 17,40 383 17,44 384 18,45 385 19,46 605 3,44 103 6,11
+end
+frame:
+	up 606 0,33 481 12,29 482 12,37 483 12,43 607 0,42 303 1,35 304 1,37 305 1,41 306 5,33 307 11,30 308 9,31 309 9,37 310 9,39 311 39,35 312 39,37 313 41,41 314 39,33 315 32,30 316 31,31 317 33,37 318 36,39 100 8,10
+	left 606 0,35 364 12,29 365 12,40 366 12,45 370 25,35 371 24,36 372 23,37 373 23,40 374 22,40 375 23,44 376 24,45 377 25,46 607 0,44 101 10,11
+	down 606 0,35 484 12,43 320 11,31 321 13,34 322 14,35 323 14,40 324 9,34 325 8,35 326 8,36 360 8,39 361 8,40 329 12,46 330 35,34 331 34,35 332 33,36 362 32,38 363 32,40 335 32,46 607 0,44 102 8,11
+	right 606 0,35 367 8,29 368 8,40 369 8,45 378 19,35 379 18,36 380 17,37 381 17,40 382 17,40 383 17,44 384 18,45 385 19,46 607 0,44 103 6,11
+end
+frame:
+	up 606 0,33 481 12,29 482 12,37 483 12,43 607 0,42 303 1,35 304 1,37 305 1,41 306 5,33 307 11,30 308 9,31 309 9,37 310 9,39 311 39,35 312 39,37 313 41,41 314 39,33 315 32,30 316 31,31 317 33,37 318 36,39 100 8,10
+	left 606 0,35 364 12,29 365 12,40 366 12,45 370 25,35 371 24,36 372 23,37 373 23,40 374 22,40 375 23,44 376 24,45 377 25,46 607 0,44 101 10,11
+	down 606 0,35 484 12,43 320 11,31 321 13,34 322 14,35 323 14,40 324 9,34 325 8,35 326 8,36 360 8,39 361 8,40 329 12,46 330 35,34 331 34,35 332 33,36 362 32,38 363 32,40 335 32,46 607 0,44 102 8,11
+	right 606 0,35 367 8,29 368 8,40 369 8,45 378 19,35 379 18,36 380 17,37 381 17,40 382 17,40 383 17,44 384 18,45 385 19,46 607 0,44 103 6,11
+end
+frame:
+	up 606 0,33 481 12,29 482 12,37 483 12,43 607 0,42 303 1,35 304 1,37 305 1,41 306 5,33 307 11,30 308 9,31 309 9,37 310 9,39 311 39,35 312 39,37 313 41,41 314 39,33 315 32,30 316 31,31 317 33,37 318 36,39 100 8,11
+	left 606 0,35 364 12,29 365 12,40 366 12,45 339 24,35 340 23,36 341 22,37 342 22,40 343 23,41 344 24,44 345 24,46 607 0,44 101 10,12
+	down 606 0,35 484 12,43 320 11,31 321 13,34 322 14,35 323 14,40 324 9,34 325 8,35 326 8,36 360 8,39 361 8,40 329 12,46 330 35,34 331 34,35 332 33,36 362 32,38 363 32,40 335 32,46 607 0,44 102 8,12
+	right 606 0,35 367 8,29 368 8,40 369 8,45 349 20,35 350 19,36 351 17,37 352 17,40 353 17,41 354 18,44 355 18,46 607 0,44 103 6,12
+end
+frame:
+	up 606 0,33 481 12,29 482 12,37 483 12,43 607 0,42 303 1,35 304 1,37 305 1,41 306 5,33 307 11,30 308 9,31 309 9,37 310 9,39 311 39,35 312 39,37 313 41,41 314 39,33 315 32,30 316 31,31 317 33,37 318 36,39 100 8,11
+	left 606 0,35 364 12,29 365 12,40 366 12,45 339 24,35 340 23,36 341 22,37 342 22,40 343 23,41 344 24,44 345 24,46 607 0,44 101 10,12
+	down 606 0,35 484 12,43 320 11,31 321 13,34 322 14,35 323 14,40 324 9,34 325 8,35 326 8,36 360 8,39 361 8,40 329 12,46 330 35,34 331 34,35 332 33,36 362 32,38 363 32,40 335 32,46 607 0,44 102 8,12
+	right 606 0,35 367 8,29 368 8,40 369 8,45 349 20,35 350 19,36 351 17,37 352 17,40 353 17,41 354 18,44 355 18,46 607 0,44 103 6,12
+end

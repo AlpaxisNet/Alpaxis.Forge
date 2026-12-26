@@ -16,11 +16,12 @@ internal sealed class TestWindow : IForgeWindow
 	private readonly ForgeSurface _surface;
 	private readonly Action _closed;
 	private readonly Action<bool> _moved;
+	private readonly Action? _left;
 	private bool _over;
 
 	public TestWindow(WindowContent content)
 	{
-		(Place, _closed, _moved) = (content.Place, content.Closed, content.Moved);
+		(Place, _closed, _moved, _left) = (content.Place, content.Closed, content.Moved, content.Left);
 		_surface = new ForgeSurface { Screen = content.Screen };
 		_window = new Window { Width = content.Size.X, Height = content.Size.Y, Content = _surface };
 		Dispatcher.UIThread.Post(_window.Show);
@@ -89,6 +90,9 @@ internal sealed class TestWindow : IForgeWindow
 		if (letGo)
 			_moved(true);
 	}
+
+	/// <summary>Another window is used instead.</summary>
+	public void Leave() => _left?.Invoke();
 
 	/// <summary>Repaints until a new frame was drawn.</summary>
 	public void Draw()

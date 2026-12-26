@@ -1,0 +1,147 @@
+APXANI 1
+loop
+continuous
+default ATTR1 hat0.png
+default HEAD head0.png
+default BODY body.png
+sprite 0 SPRITES at=0,0 size=24,12 name=shadow
+sprite 10 SHIELD at=0,0 size=6,18 name="shield up"
+sprite 11 SHIELD at=6,0 size=8,20 name="shield left"
+sprite 12 SHIELD at=14,0 size=16,20 name="shield down"
+sprite 13 SHIELD at=30,0 size=8,20 name="shield right"
+sprite 40 ATTR1 at=0,0 size=48,48 name="hat up"
+sprite 41 ATTR1 at=48,0 size=48,48 name="hat left"
+sprite 42 ATTR1 at=96,0 size=48,48 name="hat down"
+sprite 43 ATTR1 at=144,0 size=48,48 name="hat right"
+sprite 100 HEAD at=0,0 size=32,32 name="head up"
+sprite 101 HEAD at=0,32 size=32,32 name="head left"
+sprite 102 HEAD at=0,64 size=32,32 name="head down"
+sprite 103 HEAD at=0,96 size=32,32 name="head right"
+sprite 204 BODY at=0,32 size=32,32 name="body step a high up"
+sprite 205 BODY at=32,32 size=32,32 name="body step a high left"
+sprite 206 BODY at=64,32 size=32,32 name="body step a high down"
+sprite 207 BODY at=96,32 size=32,32 name="body step a high right"
+sprite 208 BODY at=0,64 size=32,32 name="body step a up"
+sprite 209 BODY at=32,64 size=32,32 name="body step a left"
+sprite 210 BODY at=64,64 size=32,32 name="body step a down"
+sprite 211 BODY at=96,64 size=32,32 name="body step a right"
+sprite 213 BODY at=32,96 size=32,32 name="body step middle left"
+sprite 214 BODY at=64,96 size=32,32 name="body step middle down"
+sprite 215 BODY at=96,96 size=32,32 name="body step middle right"
+sprite 216 BODY at=0,128 size=32,32 name="body step b up"
+sprite 217 BODY at=32,128 size=32,32 name="body step b left"
+sprite 218 BODY at=64,128 size=32,32 name="body step b down"
+sprite 219 BODY at=96,128 size=32,32 name="body step b right"
+sprite 220 BODY at=0,160 size=32,32 name="body step b high up"
+sprite 221 BODY at=32,160 size=32,32 name="body step b high left"
+sprite 223 BODY at=96,160 size=32,32 name="body step b high right"
+sprite 233 BODY at=32,256 size=32,32 name="body lunge c left"
+sprite 235 BODY at=96,256 size=32,32 name="body lunge c right"
+sprite 300 BODY at=0,566 size=32,10 name="body no arms step a up part"
+sprite 301 BODY at=0,96 size=32,22 name="body step middle up part"
+sprite 302 BODY at=64,160 size=32,31 name="body step b high down part"
+sprite 303 BODY at=0,630 size=32,10 name="body no arms step c up part"
+sprite 304 BODY at=64,150 size=32,10 name="body step b down part"
+sprite 305 BODY at=64,96 size=32,24 name="body step middle down part"
+attach 100 40 at=-8,-18
+attach 101 41 at=-12,-18
+attach 102 42 at=-8,-18
+attach 103 43 at=-4,-18
+frame:
+	up 0 12,34 10 36,16 216 8,16 100 8,3
+	left 0 12,36 11 7,17 233 12,14 101 11,3
+	down 0 12,34 210 8,17 102 8,3 12 8,24
+	right 0 12,36 13 33,17 235 4,14 103 5,3
+	sound steps2.wav at=1.5,2
+end
+frame:
+	up 0 12,34 10 36,16 216 8,16 100 8,3
+	left 0 12,36 11 7,17 233 12,14 101 11,3
+	down 0 12,34 210 8,17 102 8,3 12 8,24
+	right 0 12,36 13 33,17 235 4,14 103 5,3
+end
+frame:
+	up 0 12,34 10 36,17 300 8,38 301 8,17 100 9,4
+	left 0 12,36 11 8,18 213 14,18 101 10,4
+	down 0 12,34 214 8,16 102 9,4 12 8,25
+	right 0 12,36 13 32,18 215 2,18 103 6,4
+end
+frame:
+	up 0 12,34 10 36,17 300 8,38 301 8,17 100 9,4
+	left 0 12,36 11 8,18 213 14,18 101 10,4
+	down 0 12,34 214 8,16 102 9,4 12 8,25
+	right 0 12,36 13 32,18 215 2,18 103 6,4
+end
+frame:
+	up 0 12,35 10 36,18 208 8,17 100 9,4
+	left 0 12,37 11 9,18 217 13,16 101 10,4
+	down 0 12,35 218 8,16 102 9,4 12 8,26
+	right 0 12,37 13 31,18 219 3,16 103 6,4
+end
+frame:
+	up 0 12,34 10 36,17 208 8,17 100 9,3
+	left 0 12,36 11 9,17 217 13,16 101 10,3
+	down 0 12,34 218 8,16 102 9,3 12 8,25
+	right 0 12,36 13 31,17 219 3,16 103 6,3
+end
+frame:
+	up 0 12,35 10 36,17 204 8,16 100 8,3
+	left 0 12,37 11 9,17 221 10,18 101 11,3
+	down 0 12,35 302 8,21 102 8,3 12 8,25
+	right 0 12,37 13 31,17 223 6,18 103 5,3
+end
+frame:
+	up 0 12,34 10 36,16 204 8,16 100 8,2
+	left 0 12,37 11 9,17 221 10,18 101 11,3
+	down 0 12,34 302 8,21 102 8,2 12 8,24
+	right 0 12,37 13 31,17 223 6,18 103 5,3
+end
+frame:
+	up 0 12,34 10 36,16 208 8,17 100 8,3
+	left 0 12,36 11 9,17 233 12,14 101 11,3
+	down 0 12,34 218 8,17 102 8,3 12 8,24
+	right 0 12,36 13 31,17 235 4,14 103 5,3
+	sound steps2.wav at=1.5,2
+end
+frame:
+	up 0 12,34 10 36,16 208 8,17 100 8,3
+	left 0 12,36 11 9,17 233 12,14 101 11,3
+	down 0 12,34 218 8,17 102 8,3 12 8,24
+	right 0 12,36 13 31,17 235 4,14 103 5,3
+end
+frame:
+	up 0 12,34 10 36,17 303 8,38 301 8,17 100 7,4
+	left 0 12,36 11 8,18 213 14,18 101 10,4
+	down 0 12,34 304 8,39 305 8,16 102 7,4 12 8,25
+	right 0 12,36 13 32,18 215 2,18 103 6,4
+end
+frame:
+	up 0 12,34 10 36,17 303 8,38 301 8,17 100 7,4
+	left 0 12,36 11 8,18 213 14,18 101 10,4
+	down 0 12,34 304 8,39 305 8,16 102 7,4 12 8,25
+	right 0 12,36 13 32,18 215 2,18 103 6,4
+end
+frame:
+	up 0 12,35 10 36,18 216 8,16 100 7,4
+	left 0 12,37 11 7,18 209 14,18 101 10,4
+	down 0 12,35 210 8,16 102 7,4 12 8,26
+	right 0 12,37 13 33,18 211 2,18 103 6,4
+end
+frame:
+	up 0 12,34 10 36,17 216 8,16 100 7,3
+	left 0 12,36 11 7,17 209 14,18 101 10,3
+	down 0 12,34 210 8,16 102 7,3 12 8,25
+	right 0 12,36 13 33,17 211 2,18 103 6,3
+end
+frame:
+	up 0 12,35 10 36,17 220 8,18 100 8,3
+	left 0 12,37 11 6,17 205 12,19 101 11,3
+	down 0 12,35 206 8,15 102 8,3 12 8,25
+	right 0 12,37 13 34,17 207 4,19 103 5,3
+end
+frame:
+	up 0 12,34 10 36,16 220 8,18 100 8,2
+	left 0 12,37 11 6,17 205 12,19 101 11,3
+	down 0 12,34 206 8,15 102 8,2 12 8,24
+	right 0 12,37 13 34,17 207 4,19 103 5,3
+end

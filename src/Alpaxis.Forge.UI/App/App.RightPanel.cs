@@ -138,7 +138,7 @@ public sealed partial class ForgeEditor
 		c.Fill(RectI.From(row2.Min.X, row2.Max.Y - 1, row2.Max.X, row2.Max.Y), c.Th.Border);
 		List<(string Id, string Icon, string Tip)> buttons = [("refreshTileset", "sync", "Refresh Tileset"), ("loadTileset", "folder-open", "Load Tileset"), ("deleteTileset", "trash", "Delete Tileset")];
 		if (level.AnyOwn)
-			buttons.Add(("editTileset", "edit", "Edit Tileset - what each tile does"));
+			buttons.Add(("editTileset", "edit", "Edit Tileset Definition - what each tile does"));
 		var typeCombo = RectI.From(row2.Min.X + 8, row2.Min.Y + 8, Math.Min(row2.Min.X + 149, row2.Max.X - buttons.Count * (size + 4) - 8), row2.Min.Y + 8 + size);
 		string[] typeNames = ["Type 0", "Type 1", "Type 5 (Terrain)"];
 		int[] typeValues = [0, 1, 5];
@@ -271,6 +271,7 @@ public sealed partial class ForgeEditor
 		if (level.Secondary < 0)
 			level.Secondary = 0;
 		(level.Primary, level.Secondary) = (level.Secondary, level.Primary);
+		_fillsCopied = false;
 		level.Selected = level.Primary;
 		if (level.Tileset is not null)
 		{

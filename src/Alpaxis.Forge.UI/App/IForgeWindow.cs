@@ -51,4 +51,5 @@ public interface IForgeWindow
 /// <param name="Least">The smallest size it can have, in device pixels.</param>
 /// <param name="Moved">Runs while the user moves it, and with true once it is let go; hosts that can not tell never call it.</param>
 /// <param name="Dialog">Whether it is a dialog, which stays above the main window and has no place of its own in the task bar.</param>
-public sealed record WindowContent(IForgeScreen Screen, PointI Place, PointI Size, Action Closed, Action<IReadOnlyList<string>> Dropped, PointI Least, Action<bool> Moved, bool Dialog = false);
+/// <param name="Left">Runs when another window is used instead.</param>
+public sealed record WindowContent(IForgeScreen Screen, PointI Place, PointI Size, Action Closed, Action<IReadOnlyList<string>> Dropped, PointI Least, Action<bool> Moved, bool Dialog = false, Action? Left = null);

@@ -208,6 +208,9 @@ public sealed partial class ForgeEditor : IThemedScreen
 		_winW = window.Dx;
 		_winH = window.Dy;
 		_room = c.Frame.Room;
+		if (_view?.Float is null && c.Frame.Router.PressedThisFrame)
+			foreach (var opened in (FloatWindow[])[.. _floats])
+				LeaveFloat(opened);
 		if (_view is null)
 		{
 			OpenBeside(c);
@@ -263,6 +266,8 @@ public sealed partial class ForgeEditor : IThemedScreen
 			DrawTutorial(c, window);
 		else if (_view is null)
 			TutorialShown = false;
+		if (_view is null && _trayShown.Look != _theme)
+			UpdateTray();
 		CaptureTabPreview(c, new PointI(window.Dx, window.Dy));
 		DrawTabOver(c);
 		FollowDraggedTab(c);

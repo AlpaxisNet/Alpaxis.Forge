@@ -1,0 +1,65 @@
+APXANI 1
+loop
+continuous
+onedirection
+default ATTR1 hat0.png
+default ATTR3 bushitem.png
+default HEAD head0.png
+default BODY body.png
+sprite 0 SPRITES at=0,0 size=24,12 name=shadow
+sprite 60 ATTR3 at=0,0 size=32,32 name="the carried thing"
+sprite 300 BODY at=64,532 size=32,10 name="body no arms stand down part"
+sprite 301 BODY at=64,564 size=32,10 name="body no arms step a down part"
+sprite 302 BODY at=64,628 size=32,10 name="body no arms step c down part"
+frame:
+	all 0 12,36 60 8,16
+	sound steps2.wav at=1.5,2
+end
+frame:
+	all 0 12,36 300 8,38 60 9,14
+end
+frame:
+	all 0 12,36 301 8,37 60 9,13
+end
+frame:
+	all 0 12,36 300 8,38 60 8,14
+end
+frame:
+	all 0 12,36 60 8,16
+	sound steps2.wav at=1.5,2
+end
+frame:
+	all 0 12,36 300 8,38 60 7,14
+end
+frame:
+	all 0 12,36 302 8,37 60 7,14
+end
+frame:
+	all 0 12,36 300 8,38 60 8,15
+end
+frame:
+	all 0 12,36 60 8,16
+	sound steps2.wav at=1.5,2
+end
+frame:
+	all 0 12,36 300 8,38 60 9,14
+end
+frame:
+	all 0 12,36 301 8,37 60 9,13
+end
+frame:
+	all 0 12,36 300 8,38 60 8,14
+end
+frame:
+	all 0 12,36 60 8,16
+	sound steps2.wav at=1.5,2
+end
+frame:
+	all 0 12,36 300 8,38 60 7,15
+end
+frame:
+	all 0 12,36 302 8,37 60 7,14
+end
+frame:
+	all 0 12,36 300 8,38 60 8,15
+end

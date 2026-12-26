@@ -71,12 +71,16 @@ public sealed partial class ForgeEditor
 	private double _playWarpCooldown;
 	private HashSet<int> _playLinkActive = [];
 	private Dictionary<string, Animation?> _playGaniCache = [];
+	private readonly HashSet<string> _playPlain = [];
 
 	/// <summary>The animation the player plays: the name of the configured one at an index, or a default.</summary>
-	private string PGani(int index, string fallback) => PlayPlayer is var p && index >= 0 && index < p.Ganis.Length && p.Ganis[index] != "" ? p.Ganis[index] : fallback;
+	private string PGani(int index, string fallback) => (OnTerrain(PlayingLevel) ? TerrainPlayer : Player) is var p && index >= 0 && index < p.Ganis.Length && p.Ganis[index] != "" ? p.Ganis[index] : fallback;
 
-	/// <summary>Whether the level dresses the player in the terrain look and animations.</summary>
-	private bool TerrainDressed(LevelDocument? level) => Human2Terrain && level?.Terrain() is not null;
+	/// <summary>Whether the level asks for the terrain animations.</summary>
+	private bool OnTerrain(LevelDocument? level) => HumanTerrain && level?.Terrain() is not null;
+
+	/// <summary>Whether the player wears the terrain look now; an animation that is only there for the character is played with the look of the character.</summary>
+	private bool TerrainDressed(LevelDocument? level) => OnTerrain(level) && !_playPlain.Contains(_playGani);
 
 	/// <summary>The player settings play mode uses on the level being played.</summary>
 	private PlayerSettings PlayPlayer => TerrainDressed(PlayingLevel) ? TerrainPlayer : Player;
@@ -92,8 +96,6 @@ public sealed partial class ForgeEditor
 			animation.Defaults["SWORD"] = player.Sword;
 		if (terrain)
 		{
-			animation.Defaults["ATTR5"] = "klegs0.png";
-			animation.Defaults["ATTR6"] = "kmarms100.png";
 			if (player.Shield != "")
 				animation.Defaults["ATTR4"] = player.Shield;
 		}
@@ -614,20 +616,26 @@ public sealed partial class ForgeEditor
 		return any ? output : null;
 	}
 
+	/// <summary>The animation of a name for the player and whether it is one for terrain; the one of the character is taken when terrain has none.</summary>
+	internal (Animation? Animation, bool Terrain) PlayAnimation(string name, bool terrain)
+	{
+		const string Human = "human_";
+		var human = name.StartsWith(Human, StringComparison.Ordinal);
+		var chosen = terrain ? Array.FindIndex(TerrainPlayer.Ganis, own => FileTypes.AnimationName(own) == name) : -1;
+		var data = !terrain ? null : (human ? null : Assets.ReadAnimation(Human + name)) ?? (human || chosen >= 0 ? Assets.ReadAnimation(name) : null);
+		terrain = data is not null;
+		data ??= Assets.ReadAnimation(chosen >= 0 && chosen < Player.Ganis.Length && Player.Ganis[chosen] != "" ? FileTypes.AnimationName(Player.Ganis[chosen]) : name) ?? (human ? Assets.ReadAnimation(name[Human.Length..]) : null) ?? Assets.ReadAnimation("idle");
+		return (data is null ? null : Assets.ParseAnimation(data), terrain);
+	}
+
 	private Animation? PlayGaniAnim()
 	{
 		if (_playGani == "")
 			_playGani = FileTypes.AnimationName(PGani(0, "idle"));
 		if (_playGaniCache.TryGetValue(_playGani, out var cached))
 			return cached;
-		var name = _playGani;
-		Animation? animation = null;
-		if (Human2Terrain && PlayingLevel?.Terrain() is not null && !name.StartsWith("human2_", StringComparison.Ordinal) && Assets.ReadAnimation("human2_" + name) is { } human)
-			animation = Assets.ParseAnimation(human);
-		else if (Assets.ReadAnimation(name) is { } data)
-			animation = Assets.ParseAnimation(data);
-		if (animation is null && name != "idle" && Assets.ReadAnimation("idle") is { } fallback)
-			animation = Assets.ParseAnimation(fallback);
+		var (animation, terrain) = PlayAnimation(_playGani, OnTerrain(PlayingLevel));
+		_ = terrain ? _playPlain.Remove(_playGani) : _playPlain.Add(_playGani);
 		_playGaniCache[_playGani] = animation;
 		return animation;
 	}

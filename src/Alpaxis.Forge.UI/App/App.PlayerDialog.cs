@@ -103,17 +103,17 @@ public sealed partial class ForgeEditor
 		if (_playerTab == 1)
 		{
 			var box = RectI.From(footer.Min.X + 100, footer.Min.Y + 11, footer.Min.X + 116, footer.Min.Y + 27);
-			c.MarkRect("player.check:human2", box);
-			c.Fill(box, Human2Terrain ? new Rgba(0x4a, 0x9e, 0xff) : c.Th.InputBg);
-			if (Human2Terrain)
+			c.MarkRect("player.check:human", box);
+			c.Fill(box, HumanTerrain ? new Rgba(0x4a, 0x9e, 0xff) : c.Th.InputBg);
+			if (HumanTerrain)
 				c.CheckMark(box, IconWhite);
 			else
 				c.Stroke(box, 1, c.Th.BorderHover);
 			var label = RectI.From(box.Max.X + 8, footer.Min.Y + 8, footer.Max.X - 196, footer.Min.Y + 30);
 			c.TextMid(label, "Use in terrain maps", 12, new Rgba(0xaa, 0xaa, 0xaa), TextAlign.Start);
-			if (Area("pc_human2").Update(c.Frame, RectI.From(box.Min.X, label.Min.Y, label.Max.X, label.Max.Y), PointerCursor.Pointer).Clicked)
+			if (Area("pc_human").Update(c.Frame, RectI.From(box.Min.X, label.Min.Y, label.Max.X, label.Max.Y), PointerCursor.Pointer).Clicked)
 			{
-				Human2Terrain = !Human2Terrain;
+				HumanTerrain = !HumanTerrain;
 				_playGaniCache = [];
 			}
 		}
@@ -188,7 +188,7 @@ public sealed partial class ForgeEditor
 		}
 		var mx = mid.Min.X + 10;
 		var my = mid.Min.Y + 10;
-		c.Text(RectI.From(mx, my, mid.Max.X - 8, my + 16), "GANIS", 11, heading, TextAlign.Start);
+		c.Text(RectI.From(mx, my, mid.Max.X - 8, my + 16), "ANIMATIONS", 11, heading, TextAlign.Start);
 		my += 20;
 		var mlw = mid.Dx - 20;
 		for (var index = 0; index < 8; index++)
@@ -212,13 +212,14 @@ public sealed partial class ForgeEditor
 		c.Fill(pr, new Rgba(0x11, 0x11, 0x11));
 		c.Stroke(pr, 1, c.Th.Border);
 		c.Text(RectI.From(right.Min.X + 10, right.Min.Y + 10, right.Max.X - 8, right.Min.Y + 26), "PREVIEW", 10, heading, TextAlign.Start);
-		if (PlayerPreview(player.Ganis[0]) is { } animation)
+		var own = PlayerPreview(player.Ganis[0]);
+		if ((own ?? (terrain ? PlayerPreview(Player.Ganis[0]) : null)) is { } animation)
 		{
-			var skip = DressPlayer(animation, player, terrain);
+			var skip = DressPlayer(animation, own is null ? Player : player, terrain && own is not null);
 			_playDrawer ??= new GaniDrawer(new GaniRenderer(Assets));
 			c.WithClip(pr, () => _playDrawer.RenderAt(c, pr.Min.X + (pr.Dx - 96) / 2, pr.Min.Y + (pr.Dy - 96) / 2, animation, 0, 2, 2, skip));
 		}
-		c.Text(RectI.From(right.Min.X + 6, pr.Max.Y + 4, right.Max.X - 6, pr.Max.Y + 20), player.Ganis[0], 11, heading, TextAlign.Center);
+		c.Text(RectI.From(right.Min.X + 6, pr.Max.Y + 4, right.Max.X - 6, pr.Max.Y + 20), own is null && terrain ? Player.Ganis[0] : player.Ganis[0], 11, heading, TextAlign.Center);
 		c.Button(Bs(id + "ZoomOut"), RectI.From(right.Min.X + 40, pr.Max.Y + 24, right.Min.X + 62, pr.Max.Y + 46), "-", new ButtonOptions { Kind = ButtonKind.Small, PadX = 2 });
 		c.Button(Bs(id + "ZoomIn"), RectI.From(right.Min.X + 108, pr.Max.Y + 24, right.Min.X + 130, pr.Max.Y + 46), "+", new ButtonOptions { Kind = ButtonKind.Small, PadX = 2 });
 		return player;

@@ -281,10 +281,12 @@ public sealed partial class ForgeEditor
 	{
 		c.MarkRect("tabs", r);
 		(_tabsBottom, _docTabs) = (r.Max.Y, r);
+		GatherGroups();
+		_tabBar.Hints = Menu == "";
 		var shown = TabbedDocs();
 		var items = new List<TabItem>(shown.Count);
 		foreach (var index in shown)
-			items.Add(new TabItem(TabTitle(Docs[index]), DocIcon(Docs[index]), true));
+			items.Add(new TabItem(TabTitle(Docs[index]), DocIcon(Docs[index]), true, Docs[index].Group));
 		var action = -1;
 		var place = Compact ? RectI.From(r.Min.X, r.Min.Y, DrawCompactTools(c, r), r.Max.Y) : r;
 		c.WithClip(place, () => action = c.TabBar(_tabBar, place, items, shown.IndexOf(Active), Icon("times", c.Th.TextDim)));
@@ -295,17 +297,20 @@ public sealed partial class ForgeEditor
 			DropTab(c, dropped);
 			return;
 		}
+		if (UseGroupLabels(c, shown))
+			return;
+		if (_tabBar.Moved is { } moved)
+		{
+			Docs[shown[moved.From]].Group = moved.Group;
+			MoveDoc(shown[moved.From], shown[moved.To]);
+			return;
+		}
 		if (action == -1)
 			return;
 		if (action >= 0)
 		{
 			Active = shown[action];
 			_status = "";
-		}
-		else if (action <= -1000)
-		{
-			var n = -action - 1000;
-			MoveDoc(shown[n / 100], shown[n % 100]);
 		}
 		else
 		{

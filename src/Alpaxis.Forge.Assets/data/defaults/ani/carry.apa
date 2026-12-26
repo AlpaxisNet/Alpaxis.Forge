@@ -1,0 +1,139 @@
+APXANI 1
+loop
+continuous
+default ATTR1 hat0.png
+default ATTR3 bushitem.png
+default HEAD head0.png
+default BODY body.png
+sprite 0 SPRITES at=0,0 size=24,12 name=shadow
+sprite 40 ATTR1 at=0,0 size=48,48 name="hat up"
+sprite 42 ATTR1 at=96,0 size=48,48 name="hat down"
+sprite 50 ATTR1 at=49,0 size=47,48 name="hat left"
+sprite 51 ATTR1 at=144,0 size=47,48 name="hat right"
+sprite 52 ATTR1 at=0,0 size=47,48 name="hat up"
+sprite 53 ATTR1 at=96,0 size=47,48 name="hat down"
+sprite 54 ATTR1 at=1,0 size=47,48 name="hat up"
+sprite 55 ATTR1 at=97,0 size=47,48 name="hat down"
+sprite 60 ATTR3 at=0,0 size=32,32 name="the carried thing"
+sprite 100 HEAD at=0,0 size=32,32 name="head up"
+sprite 102 HEAD at=0,64 size=32,32 name="head down"
+sprite 110 HEAD at=0,32 size=32,32 name="head left"
+sprite 111 HEAD at=0,96 size=32,32 name="head right"
+sprite 112 HEAD at=0,0 size=32,32 name="head up"
+sprite 113 HEAD at=0,64 size=32,32 name="head down"
+sprite 114 HEAD at=0,0 size=32,32 name="head up"
+sprite 115 HEAD at=0,64 size=32,32 name="head down"
+sprite 260 BODY at=0,480 size=32,32 name="body arms raised up"
+sprite 262 BODY at=64,480 size=32,32 name="body arms raised down"
+sprite 264 BODY at=0,512 size=32,32 name="body no arms stand up"
+sprite 266 BODY at=64,512 size=32,32 name="body no arms stand down"
+sprite 268 BODY at=0,544 size=32,32 name="body no arms step a up"
+sprite 270 BODY at=64,544 size=32,32 name="body no arms step a down"
+sprite 272 BODY at=0,576 size=32,32 name="body no arms step b up"
+sprite 274 BODY at=64,576 size=32,32 name="body no arms step b down"
+sprite 276 BODY at=0,608 size=32,32 name="body no arms step c up"
+sprite 278 BODY at=64,608 size=32,32 name="body no arms step c down"
+sprite 280 BODY at=0,640 size=32,32 name="body no arms step d up"
+sprite 282 BODY at=64,640 size=32,32 name="body no arms step d down"
+sprite 300 BODY at=32,267 size=32,21 name="body lunge c left part"
+sprite 301 BODY at=41,524 size=8,10 name="body no arms stand left part"
+sprite 302 BODY at=43,282 size=6,1 name="body lunge c left part"
+sprite 303 BODY at=39,493 size=10,19 name="body arms raised left part"
+sprite 304 BODY at=96,267 size=32,21 name="body lunge c right part"
+sprite 305 BODY at=111,524 size=8,10 name="body no arms stand right part"
+sprite 306 BODY at=111,282 size=6,1 name="body lunge c right part"
+sprite 307 BODY at=111,493 size=10,19 name="body arms raised right part"
+sprite 308 BODY at=34,552 size=30,8 name="body no arms step a left part"
+sprite 309 BODY at=32,109 size=32,19 name="body step middle left part"
+sprite 310 BODY at=42,560 size=10,9 name="body no arms step a left part"
+sprite 311 BODY at=96,552 size=30,8 name="body no arms step a right part"
+sprite 312 BODY at=96,109 size=32,19 name="body step middle right part"
+sprite 313 BODY at=108,560 size=10,9 name="body no arms step a right part"
+sprite 314 BODY at=35,518 size=29,8 name="body no arms stand left part"
+sprite 315 BODY at=32,141 size=32,19 name="body step b left part"
+sprite 316 BODY at=39,526 size=12,7 name="body no arms stand left part"
+sprite 317 BODY at=96,518 size=29,8 name="body no arms stand right part"
+sprite 318 BODY at=96,141 size=32,19 name="body step b right part"
+sprite 319 BODY at=109,526 size=12,7 name="body no arms stand right part"
+sprite 320 BODY at=35,518 size=29,16 name="body no arms stand left part"
+sprite 321 BODY at=48,168 size=16,10 name="body step b high left part"
+sprite 322 BODY at=32,176 size=7,2 name="body step b high left part"
+sprite 323 BODY at=32,178 size=32,14 name="body step b high left part"
+sprite 324 BODY at=96,518 size=29,16 name="body no arms stand right part"
+sprite 325 BODY at=96,168 size=16,10 name="body step b high right part"
+sprite 326 BODY at=121,176 size=7,2 name="body step b high right part"
+sprite 327 BODY at=96,178 size=32,14 name="body step b high right part"
+sprite 328 BODY at=34,518 size=30,8 name="body no arms stand left part"
+sprite 329 BODY at=32,77 size=32,19 name="body step a left part"
+sprite 330 BODY at=44,526 size=10,8 name="body no arms stand left part"
+sprite 331 BODY at=46,86 size=4,1 name="body step a left part"
+sprite 332 BODY at=96,518 size=30,8 name="body no arms stand right part"
+sprite 333 BODY at=96,77 size=32,19 name="body step a right part"
+sprite 334 BODY at=106,526 size=10,8 name="body no arms stand right part"
+sprite 335 BODY at=110,86 size=4,1 name="body step a right part"
+sprite 336 BODY at=34,519 size=30,16 name="body no arms stand left part"
+sprite 337 BODY at=32,43 size=14,7 name="body step a high left part"
+sprite 338 BODY at=55,47 size=5,3 name="body step a high left part"
+sprite 339 BODY at=32,50 size=32,14 name="body step a high left part"
+sprite 340 BODY at=96,519 size=30,16 name="body no arms stand right part"
+sprite 341 BODY at=114,43 size=14,7 name="body step a high right part"
+sprite 342 BODY at=100,47 size=5,3 name="body step a high right part"
+sprite 343 BODY at=96,50 size=32,14 name="body step a high right part"
+attach 100 40 at=-8,-18
+attach 102 42 at=-8,-18
+attach 110 50 at=-11,-18
+attach 111 51 at=-4,-18
+attach 112 52 at=-8,-18
+attach 113 53 at=-8,-18
+attach 114 54 at=-7,-18
+attach 115 55 at=-7,-18
+frame:
+	up 0 12,34 268 8,15 100 8,3 60 8,-18 260 8,-1
+	left 0 12,36 300 12,25 301 22,28 302 23,38 302 23,39 110 11,3 60 8,-18 303 21,11
+	down 0 12,34 270 8,15 102 8,3 60 8,-18 262 8,-1
+	right 0 12,36 304 4,25 305 18,28 306 19,38 306 19,39 111 5,3 60 8,-18 307 17,11
+	sound steps2.wav at=1.5,2
+end
+frame:
+	up 0 12,34 268 8,16 112 9,4 60 9,-17 260 9,0
+	left 0 12,36 308 14,23 309 14,31 310 22,31 110 11,4 60 8,-17 303 21,12
+	down 0 12,34 270 8,16 113 9,4 60 9,-17 262 9,0
+	right 0 12,36 311 4,23 312 2,31 313 16,31 111 5,4 60 8,-17 307 17,12
+end
+frame:
+	up 0 12,34 272 8,14 112 9,3 60 9,-16 260 9,0
+	left 0 12,36 314 13,21 315 13,29 316 17,29 110 11,3 60 8,-16 303 21,12
+	down 0 12,34 274 8,14 113 9,3 60 9,-16 262 9,0
+	right 0 12,36 317 6,21 318 3,29 319 19,29 111 5,3 60 8,-16 307 17,12
+end
+frame:
+	up 0 12,34 264 8,15 100 8,2 60 8,-18 260 8,-1
+	left 0 12,36 320 10,22 321 26,23 322 10,31 323 10,33 110 11,2 60 8,-18 303 21,11
+	down 0 12,34 266 8,15 102 8,2 60 8,-18 262 8,-1
+	right 0 12,36 324 9,22 325 6,23 326 31,31 327 6,33 111 5,2 60 8,-18 307 17,11
+end
+frame:
+	up 0 12,34 276 8,15 100 8,3 60 8,-18 260 8,-1
+	left 0 12,36 300 12,25 301 22,28 302 23,38 302 23,39 110 11,3 60 8,-18 303 21,11
+	down 0 12,34 278 8,15 102 8,3 60 8,-18 262 8,-1
+	right 0 12,36 304 4,25 305 18,28 306 19,38 306 19,39 111 5,3 60 8,-18 307 17,11
+	sound steps2.wav at=1.5,2
+end
+frame:
+	up 0 12,34 276 8,16 114 7,4 60 7,-17 260 7,0
+	left 0 12,36 308 14,23 309 14,31 310 22,31 110 11,4 60 8,-17 303 21,12
+	down 0 12,34 278 8,16 115 7,4 60 7,-17 262 7,0
+	right 0 12,36 311 4,23 312 2,31 313 16,31 111 5,4 60 8,-17 307 17,12
+end
+frame:
+	up 0 12,34 280 8,14 114 7,3 60 7,-16 260 7,0
+	left 0 12,36 328 14,23 329 14,31 330 24,31 331 28,39 110 11,3 60 8,-16 303 21,12
+	down 0 12,34 282 8,14 115 7,3 60 7,-16 262 7,0
+	right 0 12,36 332 4,23 333 2,31 334 14,31 335 16,39 111 5,3 60 8,-16 307 17,12
+end
+frame:
+	up 0 12,34 264 8,15 100 8,2 60 8,-18 260 8,-1
+	left 0 12,36 336 12,22 337 12,27 338 35,31 339 12,34 110 11,2 60 8,-18 303 21,11
+	down 0 12,34 266 8,15 102 8,2 60 8,-18 262 8,-1
+	right 0 12,36 340 6,22 341 22,27 342 8,31 343 4,34 111 5,2 60 8,-18 307 17,11
+end

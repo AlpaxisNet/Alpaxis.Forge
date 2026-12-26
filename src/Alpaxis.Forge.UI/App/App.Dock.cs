@@ -45,6 +45,9 @@ public sealed partial class ForgeEditor
 					});
 				}
 				AddLine();
+				if (!server.Connection.IsOpen)
+					AddItem("Reconnect", () => Reconnect(server));
+				AddIconChoices(server.Info);
 				AddItem("Debug Information", () => OpenDebugInfo(server));
 				AddItem("Disconnect", () => AskToClose(server));
 			}

@@ -56,6 +56,70 @@ public sealed class PackageTests : IDisposable
 	}
 
 	[Fact]
+	public void Licenses_stay_with_their_files()
+	{
+		const string sample = "APXPACKAGE 1\npackage \"License sample\" version=1\nfiles levels/heads license=levels/heads/LICENSE.txt:\n\thead_sample1.png\n\thead_sample2.png\nend\nfiles levels/heads:\n\tother.png\nend\nfiles levels/bodies encrypt=no license=\"levels/bodies/Body license.txt\":\n\tbody_sample1.png\nend\nfiles levels/images/town:\n\tsign.png\nend\n";
+		var package = ApuFormat.Read(Bytes(sample));
+		Assert.Equal(["levels/heads/LICENSE.txt", "levels/heads/LICENSE.txt", "", "levels/bodies/Body license.txt", ""], package.Files.Select(file => file.License));
+		Assert.Equal(sample, Text(ApuFormat.WriteChecked(package)));
+		Assert.Empty(package.Problems(""));
+		Assert.True(package.HasOtherFiles(package with { Files = [.. package.Files.Select(file => file with { License = "" })] }));
+		var made = new UpdatePackage().WithLicensed([new("levels/a", "1.png"), new("levels/a", "License.TXT"), new("levels/a/b", "2.png"), new("levels/a/c", "3.png"), new("levels/a/c", "COPYING"), new("levels/ab", "4.png"), new("levels/d", "LICENSE")], out var added, out var licenses);
+		Assert.Equal((5, 2), (added, licenses));
+		Assert.Equal([("1.png", "levels/a/License.TXT"), ("2.png", "levels/a/License.TXT"), ("3.png", "levels/a/c/COPYING"), ("4.png", ""), ("LICENSE", "")], made.Files.Select(file => (file.Name, file.License)));
+		Assert.Equal("levels/a/c/COPYING", made.With([new("levels/a/c", "5.png")], out _).Files.Single(file => file.Name == "5.png").License);
+	}
+
+	[Theory]
+	[InlineData("levels/heads/LICENSE", true)]
+	[InlineData("levels/my heads/read me.MD", true)]
+	[InlineData("config/LICENSE", false)]
+	[InlineData("levels/../LICENSE", false)]
+	[InlineData("levels//LICENSE", false)]
+	[InlineData("levels/a./LICENSE", false)]
+	[InlineData("levels/ a/LICENSE", false)]
+	[InlineData("levels/run.bat", false)]
+	[InlineData("levels/caf\u00e9.txt", false)]
+	[InlineData("levels/a:b.txt", false)]
+	public void The_path_of_a_license_is_checked(string path, bool fine) => Assert.Equal(fine, PackageLicense.PathProblem(path) == "");
+
+	[Fact]
+	public void A_license_is_plain_text()
+	{
+		Assert.Equal("", PackageLicense.ContentProblem(Bytes("Caf\u00e9")));
+		Assert.Equal("", PackageLicense.ContentProblem(new byte[PackageLicense.MaxSize].Select(_ => (byte)'a').ToArray()));
+		foreach (var wrong in new byte[][] { [], [65, 0], [0xe9, 65], [.. Enumerable.Repeat((byte)'a', PackageLicense.MaxSize + 1)] })
+			Assert.NotEqual("", PackageLicense.ContentProblem(wrong));
+	}
+
+	[AvaloniaFact]
+	public async Task A_license_is_found_in_a_folder_and_can_be_changed()
+	{
+		foreach (var name in new[] { "heads/1.png", "heads/LICENSE", "heads/more/2.png" })
+			_files.Files["w/levels/" + name] = Bytes("text");
+		_files.Files["w/levels/a.apu"] = Bytes("APXPACKAGE 1\npackage A version=1\n");
+		var studio = Open();
+		await studio.Editor.OpenPathAsync("w/levels/a.apu");
+		var tab = studio.Editor.ActivePackage()!;
+		await studio.Editor.AddToPackageAsync(tab, ["w/levels/heads"]);
+		Assert.Equal(["levels/heads/LICENSE", "levels/heads/LICENSE"], tab.Package.Files.Select(file => file.License));
+		studio.Click("package.file:2.png");
+		studio.Picture("42-package-license");
+		studio.Click("package.license");
+		studio.Press(PhysicalKey.A, RawInputModifiers.Control);
+		studio.Type("levels/run.bat");
+		studio.Press(PhysicalKey.Enter);
+		Assert.True(studio.Editor.ShowPrompt);
+		studio.Press(PhysicalKey.A, RawInputModifiers.Control);
+		studio.Type("levels/Other license.txt");
+		studio.Press(PhysicalKey.Enter);
+		Assert.False(studio.Editor.ShowPrompt);
+		studio.Click("mainToolbar:save");
+		await studio.WaitAsync(() => !tab.Dirty, "the save");
+		Assert.Equal("APXPACKAGE 1\npackage A version=2\nfiles levels/heads/more license=\"levels/Other license.txt\":\n\t2.png\nend\nfiles levels/heads license=levels/heads/LICENSE:\n\t1.png\nend\n", Text(_files.Files["w/levels/a.apu"]));
+	}
+
+	[Fact]
 	public void An_older_package_keeps_its_meaning()
 	{
 		var package = ApuFormat.ReadOld(OldBytes(Old));

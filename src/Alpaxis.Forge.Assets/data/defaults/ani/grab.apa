@@ -1,0 +1,101 @@
+APXANI 1
+loop
+continuous
+default ATTR1 hat0.png
+default HEAD head0.png
+default BODY body.png
+sprite 0 SPRITES at=0,0 size=24,12 name=shadow
+sprite 40 ATTR1 at=0,0 size=48,48 name="hat up"
+sprite 41 ATTR1 at=48,0 size=48,48 name="hat left"
+sprite 42 ATTR1 at=96,0 size=48,48 name="hat down"
+sprite 43 ATTR1 at=144,0 size=48,48 name="hat right"
+sprite 100 HEAD at=0,0 size=32,32 name="head up"
+sprite 101 HEAD at=0,32 size=32,32 name="head left"
+sprite 102 HEAD at=0,64 size=32,32 name="head down"
+sprite 103 HEAD at=0,96 size=32,32 name="head right"
+sprite 241 BODY at=32,320 size=32,32 name="body grab left"
+sprite 242 BODY at=64,320 size=32,32 name="body grab down"
+sprite 243 BODY at=96,320 size=32,32 name="body grab right"
+sprite 300 BODY at=0,320 size=32,30 name="body grab up part"
+sprite 301 BODY at=0,342 size=32,8 name="body grab up part"
+sprite 302 BODY at=0,320 size=32,23 name="body grab up part"
+sprite 303 BODY at=32,343 size=32,9 name="body grab left part"
+sprite 304 BODY at=40,320 size=24,24 name="body grab left part"
+sprite 305 BODY at=38,339 size=2,5 name="body grab left part"
+sprite 306 BODY at=32,329 size=11,10 name="body grab left part"
+sprite 307 BODY at=64,344 size=32,8 name="body grab down part"
+sprite 308 BODY at=64,320 size=32,25 name="body grab down part"
+sprite 309 BODY at=96,343 size=32,9 name="body grab right part"
+sprite 310 BODY at=96,320 size=24,24 name="body grab right part"
+sprite 311 BODY at=120,339 size=2,5 name="body grab right part"
+sprite 312 BODY at=117,329 size=11,10 name="body grab right part"
+attach 100 40 at=-8,-18
+attach 101 41 at=-12,-18
+attach 102 42 at=-8,-18
+attach 103 43 at=-4,-18
+frame wait=11:
+	up 0 12,34 300 8,16 100 8,2
+	left 0 12,36 241 6,16 101 10,2
+	down 0 12,34 242 8,14 102 8,4
+	right 0 12,36 243 10,16 103 6,2
+end
+frame wait=1:
+	up 0 12,34 300 8,16 100 8,3
+	left 0 12,36 241 6,16 101 10,3
+	down 0 12,34 242 8,14 102 8,5
+	right 0 12,36 243 10,16 103 6,3
+end
+frame wait=1:
+	up 0 12,34 301 8,38 302 8,17 100 8,3
+	left 0 12,36 303 6,39 304 15,16 305 13,35 306 6,25 101 10,3
+	down 0 12,34 308 8,13 307 8,38 102 8,5
+	right 0 12,36 309 10,39 310 9,16 311 33,35 312 31,25 103 6,3
+end
+frame wait=2:
+	up 0 12,34 301 8,38 302 8,17 100 8,4
+	left 0 12,36 303 6,39 304 15,16 305 13,35 306 6,25 101 11,3
+	down 0 12,34 308 8,13 307 8,38 102 8,4
+	right 0 12,36 309 10,39 310 9,16 311 33,35 312 31,25 103 5,3
+end
+frame wait=2:
+	up 0 12,34 301 8,38 302 8,17 100 8,3
+	left 0 12,36 303 6,39 304 15,16 305 13,35 306 6,25 101 11,2
+	down 0 12,34 308 8,13 307 8,38 102 8,3
+	right 0 12,36 309 10,39 310 9,16 311 33,35 312 31,25 103 5,2
+end
+frame wait=4:
+	up 0 12,34 300 8,16 100 8,2
+	left 0 12,36 241 6,16 101 10,2
+	down 0 12,34 242 8,14 102 8,4
+	right 0 12,36 243 10,16 103 6,2
+end
+frame wait=1:
+	up 0 12,34 300 8,16 100 8,3
+	left 0 12,36 241 6,16 101 10,3
+	down 0 12,34 242 8,14 102 8,5
+	right 0 12,36 243 10,16 103 6,3
+end
+frame:
+	up 0 12,34 301 8,38 302 8,17 100 8,3
+	left 0 12,36 303 6,39 304 15,16 305 13,35 306 6,25 101 10,3
+	down 0 12,34 308 8,13 307 8,38 102 8,5
+	right 0 12,36 309 10,39 310 9,16 311 33,35 312 31,25 103 6,3
+end
+frame wait=1:
+	up 0 12,34 301 8,38 302 8,17 100 8,4
+	left 0 12,36 303 6,39 304 15,16 305 13,35 306 6,25 101 11,3
+	down 0 12,34 308 8,13 307 8,38 102 8,4
+	right 0 12,36 309 10,39 310 9,16 311 33,35 312 31,25 103 5,3
+end
+frame wait=2:
+	up 0 12,34 301 8,38 302 8,17 100 8,3
+	left 0 12,36 303 6,39 304 15,16 305 13,35 306 6,25 101 11,2
+	down 0 12,34 308 8,13 307 8,38 102 8,3
+	right 0 12,36 309 10,39 310 9,16 311 33,35 312 31,25 103 5,2
+end
+frame wait=4:
+	up 0 12,34 300 8,16 100 8,2
+	left 0 12,36 241 6,16 101 10,2
+	down 0 12,34 242 8,14 102 8,4
+	right 0 12,36 243 10,16 103 6,2
+end

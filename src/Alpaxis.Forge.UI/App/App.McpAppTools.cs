@@ -46,6 +46,8 @@ public sealed partial class ForgeEditor
 				["active"] = i == Active,
 				["unsaved"] = McpAppDocUnsaved(Docs[i]),
 			};
+			if (Docs[i].Group is { } group)
+				tab["group"] = group.Name;
 			tabs.Add(tab);
 		}
 		return tabs;

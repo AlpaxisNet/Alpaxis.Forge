@@ -1,0 +1,19 @@
+All sounds are CC0 (public domain): free for any use, no credit needed. They were cut, levelled and saved as 22050 Hz mono WAV.
+
+steps2.wav  footstep07    Kenney, 50 RPG sound effects           https://opengameart.org/content/50-rpg-sound-effects
+lift.wav    swish-9       artisticdude, Swishes Sound Pack       https://opengameart.org/content/swishes-sound-pack
+sword.wav   sword.5       StarNinjas, 20 Sword Sound Effects     https://opengameart.org/content/20-sword-sound-effects-attacks-and-clashes
+water.wav   splash_13     40 CC0 water / splash / slime SFX      https://opengameart.org/content/40-cc0-water-splash-slime-sfx
+water2.wav  bubble_01     40 CC0 water / splash / slime SFX      https://opengameart.org/content/40-cc0-water-splash-slime-sfx
+horse.wav   ground        from Single Horse Galopp by D4XX       https://freesound.org/people/D4XX/sounds/564628/
+                          (the pack it came in also has CC-BY sounds, this one is marked CC0)
+                                                                 https://opengameart.org/content/horse-gallop-on-different-surfaces
+dead.wav    GameOver_0    den_yes, Game Over Sound (Old School)  https://opengameart.org/content/game-over-soundold-school
+chest.wav   open chest    Oiboo, open chest SFX                  https://opengameart.org/content/open-chest-sfx
+            with wooded_box_open from 100 CC0 SFX        https://opengameart.org/content/100-cc0-sfx
+
+Other choices in preview/sounds: chest_b open chest alone, chest_c Treasure Chest Open by steprock (https://freesound.org/people/steprock/sounds/771164/),
+steps2_b footstep08 (Kenney), steps2_c stone01 (https://opengameart.org/content/different-steps-on-wood-stone-leaves-gravel-and-mud),
+lift_b cloth2 and lift_c cloth1 (Kenney), sword_b sword.10 (StarNinjas), sword_c swish-4 (Swishes Sound Pack), water_b splash_01 (https://opengameart.org/content/100-cc0-sfx),
+water_c splash_15, water2_b slime_09 and water2_c bubble_03 (40 CC0 water), horse_b grass and horse_c clicky (the horse pack, both marked CC0),
+dead_b retro_die_01 and dead_c retro_die_03 (https://opengameart.org/content/50-cc0-retro-synth-sfx).

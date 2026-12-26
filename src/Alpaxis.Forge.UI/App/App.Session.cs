@@ -9,6 +9,8 @@ using Alpaxis.Forge.Levels;
 using Alpaxis.Forge.Protocol.Session;
 using Alpaxis.Forge.Remote;
 using Alpaxis.Forge.Text;
+using Alpaxis.Forge.Theme;
+using Alpaxis.Forge.UI.Toolkit;
 
 namespace Alpaxis.Forge.UI.App;
 
@@ -37,6 +39,11 @@ public sealed class SessionTab
 	[JsonPropertyName("dirty")]
 	[JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
 	public bool Dirty { get; set; }
+
+	/// <summary>The position of its group among the groups of the session; null for none.</summary>
+	[JsonPropertyName("group")]
+	[JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+	public int? Group { get; set; }
 
 	/// <summary>The zoom of a level.</summary>
 	[JsonPropertyName("zoom")]
@@ -110,12 +117,37 @@ public sealed class SessionScript
 	public int Npc { get; set; }
 }
 
+/// <summary>A group of tabs as the session stores it.</summary>
+public sealed class SessionGroup
+{
+	/// <summary>The name.</summary>
+	[JsonPropertyName("name")]
+	public string Name { get; set; } = "";
+
+	/// <summary>The position of its color.</summary>
+	[JsonPropertyName("color")]
+	public int Color { get; set; }
+
+	/// <summary>The color picked by the user, or null.</summary>
+	[JsonPropertyName("own")]
+	public uint? Own { get; set; }
+
+	/// <summary>Whether it is folded.</summary>
+	[JsonPropertyName("collapsed")]
+	public bool Collapsed { get; set; }
+}
+
 /// <summary>The open tabs, stored so that the next start can reopen them.</summary>
 public sealed class SessionData
 {
 	/// <summary>The tabs in order.</summary>
 	[JsonPropertyName("tabs")]
 	public List<SessionTab> Tabs { get; set; } = [];
+
+	/// <summary>The groups of the tabs; null when there are none.</summary>
+	[JsonPropertyName("groups")]
+	[JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+	public List<SessionGroup>? Groups { get; set; }
 
 	/// <summary>The index of the active tab.</summary>
 	[JsonPropertyName("active")]
@@ -166,11 +198,13 @@ public sealed partial class ForgeEditor
 		ParticleSnapshot(ref particle);
 		session.Particle = particle;
 		var kept = Docs.FindAll(doc => doc.Panel is null);
+		var groups = kept.Select(doc => doc.Group).OfType<TabGroup>().Distinct().ToList();
+		session.Groups = groups.Count == 0 ? null : groups.ConvertAll(group => new SessionGroup { Name = group.Name, Color = group.Color, Own = group.Own?.Value, Collapsed = group.Collapsed });
 		var front = Active >= 0 && Active < Docs.Count ? Docs.FindLastIndex(Active, doc => doc.Panel is null) : -1;
 		for (var index = 0; index < kept.Count; index++)
 		{
 			var doc = kept[index];
-			var tab = new SessionTab { Kind = doc.Kind, Title = doc.Title };
+			var tab = new SessionTab { Kind = doc.Kind, Title = doc.Title, Group = doc.Group is null ? null : groups.IndexOf(doc.Group) };
 			if (doc.Level is { } level)
 			{
 				tab.Title = level.Name;
@@ -295,6 +329,7 @@ public sealed partial class ForgeEditor
 			Docs.Clear();
 			Active = -1;
 			var restored = new Doc?[session.Tabs.Count];
+			var groups = (session.Groups ?? []).ConvertAll(group => new TabGroup { Name = group.Name, Color = group.Color, Own = group.Own is { } own ? Rgba.Rgb(own) : null, Collapsed = group.Collapsed });
 			foreach (var inLevel in new[] { false, true })
 			{
 				for (var index = 0; index < session.Tabs.Count; index++)
@@ -303,6 +338,7 @@ public sealed partial class ForgeEditor
 					if (tab.Script?.Owner is not null != inLevel || !(tab.Script is { } script ? RestoreScript(tab, script, restored) : await RestoreTab(tab).ConfigureAwait(true)))
 						continue;
 					var doc = restored[index] = Docs[^1];
+					doc.Group = tab.Group is { } place && place >= 0 && place < groups.Count ? groups[place] : null;
 					(doc.Edits, doc.EditedAt) = (IsUnsaved(doc) ? EditsOf(doc) : null, null);
 				}
 			}

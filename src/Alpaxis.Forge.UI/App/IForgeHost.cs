@@ -78,7 +78,8 @@ public interface IForgeHost
 	bool HasTray => false;
 
 	/// <summary>Takes all windows off the screen; the icon beside the clock brings them back.</summary>
-	void HideToTray()
+	/// <param name="icon">Whether the icon was used, so that it is known to be there.</param>
+	void HideToTray(bool icon = false)
 	{
 	}
 

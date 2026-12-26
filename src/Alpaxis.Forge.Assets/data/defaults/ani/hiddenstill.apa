@@ -1,0 +1,11 @@
+APXANI 1
+onedirection
+default ATTR1 hat0.png
+default ATTR3 bushitem.png
+default HEAD head0.png
+default BODY body.png
+sprite 0 SPRITES at=0,0 size=24,12 name=shadow
+sprite 60 ATTR3 at=0,0 size=32,32 name="the carried thing"
+frame:
+	all 0 12,36 60 8,16
+end

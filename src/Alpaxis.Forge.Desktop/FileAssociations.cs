@@ -13,7 +13,7 @@ namespace Alpaxis.Forge.Desktop;
 internal static class FileAssociations
 {
 	private const string Choices = @"Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\";
-	private static readonly (string Extension, string Name)[] New = [(ApxFormat.Extension, "Alpaxis Level"), (FileTypes.Map, "Alpaxis Map"), (FileTypes.Animation, "Alpaxis Animation"), (AptFormat.Extension, "Alpaxis Tileset"), (FileTypes.Package, "Alpaxis Update Package")];
+	private static readonly (string Extension, string Name)[] New = [(ApxFormat.Extension, "Alpaxis Level"), (FileTypes.Map, "Alpaxis Map"), (FileTypes.Animation, "Alpaxis Animation"), (AptFormat.Extension, "Alpaxis Tileset Definition"), (FileTypes.Package, "Alpaxis Update Package")];
 	private static readonly (string Extension, string Name)[] Older = [(FileTypes.OldLevel, "Level"), (FileTypes.OldMap, "Map"), (FileTypes.OldAnimation, "Animation"), (".zelda", "Level (Zelda)"), (LegacyFormat.ClassicExtension, "Level")];
 
 	/// <summary>Registers every file type and says what was done; an older type keeps a program the user picked for it in Windows.</summary>

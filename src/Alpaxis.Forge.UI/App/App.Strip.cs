@@ -28,22 +28,23 @@ public sealed partial class ForgeEditor
 			OpenFlyout();
 		var foot = _work is null ? 0 : c.Dp(8);
 		var view = RectI.From(r.Min.X, r.Min.Y, r.Max.X, r.Max.Y - foot);
-		_stripScroll.Offset += Area("strip.scroll").UpdateScroll(c.Frame, view);
 		var (size, gap) = (c.Dp(32), c.Dp(6));
 		var top = view.Min.Y + gap - _stripScroll.Offset;
 		var y = top;
-		ClickInfo Item(string id, string hint, bool active, PixelImage? icon, string letters = "")
+		ClickInfo Item(string id, string hint, bool active, PixelImage? icon, string letters = "", PixelImage? own = null)
 		{
 			var place = RectI.From(r.Min.X + (r.Dx - size) / 2, y, r.Min.X + (r.Dx - size) / 2 + size, y + size);
 			y += size + gap;
 			var info = Area(id).Update(c.Frame, place.Intersect(view), PointerCursor.Pointer);
 			c.MarkRect(id, place);
 			if (info.Clicked)
-				_beside = place;
+				(_beside, _stripItem) = (place, id);
 			c.Fill(place, info.Hover ? c.Th.PanelRaised : letters != "" ? c.Th.Panel : c.Th.PanelHeader);
 			if (active)
 				c.Fill(RectI.From(r.Min.X, place.Min.Y + c.Dp(4), r.Min.X + c.Dp(3), place.Max.Y - c.Dp(4)), c.Th.Accent);
-			if (letters != "")
+			if (own is not null)
+				DrawServerIcon(c, own, place.Inset(c.Dp(2)));
+			else if (letters != "")
 				c.TextMid(place, letters, c.Metrics.BodySize, active ? c.Th.TabActiveText : c.Th.TabText, TextAlign.Center);
 			else
 				c.DrawIconSmooth(icon, place.Inset((size - c.Dp(18)) / 2));
@@ -76,7 +77,7 @@ public sealed partial class ForgeEditor
 				var (server, corner) = (tab.Connection, new PointI(r.Min.X + (r.Dx - size) / 2, y));
 				var active = tab == _tab && !_columnShowsOwn;
 				var news = tab.News || server.Channels.Any(channel => channel.Unread > 0);
-				var info = Item("strip.server:" + tab.Name, server.IsOpen ? tab.Name : tab.Name + ": Not connected", active, null, ShortName(tab.Name));
+				var info = Item("strip.server:" + tab.Name, server.IsOpen ? tab.Name : tab.Name + ": Not connected", active, null, ShortName(tab.Name), ServerIcon(tab.Info));
 				var dot = c.Dp(8);
 				c.Fill(RectI.From(corner.X + size - dot, corner.Y + size - dot, corner.X + size, corner.Y + size), !server.IsOpen ? c.Th.Error : server.HasScripts ? c.Th.Success : c.Th.Warning);
 				if (news && !active)
@@ -126,8 +127,8 @@ public sealed partial class ForgeEditor
 					OpenFlyout();
 				}
 		});
-		_beside = null;
-		_stripScroll.Clamp(Math.Max(0, y - top + gap - view.Dy));
+		(_beside, _stripItem) = (null, "");
+		WheelOnly(c, "strip.scroll", view, _stripScroll, y - top + gap);
 		if (_work is not { } work)
 			return;
 		var bar = RectI.From(r.Min.X + c.Dp(6), r.Max.Y - c.Dp(6), r.Max.X - c.Dp(6), r.Max.Y - c.Dp(2));

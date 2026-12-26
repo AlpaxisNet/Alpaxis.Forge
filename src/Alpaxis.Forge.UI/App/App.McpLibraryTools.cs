@@ -458,7 +458,7 @@ public sealed partial class ForgeEditor
 			EnsureTilesets();
 			var name = args.Str("tileset");
 			if (AptFormat.Is(name) && !(t.Ed.GMap?.Own ?? t.Ed.Level.Own))
-				throw McpToolError.Failf("Only .apx levels and .apm maps can use a tileset file; {0} needs an image.", t.Name);
+				throw McpToolError.Failf("Only .apx levels and .apm maps can use a tileset definition (.apt); {0} needs an image.", t.Name);
 			if (!t.Ed.SetTileset(name))
 				throw McpToolError.Failf("Tileset \"{0}\" was not found among the bundled tilesets or in the workspace folder.", name);
 			if (args.Has("tileset_type"))

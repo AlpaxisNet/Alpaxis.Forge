@@ -64,7 +64,7 @@ internal sealed class TestHost(ForgeSurface surface) : IForgeHost, IForgeMcpHost
 	/// <summary>How often the program was hidden.</summary>
 	public int Hidden { get; private set; }
 
-	public void HideToTray() => Hidden++;
+	public void HideToTray(bool icon = false) => Hidden++;
 	public void ShowWindow() => Raised++;
 	public List<string> Hotkeys { get; } = [];
 	public string TakenHotkey { get; set; } = "";

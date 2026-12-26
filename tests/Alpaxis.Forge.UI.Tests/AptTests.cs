@@ -224,11 +224,75 @@ public sealed class AptTests : IDisposable
 	}
 
 	[AvaloniaFact]
+	public async Task Each_type_is_shown_in_the_color_it_has_in_set_shape()
+	{
+		await OpenAsync("valley.apt");
+		var types = TilesetRules.BuiltIn.Values.Skip(1).ToList();
+		for (var index = 0; index < types.Count; index++)
+			Tab.Rules.Paint(RectI.From(index % 5 * 8, index / 5 * 8, index % 5 * 8 + 6, index / 5 * 8 + 6), types[index]);
+		(Tab.Rules.Image, Tab.Strength) = ("sprites.png", 0.51);
+		_studio.Picture("221-type-colors");
+		_studio.Click("sheet.larger");
+		_studio.Click("sheet.larger");
+		_studio.Picture("221-type-numbers");
+		_studio.Editor.OpenUtility(DocKind.Setshape, "Set Shape");
+		_studio.Picture("221-set-shape");
+	}
+
+	[AvaloniaFact]
+	public async Task Tiles_that_lie_together_share_a_number_at_every_size()
+	{
+		await OpenAsync("valley.apt");
+		Tab.Change(rules => rules.Paint(RectI.From(0, 0, TilesetRules.Columns, TilesetRules.Rows), "blocking"));
+		Tab.Change(rules => rules.Paint(RectI.From(10, 10, 12, 12), "chair"));
+		Tab.Change(rules => rules.Paint(RectI.From(20, 10, 21, 11), "bed"));
+		foreach (var zoom in new[] { 0.5, 1, 2, 4 })
+		{
+			Tab.Zoom = zoom;
+			_studio.Picture("223-numbers-" + (int)(zoom * 16));
+			var numbers = Tab.Marks!.Value.Numbers;
+			Assert.Single(numbers, entry => entry.Number == "3" && entry.Tiles == RectI.From(10, 10, 12, 12) || zoom == 4 && entry == (RectI.From(10, 10, 11, 11), "3"));
+			Assert.Single(numbers, entry => entry.Number == "5");
+			Assert.InRange(numbers.Count(entry => entry.Number == "22"), 20, zoom == 4 ? 5000 : 1100);
+		}
+		Tab.Zoom = 1;
+		_studio.Click("sheet.numbers");
+		Assert.False(_studio.Editor.ShowTypeNumbers);
+		_studio.Picture("223-numbers-off");
+		_studio.Click("sheet.numbers");
+		Assert.True(_studio.Editor.ShowTypeNumbers);
+		Tab.Strength = 0;
+		_studio.Picture("223-numbers-no-color");
+	}
+
+	[AvaloniaTheory]
+	[InlineData(MouseButton.Right)]
+	[InlineData(MouseButton.Middle)]
+	public async Task The_sheet_is_dragged_without_changing_the_type(MouseButton button)
+	{
+		await OpenAsync("valley.apt");
+		Tab.Type = "water";
+		_studio.Drag(At(20, 10), At(12, 10), button);
+		Assert.Equal((128, "water"), (Tab.ScrollX, Tab.Type));
+		_studio.Drag(At(12, 10), At(20, 10), button);
+		Assert.Equal((0, "water"), (Tab.ScrollX, Tab.Type));
+		_studio.Drag(At(3, 27), At(3, 27), button);
+		Assert.Equal(button == MouseButton.Right ? "blocking" : "water", Tab.Type);
+	}
+
+	[AvaloniaFact]
 	public async Task Types_are_painted_and_undone_and_saved()
 	{
 		await OpenAsync("valley.apt");
 		Assert.Equal("valley.apt", _studio.Editor.Docs[_studio.Editor.Active].Title);
 		_studio.Picture("220-tileset");
+		_studio.MoveTo("tiles.row:14");
+		Assert.Equal("", Tab.Shown);
+		_studio.Click("sheet.only");
+		_studio.MoveTo("tiles.row:14");
+		Assert.Equal("blocking", Tab.Shown);
+		_studio.Picture("220-one-type");
+		_studio.Click("sheet.only");
 		Tab.Type = "water";
 		_studio.Click("sheet.Rectangle");
 		_studio.Drag(At(10, 4), At(13, 6));
@@ -363,6 +427,7 @@ public sealed class AptTests : IDisposable
 	{
 		_studio.Host.PickedOne = new PickedFile("own.png", "w/own.png", Sheet());
 		_studio.Editor.ShowNewFile = true;
+		_studio.Picture("428-new-file");
 		_studio.Click("newTileset");
 		await _studio.WaitAsync(() => _studio.Editor.Menu != "", "the question");
 		_studio.Picture("227-new-tileset");

@@ -434,8 +434,7 @@ public sealed partial class ForgeEditor
 							level.Erase(tx, ty);
 							break;
 						case EditTool.Fill:
-							level.Snapshot();
-							level.Fill(tx, ty, level.Selected);
+							FillFrom(level, tx, ty);
 							break;
 					}
 				}
@@ -583,6 +582,7 @@ public sealed partial class ForgeEditor
 
 	private void ToolPress(LevelDocument level, ClickInfo info, int tx, int ty)
 	{
+		_canvasConsumed = level.Tool is EditTool.Draw or EditTool.Eraser or EditTool.Fill;
 		switch (level.Tool)
 		{
 			case EditTool.Draw:
@@ -621,12 +621,25 @@ public sealed partial class ForgeEditor
 			case EditTool.Fill:
 				if (!_painting)
 				{
-					level.Snapshot();
 					_painting = true;
-					level.Fill(tx, ty, level.Selected);
+					FillFrom(level, tx, ty);
 				}
 				break;
 		}
+	}
+
+	/// <summary>Flood fills with what was chosen last: the tiles of the tileset or a copied selection.</summary>
+	private void FillFrom(LevelDocument level, int tileX, int tileY)
+	{
+		level.Snapshot();
+		if (_fillsCopied && _clipboard is { } clip)
+		{
+			level.Fill(tileX, tileY, clip.Layers[0], clip.Width);
+			_status = string.Create(CultureInfo.InvariantCulture, $"Filled with the {clip.Width}x{clip.Height} copied tiles");
+			return;
+		}
+		level.Fill(tileX, tileY, level.Selected);
+		_status = string.Create(CultureInfo.InvariantCulture, $"Filled with {level.BrushW}x{level.BrushH} tiles");
 	}
 
 	private void SelectToolPress(LevelDocument level, ClickInfo info, int tx, int ty)

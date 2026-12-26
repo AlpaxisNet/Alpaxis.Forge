@@ -161,6 +161,7 @@ public sealed partial class ForgeEditor
 			UpdateTray();
 			Host.RequestFrame();
 		};
+		server.RightsChanged += () => tab.Tree.Roots.Where(root => root.Id == "files").ToList().ForEach(ReloadOpen);
 		server.Alerted += PlayAlert;
 		FollowPlayers(server);
 		FollowSync(server);
@@ -330,7 +331,8 @@ public sealed partial class ForgeEditor
 	{
 		var height = c.Dp(27);
 		int Wide(string text) => c.Measure(text, c.Metrics.BodySize, c.Metrics.FontName, 1 << 20, TextAlign.Start).X;
-		var widths = _servers.Select(tab => Math.Min(r.Dx, Wide(tab.Name) + c.Dp(48))).ToList();
+		int Extra(ServerTab tab) => c.Dp(ServerIcon(tab.Info) is null ? 48 : 69);
+		var widths = _servers.Select(tab => Math.Min(r.Dx, Wide(tab.Name) + Extra(tab))).ToList();
 		var (room, total) = (r.Dx - c.Dp(26), widths.Sum());
 		if (total > room && total * 4 / 5 <= room)
 			widths = [.. widths.Select(width => width * room / total)];
@@ -365,9 +367,15 @@ public sealed partial class ForgeEditor
 			DrawTabBack(c, rect, active, info.Hover);
 			var middle = rect.Min.Y + rect.Dy / 2;
 			c.FillRounded(RectI.From(rect.Min.X + c.Dp(9), middle - 3, rect.Min.X + c.Dp(9) + 6, middle + 3), 3, !server.IsOpen ? c.Th.Error : server.HasScripts ? c.Th.Success : c.Th.Warning);
-			OneLine(c, RectI.From(rect.Min.X + c.Dp(21), rect.Min.Y, close.Min.X - 2, rect.Max.Y), tab.Name, c.Metrics.BodySize, active ? c.Th.TabActiveText : tab.News || server.Channels.Any(channel => channel.Unread > 0) ? c.Th.Accent : c.Th.TabText);
+			var name = rect.Min.X + c.Dp(21);
+			if (ServerIcon(tab.Info) is { } icon)
+			{
+				DrawServerIcon(c, icon, RectI.From(name, middle - c.Dp(8), name + c.Dp(16), middle + c.Dp(8)));
+				name += c.Dp(21);
+			}
+			OneLine(c, RectI.From(name, rect.Min.Y, close.Min.X - 2, rect.Max.Y), tab.Name, c.Metrics.BodySize, active ? c.Th.TabActiveText : tab.News || server.Channels.Any(channel => channel.Unread > 0) ? c.Th.Accent : c.Th.TabText);
 			var state = !server.IsOpen ? "Not connected" : server.HasScripts ? "" : server.NamesScripts ? "Connecting to NC..." : "No NPC server";
-			var hint = rect.Dx >= Wide(tab.Name) + c.Dp(48) ? state : state == "" ? tab.Name : tab.Name + ": " + state;
+			var hint = rect.Dx >= Wide(tab.Name) + Extra(tab) ? state : state == "" ? tab.Name : tab.Name + ": " + state;
 			if (info.Hover && hint != "" && !(info.Position + rect.Min).In(close))
 				c.Tooltip(hint, info.Position + rect.Min);
 			if (c.Button(Bs("server.close:" + tab.Name), close, "", new ButtonOptions { Kind = ButtonKind.Flat, Icon = Icon("times", c.Th.TextDim), IconSize = 9, Tooltip = "Disconnect from " + tab.Name }))

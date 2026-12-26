@@ -196,6 +196,7 @@ public sealed partial class ForgeEditor
 		if (_selectionIn == doc.View && doc.Level is not null)
 			ResetLevelSelection();
 		var (at, shown) = (Docs.IndexOf(doc), Active >= 0 && Active < Docs.Count && Docs[Active] == doc);
+		doc.Group = doc.View == view ? doc.Group : null;
 		doc.View = view;
 		if (shown && view != _view)
 		{
@@ -211,16 +212,33 @@ public sealed partial class ForgeEditor
 		Host.RequestFrame();
 	}
 
-	/// <summary>Opens a window that has one tab, taken from the window it was in.</summary>
+	/// <summary>Gives all tabs of a group to a window, where they stay a group.</summary>
+	private void GiveGroup(TabGroup group, EditorView? view)
+	{
+		var members = TabsOf(group);
+		var shown = Active >= 0 && Active < Docs.Count && members.Contains(Docs[Active]) ? Docs[Active] : members[0];
+		foreach (var doc in members)
+		{
+			GiveTab(doc, view);
+			doc.Group = group;
+		}
+		ShowIn(view, shown);
+	}
+
+	/// <summary>Opens a window that has one tab or the tabs of its group, taken from the window they were in.</summary>
 	/// <param name="doc">The document of the tab.</param>
 	/// <param name="place">Where the window goes on the screen, in device pixels.</param>
 	/// <param name="size">Its size in device pixels.</param>
 	/// <param name="beside">Whether the document closes with the window.</param>
-	private void OpenWindowFor(Doc doc, PointI place, PointI size, bool beside = false)
+	/// <param name="group">The group that goes with it; null for the tab alone.</param>
+	private void OpenWindowFor(Doc doc, PointI place, PointI size, bool beside = false, TabGroup? group = null)
 	{
 		var view = new EditorView(this) { Beside = beside };
 		_views.Add(view);
-		GiveTab(doc, view);
+		if (group is null)
+			GiveTab(doc, view);
+		else
+			GiveGroup(group, view);
 		if (!AnyModal())
 			_front = view;
 		view.Window = Host.OpenWindow(new WindowContent(view, place, size, () => EndView(view), paths => OpenFiles(paths), new PointI((int)(MinCompactWidth * _unit), (int)(MinCompactHeight * _unit)), _ => { }));
@@ -303,21 +321,47 @@ public sealed partial class ForgeEditor
 		{
 			PopOut(c, doc, at);
 		}
-		else if (Host.CanOpenWindows && !at.In(c.Frame.Window))
+		else
 		{
-			var place = WindowPlace + at - new PointI(c.Dp(80), c.Dp(_metrics.TitleBarHeight + 68));
-			if (_view is { Window: { } own } && TabbedDocs().Count == 1)
-				own.MoveTo(place);
-			else
-				OpenWindowFor(doc, place, _view is null ? new PointI(Math.Min(_winW, c.Dp(1100)), Math.Min(_winH, c.Dp(750))) : new PointI(_winW, _winH));
+			DropOutside(c, doc, null, at);
 		}
+	}
+
+	/// <summary>Ends the drag of a group away from the tabs: into another window or into a window of its own.</summary>
+	private void DropGroup(UiContext c, TabGroup group)
+	{
+		var at = new PointI(_tabBar.DragX, _tabBar.DragY);
+		if (Host.CanOpenWindows && TabsAt(WindowPlace + at) is { Is: true } over)
+		{
+			GiveGroup(group, over.View);
+			ShowWindowOf(over.View);
+		}
+		else
+		{
+			DropOutside(c, TabsOf(group)[0], group, at);
+		}
+	}
+
+	private void DropOutside(UiContext c, Doc doc, TabGroup? group, PointI at)
+	{
+		if (!Host.CanOpenWindows || at.In(c.Frame.Window))
+			return;
+		var place = WindowPlace + at - new PointI(c.Dp(80), c.Dp(_metrics.TitleBarHeight + 68));
+		if (_view is { Window: { } own } && TabbedDocs().Count == (group is null ? 1 : TabsOf(group).Count))
+			own.MoveTo(place);
+		else
+			OpenWindowFor(doc, place, _view is null ? new PointI(Math.Min(_winW, c.Dp(1100)), Math.Min(_winH, c.Dp(750))) : new PointI(_winW, _winH), group: group);
 	}
 
 	/// <summary>Shows the tab that is dragged above all windows, or takes it away once it is let go.</summary>
 	private void FollowDraggedTab(UiContext c)
 	{
-		var index = DocOfTab(_tabBar.DragFrom);
-		var drags = _tabBar.DragActive && index >= 0 && _snapDoc == Docs[index];
+		if (_tabBar.DragActive || _tabBar.GroupDragActive)
+			c.Frame.Router.ForceCursor(PointerCursor.Grabbing);
+		var index = DraggedDoc();
+		var drags = (_tabBar.DragActive || _tabBar.GroupAway is not null) && index >= 0 && _snapDoc == Docs[index];
+		if (drags)
+			_dragTitle = _tabBar.GroupAway is { } away ? string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{away.Name} ({TabsOf(away).Count} tabs)").TrimStart() : Docs[index].Title;
 		if (!Host.CanOpenWindows)
 		{
 			if (drags)

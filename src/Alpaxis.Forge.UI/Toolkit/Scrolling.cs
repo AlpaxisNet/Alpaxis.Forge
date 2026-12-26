@@ -10,6 +10,9 @@ public sealed class ScrollState
 	/// <summary>The offset in pixels.</summary>
 	public int Offset { get; set; }
 
+	/// <summary>Whether the offset changed after the list was drawn.</summary>
+	internal bool Turned { get; set; }
+
 	/// <summary>Keeps the offset between 0 and a maximum.</summary>
 	public void Clamp(int max)
 	{

@@ -72,6 +72,9 @@ public sealed class InputRouter
 	/// <summary>The cursor of the area under the pointer.</summary>
 	public PointerCursor Cursor { get; private set; }
 
+	/// <summary>Shows a pointer shape in this frame, whatever lies under the pointer.</summary>
+	internal void ForceCursor(PointerCursor cursor) => Cursor = cursor;
+
 	/// <summary>Whether a button went down since the previous frame.</summary>
 	public bool PressedThisFrame { get; private set; }
 
@@ -83,6 +86,13 @@ public sealed class InputRouter
 
 	/// <summary>Queues an event from the window.</summary>
 	public void Post(PointerEventData data) => _raw.Add(data);
+
+	/// <summary>Tells the areas of this frame where the pointer is, for when they moved under it.</summary>
+	internal void Settle()
+	{
+		if (_lastX >= 0 && !Held)
+			Post(new PointerEventData(PointerKinds.Move, _lastX, _lastY, PointerButtons.None, KeyModifiers.None, 0, 0));
+	}
 
 	/// <summary>Records an area drawn in this frame; later areas lie on top of earlier ones.</summary>
 	internal void Register(PointerArea area, RectI hit, PointI origin, bool pass, PointerKinds kinds, PointerCursor cursor) => _current.Add(new Registration(area, hit, origin, pass, kinds, cursor));

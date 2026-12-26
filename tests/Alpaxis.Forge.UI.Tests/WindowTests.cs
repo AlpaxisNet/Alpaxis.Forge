@@ -50,6 +50,7 @@ public sealed class WindowTests : IDisposable
 		var (first, second) = (_studio.Editor.Docs[0], _studio.Editor.Docs[1]);
 		_studio.Carry("tab:1", "winClose");
 		Assert.NotNull(_studio.Host.Dragged);
+		Assert.Equal(PointerCursor.Grabbing, _studio.LastFrame.Router.Cursor);
 		Assert.True(_studio.Host.DraggedAt.Size.X > 100 && _studio.Host.DraggedAt.Place.X > 1400);
 		_studio.Release("tab:1");
 		Assert.Null(_studio.Host.Dragged);

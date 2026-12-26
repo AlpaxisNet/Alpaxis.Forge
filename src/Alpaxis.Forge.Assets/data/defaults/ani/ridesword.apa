@@ -1,0 +1,75 @@
+APXANI 1
+next ridestill
+default ATTR1 hat0.png
+default HEAD head0.png
+default BODY body.png
+sprite 0 SPRITES at=0,0 size=24,12 name=shadow
+sprite 10 SHIELD at=0,0 size=6,18 name="shield up"
+sprite 40 ATTR1 at=0,0 size=48,48 name="hat up"
+sprite 41 ATTR1 at=48,0 size=48,48 name="hat left"
+sprite 42 ATTR1 at=96,0 size=48,48 name="hat down"
+sprite 43 ATTR1 at=144,0 size=48,48 name="hat right"
+sprite 100 HEAD at=0,0 size=32,32 name="head up"
+sprite 101 HEAD at=0,32 size=32,32 name="head left"
+sprite 102 HEAD at=0,64 size=32,32 name="head down"
+sprite 103 HEAD at=0,96 size=32,32 name="head right"
+sprite 140 HORSE at=0,0 size=48,64 name="horse still up"
+sprite 141 HORSE at=0,64 size=96,64 name="horse still left"
+sprite 142 HORSE at=48,0 size=48,64 name="horse still down"
+sprite 143 HORSE at=0,128 size=96,64 name="horse still right"
+sprite 154 HORSE at=48,23 size=48,41 name="horse still down head"
+sprite 224 BODY at=0,192 size=32,32 name="body lunge a up"
+sprite 225 BODY at=32,192 size=32,32 name="body lunge a left"
+sprite 226 BODY at=64,192 size=32,32 name="body lunge a down"
+sprite 227 BODY at=96,192 size=32,32 name="body lunge a right"
+sprite 228 BODY at=0,224 size=32,32 name="body lunge b up"
+sprite 232 BODY at=0,256 size=32,32 name="body lunge c up"
+sprite 236 BODY at=0,288 size=32,32 name="body lunge d up"
+sprite 300 BODY at=66,335 size=1,1 name="body grab down outline"
+sprite 301 BODY at=66,335 size=1,6 name="body grab down outline"
+sprite 482 SWORD at=0,60 size=10,24 name="sword up left"
+sprite 483 SWORD at=10,76 size=14,20 name="sword up right"
+sprite 485 SWORD at=14,48 size=24,28 name="sword right high sweep"
+sprite 487 SWORD at=38,52 size=28,28 name="sword up right sweep"
+sprite 489 SWORD at=62,0 size=28,28 name="sword low left sweep"
+sprite 491 SWORD at=66,56 size=24,28 name="sword left high sweep"
+sprite 492 SWORD at=90,0 size=28,24 name="sword down left sweep"
+sprite 494 SWORD at=94,36 size=28,28 name="sword up left sweep"
+sprite 495 SWORD at=112,64 size=16,28 name="sword up right behind the head"
+sprite 496 SWORD at=118,0 size=10,22 name="sword up"
+sprite 660 np_movefx2.png at=0,60 size=44,12 name=longshadow
+attach 100 40 at=-8,-18
+attach 101 41 at=-12,-18
+attach 102 42 at=-8,-18
+attach 103 43 at=-4,-18
+frame:
+	up 0 12,45 140 0,-2 495 37,-12 224 8,2 100 8,-10
+	left 660 3,48 141 -28,-2 225 12,-1 101 12,-13 482 11,-10
+	down 0 12,48 142 0,-2 226 8,-3 154 0,21 102 8,-16 482 5,-16
+	right 660 1,48 143 -20,-2 227 4,-1 103 4,-13 483 28,-6
+	sound sword.wav at=1.5,2
+end
+frame:
+	up 0 12,45 140 0,-2 483 19,-28 228 8,3 100 8,-12
+	left 660 3,48 141 -28,-2 225 11,-4 101 11,-15 494 1,-16
+	down 0 12,48 142 0,-2 226 8,-4 154 0,21 102 8,-17 494 -4,-20
+	right 660 1,48 143 -20,-2 227 5,-4 103 5,-15 487 20,-16
+end
+frame:
+	up 0 12,45 140 0,-2 496 10,-36 232 8,3 300 11,2 300 36,2 100 8,-17
+	left 660 3,48 141 -28,-2 225 10,-5 101 9,-15 491 -4,-16
+	down 0 12,48 142 0,-2 226 7,-3 154 0,21 102 7,-15 491 -9,-18
+	right 660 1,48 143 -20,-2 227 6,-5 103 7,-15 485 29,-16
+end
+frame:
+	up 0 12,45 140 0,-2 482 3,-27 228 8,3 100 8,-13
+	left 660 3,48 141 -28,-2 225 9,-4 101 8,-13 491 -5,-15
+	down 0 12,48 142 0,-2 226 7,-2 154 0,21 102 7,-13 489 -13,-7
+	right 660 1,48 143 -20,-2 227 7,-4 103 8,-13 485 30,-15
+end
+frame:
+	up 0 12,45 140 0,-2 491 -14,-10 236 8,4 301 7,11 100 8,-10
+	left 660 3,48 141 -28,-2 225 10,-2 101 10,-12 491 -4,-13
+	down 0 12,48 142 0,-2 226 7,-1 154 0,21 102 7,-12 492 -12,2
+	right 660 1,48 143 -20,-2 227 6,-2 103 6,-12 485 29,-13
+end

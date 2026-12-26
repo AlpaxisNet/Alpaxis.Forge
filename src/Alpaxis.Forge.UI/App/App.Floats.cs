@@ -62,6 +62,12 @@ public sealed partial class ForgeEditor
 		/// <summary>The window of the program it lies in; null for the main one.</summary>
 		public EditorView? View { get; set; }
 
+		/// <summary>The icon of the side bar that opened it, while it closes by itself when something else is used; empty once it was moved.</summary>
+		public string Strip { get; set; } = "";
+
+		/// <summary>Where on the screen its title was pressed first; null before that.</summary>
+		public PointI? HeldAt { get; set; }
+
 		public RectI Rect { get; set; }
 		public RectI Grabbed { get; set; }
 		public bool WantsKeys { get; set; } = true;
@@ -75,10 +81,16 @@ public sealed partial class ForgeEditor
 	/// <summary>Opens a window, or brings the one with the same name to the front.</summary>
 	private void OpenFloat(FloatWindow window)
 	{
+		if (_stripItem != "" && _stripLeft is var (item, at) && item == _stripItem && DateTime.UtcNow - at < TimeSpan.FromMilliseconds(500))
+		{
+			_stripLeft = default;
+			return;
+		}
 		var open = _floats.Find(known => known.Id == window.Id);
 		if (open is null)
 		{
 			open = window;
+			open.Strip = _stripItem;
 			if (Host.CanOpenWindows)
 				OpenApart(window, _drawing ? _view : _front);
 			else
@@ -86,6 +98,8 @@ public sealed partial class ForgeEditor
 		}
 		else if (open.View != _view)
 		{
+			if (open.Strip != "" && _stripItem != "")
+				open.Strip = _stripItem;
 			ShowWindowOf(open.View);
 		}
 		open.WantsKeys = true;
@@ -154,6 +168,7 @@ public sealed partial class ForgeEditor
 		if (apart && move.Started)
 		{
 			_view!.Grab = move.Position + bar.Min;
+			window.HeldAt ??= PlaceOf(_view);
 			_view.Window?.BeginMove();
 		}
 		if (move.Dragging && !apart)

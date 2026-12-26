@@ -17,34 +17,9 @@ public sealed partial class ForgeEditor
 {
 	private static readonly string[] SetshapeImageExtensions = [".png", ".gif", ".jpg", ".jpeg", ".mng", ".webp", ".bmp"];
 
-	private static readonly (int Id, Rgba Color, string Desc)[] SsTileTypes =
-	[
-		(0, new(0, 0, 0), ""),
-		(1, new(0, 0, 0), ""),
-		(2, new(194, 35, 35), "Hurt"),
-		(3, new(156, 107, 66), "Chair"),
-		(4, new(189, 189, 255), "Bed Upper"),
-		(5, new(223, 223, 255), "Bed Lower"),
-		(6, new(41, 123, 57), "Swamp"),
-		(7, new(99, 0, 0), "Lava Swamp"),
-		(8, new(90, 132, 198), "Shallow Water"),
-		(9, new(0, 0, 0), ""),
-		(10, new(0, 0, 0), ""),
-		(11, new(57, 99, 165), "Water"),
-		(12, new(255, 0, 0), "Lava"),
-		(13, new(0, 0, 0), ""),
-		(14, new(0, 0, 0), ""),
-		(15, new(0, 0, 0), ""),
-		(16, new(0, 0, 0), ""),
-		(17, new(0, 0, 0), ""),
-		(18, new(0, 0, 0), ""),
-		(19, new(0, 0, 0), ""),
-		(20, new(99, 82, 49), "Throw-through"),
-		(21, new(123, 189, 148), "Jumping"),
-		(22, new(128, 0, 128), "Blocking"),
-	];
+	private static readonly (int Id, string Desc)[] SsTileTypes = [(2, "Hurt"), (3, "Chair"), (4, "Bed Upper"), (5, "Bed Lower"), (6, "Swamp"), (7, "Lava Swamp"), (8, "Shallow Water"), (11, "Water"), (12, "Lava"), (20, "Throw-through"), (21, "Jumping"), (22, "Blocking")];
 
-	private static Rgba SsTileColor(int id) => id >= 0 && id < SsTileTypes.Length ? SsTileTypes[id].Color : new Rgba(0, 0, 0);
+	private static Rgba SsTileColor(int id) => Rgba.Rgb(TileTypeColors.GetValueOrDefault(id));
 
 	private static Rgba MixToward(Rgba a, Rgba b, double t)
 	{
@@ -199,10 +174,9 @@ public sealed partial class ForgeEditor
 		{
 			c.Fill(picker, new Rgba(0x2b, 0x2b, 0x2b));
 			var visible = 0;
-			foreach (var (id, color, desc) in SsTileTypes)
+			foreach (var (id, _) in SsTileTypes)
 			{
-				if (desc == "")
-					continue;
+				var color = SsTileColor(id);
 				var sw = RectI.From(picker.Min.X + 3, picker.Min.Y + 3 + visible * 30, picker.Min.X + 31, picker.Min.Y + 31 + visible * 30);
 				c.MarkRect(string.Create(CultureInfo.InvariantCulture, $"setshape.swatch:{id}"), sw);
 				var info = Area(string.Create(CultureInfo.InvariantCulture, $"sstile:{id}")).Update(c.Frame, sw, PointerCursor.Pointer);
@@ -212,7 +186,7 @@ public sealed partial class ForgeEditor
 					c.Stroke(sw.Inset(-2), 2, new Rgba(255, 255, 255));
 				else if (info.Hover)
 					c.Stroke(sw, 1, c.Th.BorderHover);
-				c.TextMid(sw, id.ToString(CultureInfo.InvariantCulture), 11, new Rgba(255, 255, 255), TextAlign.Center);
+				c.TextMid(sw, id.ToString(CultureInfo.InvariantCulture), 11, color.R * 3 + color.G * 6 + color.B > 1500 ? new Rgba(0, 0, 0) : new Rgba(255, 255, 255), TextAlign.Center);
 				if (info.Clicked)
 					s.Selected = id;
 				visible++;
@@ -642,8 +616,6 @@ public sealed partial class ForgeEditor
 		var n = 0;
 		foreach (var type in SsTileTypes)
 		{
-			if (type.Desc == "")
-				continue;
 			if (type.Id == id)
 				return n;
 			n++;

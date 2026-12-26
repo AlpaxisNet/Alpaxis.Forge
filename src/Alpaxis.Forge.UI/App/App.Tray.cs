@@ -10,25 +10,25 @@ public sealed partial class ForgeEditor
 {
 	private (string Text, Palette? Look) _trayShown = ("", null);
 
-	/// <summary>Keeps the icon beside the clock in step with the servers; it is there while one has a tab.</summary>
+	/// <summary>Keeps the icon beside the clock in step with the servers; it is there from the first frame on, also without a server.</summary>
 	private void UpdateTray()
 	{
-		if (_servers.Count == 0)
-		{
-			if (_trayShown.Text != "")
-				Host.ShowTray(null);
-			_trayShown = ("", null);
-			return;
-		}
 		var waits = _servers.Any(tab => tab.Connection.Conversations.Any(talk => talk.Unread > 0));
 		var items = new List<TrayItem> { new("Open", Host.ShowWindow) };
-		if (Server is { HasScripts: true })
+		if (Host.HasTray)
+			items.Add(new("Hide", () =>
+			{
+				SaveSession();
+				Host.HideToTray(true);
+			}));
+		if (_servers.Count == 0 || Server is { HasScripts: true })
 			items.Add(new("Server List", () => FromTray(() =>
 			{
 				CloseModals();
 				OpenSignIn();
 			})));
-		items.Add(new("Sign out", () => InTray(_tab?.Name ?? "", AskToClose)));
+		if (_servers.Count > 0)
+			items.Add(new("Sign out", () => InTray(_tab?.Name ?? "", AskToClose)));
 		if (waits)
 			items.Add(new("Latest Private Message", OpenWaitingTalk));
 		items.Add(new("", null));
@@ -40,7 +40,8 @@ public sealed partial class ForgeEditor
 		}
 		if (Host.CanCheckForUpdates)
 			items.Add(new("Check for Updates", () => FromTray(() => CheckUpdate(true, TimeSpan.Zero))));
-		items.Add(new("", null));
+		if (items[^1].Text != "")
+			items.Add(new("", null));
 		items.Add(new("Quit", () => InTray(CloseProgram)));
 		var hint = Server is { IsOpen: true } server ? server.Name + ": " + server.Session.Players.Count.ToString(CultureInfo.InvariantCulture) + (server.Session.Players.Count == 1 ? " player" : " players") : "Alpaxis Forge";
 		var shown = (string.Join('\n', items.Select(item => item.Text + (item.Marked == true ? "\t" : "")).Prepend(hint)), _theme);
@@ -50,10 +51,10 @@ public sealed partial class ForgeEditor
 		Host.ShowTray(new TrayContent(hint, waits ? OpenWaitingTalk : null, items, _theme));
 	}
 
-	/// <summary>Hides the program instead of closing it while a server is connected, unless that is switched off; true when it was hidden.</summary>
+	/// <summary>Hides the program instead of closing it when the option for being connected or for not being connected says so; true when it was hidden.</summary>
 	public bool HideInstead()
 	{
-		if (!Host.HasTray || !Shared.On("closetotray") || !_servers.Any(tab => tab.Connection.IsOpen))
+		if (!Host.HasTray || !Shared.On(_servers.Any(tab => tab.Connection.IsOpen) ? "closetotray" : "closetotrayalone"))
 			return false;
 		SaveSession();
 		Host.HideToTray();

@@ -82,6 +82,9 @@ public sealed partial class ForgeEditor
 	private int _lastPaintY;
 	private LevelDocument? _floatEd;
 	private TileClip? _clipboard;
+
+	/// <summary>Whether tiles were copied after the last choice in the tileset, so that a fill repeats them.</summary>
+	private bool _fillsCopied;
 	private List<LevelObject> _objClipboard = [];
 	private double _objClipOX;
 	private double _objClipOY;
@@ -375,7 +378,7 @@ public sealed partial class ForgeEditor
 			tiles = [.. _moveTiles];
 		}
 		clip.Layers.Add(tiles);
-		_clipboard = clip;
+		(_clipboard, _fillsCopied) = (clip, true);
 		_objClipboard = [];
 		if (cut && ReferenceEquals(_floatEd, level))
 		{
