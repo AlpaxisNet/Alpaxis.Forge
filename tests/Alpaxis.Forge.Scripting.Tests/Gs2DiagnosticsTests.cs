@@ -231,6 +231,25 @@ public sealed class Gs2DiagnosticsTests
     };
 
     [Theory]
+    [InlineData("//#GS2\nfunction onCreated() {\n}\n", 0, 6)]
+    [InlineData("//#CLIENTSIDE\r\n  //#gs1\r\nfunction onCreated() {\r\n}\r\n", 17, 6)]
+    [InlineData("function onCreated( {\n}\n// #GS2 old\n", 24, 7)]
+    [InlineData("//#GS20\nfunction onCreated() {\n}\n", -1, 0)]
+    [InlineData("/*\n//#GS2\n*/\nfunction onCreated() {\n}\n", -1, 0)]
+    [InlineData("//#CLIENTSIDE\nfunction onCreated() {\n}\n", -1, 0)]
+    public void OldLanguageLinesAreReported(string source, int start, int length)
+    {
+        Diagnostic[] found = Gs2Diagnostics.Analyze(source).Where(diagnostic => diagnostic.Message.StartsWith("Old //", StringComparison.Ordinal)).ToArray();
+        if (start < 0)
+        {
+            Assert.Empty(found);
+            return;
+        }
+        Diagnostic header = Assert.Single(found);
+        Assert.Equal((DiagnosticSeverity.Warning, start, length), (header.Severity, header.Start, header.Length));
+    }
+
+    [Theory]
     [MemberData(nameof(Rules))]
     public void RuleIsReported(string positive, string negative, string message)
     {

@@ -202,14 +202,14 @@ internal sealed class Studio : IDisposable
 		Draw();
 	}
 
-	public void Wheel(string rect, int steps)
+	public void Wheel(string rect, int steps, RawInputModifiers held = RawInputModifiers.None)
 	{
 		var area = Rects[rect];
 		var at = new Point((area.Min.X + area.Max.X) / 2, (area.Min.Y + area.Max.Y) / 2);
 		_window.MouseMove(at);
 		Draw();
 		for (var step = 0; step < Math.Abs(steps); step++)
-			_window.MouseWheel(at, new Vector(0, steps > 0 ? -1 : 1));
+			_window.MouseWheel(at, new Vector(0, steps > 0 ? -1 : 1), held);
 		Draw();
 		Draw();
 	}

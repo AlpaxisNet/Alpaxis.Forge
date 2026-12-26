@@ -75,7 +75,8 @@ internal sealed class TestWindow : IForgeWindow
 		Click(rect);
 		var at = Rects[rect].Min + new PointI(Math.Min(40, Rects[rect].Dx / 2), Rects[rect].Dy / 2);
 		_window.MouseDown(new Point(at.X, at.Y), MouseButton.Left);
-		_window.MouseUp(new Point(at.X, at.Y), MouseButton.Left);
+		if (!_over)
+			_window.MouseUp(new Point(at.X, at.Y), MouseButton.Left);
 		Draw();
 	}
 

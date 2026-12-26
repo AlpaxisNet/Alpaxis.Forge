@@ -69,6 +69,7 @@ internal sealed class DesktopApp : ForgeApplication
 				host.ShowWindow();
 			}), closed.Token);
 			window.Opened += (_, _) => WindowFrame.Round(window);
+			window.Closing += (_, e) => e.Cancel = !e.IsProgrammatic && e.CloseReason == WindowCloseReason.WindowClosing && editor.HideInstead();
 			window.Closed += (_, _) =>
 			{
 				closed.Cancel();

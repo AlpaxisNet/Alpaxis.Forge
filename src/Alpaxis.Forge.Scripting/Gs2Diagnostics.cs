@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using Alpaxis.Forge.Scripting.Intelligence;
 using Alpaxis.Forge.Scripting.Semantics;
 using Alpaxis.Forge.Scripting.Server;
@@ -9,7 +10,7 @@ namespace Alpaxis.Forge.Scripting;
 /// heuristics on the comment- and string-masked text. Offsets are UTF-16 indices into the analysed string. The analysis runs in
 /// linear or near-linear time on any input, never recurses deeper than the nesting limit, and never throws.
 /// </summary>
-public static class Gs2Diagnostics
+public static partial class Gs2Diagnostics
 {
     private static readonly string[] Events =
     {
@@ -60,6 +61,7 @@ public static class Gs2Diagnostics
         var sink = new DiagnosticSink(source);
         try
         {
+            FindOldHeaders(source, sink);
             AnalyzeInto(source, options, sink);
         }
         catch (Exception exception) when (exception is not OutOfMemoryException)
@@ -68,6 +70,16 @@ public static class Gs2Diagnostics
         }
         if (options.References is { } references) sink.Items.AddRange(ReferenceWarnings(source, references));
         return Sorted(sink.Items);
+    }
+
+    [GeneratedRegex(@"^[ \t]*(//[ \t]*#GS[12])(?![A-Za-z0-9_])", RegexOptions.Multiline | RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex OldHeader();
+
+    /// <summary>Warns of the old lines that named the language of a script, except inside block comments and strings.</summary>
+    private static void FindOldHeaders(string source, DiagnosticSink sink)
+    {
+        foreach (Group header in OldHeader().Matches(source).Take(20).Select(match => match.Groups[1]))
+            if (MaskNonCode(source[..header.Index] + "x")[^1] == 'x') sink.Add(DiagnosticSeverity.Warning, header.Index, header.Index + header.Length, "Old " + header.Value + " line; it does nothing any more, remove it");
     }
 
     /// <summary>The reference checks of the text; nothing when they fail, whatever the failure.</summary>

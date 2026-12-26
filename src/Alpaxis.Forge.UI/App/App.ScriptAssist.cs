@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using System.Threading;
 using Alpaxis.Forge.Geometry;
@@ -289,6 +290,7 @@ public sealed partial class ForgeEditor
 		var editor = state.Editor;
 		state.KeyHook = key => ScriptKey(sd, key);
 		state.TypeHook = text => assist.DropsText || VimOf(sd)?.OnText(text) == true;
+		state.ZoomHook = steps => KeepOption("scriptfontsize", Clamp(Shared.Number("scriptfontsize", 6, 48) + steps, 6, 48).ToString(CultureInfo.InvariantCulture));
 		state.PasteHook = text => assist.DropsText || VimOf(sd)?.OnPaste(text) == true;
 		if (VimOf(sd) is { } vim)
 			vim.Editor.Keys = c.Frame.Keys;

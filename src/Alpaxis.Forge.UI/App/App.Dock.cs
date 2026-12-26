@@ -35,6 +35,15 @@ public sealed partial class ForgeEditor
 			AddItem("Hide Explorer", ToggleExplorer);
 			if (server is not null)
 			{
+				if (Host.CanOpenWindows)
+				{
+					AddItem("Open in a Window", () =>
+					{
+						ShowServer(server);
+						_columnShowsObjects = false;
+						OpenColumn();
+					});
+				}
 				AddLine();
 				AddItem("Debug Information", () => OpenDebugInfo(server));
 				AddItem("Disconnect", () => AskToClose(server));

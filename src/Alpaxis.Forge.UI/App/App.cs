@@ -167,7 +167,7 @@ public sealed partial class ForgeEditor : IThemedScreen
 				return;
 			}
 		}
-		if (Active >= Docs.Count || Docs[Active].View != DocsIn)
+		if (Active >= 0 && (Active >= Docs.Count || Docs[Active].View != DocsIn))
 			Active = NearDoc(Active);
 	}
 

@@ -74,6 +74,14 @@ public interface IForgeHost
 	/// <param name="content">What it shows; null takes it away.</param>
 	void ShowTray(TrayContent? content);
 
+	/// <summary>Whether the program can go on with only the icon beside the clock.</summary>
+	bool HasTray => false;
+
+	/// <summary>Takes all windows off the screen; the icon beside the clock brings them back.</summary>
+	void HideToTray()
+	{
+	}
+
 	/// <summary>Brings the window to the front.</summary>
 	void ShowWindow();
 

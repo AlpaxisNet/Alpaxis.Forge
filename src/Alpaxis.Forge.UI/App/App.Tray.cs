@@ -50,6 +50,16 @@ public sealed partial class ForgeEditor
 		Host.ShowTray(new TrayContent(hint, waits ? OpenWaitingTalk : null, items, _theme));
 	}
 
+	/// <summary>Hides the program instead of closing it while a server is connected, unless that is switched off; true when it was hidden.</summary>
+	public bool HideInstead()
+	{
+		if (!Host.HasTray || !Shared.On("closetotray") || !_servers.Any(tab => tab.Connection.IsOpen))
+			return false;
+		SaveSession();
+		Host.HideToTray();
+		return true;
+	}
+
 	/// <summary>Brings the window to the front and does something there.</summary>
 	private void FromTray(Action act)
 	{
