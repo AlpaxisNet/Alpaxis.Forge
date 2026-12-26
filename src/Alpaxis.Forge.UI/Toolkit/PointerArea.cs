@@ -297,6 +297,22 @@ public sealed class PointerArea
 	/// <summary>Reports the wheel turned over an area; drawn above rows it still scrolls them.</summary>
 	public int UpdateScroll(Frame frame, RectI area) => UpdateScrollAt(frame, area).Total;
 
+	/// <summary>Reports the wheel turned over an area, and apart from that the steps it turned with Ctrl held, up being positive.</summary>
+	public (int Total, int Zoom) UpdateScrollOrZoom(Frame frame, RectI area)
+	{
+		frame.RegisterArea(this, area, false, PointerKinds.Scroll, PointerCursor.Default);
+		var (total, zoom) = (0, 0);
+		while (_inbox.Count > 0 && !Elsewhere(frame))
+		{
+			var data = _inbox.Dequeue().Data;
+			if ((data.Modifiers & KeyModifiers.Ctrl) != 0)
+				zoom -= Math.Sign(data.ScrollY);
+			else
+				total += (int)data.ScrollY;
+		}
+		return (total, zoom);
+	}
+
 	/// <summary>Reports the wheel turned over an area without taking presses from what lies below.</summary>
 	public PointI UpdateWheel(Frame frame, RectI area)
 	{

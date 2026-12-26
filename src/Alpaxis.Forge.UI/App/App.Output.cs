@@ -297,7 +297,9 @@ public sealed partial class ForgeEditor
 		var pane = RectI.From(view.Min.X, view.Min.Y, view.Max.X - c.BarWidth, view.Max.Y);
 		c.MarkRect(chat.Id + ".lines", pane);
 		var info = Area(chat.Id + ".lines").Update(c.Frame, pane, PointerCursor.Text);
-		var delta = Area(chat.Id + ".scroll").UpdateScroll(c.Frame, view);
+		var (delta, zoom) = Area(chat.Id + ".scroll").UpdateScrollOrZoom(c.Frame, view);
+		if (chat.Top is { } top)
+			(chat.Scroll.Offset, chat.Top) = (Math.Max(0, rows.FindIndex(row => row.Number >= top)) * height, null);
 		if (info.Dragging && (info.Position.Y < 0 || info.Position.Y > pane.Dy))
 		{
 			delta += info.Position.Y < 0 ? -height : height;
@@ -307,6 +309,11 @@ public sealed partial class ForgeEditor
 		chat.Scroll.Offset = Clamp(before + delta, 0, limit);
 		ScrollBar(c, chat.Id + ".bar", view, chat.Scroll, rows.Count * height + 6);
 		chat.Held = chat.Scroll.Offset < limit;
+		if (zoom != 0)
+		{
+			chat.Top = chat.Held ? rows[chat.Scroll.Offset / height].Number : null;
+			SizeChats(c, zoom);
+		}
 		PickLines(c, chat, pane, info, rows, lines, height, stamp, times, type);
 		var picked = PickedLines(chat, lines);
 		var mouse = info.Position + pane.Min;
@@ -528,6 +535,7 @@ public sealed partial class ForgeEditor
 		public string Id => id;
 		public ScrollState Scroll { get; } = new();
 		public bool Held { get; set; }
+		public int? Top { get; set; }
 		public OutputPick Pick { get; } = new();
 		public bool TakesKeys { get; set; }
 		public bool Clears { get; set; }
@@ -541,6 +549,14 @@ public sealed partial class ForgeEditor
 	{
 		var (family, points) = (Shared["chatfontfamily"].Trim(), Shared.Number("chatfontsize", 6, 48));
 		return (family == "" || family.Equals("Sans", StringComparison.OrdinalIgnoreCase) ? c.Metrics.FontName : family, points == 9 ? c.Metrics.BodySize : Math.Round(points * 4 / 3.0));
+	}
+
+	/// <summary>Makes the text of the chats larger or smaller; 9 points is left out when it means another size.</summary>
+	private void SizeChats(UiContext c, int steps)
+	{
+		var points = Clamp((int)Math.Round(ChatFont(c).Size * 0.75) + steps, 6, 48);
+		KeepOption("chatfontsize", (points == 9 && c.Metrics.BodySize != 12 ? 9 + Math.Sign(steps) : points).ToString(CultureInfo.InvariantCulture));
+		c.Invalidate();
 	}
 
 	/// <summary>What is marked in a chat: from where to where, each a line and a place in it, -1 being before its time.</summary>

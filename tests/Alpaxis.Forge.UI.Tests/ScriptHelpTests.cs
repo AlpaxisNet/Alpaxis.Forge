@@ -105,6 +105,27 @@ public sealed partial class ServerTests
 	}
 
 	[AvaloniaFact]
+	public async Task Ctrl_and_the_wheel_change_the_size_of_scripts_and_chats()
+	{
+		await OpenWeaponAsync("-Long", string.Concat(Enumerable.Range(0, 200).Select(line => "// line " + line + "\n")));
+		_studio.Wheel("script.editor", 20);
+		var state = Script.Editor;
+		var (size, line) = (state.Size, state.ScrollY / state.RowHeight);
+		_studio.Wheel("script.editor", -3, RawInputModifiers.Control);
+		_studio.Picture("420-larger-script");
+		Assert.Equal(size + 3 * 1.2, state.Size, 6);
+		Assert.InRange(state.ScrollY / state.RowHeight, line - 1, line + 1);
+		_studio.Wheel("script.editor", 4, RawInputModifiers.Control);
+		Assert.Equal(size - 1.2, state.Size, 6);
+		_studio.Wheel("output.lines", -4, RawInputModifiers.Control);
+		_studio.Picture("421-larger-chat");
+		Assert.Contains("chatfontsize=13", File.ReadAllText(OptionFile), StringComparison.Ordinal);
+		_studio.Wheel("output.lines", 100, RawInputModifiers.Control);
+		Assert.Contains("chatfontsize=6", File.ReadAllText(OptionFile), StringComparison.Ordinal);
+		Assert.Equal(size - 1.2, state.Size, 6);
+	}
+
+	[AvaloniaFact]
 	public async Task A_kept_function_list_helps_without_a_server()
 	{
 		_studio.Click("confirm.no");

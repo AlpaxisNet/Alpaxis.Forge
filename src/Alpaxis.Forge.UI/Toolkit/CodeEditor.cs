@@ -106,6 +106,9 @@ public sealed partial class CodeEditorState
 	/// <summary>Whether the text can only be read, selected and copied.</summary>
 	public bool ReadOnly { get; set; }
 
+	/// <summary>Gets the steps the wheel turned with Ctrl held, up being positive; without it they scroll.</summary>
+	public Action<int>? ZoomHook { get; set; }
+
 	/// <summary>Looks at each key press before the editor does; returning true keeps the editor from acting on it.</summary>
 	public Func<KeyEventData, bool>? KeyHook { get; set; }
 
@@ -257,9 +260,13 @@ public sealed partial class UiContext
 		var gutter = (state.LineNumbers ? (int)Math.Ceiling(digits * Painter.Advance('0', font)) + Dp(state.GutterGap) * 2 : Dp(state.GutterGap)) + arrows;
 		var content = RectI.From(rect.Min.X + gutter, rect.Min.Y, rect.Max.X, rect.Max.Y);
 		var focused = Frame.IsFocused(state);
+		if (state.RowHeight > 0 && state.RowHeight != lineHeight)
+			state.ScrollY = (int)((long)state.ScrollY * lineHeight / state.RowHeight);
 		(state.RowHeight, state.ViewHeight) = (lineHeight, rect.Dy);
-		state.ScrollY += info.Scroll.Y;
-		state.ScrollX += info.Scroll.X;
+		if (info.Ctrl && info.ScrollSteps != 0 && state.ZoomHook is { } zoom)
+			zoom(-info.ScrollSteps);
+		else
+			(state.ScrollX, state.ScrollY) = (state.ScrollX + info.Scroll.X, state.ScrollY + info.Scroll.Y);
 		if (state.Wrap)
 			state.ScrollX = 0;
 		if (info.Started)
