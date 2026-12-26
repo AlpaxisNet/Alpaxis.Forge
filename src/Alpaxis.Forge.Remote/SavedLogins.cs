@@ -4,9 +4,13 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Linq;
+using System.Net;
+using System.Net.Sockets;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.RegularExpressions;
+using System.Threading;
+using System.Threading.Tasks;
 
 namespace Alpaxis.Forge.Remote;
 
@@ -27,11 +31,38 @@ public sealed record ListServerPlace(string Name, string Host, int Port)
 	/// <summary>The list server that is always there.</summary>
 	public static ListServerPlace Main { get; } = new("Alpaxis", "listserver.alpaxis.net", 14922);
 
-	private const string RefusedHost = "86089b58097e35f2fc8b7967a267d9fcae3c7d54939e27e8696b940d3e20ee06";
+	private static readonly string[] Refused = ["dcc5d34921d050390ff1a0722ca1c917d047ba6bd86aee975ffc7832387677a6", "333be38c34ca39c60bcac889707e267a43f2a7c7b4c4e4fbe521f0f5546bd2e2"];
 
-	/// <summary>Whether a host cannot be used as a list server; it is known only by the SHA-256 of its name.</summary>
-	/// <param name="host">The host.</param>
-	public static bool IsRefused(string host) => Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(host.Trim().TrimEnd('.').ToLowerInvariant()))) == RefusedHost;
+	/// <summary>Whether a host cannot be used; the refused domain, with all below it, and address are known only by their SHA-256.</summary>
+	/// <param name="host">The host or address.</param>
+	public static bool IsRefused(string host)
+	{
+		var name = host.Trim().TrimEnd('.').ToLowerInvariant();
+		return IPAddress.TryParse(name, out var address) ? IsRefused(address) : name.Split('.') is var parts && Enumerable.Range(0, parts.Length).Any(start => Matches(string.Join('.', parts[start..])));
+	}
+
+	/// <summary>Whether a host is refused or leads to a refused address; one that cannot be resolved is left to the connection.</summary>
+	/// <param name="host">The host or address.</param>
+	/// <param name="cancel">Ends the wait.</param>
+	public static async Task<bool> LeadsToRefusedAsync(string host, CancellationToken cancel = default)
+	{
+		if (IsRefused(host))
+			return true;
+		try
+		{
+			return (await Dns.GetHostAddressesAsync(host.Trim(), cancel).ConfigureAwait(false)).Any(IsRefused);
+		}
+		catch (Exception failure) when (failure is SocketException or ArgumentException)
+		{
+			return false;
+		}
+	}
+
+	/// <summary>Whether an address is refused.</summary>
+	/// <param name="address">The address.</param>
+	public static bool IsRefused(IPAddress address) => Matches((address.IsIPv4MappedToIPv6 ? address.MapToIPv4() : address).ToString());
+
+	private static bool Matches(string text) => Refused.Contains(Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(text))));
 
 	/// <summary>The host and port.</summary>
 	public string Address => Host + ":" + Port.ToString(CultureInfo.InvariantCulture);
