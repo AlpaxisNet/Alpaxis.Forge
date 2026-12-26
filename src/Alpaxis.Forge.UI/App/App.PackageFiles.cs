@@ -146,7 +146,7 @@ public sealed partial class ForgeEditor
 	{
 		void Add(string folder)
 		{
-			var next = tab.Package.With(files.Select(file => PackageFile.At(PlaceInLevels(file.Path) ?? (folder == "" ? "" : folder + "/") + file.Below)), out var added);
+			var next = tab.Package.With(files.Select(file => PackageFile.At(PlaceInLevels(file.Path) ?? (folder == "" ? "" : folder + "/") + file.Below, tab.Readable)), out var added);
 			if (added > 0)
 				ChangePackage(tab, "", next);
 			var left = files.Count - added;

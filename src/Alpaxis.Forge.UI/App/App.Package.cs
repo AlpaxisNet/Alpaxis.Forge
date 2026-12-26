@@ -36,7 +36,7 @@ public sealed partial class ForgeEditor
 		if (tab.Marked.Count > 0)
 		{
 			var readable = tab.Marked.All(index => files[index].Readable);
-			buttons.Add(("package.encrypt", readable ? "Encrypt" : "Keep Readable", readable ? "Players cannot open these files on their disk" : "Players can open these files on their disk", () => ChangeMarked(tab, file => file with { Readable = !readable && file.Signature is null })));
+			buttons.Add(("package.encrypt", readable ? "Encrypt" : "Don't Encrypt", readable ? "Encrypts the selected files on the player's disk, so only the game can open them" : "Leaves the selected files as they are on the player's disk, so players can open and edit them (NOENCRYPT)", () => ChangeMarked(tab, file => file with { Readable = !readable && file.Signature is null })));
 			buttons.Add(("package.folder", "Move To...", "Changes the folder on the server", () => AskPackageFolder(tab)));
 			if (tab.Marked.Count == 1)
 				buttons.Add(("package.program", "Program...", "Makes it the game program itself, which only login servers offer", () => AskSignature(tab)));
@@ -51,7 +51,7 @@ public sealed partial class ForgeEditor
 		c.Fill(list, c.Th.PanelDark);
 		c.Fill(foot, c.Th.PanelHeader);
 		var open = files.Count(file => file.Readable);
-		OneLine(c, RectI.From(foot.Min.X + c.Dp(10), foot.Min.Y, foot.Max.X, foot.Max.Y), string.Create(CultureInfo.InvariantCulture, $"{files.Count} {(files.Count == 1 ? "file" : "files")}") + (open > 0 ? string.Create(CultureInfo.InvariantCulture, $", {open} readable") : "") + (tab.Marked.Count > 0 ? string.Create(CultureInfo.InvariantCulture, $", {tab.Marked.Count} marked") : ""), c.Metrics.SmallSize, c.Th.TextDim);
+		OneLine(c, RectI.From(foot.Min.X + c.Dp(10), foot.Min.Y, foot.Max.X, foot.Max.Y), string.Create(CultureInfo.InvariantCulture, $"{files.Count} {(files.Count == 1 ? "file" : "files")}") + (open > 0 ? string.Create(CultureInfo.InvariantCulture, $", {open} not encrypted") : "") + (tab.Marked.Count > 0 ? string.Create(CultureInfo.InvariantCulture, $", {tab.Marked.Count} marked") : ""), c.Metrics.SmallSize, c.Th.TextDim);
 		if (files.Count == 0)
 		{
 			c.Text(list.Inset(c.Dp(14)), "Drop files or folders here, or add them with a right-click in the explorer.", c.Metrics.BodySize, c.Th.TextDim, TextAlign.Start);
@@ -89,7 +89,7 @@ public sealed partial class ForgeEditor
 			c.Fill(row, c.Th.SelectionBg);
 		else if (info.Hover)
 			c.Fill(row, c.Th.PanelRaised);
-		var note = head ? "" : file.Signature is not null ? "game program" : file.Readable ? "readable" : "";
+		var note = head ? "" : file.Signature is not null ? "game program" : file.Readable ? "not encrypted" : "encrypted";
 		OneLine(c, RectI.From(row.Min.X + c.Dp(head ? 10 : 26), row.Min.Y, row.Max.X - c.Dp(90), row.Max.Y), !head ? file.Name == "" ? "No file, only its version" : file.Name : file.Folder == "" ? "No folder" : file.Folder, c.Metrics.BodySize, head ? c.Th.TextDim : c.Th.Text);
 		if (note != "")
 			c.TextMid(RectI.From(row.Min.X, row.Min.Y, row.Max.X - c.Dp(10), row.Max.Y), note, c.Metrics.SmallSize, tab.Marked.Contains(index) ? c.Th.Text : c.Th.TextDim, TextAlign.End);
@@ -165,6 +165,11 @@ public sealed partial class ForgeEditor
 			DropdownButton(c, "package.mode", Row("Mode"), package.Mode, modes, modes.IndexOf(package.Mode), at => ChangePackage(tab, "", tab.Package with { Mode = modes[at] }));
 			List<string> platforms = [.. PackagePlatforms.Append(package.Platform).Distinct()];
 			DropdownButton(c, "package.platform", Row("Platform"), package.Platform, platforms, platforms.IndexOf(package.Platform), at => ChangePackage(tab, "", tab.Package with { Platform = platforms[at] }));
+			if (c.Checkbox(Bs("package.readable"), Row("", 20), "Don't encrypt files (NOENCRYPT)", tab.Readable) is var plain && plain != tab.Readable)
+			{
+				tab.Readable = plain;
+				ShowPackage(tab);
+			}
 			if (c.Checkbox(Bs("package.contents"), Row("", 20), "Compare contents instead of file times", package.ByContents) is var contents && contents != package.ByContents)
 				ChangePackage(tab, "", package with { ByContents = contents });
 			LevelField(c, "package.includes", Row("Includes"), string.Join(", ", package.Includes), "menus.apu, sounds.apu", text => () => ChangePackage(tab, "includes", package with { Includes = Words(text) }));

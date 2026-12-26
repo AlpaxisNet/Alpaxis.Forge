@@ -118,6 +118,7 @@ public sealed partial class ForgeEditor
 			new("The files", "What players download. Drop files or folders here, or right-click them in the explorer.", "package.files"),
 			new("Add and convert", "Pick files or a whole folder, or open an older .gupd in the new format.", "package.add", "package.addFolder", "package.old"),
 			new("Version", "Players get changed files only when it is higher. Saving raises it when the list of files changed.", "settings.package.version", "package.raise"),
+			new("Encryption", "Players cannot open encrypted files on their disk. Turn it off for the whole package here, or for marked files above the list.", "package.readable"),
 			new("Settings", "Who gets the package, on which platform and which other packages belong to it.", "package.side"),
 			new("Check", "Looks for missing files and what clients refuse.", "package.check"),
 		],
