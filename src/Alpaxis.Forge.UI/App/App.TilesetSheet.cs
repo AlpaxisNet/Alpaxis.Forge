@@ -80,7 +80,7 @@ public sealed partial class ForgeEditor
 			x = place.Max.X + c.Dp(4);
 			var clicked = c.Button(Bs("sheet." + id), place, "", new ButtonOptions { Kind = ButtonKind.Toolbar, Icon = icon == "" ? null : Assets.IconTinted(icon, 32, IconWhite), IconSize = 14, Active = active, Tooltip = tip, Disabled = disabled });
 			if (text != "")
-				c.TextMid(place, text, c.Metrics.BodySize, disabled ? c.Th.TextFaint : IconWhite, TextAlign.Center);
+				c.TextMid(place, text, c.Metrics.SmallSize, disabled ? c.Th.TextFaint : IconWhite, TextAlign.Center);
 			return clicked;
 		}
 		foreach (var (tool, icon, tip) in SheetTools)
@@ -93,7 +93,7 @@ public sealed partial class ForgeEditor
 			UndoTileset(tab, false);
 		if (Tool("grid", "grid", "Grid", tab.Grid))
 			tab.Grid = !tab.Grid;
-		if (Tool("numbers", "", "Numbers of the types", ShowTypeNumbers, tab.Part != TilesetPart.Types, "22"))
+		if (Tool("numbers", "", "Show type numbers on the tiles", ShowTypeNumbers, tab.Part != TilesetPart.Types, "123"))
 		{
 			ShowTypeNumbers = !ShowTypeNumbers;
 			SaveSettings();

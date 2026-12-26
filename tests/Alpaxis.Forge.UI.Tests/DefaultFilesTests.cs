@@ -37,6 +37,29 @@ public sealed class DefaultFilesTests : IDisposable
 	}
 
 	[AvaloniaFact]
+	public void Terrain_uses_the_character_where_it_has_no_animation_of_its_own()
+	{
+		using var studio = new Studio(settings: "{\"tutorials\":[\"forge\",\"editor\"],\"terrainPlayer\":{\"Head\":\"khead0.png\",\"Body\":\"mine.png\",\"Hat\":\"khairs0.png\",\"Colors\":[],\"Ganis\":[\"human2_idle.apa\",\"human2_walk.gani\",\"own.apa\"]}}");
+		var player = studio.Editor.TerrainPlayer;
+		Assert.Equal(("head0.png", "mine.png", ""), (player.Head, player.Body, player.Hat));
+		Assert.Equal(["human_idle.apa", "human_walk.apa", "own.apa"], player.Ganis[..3]);
+		var walk = studio.Editor.PlayAnimation("walk", false).Animation!.Frames.Count;
+		Assert.Equal((walk, false), (studio.Editor.PlayAnimation("human_walk", true).Animation!.Frames.Count, studio.Editor.PlayAnimation("human_walk", true).Terrain));
+		Assert.False(studio.Editor.PlayAnimation("hurt", true).Terrain);
+		studio.Editor.ShowPlayer = true;
+		studio.Draw();
+		var tabs = studio.Rects["player.tabs"];
+		studio.Click(new Avalonia.Point(tabs.Max.X - 20, tabs.Min.Y + 10));
+		studio.Picture("95-player-terrain");
+		File.WriteAllText(Path.Combine(_folder, "human_walk.gani"), "GANI0001\nANI\nANIEND\n");
+		studio.Assets.SetWorkspace(_folder);
+		Assert.True(studio.Editor.PlayAnimation("human_walk", true).Terrain);
+		Assert.True(studio.Editor.PlayAnimation("walk", true).Terrain);
+		Assert.False(studio.Editor.PlayAnimation("walk", false).Terrain);
+		Assert.False(studio.Editor.PlayAnimation("human_walk", false).Animation!.Own);
+	}
+
+	[AvaloniaFact]
 	public void Player_settings_name_the_new_animations_and_show_the_default_character()
 	{
 		using var studio = new Studio(settings: "{\"tutorials\":[\"forge\",\"editor\"],\"player\":{\"Head\":\"head0.png\",\"Body\":\"body.png\",\"Colors\":[],\"Ganis\":[\"idle.gani\",\"own.gani\"]}}");

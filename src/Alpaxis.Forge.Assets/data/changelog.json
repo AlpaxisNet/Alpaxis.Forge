@@ -11,7 +11,7 @@
       "The accounts beside the server list can be made wider or narrower, down to a strip of badges",
       "The server list shows the gold, silver, bronze and UC icons beside the names, has a view and a hint for the description of a server, and opens smaller",
       "Forge comes with the default animations, characters, pictures and sounds; files of your folder or server with the same name are used first",
-      "Player Settings use the new .apa animations",
+      "Player Settings use the new .apa animations. On terrain maps the player uses animations named human_, for example human_walk.apa, and the look and animations of the character when there are none",
       "Right-click a server, connected or in the server list, and choose Set Icon to give it a picture of your own, shown in the list, on its tab and in the narrow side bar; Forge keeps a copy",
       "The windows of Server Files, Weapons, Classes, NPCs and the other lists have a refresh button",
       "Server Files shows folders added to or taken from your folder rights at once and after a refresh, without connecting again",

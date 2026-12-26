@@ -57,17 +57,16 @@ public sealed class PlayerSettings
 		Ganis = ["idle.apa", "walk.apa", "sit.apa", "push.apa", "pull.apa", "grab.apa", "sword.apa", "sleep.apa"],
 	};
 
-	/// <summary>The settings a fresh install starts with for terrain maps: the human2 look and animations; the hat is the hair.</summary>
+	/// <summary>The settings a fresh install starts with for terrain maps: the human animations, with the look of the character until another is chosen.</summary>
 	public static PlayerSettings TerrainDefault() => new()
 	{
-		Head = "khead0.png",
-		Body = "kmbody100.png",
-		Shield = "bshield0.png",
+		Head = "head0.png",
+		Body = "body.png",
+		Shield = "no-shield.png",
 		Sword = "sword1.png",
-		Hat = "khairs0.png",
 		Nick = "unknown",
 		Colors = ["", "", "", "", ""],
-		Ganis = ["human2_idle.apa", "human2_walk.apa", "human2_sit.apa", "human2_push.apa", "human2_pull.apa", "human2_grab.apa", "human2_sword_swing.apa", "sleep.apa"],
+		Ganis = ["human_idle.apa", "human_walk.apa", "human_sit.apa", "human_push.apa", "human_pull.apa", "human_grab.apa", "human_sword_swing.apa", "human_sleep.apa"],
 	};
 
 	/// <summary>A copy that shares nothing with this one.</summary>
@@ -82,6 +81,17 @@ public sealed class PlayerSettings
 		Colors = [.. Colors],
 		Ganis = [.. Ganis],
 	};
+
+	/// <summary>Gives the names that terrain settings were shipped with before those of today; names that were chosen stay.</summary>
+	internal void RenameHuman()
+	{
+		var today = TerrainDefault();
+		(Head, Body, Shield, Hat) = (Head == "khead0.png" ? today.Head : Head, Body == "kmbody100.png" ? today.Body : Body, Shield == "bshield0.png" ? today.Shield : Shield, Hat == "khairs0.png" ? "" : Hat);
+		string[] before = ["human2_idle", "human2_walk", "human2_sit", "human2_push", "human2_pull", "human2_grab", "human2_sword_swing", "sleep"];
+		for (var index = 0; index < Math.Min(before.Length, Ganis.Length); index++)
+			if (FileTypes.AnimationName(Ganis[index]) == before[index])
+				Ganis[index] = today.Ganis[index];
+	}
 
 	/// <summary>Makes the arrays the right length after a read and gives untouched animations their names of today.</summary>
 	/// <param name="shipped">The settings a fresh install starts with.</param>
@@ -225,9 +235,9 @@ public sealed class SettingsData
 	[JsonPropertyName("showHud")]
 	public bool? ShowHud { get; set; }
 
-	/// <summary>Whether terrain maps dress the player in the human2 animations.</summary>
-	[JsonPropertyName("human2Terrain")]
-	public bool? Human2Terrain { get; set; }
+	/// <summary>Whether terrain maps dress the player in the human animations.</summary>
+	[JsonPropertyName("humanTerrain")]
+	public bool? HumanTerrain { get; set; }
 
 	/// <summary>The canvas background colour as #rrggbb.</summary>
 	[JsonPropertyName("voidColor")]
@@ -412,7 +422,7 @@ public sealed partial class ForgeEditor
 	/// <summary>The player character of play mode.</summary>
 	public PlayerSettings Player { get; set; } = PlayerSettings.Default();
 
-	/// <summary>The player character of play mode in terrain maps, when <see cref="Human2Terrain"/> is on.</summary>
+	/// <summary>The player character of play mode in terrain maps, when <see cref="HumanTerrain"/> is on.</summary>
 	public PlayerSettings TerrainPlayer { get; set; } = PlayerSettings.TerrainDefault();
 
 	/// <summary>The custom style sheet laid over the colour scheme.</summary>
@@ -562,7 +572,7 @@ public sealed partial class ForgeEditor
 		Clock24 = s.Clock24 ?? Clock24;
 		OutputHidden.UnionWith(s.OutputHidden ?? []);
 		ShowHud = s.ShowHud ?? ShowHud;
-		Human2Terrain = s.Human2Terrain ?? Human2Terrain;
+		HumanTerrain = s.HumanTerrain ?? HumanTerrain;
 		if (s.VoidColor is not null && ParseHexColor(s.VoidColor, out var voidColor))
 			VoidColor = voidColor;
 		if (s.SelBorderColor is not null && ParseHexColor(s.SelBorderColor, out var borderColor))
@@ -591,6 +601,7 @@ public sealed partial class ForgeEditor
 		if (s.TerrainPlayer is not null)
 		{
 			s.TerrainPlayer.Normalize(PlayerSettings.TerrainDefault());
+			s.TerrainPlayer.RenameHuman();
 			TerrainPlayer = s.TerrainPlayer;
 		}
 		SetUiFont(s.UiFont ?? "", s.UiFontStyle ?? UiFontStyle, s.UiFontSize ?? 0);
@@ -651,7 +662,7 @@ public sealed partial class ForgeEditor
 			Clock24 = Clock24,
 			OutputHidden = [.. OutputHidden],
 			ShowHud = ShowHud,
-			Human2Terrain = Human2Terrain,
+			HumanTerrain = HumanTerrain,
 			VoidColor = HexColor(VoidColor),
 			SelBorderColor = HexColor(SelBorderColor),
 			SelBorderWidth = SelBorderWidth,
