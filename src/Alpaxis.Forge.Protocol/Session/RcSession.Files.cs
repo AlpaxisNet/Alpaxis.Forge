@@ -316,6 +316,9 @@ public sealed partial class RcSession
 
     // ---- Uploads -----------------------------------------------------------------------------------------------------------
 
+    /// <summary>The names whose upload was stopped between two pieces: the server still waits for the rest, so the next one has to begin anew.</summary>
+    private readonly HashSet<string> _halfSent = new(StringComparer.Ordinal);
+
     internal Task<bool> FileBrowserUpload(RcFileBrowser view, string path, ReadOnlyMemory<byte> content, CancellationToken cancellationToken)
     {
         if (cancellationToken.IsCancellationRequested) return FalseTask;
@@ -326,7 +329,8 @@ public sealed partial class RcSession
             if (!IsBareName(name) || !IsSafeFolder(folder)) return Refused($"\"{path}\" is not a file name the server accepts.");
             byte[] nameBytes = RcText.GetBytes(name);
             var packets = new List<byte[]>();
-            if (bytes.Length <= UploadChunkSize)
+            bool pieces = _halfSent.Remove(name) || bytes.Length > UploadChunkSize;
+            if (!pieces)
             {
                 AddRawUpload(packets, nameBytes, bytes, 0, bytes.Length);
             }
@@ -343,17 +347,21 @@ public sealed partial class RcSession
             long total = bytes.Length;
             view.ReportProgress(path, 0, total, upload: true);
             // Every frame of the upload is queued as one item, so nothing (another folder change in particular) can come between them.
+            // A stopped upload ends between two pieces (each is two frames) and without its end, so the server keeps the file it has.
+            int sent = 0;
             Task<bool> upload = SendRcNow(packets, written =>
             {
-                long done = frameCount <= 1 ? total : Math.Min(total, (long)(written / 2) * UploadChunkSize);
+                sent = written;
+                long done = !pieces ? total : Math.Min(total, (long)(written / 2) * UploadChunkSize);
                 if (written == frameCount) done = total;
                 Post(() => view.ReportProgress(path, done, total, upload: true));
-            });
+            }, index => cancellationToken.IsCancellationRequested && (index == 0 || (pieces && index % 2 == 1)));
             bool success = await cd.ConfigureAwait(false) & await upload.ConfigureAwait(false);
             await OnContextAsync(() =>
             {
                 view.EndUpload(path);
-                if (!success) view.RaiseTransferFailed(path, _lastError ?? "The upload could not be sent.");
+                if (!success && pieces && sent > 0) _halfSent.Add(name);
+                if (!success && !cancellationToken.IsCancellationRequested) view.RaiseTransferFailed(path, _lastError ?? "The upload could not be sent.");
             }).ConfigureAwait(false);
             return success;
         }, false);

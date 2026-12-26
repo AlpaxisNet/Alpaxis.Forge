@@ -135,7 +135,10 @@ public sealed partial class ForgeEditor
 		while (node is { Kind: not NodeKind.Folder })
 			node = node.Parent;
 		if (node is null)
+		{
+			RefreshExplorer();
 			return;
+		}
 		node.Open = true;
 		LoadNode(node);
 	}

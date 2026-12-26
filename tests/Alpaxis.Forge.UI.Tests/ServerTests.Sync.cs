@@ -141,12 +141,12 @@ public sealed partial class ServerTests
 	public async Task The_sync_button_is_always_there_and_says_what_it_is()
 	{
 		_studio.Draw();
-		Assert.True(_studio.Rects["explorer.sync"].Dx > 40);
+		Assert.Equal(24, _studio.Rects["explorer.sync"].Dx);
 		_studio.Click("explorer.sync");
 		_studio.Picture("268-sync-button-offline");
 		Assert.DoesNotContain(Row("workspace"), _studio.Rects.Keys);
 		await OpenSyncAsync();
-		Assert.True(_studio.Rects["explorer.sync"].Dx > 40);
+		Assert.Equal(24, _studio.Rects["explorer.sync"].Dx);
 		Assert.True(_studio.Rects["explorer.search"].Dx > 80);
 		_studio.Click(Row("files"));
 		_game.EmulateFileBrowser = false;
@@ -157,7 +157,7 @@ public sealed partial class ServerTests
 		await _studio.WaitAsync(() => !_studio.Editor.SyncState("Test Land").FileSyncActive, "the end of the sync");
 		_studio.Editor.ExplorerWidth = 245;
 		_studio.Resize(900, 600);
-		Assert.True(_studio.Rects["explorer.search"].Max.X <= _studio.Rects["explorer.players"].Min.X && _studio.Rects["explorer.players"].Max.X <= _studio.Rects["explorer.sync"].Min.X && _studio.Rects["explorer.sync"].Max.X <= _studio.Rects["explorer.backup"].Min.X);
+		Assert.True(_studio.Rects["explorer.search"].Max.X <= _studio.Rects["explorer.refresh"].Min.X && _studio.Rects["explorer.refresh"].Max.X <= _studio.Rects["explorer.players"].Min.X && _studio.Rects["explorer.players"].Max.X <= _studio.Rects["explorer.sync"].Min.X && _studio.Rects["explorer.sync"].Max.X <= _studio.Rects["explorer.backup"].Min.X);
 		_studio.Resize(1500, 900);
 		_game.EmulateFileBrowser = true;
 		EndSyncTest();

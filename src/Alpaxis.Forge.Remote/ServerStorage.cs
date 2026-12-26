@@ -458,7 +458,7 @@ public sealed class ServerStorage : IFarFiles, IDisposable
 		TextEventArgs answer;
 		try
 		{
-			answer = await AskAsync<TextEventArgs>(handler => _session.FileBrowserMessageReceived += handler, handler => _session.FileBrowserMessageReceived -= handler, message => UploadAnswer.Read(folder, name, message.Text) is not null, () => _files.UploadAsync(folder + name, content, cancel), "the upload of " + folder + name, cancel).ConfigureAwait(false);
+			answer = await AskAsync<TextEventArgs>(handler => _session.FileBrowserMessageReceived += handler, handler => _session.FileBrowserMessageReceived -= handler, message => UploadAnswer.Read(folder, name, message.Text) is not null, async () => await _files.UploadAsync(folder + name, content, cancel).ConfigureAwait(false) || (cancel.IsCancellationRequested ? throw new OperationCanceledException(cancel) : false), "the upload of " + folder + name, CancellationToken.None).ConfigureAwait(false);
 		}
 		catch (TimeoutException)
 		{

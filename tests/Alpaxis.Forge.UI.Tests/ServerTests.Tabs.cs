@@ -154,6 +154,15 @@ public sealed partial class ServerTests
 		Assert.DoesNotContain("explorer.connect", _studio.Rects.Keys);
 		Assert.Equal("Test Land", _studio.Editor.ServerName);
 		_studio.Picture("335-my-files");
+		await File.WriteAllTextAsync(Path.Combine(own, "later.txt"), "later");
+		_studio.Click("explorer.refresh");
+		await _studio.ShownAsync("explorer:later.txt");
+		_studio.Click("server.tab:Test Land");
+		_game.Files["levels/other.txt"] = "x"u8.ToArray();
+		_studio.Click("explorer.refresh");
+		await _studio.ShownAsync("explorer:other.txt");
+		_studio.Picture("337-refresh");
+		_studio.Click("column:own");
 		_studio.Carry("explorer:mine.txt", "server.tab:Test Land");
 		await _studio.ShownAsync("explorer:start.nw");
 		_studio.MoveTo("explorer:start.nw");
@@ -196,6 +205,48 @@ public sealed partial class ServerTests
 		Assert.True(shown);
 		_studio.Draw();
 		Assert.DoesNotContain("status.progress", _studio.Rects.Keys);
+	}
+
+	[AvaloniaFact]
+	public async Task A_transfer_is_stopped_with_the_button_beside_its_bar()
+	{
+		await ConnectAsync();
+		await OpenLevelsFolderAsync();
+		var names = Enumerable.Range(0, 12).Select(number => $"w/up{number}.png").ToList();
+		foreach (var name in names)
+			_studio.Files[name] = new byte[400_000];
+		var row = _studio.Rects["explorer:start.nw"];
+		_studio.Editor.DropFiles(names, new Geometry.PointI(row.Min.X + 30, row.Min.Y + 5));
+		await _studio.WaitAsync(() => _studio.Editor.Status.Contains("(3 of 12)", StringComparison.Ordinal) && _studio.Rects.ContainsKey("status.stop"), "the third file");
+		_studio.Click("status.stop");
+		await _studio.WaitAsync(() => _studio.Editor.Status.StartsWith("Stopped; uploaded ", StringComparison.Ordinal), "the end");
+		Assert.InRange(_game.Files.Keys.Count(name => name.StartsWith("levels/up", StringComparison.Ordinal)), 2, 11);
+		_studio.Draw();
+		Assert.DoesNotContain("status.stop", _studio.Rects.Keys);
+	}
+
+	[AvaloniaFact]
+	public async Task A_stopped_upload_leaves_the_file_of_the_server_as_it_was()
+	{
+		await ConnectAsync();
+		var files = _studio.Editor.Connections[0].Files;
+		_game.Files["levels/big.bin"] = "old"u8.ToArray();
+		using var stop = new CancellationTokenSource();
+		void Hears(object? sender, Protocol.Session.FileTransferProgressEventArgs e)
+		{
+			if (e.Upload && e.Transferred > 0)
+				stop.Cancel();
+		}
+		files.Transferred += Hears;
+		var sending = files.UploadAsync("levels/big.bin", new byte[30_000_000], stop.Token);
+		await _studio.WaitAsync(() => sending.IsCompleted, "the stop");
+		files.Transferred -= Hears;
+		await Assert.ThrowsAnyAsync<OperationCanceledException>(() => sending);
+		Assert.Equal("old"u8.ToArray(), _game.Files["levels/big.bin"]);
+		var next = files.UploadAsync("levels/big.bin", "new"u8.ToArray());
+		await _studio.WaitAsync(() => next.IsCompleted, "the next upload");
+		await next;
+		Assert.Equal("new"u8.ToArray(), _game.Files["levels/big.bin"]);
 	}
 
 	[AvaloniaFact]

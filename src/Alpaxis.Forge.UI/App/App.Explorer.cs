@@ -146,7 +146,7 @@ public sealed partial class ForgeEditor
 			c.MarkRect("explorer.backup", keep);
 		if (offers && c.Button(Bs("explorerBackup"), keep, runs ? "Backup " + (_backupProgress.FoldersTotal == 0 ? 0 : 100 * _backupProgress.FoldersDone / _backupProgress.FoldersTotal).ToString(CultureInfo.InvariantCulture) + "%" : "", new ButtonOptions { Kind = ButtonKind.Toolbar, Icon = runs ? null : Icon("save", c.Th.Text), IconSize = 12, Tooltip = "Back up the server's files" }))
 			OpenBackup();
-		var sync = CanSync ? SyncButtonPlace(c, RectI.From(r.Min.X + 6, keep.Min.Y, offers ? keep.Min.X - 4 : keep.Min.X, keep.Max.Y)) : keep;
+		var sync = CanSync ? RectI.From((offers ? keep.Min.X - 4 : keep.Min.X) - c.Dp(24), keep.Min.Y, offers ? keep.Min.X - 4 : keep.Min.X, keep.Max.Y) : keep;
 		if (sync != keep)
 			DrawSyncButton(c, sync, ListedServer);
 		var people = RectI.From(sync.Min.X - 4 - c.Dp(24), keep.Min.Y, sync.Min.X - 4, keep.Max.Y);
@@ -158,7 +158,11 @@ public sealed partial class ForgeEditor
 		}
 		else
 			people = sync;
-		var search = RectI.From(r.Min.X + 6, y + 6, offers || people != keep ? people.Min.X - 4 : r.Max.X - 6, y + 6 + c.Dp(24));
+		var fresh = RectI.From((offers || people != keep ? people.Min.X - 4 : r.Max.X - 6) - c.Dp(24), keep.Min.Y, offers || people != keep ? people.Min.X - 4 : r.Max.X - 6, keep.Max.Y);
+		c.MarkRect("explorer.refresh", fresh);
+		if (c.Button(Bs("explorerRefresh"), fresh, "", new ButtonOptions { Kind = ButtonKind.Toolbar, Icon = Icon("sync", c.Th.Text), IconSize = 12, Disabled = ListedServer is { IsOpen: false } || (ListedServer is null && Tree.Folder == ""), Tooltip = "Refresh the files" }))
+			RefreshExplorer();
+		var search = RectI.From(r.Min.X + 6, y + 6, fresh.Min.X - 4, y + 6 + c.Dp(24));
 		c.MarkRect("explorer.search", search);
 		var (filter, _) = c.Input(Tree.Filter, search, "", "Search");
 		if (LeavesSearch(Tree.Filter))
@@ -346,6 +350,23 @@ public sealed partial class ForgeEditor
 		node.Open = !node.Open;
 		if (node is { Open: true, Kind: NodeKind.Folder, Children: null })
 			LoadNode(node);
+	}
+
+	/// <summary>Lists every folder again that is shown, and the players of the server.</summary>
+	private void RefreshExplorer()
+	{
+		void Again(ExplorerNode node)
+		{
+			if (node.Kind != NodeKind.Folder || node.Children is not { } children)
+				return;
+			LoadNode(node);
+			children.Where(child => child.Open).ToList().ForEach(Again);
+		}
+		if (ListedServer is null && Assets.Workspace != "")
+			Assets.SetWorkspace(Assets.Workspace);
+		if (ListedServer is { IsOpen: true } server)
+			Fire(server.RefreshPlayersAsync);
+		Tree.Roots.ToList().ForEach(Again);
 	}
 
 	/// <summary>Lists the folder of a node; folders that were open inside it stay open.</summary>

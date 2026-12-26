@@ -163,24 +163,14 @@ public sealed partial class ForgeEditor
 		});
 	}
 
-	/// <summary>What the button of a sync says: how far it is, how many changes wait for a decision, or only its name.</summary>
-	private static string SyncLabel(SyncView? view) => view is { Asks: > 0 } ? string.Create(CultureInfo.InvariantCulture, $"Sync ({view.Asks})") : view is { Runs: true, Now.Percent: < 100 } ? string.Create(CultureInfo.InvariantCulture, $"{view.Now.Percent}%") : "Sync";
-
-	/// <summary>The place of the sync button at the end of a row: as wide as its text when that leaves enough of the row for the search, else as its icon.</summary>
-	private RectI SyncButtonPlace(UiContext c, RectI row)
-	{
-		var wide = Math.Max(LabelWidth(c, "100%"), LabelWidth(c, SyncLabel(Server is { } server ? _syncs.GetValueOrDefault(server.Name) : null))) + 18;
-		return row with { Min = new PointI(row.Max.X - (row.Dx - wide < c.Dp(112) ? c.Dp(24) : wide), row.Min.Y) };
-	}
-
-	/// <summary>Draws the button that opens the sync of a server; its text and colour say whether it runs or waits for a decision.</summary>
+	/// <summary>Draws the button that opens the sync of a server; its colour and hint say whether it runs or waits for a decision.</summary>
 	private void DrawSyncButton(UiContext c, RectI r, ServerConnection? server)
 	{
 		var view = server is null ? null : _syncs.GetValueOrDefault(server.Name);
 		var state = view is null ? "" : view.Asks > 0 ? string.Create(CultureInfo.InvariantCulture, $": {view.Asks} changes need your decision") : view.Runs ? view.Now.Percent < 100 ? string.Create(CultureInfo.InvariantCulture, $": {view.Now.Percent}%") : ": running" : "";
 		var ink = server is null ? c.Th.TextFaint : view is null || state == "" ? c.Th.Text : view.Asks > 0 ? c.Th.Warning : c.Th.Accent;
 		c.MarkRect("explorer.sync", r);
-		if (c.Button(Bs("explorerSync"), r, r.Dx > c.Dp(24) ? SyncLabel(view) : "", new ButtonOptions { Kind = ButtonKind.Toolbar, Icon = Icon("branch", ink), IconSize = 12, Disabled = server is null, Tooltip = server is null ? "Connect to a server to keep it in a folder and in git" : "Sync and git backups" + state }))
+		if (c.Button(Bs("explorerSync"), r, "", new ButtonOptions { Kind = ButtonKind.Toolbar, Icon = Icon("branch", ink), IconSize = 12, Disabled = server is null, Tooltip = server is null ? "Connect to a server to keep it in a folder and in git" : "Sync and git backups" + state }))
 			OpenSync(server!);
 	}
 

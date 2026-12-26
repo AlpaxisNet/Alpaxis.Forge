@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 using Alpaxis.Forge.Editing;
 using Alpaxis.Forge.Formats;
@@ -26,7 +27,7 @@ public sealed partial class ForgeEditor
 	private (ExplorerNode? Node, DateTime Since) _dropOver;
 
 	/// <summary>A file on its way into a folder: its name, where it comes from and how it is read.</summary>
-	private sealed record IncomingFile(string Name, string From, Func<Task<byte[]?>> ReadAsync);
+	private sealed record IncomingFile(string Name, string From, Func<CancellationToken, Task<byte[]?>> ReadAsync);
 
 	/// <summary>Shows where files that are dragged over the window would go; null when they left it.</summary>
 	/// <param name="at">Where the pointer is.</param>
@@ -75,7 +76,7 @@ public sealed partial class ForgeEditor
 		});
 	}
 
-	private IncomingFile Incoming(string path) => new(GoPath.Base(path), path, () => Storage.ReadAsync(path));
+	private IncomingFile Incoming(string path) => new(GoPath.Base(path), path, stop => Storage.ReadAsync(path, stop));
 
 	/// <summary>The folder that gets what is dropped at a place: the one there, the one the file there is in, or below the rows the one that is picked.</summary>
 	private ExplorerNode? DropFolder(PointI at)
@@ -181,11 +182,11 @@ public sealed partial class ForgeEditor
 			throw new IOException($"{twice.Count()} of the files are named {twice.Key}; one folder cannot hold them.");
 		var taken = files.Where(file => names.Contains(file.Name)).Select(file => file.Name).ToList();
 		var (doing, done) = up ? ("Uploading", "Uploaded") : files.Any(file => ServerPath.IsServer(file.From)) ? ("Downloading", "Downloaded") : ("Copying", "Copied");
-		void Run() => WorkThrough(files, file => file.Name, doing, done, async file =>
+		void Run() => WorkThrough(files, file => file.Name, doing, done, async (file, stop) =>
 		{
-			var data = await file.ReadAsync().ConfigureAwait(true) ?? throw new IOException(file.Name + " does not exist any more.");
+			var data = await file.ReadAsync(stop).ConfigureAwait(true) ?? throw new IOException(file.Name + " does not exist any more.");
 			if (up)
-				await OpenServer(server).Files.UploadAsync(place + "/" + file.Name, data).ConfigureAwait(true);
+				await OpenServer(server).Files.UploadAsync(place + "/" + file.Name, data, stop).ConfigureAwait(true);
 			else
 				await Storage.WriteAsync(Target(file), data).ConfigureAwait(true);
 		}, up ? ServerNamed(server) : files.Select(file => ServerAt(file.From)).FirstOrDefault(from => from is not null), folder);
@@ -201,6 +202,7 @@ public sealed partial class ForgeEditor
 		public string Name { get; set; } = "";
 		public int Done { get; set; }
 		public double Part { get; set; }
+		public CancellationTokenSource Stop { get; } = new();
 		public double Share => Math.Min(1, (Done + Part) / files);
 	}
 
@@ -212,7 +214,11 @@ public sealed partial class ForgeEditor
 		if (_work is not { } work)
 			return line.Max.X;
 		var middle = line.Min.Y + line.Dy / 2;
-		var bar = RectI.From(line.Max.X - c.Dp(8 + 64), middle - c.Dp(3), line.Max.X - c.Dp(8), middle + c.Dp(3));
+		var stop = RectI.From(line.Max.X - c.Dp(22), middle - c.Dp(8), line.Max.X - c.Dp(6), middle + c.Dp(8));
+		c.MarkRect("status.stop", stop);
+		if (c.Button(Bs("status.stop"), stop, "", new ButtonOptions { Kind = ButtonKind.Flat, Icon = Icon("times", c.Th.Text), IconSize = 9, Disabled = work.Stop.IsCancellationRequested, Tooltip = "Stop" }))
+			work.Stop.Cancel();
+		var bar = RectI.From(stop.Min.X - c.Dp(4 + 64), middle - c.Dp(3), stop.Min.X - c.Dp(4), middle + c.Dp(3));
 		c.MarkRect("status.progress", bar);
 		c.Fill(bar, c.Th.InputBg);
 		c.Fill(RectI.From(bar.Min.X, bar.Min.Y, bar.Min.X + (int)Math.Round(bar.Dx * work.Share), bar.Max.Y), c.Th.Accent);
@@ -220,9 +226,9 @@ public sealed partial class ForgeEditor
 	}
 
 	/// <summary>Does the same with one file after the other, goes on when one fails, and lists the changed folders again.</summary>
-	private void WorkThrough<T>(IReadOnlyList<T> files, Func<T, string> name, string doing, string done, Func<T, Task> work, ServerConnection? server, params string[] folders) => Fire(async () =>
+	private void WorkThrough<T>(IReadOnlyList<T> files, Func<T, string> name, string doing, string done, Func<T, CancellationToken, Task> work, ServerConnection? server, params string[] folders) => Fire(async () =>
 	{
-		var (failed, reason, state) = (0, "", new FileWork(files.Count));
+		var (finished, failed, reason, state) = (0, 0, "", new FileWork(files.Count));
 		void Hears(object? sender, FileTransferProgressEventArgs e)
 		{
 			if (e.Total <= 0 || !GoPath.Base(e.Path).Equals(state.Name, StringComparison.OrdinalIgnoreCase))
@@ -233,14 +239,19 @@ public sealed partial class ForgeEditor
 		if (server is not null)
 			server.Files.Transferred += Hears;
 		_work = state;
-		for (var index = 0; index < files.Count; index++)
+		for (var index = 0; index < files.Count && !state.Stop.IsCancellationRequested; index++)
 		{
 			(state.Done, state.Part, state.Name) = (index, 0, name(files[index]));
 			_status = doing + " " + name(files[index]) + (files.Count == 1 ? "" : string.Create(CultureInfo.InvariantCulture, $" ({index + 1} of {files.Count})"));
 			Host.RequestFrame();
 			try
 			{
-				await work(files[index]).ConfigureAwait(true);
+				await work(files[index], state.Stop.Token).ConfigureAwait(true);
+				finished++;
+			}
+			catch (Exception stopped) when (state.Stop.IsCancellationRequested && (stopped is OperationCanceledException or IOException))
+			{
+				break;
 			}
 			catch (Exception failure) when (failure is IOException or UnauthorizedAccessException or TimeoutException)
 			{
@@ -257,7 +268,7 @@ public sealed partial class ForgeEditor
 			server.Files.Transferred -= Hears;
 		_work = _work == state ? null : _work;
 		var count = files.Count - failed;
-		_status = files.Count == 1 ? failed == 0 ? done + " " + name(files[0]) : reason : string.Create(CultureInfo.InvariantCulture, $"{done} {count} of {files.Count} files") + (failed == 0 ? "" : server is null ? ": " + reason : "; the output says why");
+		_status = state.Stop.IsCancellationRequested && finished + failed < files.Count ? string.Create(CultureInfo.InvariantCulture, $"Stopped; {char.ToLowerInvariant(done[0])}{done[1..]} {finished} of {files.Count} files") : files.Count == 1 ? failed == 0 ? done + " " + name(files[0]) : reason : string.Create(CultureInfo.InvariantCulture, $"{done} {count} of {files.Count} files") + (failed == 0 ? "" : server is null ? ": " + reason : "; the output says why");
 		if (folders.Any(folder => !ServerPath.IsServer(folder)) && Assets.Workspace != "")
 			Assets.SetWorkspace(Assets.Workspace);
 		foreach (var folder in folders.Distinct())
@@ -293,7 +304,7 @@ public sealed partial class ForgeEditor
 	private void MoveFiles(IReadOnlyList<string> paths, string folder)
 	{
 		var remote = ServerPath.TryParse(folder, out var server, out var place);
-		WorkThrough(paths, GoPath.Base, "Moving", "Moved", async path =>
+		WorkThrough(paths, GoPath.Base, "Moving", "Moved", async (path, stop) =>
 		{
 			var to = folder.TrimEnd('/', '\\') + "/" + GoPath.Base(path);
 			if (ServerPath.TryParse(path, out _, out var from))
@@ -337,7 +348,7 @@ public sealed partial class ForgeEditor
 				return ConvertInstead;
 			if (name == label)
 				return "";
-			WorkThrough([path], _ => label, "Renaming", "Renamed", async _ =>
+			WorkThrough([path], _ => label, "Renaming", "Renamed", async (_, _) =>
 			{
 				var to = FolderOf(path) + "/" + name;
 				if (ServerPath.TryParse(path, out var server, out var from))
@@ -361,7 +372,7 @@ public sealed partial class ForgeEditor
 		var remote = ServerPath.TryParse(files[0].Path, out var server, out _);
 		var what = files is [{ Kind: NodeKind.Folder } folder] ? "the folder " + folder.Label + " with everything in it" : NameFiles(files);
 		var after = remote || !_own!.Recycles(files[0].Path) ? "This cannot be undone." : "You can get " + (files.Count == 1 ? "it" : "them") + " back from the recycle bin.";
-		AskConfirm($"Delete {what}{(remote ? " from " + server : "")}? {after}", false, () => WorkThrough([.. files.Select(file => file.Path)], GoPath.Base, "Deleting", "Deleted", async path =>
+		AskConfirm($"Delete {what}{(remote ? " from " + server : "")}? {after}", false, () => WorkThrough([.. files.Select(file => file.Path)], GoPath.Base, "Deleting", "Deleted", async (path, stop) =>
 		{
 			if (ServerPath.TryParse(path, out _, out var place))
 			{
@@ -431,7 +442,7 @@ public sealed partial class ForgeEditor
 	{
 		var picked = await Host.PickFilesAsync().ConfigureAwait(true);
 		if (picked.Count > 0)
-			CopyFiles([.. picked.Select(file => new IncomingFile(file.Name, file.Path, () => Task.FromResult<byte[]?>(file.Content)))], folder.Path);
+			CopyFiles([.. picked.Select(file => new IncomingFile(file.Name, file.Path, _ => Task.FromResult<byte[]?>(file.Content)))], folder.Path);
 	});
 
 	private void AskUpload(IReadOnlyList<ExplorerNode> files)
@@ -505,7 +516,7 @@ public sealed partial class ForgeEditor
 		return level.Data();
 	}
 
-	private void UpdateLevels(ServerConnection? server, IReadOnlyList<string> levels) => WorkThrough(levels, level => level, "Updating", "Asked the server to update", async level =>
+	private void UpdateLevels(ServerConnection? server, IReadOnlyList<string> levels) => WorkThrough(levels, level => level, "Updating", "Asked the server to update", async (level, _) =>
 	{
 		if (server is null || !await server.UpdateLevelAsync(level).ConfigureAwait(true))
 			throw new IOException(level + " could not be updated.");
