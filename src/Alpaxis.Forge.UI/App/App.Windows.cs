@@ -86,8 +86,8 @@ public sealed partial class ForgeEditor
 			view.Now = Keep();
 			if (view.Float is not null && _activeDoc is { } chosen && chosen != before)
 			{
-				ShowIn(DocsIn, chosen);
-				ShowWindowOf(DocsIn);
+				ShowIn(chosen.View, chosen);
+				ShowWindowOf(chosen.View);
 			}
 		}
 		finally
@@ -158,7 +158,7 @@ public sealed partial class ForgeEditor
 			_ownDoc = Active >= 0 && Active < Docs.Count ? Docs[Active] : null;
 			return;
 		}
-		_active = _ownDoc is { } own && own.View == DocsIn && Docs.IndexOf(own) is >= 0 and var at ? at : NearDoc(Active);
+		_active = _ownDoc is { } own && own.View == DocsIn && Docs.IndexOf(own) is >= 0 and var at ? at : _ownDoc is null && DocsIn is null ? -1 : NearDoc(Active);
 		_activeDoc = _active >= 0 ? Docs[_active] : null;
 		_ownDoc = _activeDoc;
 		ShowIn(doc.View, doc);
@@ -215,9 +215,10 @@ public sealed partial class ForgeEditor
 	/// <param name="doc">The document of the tab.</param>
 	/// <param name="place">Where the window goes on the screen, in device pixels.</param>
 	/// <param name="size">Its size in device pixels.</param>
-	private void OpenWindowFor(Doc doc, PointI place, PointI size)
+	/// <param name="beside">Whether the document closes with the window.</param>
+	private void OpenWindowFor(Doc doc, PointI place, PointI size, bool beside = false)
 	{
-		var view = new EditorView(this);
+		var view = new EditorView(this) { Beside = beside };
 		_views.Add(view);
 		GiveTab(doc, view);
 		if (!AnyModal())
@@ -225,7 +226,20 @@ public sealed partial class ForgeEditor
 		view.Window = Host.OpenWindow(new WindowContent(view, place, size, () => EndView(view), paths => OpenFiles(paths), new PointI((int)(MinCompactWidth * _unit), (int)(MinCompactHeight * _unit)), _ => { }));
 	}
 
-	/// <summary>Gives the tabs of a closed window back to the main one.</summary>
+	/// <summary>Whether the tabs of a window close with it, because the main window is or was the small one.</summary>
+	private bool ClosesTabs(EditorView view) => view.Beside || (_mainState?.Compact ?? Compact);
+
+	/// <summary>Closes the window that is drawn; it stays when its tabs would lose changes and the user wants to keep them.</summary>
+	private void CloseView(EditorView view)
+	{
+		var docs = Docs.Where(doc => doc.View == view).ToList();
+		if (view.Float is null && ClosesTabs(view) && docs.Exists(LosesWork))
+			CloseDocs(docs);
+		else
+			view.Window?.Close();
+	}
+
+	/// <summary>Closes the tabs of a closed window or gives them back to the main one.</summary>
 	private void EndView(EditorView view)
 	{
 		if (!_views.Remove(view))
@@ -252,12 +266,15 @@ public sealed partial class ForgeEditor
 			ResetLevelSelection();
 			_selectionIn = null;
 		}
-		foreach (var doc in Docs.Where(doc => doc.View == view))
-			doc.View = null;
+		if (ClosesTabs(view))
+			foreach (var doc in Docs.Where(doc => doc.View == view && !LosesWork(doc)).ToList())
+				CloseDoc(Docs.IndexOf(doc));
+		var back = Docs.Where(doc => doc.View == view).ToList();
+		back.ForEach(doc => doc.View = null);
 		foreach (var window in _floats.Where(window => window.View == view))
 			window.View = null;
-		if (Active < 0 && Docs.Count > 0)
-			Active = view.Now.Shown is { } shown && Docs.Contains(shown) ? Docs.IndexOf(shown) : Docs.Count - 1;
+		if (Active < 0 && back.Count > 0)
+			Active = Docs.IndexOf(view.Now.Shown is { } shown && back.Contains(shown) ? shown : back[^1]);
 		Host.RequestFrame();
 	}
 

@@ -63,7 +63,7 @@ public sealed partial class ForgeEditor
 		if (Control("winClose", closeRect, new Rgba(0xc4, 0x2b, 0x1c), white, (p, ink) => Strokes(p, ink, 1.44, [(1, 1), (9, 9)], [(9, 1), (1, 9)])))
 		{
 			if (_view is not null)
-				_view.Window?.Close();
+				CloseView(_view);
 			else if (!HideInstead())
 				CloseProgram();
 		}

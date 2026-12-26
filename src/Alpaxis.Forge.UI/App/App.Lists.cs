@@ -170,7 +170,7 @@ public sealed partial class ForgeEditor
 		_besideCompact = null;
 		if (!Docs.Contains(doc) || doc.View is not null)
 			return;
-		OpenWindowFor(doc, WindowPlace + new PointI(c.Dp(48), c.Dp(48)), new PointI(c.Dp(900), c.Dp(620)));
+		OpenWindowFor(doc, WindowPlace + new PointI(c.Dp(48), c.Dp(48)), new PointI(c.Dp(900), c.Dp(620)), true);
 		Active = before is null ? -1 : Docs.IndexOf(before);
 	}
 }

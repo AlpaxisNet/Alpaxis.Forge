@@ -45,6 +45,9 @@ internal sealed class EditorView(ForgeEditor editor) : IThemedScreen
 	/// <summary>What gets the keys in its first frame.</summary>
 	public object? Keys { get; set; }
 
+	/// <summary>Whether its document was opened from a list beside the small window and closes with it.</summary>
+	public bool Beside { get; init; }
+
 	/// <summary>Whether it is being closed because its dialog is done.</summary>
 	public bool Ends { get; set; }
 

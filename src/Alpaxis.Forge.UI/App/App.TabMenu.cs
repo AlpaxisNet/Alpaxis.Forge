@@ -70,8 +70,11 @@ public sealed partial class ForgeEditor
 		ShowItems(c, at);
 	}
 
+	/// <summary>Whether a document has changes that closing its tab would lose.</summary>
+	private static bool LosesWork(Doc doc) => Unsaved(doc) || doc.Level is { Dirty: true } || doc.GaniDirty;
+
 	/// <summary>Closes tabs, after a question when changes would be lost.</summary>
-	private void CloseDocs(IReadOnlyList<Doc> docs) => AskAbout([.. docs.Where(doc => Unsaved(doc) || doc.Level is { Dirty: true } || doc.GaniDirty)], docs.Count == 1 ? "Close the tab" : "Close the tabs", () =>
+	private void CloseDocs(IReadOnlyList<Doc> docs) => AskAbout([.. docs.Where(LosesWork)], docs.Count == 1 ? "Close the tab" : "Close the tabs", () =>
 	{
 		foreach (var doc in docs)
 			CloseDoc(Docs.IndexOf(doc));

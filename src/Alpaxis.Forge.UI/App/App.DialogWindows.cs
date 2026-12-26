@@ -136,6 +136,6 @@ public sealed partial class ForgeEditor
 	private void LeaveDialog(EditorView view)
 	{
 		if (_front == view)
-			_front = _views.FindLast(other => other != view && other is { Float: Dialog, Ends: false }) ?? HomeOf(view);
+			_front = _views.FindLast(other => other != view && other is { Float: Dialog, Ends: false }) ?? (view.Float is null ? null : HomeOf(view));
 	}
 }
