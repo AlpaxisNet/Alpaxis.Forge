@@ -181,6 +181,35 @@ public sealed class SpotTests : IDisposable
 	}
 
 	[AvaloniaFact]
+	public async Task Fill_repeats_the_tiles_of_the_tileset_or_the_copied_ones()
+	{
+		await OpenAsync("house.apx");
+		var level = Level;
+		Array.Fill(level.Level.Layers[0].Tiles, 5);
+		for (var row = 0; row < 64; row++)
+			level.Level.SetTile(0, 20, row, 9);
+		(level.Tool, level.Selected, level.BrushW, level.BrushH) = (Editing.EditTool.Fill, 5, 2, 2);
+		var canvas = _studio.Rects["canvas"];
+		void FillAt(int column, int row) => _studio.Click(new Avalonia.Point(canvas.Min.X + level.PanX + (column + 0.5) * 16 * level.Scale, canvas.Min.Y + level.PanY + (row + 0.5) * 16 * level.Scale));
+		int Tile(int column, int row) => level.Level.GetTile(0, column, row);
+		(level.PanX, level.PanY) = (0, 0);
+		FillAt(4, 4);
+		var under = 5 + level.TileColumns();
+		Assert.Equal((5, 6, under, under + 1, 5, 6), (Tile(4, 4), Tile(5, 4), Tile(4, 5), Tile(5, 5), Tile(0, 0), Tile(3, 2)));
+		Assert.Equal((9, 5), (Tile(20, 4), Tile(21, 4)));
+		level.Level.SetTile(0, 30, 10, 40);
+		level.Level.SetTile(0, 31, 10, 41);
+		level.Level.SetTile(0, 32, 10, 42);
+		_studio.Editor.Selection = new() { Active = true, X1 = 30, Y1 = 10, X2 = 32, Y2 = 10 };
+		_studio.Editor.CopySelection(false);
+		_studio.Editor.Selection = new();
+		FillAt(24, 4);
+		Assert.Equal((40, 41, 42, 40, 42, 5), (Tile(24, 4), Tile(25, 4), Tile(26, 9), Tile(27, 4), Tile(23, 4), Tile(4, 4)));
+		_studio.Press(PhysicalKey.Z, RawInputModifiers.Control);
+		Assert.Equal(5, Tile(24, 4));
+	}
+
+	[AvaloniaFact]
 	public async Task A_player_arrives_at_the_spot()
 	{
 		await OpenAsync("house.apx");

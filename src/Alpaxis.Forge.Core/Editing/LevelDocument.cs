@@ -562,12 +562,18 @@ public sealed partial class LevelDocument
 		return view;
 	}
 
-	/// <summary>Sets a brush-shaped block of tiles with its corner at a tile.</summary>
-	public void Paint(int tileX, int tileY, int tile)
+	/// <summary>The tiles of the brush whose first one is given, turned as set, and how many are in a row.</summary>
+	private (int[] Tiles, int Width) Brush(int tile)
 	{
 		var width = Math.Max(1, BrushW);
 		var perRow = TileColumns();
-		var (tiles, across) = TileTurn.Whole([.. Enumerable.Range(0, width * Math.Max(1, BrushH)).Select(at => tile < 0 ? tile : tile + at % width + at / width * perRow)], width, Turn);
+		return TileTurn.Whole([.. Enumerable.Range(0, width * Math.Max(1, BrushH)).Select(at => tile < 0 ? tile : tile + at % width + at / width * perRow)], width, Turn);
+	}
+
+	/// <summary>Sets a brush-shaped block of tiles with its corner at a tile.</summary>
+	public void Paint(int tileX, int tileY, int tile)
+	{
+		var (tiles, across) = Brush(tile);
 		for (var at = 0; at < tiles.Length; at++)
 		{
 			var (x, y) = (tileX + at % across, tileY + at / across);
@@ -582,22 +588,37 @@ public sealed partial class LevelDocument
 	/// <summary>Clears a brush-shaped block.</summary>
 	public void Erase(int tileX, int tileY) => Paint(tileX, tileY, -1);
 
-	/// <summary>Flood fills the active layer from a tile.</summary>
+	/// <summary>Flood fills the active layer from a tile; a brush of several tiles is repeated.</summary>
 	public void Fill(int tileX, int tileY, int tile)
+	{
+		var (tiles, across) = Brush(tile);
+		Fill(tileX, tileY, tiles, across);
+	}
+
+	/// <summary>Flood fills the active layer from a tile with a block of tiles that is repeated from there on.</summary>
+	/// <param name="tileX">The column to begin at.</param>
+	/// <param name="tileY">The row to begin at.</param>
+	/// <param name="tiles">The tiles of the block, row by row.</param>
+	/// <param name="across">How many tiles are in a row of the block.</param>
+	public void Fill(int tileX, int tileY, int[] tiles, int across)
 	{
 		if (tileX < 0 || tileY < 0 || tileX >= Level.Width || tileY >= Level.Height)
 			return;
-		tile = TileTurn.With(tile, Turn);
 		var target = Level.GetTile(Layer, tileX, tileY);
-		if (target == Held(tile, tileX, tileY))
+		if (tiles.All(tile => Held(tile, tileX, tileY) == target))
 			return;
+		var down = tiles.Length / across;
+		var seen = new HashSet<(int X, int Y)>();
 		var stack = new Stack<(int X, int Y)>();
 		stack.Push((tileX, tileY));
 		while (stack.Count > 0)
 		{
 			var (x, y) = stack.Pop();
-			if (x < 0 || y < 0 || x >= Level.Width || y >= Level.Height || Level.GetTile(Layer, x, y) != target)
+			if (x < 0 || y < 0 || x >= Level.Width || y >= Level.Height || Level.GetTile(Layer, x, y) != target || !seen.Add((x, y)))
 				continue;
+			var tile = tiles[((y - tileY) % down + down) % down * across + ((x - tileX) % across + across) % across];
+			if (tile >= 0 && Layer == 0)
+				Holes.Remove(y * Level.Width + x);
 			Level.SetTile(Layer, x, y, Held(tile, x, y));
 			stack.Push((x + 1, y));
 			stack.Push((x - 1, y));

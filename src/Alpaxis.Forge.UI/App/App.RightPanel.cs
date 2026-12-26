@@ -271,6 +271,7 @@ public sealed partial class ForgeEditor
 		if (level.Secondary < 0)
 			level.Secondary = 0;
 		(level.Primary, level.Secondary) = (level.Secondary, level.Primary);
+		_fillsCopied = false;
 		level.Selected = level.Primary;
 		if (level.Tileset is not null)
 		{

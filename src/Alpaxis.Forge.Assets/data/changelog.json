@@ -19,6 +19,8 @@
       "The pointer is a closed hand while you drag a tab or a group",
       "The caret and the highlight of text fields line up with the text",
       "Tileset definitions show the numbers of the types at every zoom, one for tiles that lie together, with a button to hide them; the slider for the opacity of the colors says so and shows its value",
+      "Flood Fill in levels repeats all tiles you chose in the tileset, or a selection you copied with Ctrl+C",
+      "One undo takes back one click with Draw, Eraser or Flood Fill; it took two before",
       "The narrow side bar scrolls with the mouse wheel also over its icons, and no longer past its end for a moment",
       "Files that say what the tiles of a picture do (.apt) are now called tileset definitions; tileset means the picture",
       "Tileset definitions: every tile type has a color of its own that is easy to tell apart, the same as in Set Shape, with an outline around its tiles, and a new button there shows only the type you point at in the list. Drag with the right or middle mouse button to move the sheet"

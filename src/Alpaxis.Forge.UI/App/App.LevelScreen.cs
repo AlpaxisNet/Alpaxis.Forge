@@ -99,7 +99,7 @@ public sealed partial class ForgeEditor
 			level.Tool = EditTool.Draw;
 		if (Add("toolEraser", "eraser", LevelTip("Eraser", "eraseTool"), level.Tool == EditTool.Eraser))
 			level.Tool = EditTool.Eraser;
-		if (Add("toolFill", "fill", LevelTip("Flood Fill", "fillTool"), level.Tool == EditTool.Fill))
+		if (Add("toolFill", "fill", LevelTip("Flood Fill - repeats the tiles chosen in the tileset, or the selection copied last", "fillTool"), level.Tool == EditTool.Fill))
 			level.Tool = EditTool.Fill;
 		Separator();
 		if (Add("editLinks", "link", "Edit Links", false))

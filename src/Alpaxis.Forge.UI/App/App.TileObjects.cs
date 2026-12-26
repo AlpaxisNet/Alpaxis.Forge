@@ -302,7 +302,7 @@ public sealed partial class ForgeEditor
 		for (var y = 0; y < stamp.Height; y++)
 			for (var x = 0; x < stamp.Width; x++)
 				tiles[y * stamp.Width + x] = y < stamp.Tiles.Count && x < stamp.Tiles[y].Count ? Math.Max(0, stamp.Tiles[y][x]) : 0;
-		_clipboard = new TileClip(stamp.Width, stamp.Height, level.Layer, [tiles]);
+		(_clipboard, _fillsCopied) = (new TileClip(stamp.Width, stamp.Height, level.Layer, [tiles]), true);
 		_objClipboard = [];
 		_pasteActive = true;
 		PendingBuiltin = "";

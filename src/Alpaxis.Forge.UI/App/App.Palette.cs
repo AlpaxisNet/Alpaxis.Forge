@@ -64,6 +64,7 @@ public sealed partial class ForgeEditor
 			row0 = Clamp(row0, 0, rows - 1);
 			row1 = Clamp(row1, 0, rows - 1);
 			PaletteSel = RectI.From(column0, row0, column1 + 1, row1 + 1);
+			_fillsCopied = false;
 			level.Selected = row0 * level.TileColumns() + column0;
 			level.BrushW = column1 - column0 + 1;
 			level.BrushH = row1 - row0 + 1;
