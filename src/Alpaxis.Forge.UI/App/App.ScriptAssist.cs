@@ -145,10 +145,10 @@ public sealed partial class ForgeEditor
 {
 	private static readonly TimeSpan HoverDelay = TimeSpan.FromMilliseconds(400);
 
-	private static Rgba CodePaletteFunction(string name) => CodeColorsFor(name).Scopes["function.call"];
+	private Rgba CodeFunctionColor => _codeColors.Scopes["function.call"];
 
 	/// <summary>Whether a script editor shows the stock editor colours.</summary>
-	private bool DefaultCodeScheme => CodeScheme is "" or "Default";
+	private bool DefaultCodeScheme => CodeScheme is "" or "Default" && !StyleActive;
 
 	private bool ScriptKey(ScriptDoc sd, KeyEventData key)
 	{
@@ -499,7 +499,7 @@ public sealed partial class ForgeEditor
 			DrawScriptHover(c, area, assist, background, foreground, border);
 	}
 
-	private Rgba KindColor(CompletionItemKind kind, Rgba foreground) => CodeColorsFor(CodeScheme).Scopes[kind switch
+	private Rgba KindColor(CompletionItemKind kind, Rgba foreground) => _codeColors.Scopes[kind switch
 	{
 		CompletionItemKind.Class or CompletionItemKind.Enum => "keyword.builtin",
 		CompletionItemKind.Property or CompletionItemKind.Member => "variable.property",
@@ -554,6 +554,7 @@ public sealed partial class ForgeEditor
 		assist.Top = Math.Max(0, Math.Min(items.Count - shown, assist.Top + info.ScrollSteps));
 		if (info.ScrollSteps != 0)
 			assist.Selected = Math.Clamp(assist.Selected, assist.Top, assist.Top + shown - 1);
+		c.Shadow(box);
 		c.Fill(box, background);
 		c.WithClip(box, () =>
 		{
@@ -620,7 +621,7 @@ public sealed partial class ForgeEditor
 		var lineH = c.Measure("Ag", 12, face, 1 << 20, TextAlign.Start).Y + c.Dp(3);
 		var limit = Math.Min(c.Dp(620), area.Dx) - 2 * pad;
 		var dim = foreground.Mix(background, 0.3f);
-		var runs = new List<(string Text, Rgba Color)> { (call.CallName, CodePaletteFunction(CodeScheme)), ("(", foreground) };
+		var runs = new List<(string Text, Rgba Color)> { (call.CallName, CodeFunctionColor), ("(", foreground) };
 		for (var index = 0; index < call.Definition.Parameters.Count; index++)
 			runs.Add((call.Definition.Parameters[index] + (index + 1 < call.Definition.Parameters.Count ? ", " : ""), index == call.ActiveParameter ? c.Th.Accent.Mix(foreground, 0.25f) : dim));
 		runs.Add((")", foreground));
@@ -649,6 +650,7 @@ public sealed partial class ForgeEditor
 			at = new PointI(at.X, sd.Assist.Found is null ? sd.Editor.CaretRect.Max.Y + c.Dp(3) : area.Min.Y);
 		var box = RectI.From(at.X, at.Y, at.X + size.X, at.Y + size.Y);
 		c.MarkRect("scriptCall", box);
+		c.Shadow(box);
 		c.Fill(box, background);
 		foreach (var part in placed)
 			c.TextMid(RectI.From(box.Min.X + pad + part.X, box.Min.Y + c.Dp(5) + part.Row * lineH, box.Max.X + 4096, box.Min.Y + c.Dp(5) + (part.Row + 1) * lineH), part.Text, 12, part.Color, TextAlign.Start);
@@ -667,6 +669,7 @@ public sealed partial class ForgeEditor
 		var x = Math.Max(area.Min.X, Math.Min(caret.Min.X, area.Max.X - size.X));
 		var box = RectI.From(x, y, x + size.X, y + size.Y);
 		c.MarkRect("scriptUses", box);
+		c.Shadow(box);
 		var info = Area(sd.Window + "scriptUses").Update(c.Frame, box, PointerCursor.Default);
 		assist.UseTop = Math.Clamp(assist.UseTop, assist.Use - shown + 1, assist.Use);
 		assist.UseTop = Math.Max(0, Math.Min(assist.Uses.Count - shown, assist.UseTop + info.ScrollSteps));
@@ -710,11 +713,11 @@ public sealed partial class ForgeEditor
 				rows.Add(("", c.Metrics.FontName, foreground));
 			var example = false;
 			var text = block.Text.Replace("Script analysis — ", "", StringComparison.Ordinal);
-			var color = !block.Bold ? foreground : text.StartsWith("Error: ", StringComparison.Ordinal) ? c.Th.Error : text.StartsWith("Warning: ", StringComparison.Ordinal) ? c.Th.Warning : text.StartsWith("Info: ", StringComparison.Ordinal) ? c.Th.Accent : CodePaletteFunction(CodeScheme);
+			var color = !block.Bold ? foreground : text.StartsWith("Error: ", StringComparison.Ordinal) ? c.Th.Error : text.StartsWith("Warning: ", StringComparison.Ordinal) ? c.Th.Warning : text.StartsWith("Info: ", StringComparison.Ordinal) ? c.Th.Accent : CodeFunctionColor;
 			foreach (var line in text.Replace("\t", "  ", StringComparison.Ordinal).Split('\n'))
 			{
 				if (example)
-					rows.Add((line.TrimEnd('\r'), "monospace", CodePaletteFunction(CodeScheme)));
+					rows.Add((line.TrimEnd('\r'), "monospace", CodeFunctionColor));
 				else
 					rows.AddRange(c.Wrap(line, 12, c.Metrics.FontName, width - 2 * pad).Select(part => (part, c.Metrics.FontName, color)));
 				example |= line.Trim() == "Example:";
@@ -729,6 +732,7 @@ public sealed partial class ForgeEditor
 		at = new PointI(Math.Max(area.Min.X, Math.Min(at.X, area.Max.X - size.X)), at.Y);
 		var box = RectI.From(at.X, at.Y, at.X + size.X, at.Y + size.Y);
 		c.MarkRect("scriptHover", box);
+		c.Shadow(box);
 		c.Fill(box, background);
 		c.Stroke(box, 1, border);
 		c.WithClip(box, () =>

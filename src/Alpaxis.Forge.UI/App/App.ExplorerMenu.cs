@@ -60,6 +60,10 @@ public sealed partial class ForgeEditor
 				Add("Join", () => OpenNode(node));
 				Add("Copy Name", () => CopyOut(node.Label));
 				break;
+			case NodeKind.Elsewhere:
+				Add(node.Open ? "Hide Players" : "Show Players", () => ToggleNode(node));
+				Add("Copy Name", () => CopyOut(node.Label));
+				break;
 			case NodeKind.Text:
 				Add("Open", () => OpenNode(node));
 				break;
@@ -129,6 +133,7 @@ public sealed partial class ForgeEditor
 			Add(string.Create(CultureInfo.InvariantCulture, $"Convert {older.Count} Files..."), () => OpenConvert(older[0].Path, [.. older.Select(file => file.Path)]));
 		if (!many && SetshapeImageExtensions.Contains(GoPath.Ext(files[0].Label).ToLowerInvariant()))
 			Add("Make a Tileset...", () => _tilesetPicture = files[0].Path);
+		OfferPackage([.. files.Select(file => file.Path)], Add);
 		line();
 		AddChanges(files, add);
 		line();
@@ -161,14 +166,14 @@ public sealed partial class ForgeEditor
 		});
 		Add("Show Thumbnails", () => OpenThumbnails(folder));
 		Add("Convert Files in Here...", () => OpenConvert(folder.Path));
+		if (HoldsFiles(folder))
+			OfferPackage([folder.Path], Add);
 		if (folder.Id == "files")
 			Add("Back Up All Files...", OpenBackup);
 		if (folder.Id == "files" && Host.CanChooseFolder && Server is { } server)
-		{
 			Add("Find Missing Files...", () => OpenMissing(server));
-			if (CanSync)
-				Add("Sync and Git Backups...", () => OpenSync(server));
-		}
+		if (CanSync && (folder.Id == "files" || IsSynced(folder)) && Server is { } synced)
+			Add("Sync and Git Backups...", () => OpenSync(synced));
 		line();
 		AddChanges([folder], add);
 		line();
@@ -204,6 +209,11 @@ public sealed partial class ForgeEditor
 			add("Admin Message to Everyone...", () => AdminMessageToAll(_menuServer!), false);
 			add("Toall...", () => OpenMessage(_menuServer!, "Toall", "Send", session => session.SendToAllAsync), false);
 			add("Accounts...", () => OpenAccounts(_menuServer!), false);
+		}
+		else if (group.Id == "Servers")
+		{
+			add("Refresh", () => Fire(_menuServer!.RefreshPlayersAsync), false);
+			add("Player List...", () => OpenPlayers(_menuServer!), false);
 		}
 		else if (group.Id == "Channels")
 			add("Join a Channel...", () => AskText("Join a channel", "Join", [("Channel", "#")], texts =>

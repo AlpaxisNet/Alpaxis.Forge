@@ -22,7 +22,7 @@ public sealed class VersionTwoTests : IDisposable
 	{
 		foreach (var (name, text) in new[] { ("house.apx", "APXLEVEL 1\n"), ("yard.apx", "APXLEVEL 1\n"), ("cellar.apx", "APXLEVEL 1\nspot down x=3 y=4\n"), ("old.nw", "GLEVNW01\n"), ("hall.apx", Hall), ("world.apm", World), ("plain.apm", "APXMAP 1\nsize 2 1\nlevels:\n\thouse.apx yard.apx\nend\n"), ("wide.apm", "APXMAP 1\nsize 2 1\nlevels:\n\thouse.apx hall.apx\nend\n") })
 			_files.Files["w/" + name] = Encoding.UTF8.GetBytes(text);
-		_studio = new Studio(_files, "{\"tutorials\":[\"forge\",\"level\",\"play\"]}");
+		_studio = new Studio(_files, "{\"tutorials\":[\"forge\",\"explorer\",\"server\",\"sync\",\"players\",\"tileset\",\"apx\",\"apm\",\"apa\",\"editor\",\"level\",\"play\"]}");
 		if (_studio.Editor.ShowConfirm)
 			_studio.Click("confirm.no");
 	}

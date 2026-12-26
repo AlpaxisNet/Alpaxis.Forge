@@ -1,9 +1,9 @@
-Alpaxis has four text formats of its own: `.apx` for levels, `.apa` for animations, `.apm` for maps made of levels and `.apt` for what the tiles of a tileset do. `.nw`, `.gani` and `.gmap` files stay readable and are saved in the format they have; Save As with another extension converts.
+Alpaxis has five text formats of its own: `.apx` for levels, `.apa` for animations, `.apm` for maps made of levels, `.apt` for what the tiles of a tileset do and `.apu` for update packages. `.nw`, `.gani` and `.gmap` files stay readable and are saved in the format they have; Save As with another extension converts.
 
 ## Text rules for all
 
 - UTF-8. Lines end with LF when written; CRLF and a byte order mark are accepted when read.
-- The first line is the format's word and its version: `APXLEVEL 1`, `APXANI 1`, `APXMAP 1` or `APXTILES 1`. Levels and maps also have a [version 2](#version-2). A reader refuses a version higher than its own. A new element or a new named value does not raise the version: readers skip what they do not know, together with its block.
+- The first line is the format's word and its version: `APXLEVEL 1`, `APXANI 1`, `APXMAP 1`, `APXTILES 1` or `APXPACKAGE 1`. Levels and maps also have a [version 2](#version-2). A reader refuses a version higher than its own. A new element or a new named value does not raise the version: readers skip what they do not know, together with its block.
 - Every other line that is not empty is an element: a name, then values divided by blanks or tabs, then named values as `key=value`. The order of named values does not matter. The first of two equal keys counts.
 - A value needs double quotes when it is empty or holds anything besides ASCII letters, digits and `_ - . , / + * # $ @`. Inside quotes `\"` is a quote, `\\` a backslash and `\n` a line break.
 - An element whose line ends with `:` has a block: all lines up to a line that is exactly `end`. Each line of the block begins with one tab that does not belong to its content; a line without the tab is taken as it is. Empty lines belong to the block. An indented `end` is content. A block without its `end` is an error.
@@ -331,6 +331,40 @@ A file is refused when it names no image, when `type` defines the name of a buil
 A level or a map uses the file through its `tileset` line, which then stands for the picture, the types, the moving tiles and the things that break; `type` on that line does not count. Such a level or map is written as version 2. On a map it counts for every `.apx` level without a `tileset` line of its own, and each level is drawn with its own. `.nw` levels never use one. A layer with a tileset of its own keeps it, and when that file is missing or refused, the layer uses the tileset of the level, then that of the map. The script function `loadtiledef(file, levelstart)` loads one for all `.apx` levels whose names begin with `levelstart`; the longest one that fits counts, and it goes before the lines of the level and the map, but not before the tileset of a layer.
 
 The walking speed at a place is that of the lowest layer whose tile has a speed other than 1 or a type other than `walkable`. A moving tile shows step `time since the start / time` in turn, the same one everywhere.
+
+## Update package (.apu)
+
+```
+APXPACKAGE 1
+package "Public heads" version=3 mode=optional platform=any
+description:
+	Heads, bodies and hats you can open and edit.
+end
+include menus.apu
+files levels/heads encrypt=no:
+	head1.png
+	cool hat.png
+end
+files levels/images/town:
+	sign.png
+end
+```
+
+A package lists files that a server gives the clients of its players.
+
+| Element | Meaning |
+| --- | --- |
+| `package <name>` | `version` (0): a client fetches files again when it is higher than the one it has. `mode`: `optional` (default), `required` or `base`. `platform` (`any`): the package counts only on that platform, such as `win`, `linux` or `android`. `check=contents` compares the contents of files instead of their times |
+| `description:` | The text players see |
+| `files <folder>:` | One file name in each line, without quotes; blanks inside are fine and empty lines are skipped. Without a folder the files are at the top. `encrypt=no` keeps them readable on the disk of the player |
+| `include <file>` | Another package that belongs to it, `.apu` or `.gupd` |
+| `accounts <name> <name>` | The accounts it is meant for; everyone without this line |
+| `flag <key> <value>` | A value scripts read from the package |
+| `program <file> signature="..."` | The game program itself, only in the packages of login servers. Without a file the package only names the version of the program |
+
+Client and server number the files from top to bottom, over all `files` and `program` lines. Servers find files by their name alone, so a name is in a package once. The name of a package file has lower-case letters, digits, `_` and `-`.
+
+A `.gupd` keeps its version when it is converted, and it stays beside the new file for clients that read only that. `USECHECKSUM` counts only as a bare word, as in the client, and `PROTECTOVERWRITE`, which never did anything, is left out. A `.gupd` whose `PLATFORM` changes between its files is refused, because a package has one platform.
 
 ## Only in these formats
 

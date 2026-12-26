@@ -190,6 +190,10 @@ public sealed partial class ForgeEditor
 			{
 				(tab.Path, tab.Dirty, tab.Data) = (tileset.Path == "" ? null : tileset.Path, tileset.Dirty, AptFormat.Write(tileset.Rules));
 			}
+			else if (doc.Package is { } package)
+			{
+				(tab.Path, tab.Dirty, tab.Data) = (package.Path == "" ? null : package.Path, package.Dirty, ApuFormat.Write(package.Package));
+			}
 			else if (doc.Kind == DocKind.Motion)
 			{
 				tab.Data = MotionSetup();
@@ -205,7 +209,7 @@ public sealed partial class ForgeEditor
 					Image = script.Opened?.Image ?? "", Plain = script.Plain, Returns = script.Returns, Owner = script.Owner is null ? null : Docs.IndexOf(script.Owner), Npc = script.Npc,
 				};
 			}
-			if (index == Active)
+			if (index == Active || (Active < 0 && doc == _behind))
 				session.Active = index;
 			session.Tabs.Add(tab);
 		}
@@ -276,7 +280,7 @@ public sealed partial class ForgeEditor
 			}
 			finally
 			{
-				_sessionRestoring = false;
+				_sessionRestoring = _compactSettled = false;
 			}
 		});
 	}
@@ -399,7 +403,17 @@ public sealed partial class ForgeEditor
 					return false;
 				}
 				return true;
-			case DocKind.Particle or DocKind.LevelGen or DocKind.MapGen or DocKind.Setshape or DocKind.Beautify:
+			case DocKind.Package:
+				try
+				{
+					OpenPackage(tab.Title, tab.Path ?? "", ApuFormat.Read(tab.Data ?? []), tab.Dirty);
+				}
+				catch (LevelFormatException)
+				{
+					return false;
+				}
+				return true;
+			case DocKind.Particle or DocKind.LevelGen or DocKind.MapGen or DocKind.Setshape or DocKind.Beautify or DocKind.Convert:
 				OpenDocument(new Doc { Kind = tab.Kind, Title = tab.Title });
 				return true;
 			case DocKind.Motion when Host is IMotionHost:

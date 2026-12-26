@@ -22,21 +22,28 @@ public sealed partial class ForgeEditor
 		}
 		var waits = _servers.Any(tab => tab.Connection.Conversations.Any(talk => talk.Unread > 0));
 		var items = new List<TrayItem> { new("Open", Host.ShowWindow) };
+		if (Server is { HasScripts: true })
+			items.Add(new("Server List", () => FromTray(() =>
+			{
+				CloseModals();
+				OpenSignIn();
+			})));
+		items.Add(new("Sign out", () => InTray(_tab?.Name ?? "", AskToClose)));
 		if (waits)
 			items.Add(new("Latest Private Message", OpenWaitingTalk));
 		items.Add(new("", null));
 		foreach (var name in ServerNames)
 		{
 			var label = name + (ServerNamed(name) is { IsOpen: true } ? "" : " (disconnected)");
-			items.Add(new(label, () => FromTray(name, ShowServer)));
-			items.Add(new("Disconnect from " + name, () => FromTray(name, AskToClose)));
+			items.Add(new(label, () => FromTray(name, ShowServer), name == _tab?.Name));
+			items.Add(new("Sign out " + label, () => InTray(name, AskToClose)));
 		}
-		items.Add(new("", null));
 		if (Host.CanCheckForUpdates)
 			items.Add(new("Check for Updates", () => FromTray(() => CheckUpdate(true, TimeSpan.Zero))));
-		items.Add(new("Quit", () => FromTray(CloseProgram)));
+		items.Add(new("", null));
+		items.Add(new("Quit", () => InTray(CloseProgram)));
 		var hint = Server is { IsOpen: true } server ? server.Name + ": " + server.Session.Players.Count.ToString(CultureInfo.InvariantCulture) + (server.Session.Players.Count == 1 ? " player" : " players") : "Alpaxis Forge";
-		var shown = (string.Join('\n', items.Select(item => item.Text).Prepend(hint)), _theme);
+		var shown = (string.Join('\n', items.Select(item => item.Text + (item.Marked == true ? "\t" : "")).Prepend(hint)), _theme);
 		if (shown == _trayShown)
 			return;
 		_trayShown = shown;
@@ -53,6 +60,22 @@ public sealed partial class ForgeEditor
 
 	/// <summary>Brings the window to the front and does something with the tab of a server, unless it is gone.</summary>
 	private void FromTray(string name, Action<ServerTab> act) => FromTray(() =>
+	{
+		if (TabNamed(name) is { } tab)
+			act(tab);
+	});
+
+	/// <summary>Does something without the window, which comes to the front only when there is a question to answer.</summary>
+	private void InTray(Action act)
+	{
+		act();
+		if (KeysHeld)
+			Host.ShowWindow();
+		Host.RequestFrame();
+	}
+
+	/// <summary>Does something with the tab of a server without the window, unless the tab is gone.</summary>
+	private void InTray(string name, Action<ServerTab> act) => InTray(() =>
 	{
 		if (TabNamed(name) is { } tab)
 			act(tab);

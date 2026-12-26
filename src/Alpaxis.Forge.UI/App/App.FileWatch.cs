@@ -37,6 +37,7 @@ public sealed partial class ForgeEditor
 			_folderChanges.Clear();
 		}
 		var now = DateTime.UtcNow;
+		PollSynced(now);
 		if (!AutoReload || now - _filePollAt < TimeSpan.FromSeconds(1))
 			return;
 		_filePollAt = now;
@@ -86,7 +87,7 @@ public sealed partial class ForgeEditor
 		changed.AddRange(_folderChanges.Keys);
 		var folders = _folderChanges.Keys.Select(path => PlainPath(GoPath.Dir(path))).ToHashSet(StringComparer.OrdinalIgnoreCase);
 		foreach (var root in Trees.SelectMany(tree => tree.Roots).ToList())
-			ListAgain(root, folders);
+			ListAgain(root, folders, _folderMissed);
 		_folderChanges.Clear();
 		_folderMissed = false;
 		_libraryAt = default;
@@ -95,13 +96,13 @@ public sealed partial class ForgeEditor
 
 	private static string PlainPath(string path) => path.Replace('\\', '/').TrimEnd('/');
 
-	private void ListAgain(ExplorerNode node, HashSet<string> folders)
+	private void ListAgain(ExplorerNode node, HashSet<string> folders, bool all)
 	{
 		if (node.Kind != NodeKind.Folder || ServerPath.IsServer(node.Path) || node.Children is not { } children)
 			return;
 		foreach (var child in children)
-			ListAgain(child, folders);
-		if (!_folderMissed && !folders.Contains(PlainPath(node.Path)))
+			ListAgain(child, folders, all);
+		if (!all && !folders.Contains(PlainPath(node.Path)))
 			return;
 		if (node.Open)
 			LoadNode(node);
@@ -121,7 +122,7 @@ public sealed partial class ForgeEditor
 		return levels.Prepend(path).Where(Path.IsPathRooted);
 	}
 
-	private static bool IsUnsaved(Doc doc) => doc.Level?.Dirty ?? doc.Script?.Dirty ?? doc.Tileset?.Dirty ?? doc.GaniDirty;
+	private static bool IsUnsaved(Doc doc) => doc.Level?.Dirty ?? doc.Script?.Dirty ?? doc.Tileset?.Dirty ?? doc.Package?.Dirty ?? doc.GaniDirty;
 
 	/// <summary>Takes the files of a document as they are now for known, after it was read or saved.</summary>
 	private static void Remember(Doc? doc)
@@ -271,6 +272,13 @@ public sealed partial class ForgeEditor
 				return;
 			tileset.Reload(AptFormat.Read(data));
 			ShowTileset(tileset);
+		}
+		else if (doc.Package is { } package)
+		{
+			if (!package.Dirty && data.AsSpan().SequenceEqual(ApuFormat.Write(package.Saved)))
+				return;
+			package.Reload(ApuFormat.Read(data));
+			ShowPackage(package);
 		}
 		else if (doc.Script is { } script)
 		{

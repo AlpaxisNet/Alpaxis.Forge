@@ -30,7 +30,7 @@ public sealed class FileWatchTests : IDisposable
 		Directory.Delete(_folder, true);
 	}
 
-	private string Settings => "{\"tutorials\":[\"forge\",\"level\",\"script\",\"gani\",\"mcp\",\"npc\"],\"workingDir\":" + System.Text.Json.Nodes.JsonValue.Create(_folder).ToJsonString() + "}";
+	private string Settings => "{\"tutorials\":[\"forge\",\"explorer\",\"server\",\"sync\",\"players\",\"tileset\",\"apx\",\"apm\",\"apa\",\"editor\",\"level\",\"script\",\"gani\",\"mcp\",\"npc\"],\"workingDir\":" + System.Text.Json.Nodes.JsonValue.Create(_folder).ToJsonString() + "}";
 
 	private string In(string name) => Path.Combine(_folder, name);
 

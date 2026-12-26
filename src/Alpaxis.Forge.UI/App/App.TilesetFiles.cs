@@ -183,9 +183,14 @@ public sealed partial class ForgeEditor
 
 	private void OpenTilesetChecks(TilesetTab tab)
 	{
-		var found = TilesetProblems(tab);
+		OpenChecks("tilesetChecks", Docs.Find(doc => doc.Tileset == tab), TilesetProblems(tab));
+	}
+
+	/// <summary>Shows what a check found in a window of its tab.</summary>
+	private void OpenChecks(string kind, Doc? checkedDoc, List<string> found)
+	{
 		var scroll = new ScrollState();
-		_floats.RemoveAll(window => window.Kind == "tilesetChecks");
+		_floats.RemoveAll(window => window.Kind == kind);
 		if (found.Count == 0)
 		{
 			_status = "Nothing found";
@@ -193,7 +198,7 @@ public sealed partial class ForgeEditor
 		}
 		OpenFloat(new FloatWindow
 		{
-			Kind = "tilesetChecks", Id = "tilesetChecks", Server = "", Doc = Docs.Find(doc => doc.Tileset == tab), Title = () => "Checks: " + GoPath.Base(tab.Path), Size = new PointI(400, 220), Least = new PointI(260, 120),
+			Kind = kind, Id = kind, Server = "", Doc = checkedDoc, Title = () => "Checks: " + (checkedDoc is null ? "" : NameOf(checkedDoc)), Size = new PointI(400, 220), Least = new PointI(260, 120),
 			Draw = (c, r) =>
 			{
 				var width = r.Dx - c.Dp(24) - c.BarWidth;
@@ -207,7 +212,7 @@ public sealed partial class ForgeEditor
 						y += height + c.Dp(8);
 					}
 				});
-				ScrollBar(c, "tilesetChecks.bar", r, scroll, y + scroll.Offset - r.Min.Y);
+				ScrollBar(c, kind + ".bar", r, scroll, y + scroll.Offset - r.Min.Y);
 			},
 		});
 	}

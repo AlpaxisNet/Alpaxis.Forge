@@ -187,6 +187,10 @@ public sealed class SettingsData
 	[JsonPropertyName("lastServer")]
 	public string? LastServer { get; set; }
 
+	/// <summary>Whether the server list has rows with columns instead of cards.</summary>
+	[JsonPropertyName("serverRows")]
+	public bool? ServerRows { get; set; }
+
 	/// <summary>Whether only the servers the account is staff on are listed.</summary>
 	[JsonPropertyName("staffServersOnly")]
 	public bool? StaffServersOnly { get; set; }
@@ -307,6 +311,22 @@ public sealed class SettingsData
 	[JsonPropertyName("customCSS")]
 	public string? CustomCss { get; set; }
 
+	/// <summary>Whether the custom style sheet is in use.</summary>
+	[JsonPropertyName("useCustomCSS")]
+	public bool? UseCustomCss { get; set; }
+
+	/// <summary>Whether the window is the small one for servers and scripts.</summary>
+	[JsonPropertyName("compact")]
+	public bool? Compact { get; set; }
+
+	/// <summary>The width of the small window in device pixels.</summary>
+	[JsonPropertyName("compactWidth")]
+	public int? CompactWidth { get; set; }
+
+	/// <summary>The height of the small window in device pixels.</summary>
+	[JsonPropertyName("compactHeight")]
+	public int? CompactHeight { get; set; }
+
 	/// <summary>The working folder.</summary>
 	[JsonPropertyName("workingDir")]
 	public string? WorkingDir { get; set; }
@@ -384,6 +404,11 @@ public sealed partial class ForgeEditor
 	/// <summary>The custom style sheet laid over the colour scheme.</summary>
 	public string CustomCss { get; set; } = "";
 
+	/// <summary>Whether <see cref="CustomCss"/> is in use; choosing another theme puts it aside.</summary>
+	public bool UseCustomCss { get; set; }
+
+	private bool StyleActive => UseCustomCss && CustomCss != "";
+
 	/// <summary>The version the user chose to skip.</summary>
 	public string SkipUpdate { get; set; } = "";
 
@@ -439,24 +464,21 @@ public sealed partial class ForgeEditor
 	/// <summary>Builds the palette of a colour scheme and lays the custom style sheet over it.</summary>
 	public void SetTheme(string name)
 	{
-		var result = ColorScheme.Apply(name);
+		var result = ColorScheme.Apply(name == SystemTheme ? SystemScheme() : name);
+		if (StyleActive && Css.Find(Css.Values(CustomCss), "body|background") is { } back && ColorScheme.IsLight(back) != ColorScheme.IsLight(result.Palette.WindowBg))
+			result = ColorScheme.Apply(ColorScheme.IsLight(back) ? "Light" : "Default");
 		_theme = result.Palette;
 		if (result.Remap is { } remap)
 			_remap = remap;
 		ThemeName = _theme.Name;
-		if (CustomCss != "")
+		if (StyleActive)
 		{
 			var styled = Css.Apply(_theme, CustomCss);
 			_theme = styled.Palette;
 			if (styled.Remap is { } styledRemap)
 				_remap = styledRemap;
 		}
-		IconWhite = name switch
-		{
-			"Fusion Light" or "Light Style" => new Rgba(0, 0, 0),
-			"Dark Orange" or "Aqua" => _theme.Text,
-			_ => new Rgba(0xff, 0xff, 0xff),
-		};
+		IconWhite = ColorScheme.IsLight(_theme.Panel) ? new Rgba(0, 0, 0) : name is "Dark Orange" or "Aqua" && !StyleActive ? _theme.Text : new Rgba(0xff, 0xff, 0xff);
 	}
 
 	/// <summary>Chooses the colour scheme of the interface and the code editors.</summary>
@@ -466,10 +488,12 @@ public sealed partial class ForgeEditor
 			name = "Default";
 		CodeScheme = name;
 		SetTheme(name);
-		var colors = CodeColorsFor(name);
+		if (name == SystemTheme)
+			FollowSystem();
+		_codeColors = StyleActive ? StyledCode(name, CustomCss) : CodeColorsFor(name);
 		foreach (var entry in _codeStates)
 			if (entry.TryGetTarget(out var state))
-				state.Colors = colors;
+				state.Colors = _codeColors;
 	}
 
 	/// <summary>Reads the settings the editor stored, when there are any.</summary>
@@ -515,6 +539,7 @@ public sealed partial class ForgeEditor
 		ChatChannels.AddRange((s.ChatChannels ?? []).Except(ChatChannels).ToList());
 		foreach (var (server, accounts) in s.PinnedTalks ?? [])
 			PinnedTalks[server] = accounts;
+		ServerRows = s.ServerRows ?? ServerRows;
 		_staffServersOnly = s.StaffServersOnly ?? _staffServersOnly;
 		OutputFolded = s.OutputFolded ?? OutputFolded;
 		Clock24 = s.Clock24 ?? Clock24;
@@ -553,6 +578,8 @@ public sealed partial class ForgeEditor
 		}
 		SetUiFont(s.UiFont ?? "", s.UiFontStyle ?? UiFontStyle, s.UiFontSize ?? 0);
 		CustomCss = s.CustomCss ?? CustomCss;
+		UseCustomCss = s.UseCustomCss ?? true;
+		LoadCompact(s);
 		SkipUpdate = s.SkipUpdate ?? SkipUpdate;
 		_tutorialsSeen.UnionWith(s.Tutorials ?? [.. Tutorials.Keys]);
 		if (!string.IsNullOrEmpty(s.WorkingDir) && System.IO.Directory.Exists(s.WorkingDir))
@@ -598,6 +625,7 @@ public sealed partial class ForgeEditor
 			BackupFolders = new Dictionary<string, string>(BackupFolders),
 			ChatChannels = [.. ChatChannels],
 			PinnedTalks = PinnedTalks.ToDictionary(pinned => pinned.Key, pinned => pinned.Value.ToList()),
+			ServerRows = ServerRows,
 			StaffServersOnly = _staffServersOnly,
 			OutputFolded = OutputFolded,
 			Clock24 = Clock24,
@@ -628,6 +656,10 @@ public sealed partial class ForgeEditor
 			Player = Player,
 			TerrainPlayer = TerrainPlayer,
 			CustomCss = CustomCss,
+			UseCustomCss = UseCustomCss,
+			Compact = Compact,
+			CompactWidth = _compactSize.Width,
+			CompactHeight = _compactSize.Height,
 			WorkingDir = Assets.Workspace,
 			SkipUpdate = SkipUpdate,
 			Tutorials = [.. _tutorialsSeen],
@@ -646,7 +678,7 @@ public sealed partial class ForgeEditor
 	/// <summary>Puts the settings in force in the open levels and stores them.</summary>
 	private void ApplySettings()
 	{
-		SetTheme(CodeScheme);
+		SetCodeScheme(CodeScheme);
 		foreach (var doc in Docs)
 		{
 			if (doc.Level is not { } level)

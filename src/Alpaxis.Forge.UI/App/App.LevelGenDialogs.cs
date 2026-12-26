@@ -127,6 +127,7 @@ public sealed partial class ForgeEditor
 	/// <summary>Draws the frame of a dialog of the level generator and returns its body.</summary>
 	private RectI DrawLevelGenCard(UiContext c, RectI card, string mark, string title, string closeId, Action close)
 	{
+		c.DropShadow(card);
 		c.Fill(card, new Rgba(0x1e, 0x1e, 0x1e));
 		c.Stroke(card, 1, new Rgba(0x3a, 0x3a, 0x3a));
 		var head = RectI.From(card.Min.X + 1, card.Min.Y + 1, card.Max.X - 1, card.Min.Y + 1 + c.Dp(41));

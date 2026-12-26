@@ -10,7 +10,7 @@ public sealed class MapGenTests
 	public async Task Map_Gen_writes_levels_and_a_map_in_the_new_formats()
 	{
 		var files = new MemoryStorage();
-		using var studio = new Studio(files, "{\"tutorials\":[\"forge\",\"level\",\"map\"]}");
+		using var studio = new Studio(files, "{\"tutorials\":[\"forge\",\"explorer\",\"server\",\"sync\",\"players\",\"tileset\",\"apx\",\"apm\",\"apa\",\"editor\",\"level\",\"map\"]}");
 		studio.Host.Folder = "w";
 		studio.Click("confirm.no");
 		studio.Editor.ShowMapGen = true;
@@ -35,7 +35,7 @@ public sealed class MapGenTests
 	public async Task Map_Gen_makes_terrain_in_an_apm()
 	{
 		var files = new MemoryStorage();
-		using var studio = new Studio(files, "{\"tutorials\":[\"forge\",\"level\",\"map\"]}");
+		using var studio = new Studio(files, "{\"tutorials\":[\"forge\",\"explorer\",\"server\",\"sync\",\"players\",\"tileset\",\"apx\",\"apm\",\"apa\",\"editor\",\"level\",\"map\"]}");
 		studio.Host.Folder = "w";
 		studio.Click("confirm.no");
 		studio.Editor.ShowMapGen = true;

@@ -27,20 +27,24 @@ public sealed partial class ForgeEditor
 	private CancellationTokenSource? _convertStop;
 	private bool _convertHeld;
 
-	/// <summary>Whether the window that converts files to the Alpaxis formats is open.</summary>
-	public bool ShowConvert { get; set; }
+	/// <summary>Whether the tab that converts files to the Alpaxis formats is shown.</summary>
+	public bool ShowConvert => Active >= 0 && Active < Docs.Count && Docs[Active].Kind == DocKind.Convert;
 
 	/// <summary>Whether files are being converted.</summary>
 	public bool ConvertRuns => _convertStop is not null;
 
-	/// <summary>Opens the window that converts files.</summary>
+	/// <summary>The title of the converter's tab, with how far it is while it runs.</summary>
+	private string ConvertTitle(Doc doc) => ConvertRuns && _conversion is { Total: > 0 } running ? string.Create(CultureInfo.InvariantCulture, $"{doc.Title} {100L * Math.Min(running.Done, running.Total) / running.Total}%") : doc.Title;
+
+	/// <summary>Opens the tab that converts files; one that is open keeps its log unless something else is to be converted.</summary>
 	/// <param name="source">The folder or file it begins with.</param>
 	/// <param name="files">The files to convert instead of a folder.</param>
 	private void OpenConvert(string source, List<string>? files = null)
 	{
 		CloseModals();
-		ShowConvert = true;
-		if (ConvertRuns)
+		var known = files is null && source == _convertFolder.Text && Docs.Exists(doc => doc.Kind == DocKind.Convert);
+		OpenUtility(DocKind.Convert, "Convert Files");
+		if (ConvertRuns || known)
 			return;
 		_convertFiles = files;
 		_convertFolder.SetText(source);
@@ -237,21 +241,17 @@ public sealed partial class ForgeEditor
 
 	private static string NewTitle(string name, string extension) => (name = name.TrimStart('*')) == "" ? "untitled" + extension : name[..^GoPath.Ext(name).Length] + extension;
 
-	private void DrawConvert(UiContext c, RectI window)
+	private void DrawConvert(UiContext c, RectI r)
 	{
 		while (_conversion is { } running && running.Lines.TryDequeue(out var line))
 			_convertLog.Add(line);
-		ModalBlockOnly(c, window);
-		var r = Centered(window, c.Dp(680), c.Dp(540));
 		c.MarkRect("convert", r);
-		c.Fill(r, c.Th.DialogBg);
-		c.Stroke(r, 1, c.Th.BorderHover);
-		var (left, right) = (r.Min.X + c.Dp(18), r.Max.X - c.Dp(18));
-		c.TextMid(RectI.From(left, r.Min.Y + c.Dp(12), right, r.Min.Y + c.Dp(36)), "Convert to the Alpaxis formats", 15, c.Th.Text, TextAlign.Start);
-		var y = r.Min.Y + c.Dp(40);
-		c.TextMid(RectI.From(left, y, right, y + c.Dp(17)), "Every new file is read back and compared before it is written.", c.Metrics.SmallSize, c.Th.TextDim, TextAlign.Start);
-		y += c.Dp(27);
-		var pickFile = RectI.From(right - c.Dp(64), y, right, y + c.Dp(28));
+		c.Fill(r, c.Th.Panel);
+		var (left, right) = (r.Min.X + c.Dp(14), Math.Min(r.Max.X - c.Dp(14), r.Min.X + c.Dp(860)));
+		var y = r.Min.Y + c.Dp(14);
+		var go = RectI.From(right - c.Dp(110), y, right, y + c.Dp(28));
+		c.MarkRect("convert.go", go);
+		var pickFile = RectI.From(go.Min.X - c.Dp(72), y, go.Min.X - c.Dp(8), y + c.Dp(28));
 		var pickFolder = RectI.From(pickFile.Min.X - c.Dp(84), y, pickFile.Min.X - c.Dp(6), y + c.Dp(28));
 		var source = RectI.From(left, y, pickFolder.Min.X - c.Dp(8), y + c.Dp(28));
 		c.MarkRect("convert.source", source);
@@ -277,7 +277,7 @@ public sealed partial class ForgeEditor
 		if (c.Button(Bs("convert.folder"), pickFolder, "Folder...", new ButtonOptions { Kind = ButtonKind.Dialog, Disabled = ConvertRuns || !Host.CanChooseFolder }))
 			Fire(async () => Chosen(await Host.PickFolderAsync().ConfigureAwait(true)));
 		if (c.Button(Bs("convert.file"), pickFile, "File...", new ButtonOptions { Kind = ButtonKind.Dialog, Disabled = ConvertRuns || !Host.CanChooseFolder }))
-			Fire(async () => Chosen((await Host.PickFileAsync([.. FileTypes.All.Where(FormatConversion.CanConvert)]).ConfigureAwait(true))?.Path));
+			Fire(async () => Chosen((await Host.PickFileAsync([.. FileTypes.All.Append(FileTypes.OldPackage).Where(FormatConversion.CanConvert)]).ConfigureAwait(true))?.Path));
 		y = source.Max.Y + c.Dp(10);
 		var column = (right - left) / 3;
 		bool Check(string id, int at, string label, bool value)
@@ -289,13 +289,12 @@ public sealed partial class ForgeEditor
 		var o = _convertOptions;
 		o = o with { Levels = Check("levels", 0, "Levels to .apx", o.Levels), Animations = Check("animations", 1, "Animations to .apa", o.Animations), Maps = Check("maps", 2, "Maps to .apm", o.Maps) };
 		y += c.Dp(24);
-		o = o with { Subfolders = Check("subfolders", 0, "Folders inside it too", o.Subfolders), Rename = Check("rename", 1, "Update links and names", o.Rename), Replace = Check("replace", 2, "Replace existing files", o.Replace) };
+		o = o with { Packages = Check("packages", 0, "Packages to .apu", o.Packages), Subfolders = Check("subfolders", 1, "Folders inside it too", o.Subfolders), Rename = Check("rename", 2, "Update links and names", o.Rename) };
 		y += c.Dp(24);
+		o = o with { Replace = Check("replace", 0, "Replace existing files", o.Replace) };
 		if (!ServerPath.IsServer(_convertFolder.Text))
-		{
-			o = o with { MoveOld = c.Checkbox(Bs("convert.move"), RectI.From(left, y, right, y + c.Dp(22)), $"Move the older files into a folder named \"{FormatConversion.OldFolder}\"", o.MoveOld) };
-			y += c.Dp(24);
-		}
+			o = o with { MoveOld = c.Checkbox(Bs("convert.move"), RectI.From(left + column, y, right, y + c.Dp(22)), $"Move the older files into a folder named \"{FormatConversion.OldFolder}\"", o.MoveOld) };
+		y += c.Dp(24);
 		if (!ConvertRuns)
 			_convertOptions = o;
 		y += c.Dp(8);
@@ -305,19 +304,12 @@ public sealed partial class ForgeEditor
 			c.Fill(RectI.From(bar.Min.X, bar.Min.Y, bar.Min.X + (int)((long)bar.Dx * Math.Min(state.Done, state.Total) / state.Total), bar.Max.Y), c.Th.Accent);
 		y = bar.Max.Y + c.Dp(6);
 		var counts = _conversion is { } now ? string.Create(CultureInfo.InvariantCulture, $"{now.Converted} converted · {now.Skipped} left · {now.Failed} failed") : "";
+		c.TextMid(RectI.From(left, y, right, y + c.Dp(18)), "Every new file is read back and compared before it is written.", c.Metrics.SmallSize, c.Th.TextDim, TextAlign.Start);
 		c.TextMid(RectI.From(left, y, right, y + c.Dp(18)), counts, c.Metrics.SmallSize, c.Th.TextDim, TextAlign.End);
-		var log = RectI.From(left, y + c.Dp(24), right, r.Max.Y - c.Dp(54));
-		DrawLog(c, log, "convert", _convertLog, _convertScroll, ref _convertHeld);
-		var foot = r.Max.Y - c.Dp(42);
-		var close = RectI.From(right - c.Dp(84), foot, right, foot + c.Dp(28));
-		var go = RectI.From(close.Min.X - c.Dp(136), foot, close.Min.X - c.Dp(8), foot + c.Dp(28));
-		c.MarkRect("convert.close", close);
-		c.MarkRect("convert.go", go);
-		if (c.Button(Bs("convert.close"), close, ConvertRuns ? "Hide" : "Close", new ButtonOptions { Kind = ButtonKind.Dialog }))
-			ShowConvert = false;
+		DrawLog(c, RectI.From(left, y + c.Dp(24), r.Max.X - c.Dp(14), r.Max.Y - c.Dp(14)), "convert", _convertLog, _convertScroll, ref _convertHeld);
 		if (ConvertRuns && c.Button(Bs("convert.stop"), go, "Stop", new ButtonOptions { Kind = ButtonKind.Dialog, Disabled = _convertStop!.IsCancellationRequested }))
 			_convertStop!.Cancel();
-		else if (!ConvertRuns && c.Button(Bs("convert.start"), go, "Convert", new ButtonOptions { Kind = ButtonKind.Dialog, Bold = true, Disabled = _convertFolder.Text.Trim() == "" || !(o.Levels || o.Animations || o.Maps) }))
+		else if (!ConvertRuns && c.Button(Bs("convert.start"), go, "Convert", new ButtonOptions { Kind = ButtonKind.Dialog, Bold = true, Disabled = _convertFolder.Text.Trim() == "" || !(o.Levels || o.Animations || o.Maps || o.Packages) }))
 			StartConvert();
 	}
 

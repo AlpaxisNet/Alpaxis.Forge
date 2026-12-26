@@ -105,6 +105,12 @@ public interface IForgeHost
 	/// <summary>Sets the size of the window's client area, in device pixels.</summary>
 	void ResizeWindow(int width, int height);
 
+	/// <summary>Makes the window small, or gives it back the size it had before.</summary>
+	/// <param name="small">Whether it becomes small.</param>
+	/// <param name="width">The width of the small window in device pixels, or 0 for the usual one.</param>
+	/// <param name="height">The height of the small window in device pixels, or 0 for the usual one.</param>
+	void FitWindow(bool small, int width, int height);
+
 	/// <summary>Starts moving the window with the pointer.</summary>
 	void BeginMove();
 

@@ -43,7 +43,7 @@ public sealed partial class ForgeEditor
 		ModalBlockOnly(c, window);
 		var r = Centered(window, c.Dp(420), c.Dp(98) + _promptFields.Count * c.Dp(50));
 		c.MarkRect("prompt", r);
-		c.Shadow(r);
+		c.DropShadow(r);
 		c.Fill(r, c.Th.DialogBg);
 		c.Stroke(r, 1, c.Th.BorderLight);
 		var title = RectI.From(r.Min.X, r.Min.Y, r.Max.X, r.Min.Y + c.Dp(30));

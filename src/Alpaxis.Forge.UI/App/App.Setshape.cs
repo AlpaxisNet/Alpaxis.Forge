@@ -694,6 +694,7 @@ public sealed partial class ForgeEditor
 		}
 		void Frame(RectI rect, string heading)
 		{
+			c.DropShadow(rect);
 			c.Fill(rect, new Rgba(0x1e, 0x1e, 0x1e));
 			c.Stroke(rect, 1, new Rgba(0x3a, 0x3a, 0x3a));
 			var t = RectI.From(rect.Min.X + 1, rect.Min.Y + 1, rect.Max.X - 1, rect.Min.Y + 35);

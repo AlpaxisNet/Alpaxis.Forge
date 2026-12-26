@@ -4,9 +4,13 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Linq;
+using System.Net;
+using System.Net.Sockets;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.RegularExpressions;
+using System.Threading;
+using System.Threading.Tasks;
 
 namespace Alpaxis.Forge.Remote;
 
@@ -26,6 +30,39 @@ public sealed record ListServerPlace(string Name, string Host, int Port)
 {
 	/// <summary>The list server that is always there.</summary>
 	public static ListServerPlace Main { get; } = new("Alpaxis", "listserver.alpaxis.net", 14922);
+
+	private static readonly string[] Refused = ["dcc5d34921d050390ff1a0722ca1c917d047ba6bd86aee975ffc7832387677a6", "333be38c34ca39c60bcac889707e267a43f2a7c7b4c4e4fbe521f0f5546bd2e2"];
+
+	/// <summary>Whether a host cannot be used; the refused domain, with all below it, and address are known only by their SHA-256.</summary>
+	/// <param name="host">The host or address.</param>
+	public static bool IsRefused(string host)
+	{
+		var name = host.Trim().TrimEnd('.').ToLowerInvariant();
+		return IPAddress.TryParse(name, out var address) ? IsRefused(address) : name.Split('.') is var parts && Enumerable.Range(0, parts.Length).Any(start => Matches(string.Join('.', parts[start..])));
+	}
+
+	/// <summary>Whether a host is refused or leads to a refused address; one that cannot be resolved is left to the connection.</summary>
+	/// <param name="host">The host or address.</param>
+	/// <param name="cancel">Ends the wait.</param>
+	public static async Task<bool> LeadsToRefusedAsync(string host, CancellationToken cancel = default)
+	{
+		if (IsRefused(host))
+			return true;
+		try
+		{
+			return (await Dns.GetHostAddressesAsync(host.Trim(), cancel).ConfigureAwait(false)).Any(IsRefused);
+		}
+		catch (Exception failure) when (failure is SocketException or ArgumentException)
+		{
+			return false;
+		}
+	}
+
+	/// <summary>Whether an address is refused.</summary>
+	/// <param name="address">The address.</param>
+	public static bool IsRefused(IPAddress address) => Matches((address.IsIPv4MappedToIPv6 ? address.MapToIPv4() : address).ToString());
+
+	private static bool Matches(string text) => Refused.Contains(Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(text))));
 
 	/// <summary>The host and port.</summary>
 	public string Address => Host + ":" + Port.ToString(CultureInfo.InvariantCulture);
@@ -195,6 +232,8 @@ public sealed class SavedLogins(string folder)
 	{
 		if (place.Name.Trim() == "" || place.Host.Trim() == "" || (place.Name + place.Host).Any(char.IsControl))
 			throw new IOException("A list server needs a name and a host.");
+		if (ListServerPlace.IsRefused(place.Host))
+			throw new IOException("This list server cannot be used with Forge.");
 		if (Places.Any(known => known.Name.Equals(place.Name, StringComparison.OrdinalIgnoreCase) && !known.Name.Equals(earlier, StringComparison.OrdinalIgnoreCase)))
 			throw new IOException($"There is already a list server named {place.Name}.");
 		var index = _places.FindIndex(known => known.Name.Equals(earlier, StringComparison.OrdinalIgnoreCase));

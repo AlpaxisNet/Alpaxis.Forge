@@ -1,4 +1,5 @@
 using System.Text;
+using Alpaxis.Forge.Protocol.ListServer;
 
 namespace Alpaxis.Forge.Remote.Tests;
 
@@ -84,6 +85,26 @@ public sealed class SavedLoginsTests : IDisposable
 		Again().Save(0, "Bob", "two", ListServerPlace.Main);
 		_logins.Save(0, "Cid", "three", ListServerPlace.Main);
 		Assert.Equal(["Ann", "Bob", "Cid"], Again().Accounts.Select(account => account.Name));
+	}
+
+	[Theory]
+	[InlineData("{0}", "6c6973747365727665722e677261616c6f6e6c696e652e636f6d")]
+	[InlineData(" {0}. ", "6c6973747365727665722e677261616c6f6e6c696e652e636f6d")]
+	[InlineData("{0}", "3139382e32372e38362e313335")]
+	[InlineData("{0}", "677261616c6f6e6c696e652e636f6d")]
+	[InlineData("some.game.{0}", "677261616c6f6e6c696e652e636f6d")]
+	[InlineData("::ffff:{0}", "3139382e32372e38362e313335")]
+	public async Task A_refused_list_server_is_neither_saved_nor_used(string form, string code)
+	{
+		var name = Encoding.ASCII.GetString(Convert.FromHexString(code));
+		foreach (var host in new[] { name, name.ToUpperInvariant() }.Select(host => form.Replace("{0}", host, StringComparison.Ordinal)))
+		{
+			Assert.Throws<IOException>(() => _logins.SavePlace("", Other with { Host = host }));
+			Assert.Contains("cannot be used", (await Assert.ThrowsAsync<IOException>(() => ServerConnection.SignInAsync(host, 1, "a", "b", false))).Message, StringComparison.Ordinal);
+			Assert.Contains("cannot be used", (await Assert.ThrowsAsync<IOException>(() => ServerConnection.ConnectAsync(ServerInfo.Direct(host, 1), "a", "b", null, new SharedOptions(), ""))).Message, StringComparison.Ordinal);
+		}
+		Assert.False(ListServerPlace.IsRefused(ListServerPlace.Main.Host));
+		Assert.False(await ListServerPlace.LeadsToRefusedAsync("localhost"));
 	}
 
 	[Fact]

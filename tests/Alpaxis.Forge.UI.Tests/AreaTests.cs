@@ -16,7 +16,7 @@ public sealed class AreaTests : IDisposable
 	private const string Yard = "APXLEVEL 1\narea shop x=20 y=10 width=12 height=8\nnpc door_guard x=10 y=20 image=guard.png class=npc_guard:\n\tthis.guardrange = 5;\nend\nnpc x=30 y=30:\n\tsetimg(\"a.png\");\nend\n";
 	private const string Old = "GLEVNW01\nNPC - 10 10\nsetimg(\"a.png\");\nNPCEND\n";
 	private const string World = "APXMAP 1\nsize 2 1\nlevels:\n\tyard.apx old.nw\nend\n";
-	private const string Seen = "{\"tutorials\":[\"forge\",\"level\",\"play\",\"npc\"]";
+	private const string Seen = "{\"tutorials\":[\"forge\",\"explorer\",\"server\",\"sync\",\"players\",\"tileset\",\"apx\",\"apm\",\"apa\",\"editor\",\"level\",\"play\",\"npc\"]";
 	private readonly MemoryStorage _files = new();
 	private readonly Studio _studio;
 

@@ -289,6 +289,7 @@ public sealed partial class ForgeEditor
 		var panel = baseRect.Add(pick.PanelOff);
 		pick.PanelRect = panel;
 		c.MarkRect("linkConfirm", panel);
+		c.DropShadow(panel);
 		var yellow = new Rgba(255, 215, 0);
 		c.Fill(panel, new Rgba(0x1e, 0x1e, 0x1e));
 		c.Stroke(panel, 2, yellow);

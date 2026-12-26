@@ -21,7 +21,7 @@ public sealed class FrameMarkTests : IDisposable
 		Directory.CreateDirectory(_folder);
 		File.WriteAllText(Path.Combine(_folder, "slash.apa"), Slash);
 		File.WriteAllText(Path.Combine(_folder, "old.gani"), Old);
-		_studio = new Studio(new FileSystemStorage(), "{\"tutorials\":[\"forge\",\"level\",\"script\",\"gani\",\"mcp\",\"npc\"],\"workingDir\":" + JsonValue.Create(_folder).ToJsonString() + "}");
+		_studio = new Studio(new FileSystemStorage(), "{\"tutorials\":[\"forge\",\"explorer\",\"server\",\"sync\",\"players\",\"tileset\",\"apx\",\"apm\",\"apa\",\"editor\",\"level\",\"script\",\"gani\",\"mcp\",\"npc\"],\"workingDir\":" + JsonValue.Create(_folder).ToJsonString() + "}");
 	}
 
 	public void Dispose()

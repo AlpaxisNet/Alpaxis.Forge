@@ -9,6 +9,7 @@ using Alpaxis.Forge.Imaging;
 using Alpaxis.Forge.Levels;
 using Alpaxis.Forge.Protocol.Session;
 using Alpaxis.Forge.Remote;
+using Alpaxis.Forge.Remote.Sync;
 using Alpaxis.Forge.Text;
 using Alpaxis.Forge.Theme;
 using Alpaxis.Forge.UI.Toolkit;
@@ -24,6 +25,7 @@ public sealed partial class ForgeEditor
 		Group,
 		Script,
 		Player,
+		Elsewhere,
 		Channel,
 		Text,
 		Action,
@@ -45,7 +47,7 @@ public sealed partial class ForgeEditor
 		public bool Loading { get; set; }
 		public bool Again { get; set; }
 		public List<ExplorerNode>? Children { get; set; }
-		public bool HasChildren => Kind is NodeKind.Folder or NodeKind.Group;
+		public bool HasChildren => Kind is NodeKind.Folder or NodeKind.Group or NodeKind.Elsewhere;
 	}
 
 	private void RefreshExplorerRoots()
@@ -58,7 +60,7 @@ public sealed partial class ForgeEditor
 			{
 				var files = new ExplorerNode { Kind = NodeKind.Folder, Label = "Server Files", Id = "files", Path = ServerPath.Of(connected.Name, "") };
 				Tree.Roots.Add(files);
-				foreach (var name in new[] { "Weapons", "Classes", "NPCs", "Staff", "Players", "Channels", "Configuration" })
+				foreach (var name in new[] { "Weapons", "Classes", "NPCs", "Staff", "Players", "Servers", "Channels", "Configuration" })
 					Tree.Roots.Add(Tree.Groups[name] = new ExplorerNode { Kind = NodeKind.Group, Label = name, Id = name, Children = [], Open = Tree.Groups.TryGetValue(name, out var before) && before.Open });
 			}
 			var own = Tree.Folder == ""
@@ -67,8 +69,9 @@ public sealed partial class ForgeEditor
 			Tree.Roots.Add(own);
 			if (own.Kind == NodeKind.Folder && Server is null)
 				ToggleNode(own);
-			Tree.Stale = true;
+			(Tree.Stale, Tree.Synced) = (true, null);
 		}
+		ListSynced();
 		if (!Tree.Stale || Server is not { } server)
 			return;
 		Tree.Stale = false;
@@ -77,6 +80,13 @@ public sealed partial class ForgeEditor
 		var players = PlayerNodes(server).ToLookup(node => node.Player is { Level: "" });
 		Tree.Groups["Staff"].Children = Keep(Tree.Groups["Staff"], players[true]);
 		Tree.Groups["Players"].Children = Keep(Tree.Groups["Players"], players[false]);
+		var elsewhere = Tree.Groups["Servers"].Children = Keep(Tree.Groups["Servers"], server.OtherServers.Select(name => new ExplorerNode { Kind = NodeKind.Elsewhere, Label = name, Id = "server:" + name, Children = [] }));
+		foreach (var other in elsewhere)
+		{
+			other.Open = server.Follows(other.Label);
+			other.Children = Keep(other, other.Open ? PlayerNodesOn(server, other.Label) : []);
+			other.Note = other.Children.Count == 0 ? "" : other.Children.Count.ToString(CultureInfo.InvariantCulture);
+		}
 		Tree.Groups["Channels"].Children = Keep(Tree.Groups["Channels"], server.NamedChannels.Select(channel => new ExplorerNode { Kind = NodeKind.Channel, Label = channel.Name, Id = "channel:" + channel.Name, Note = channel.Players }));
 		Tree.Groups["Configuration"].Children = Keep(Tree.Groups["Configuration"], ServerTexts.Common.Select(text => new ExplorerNode { Kind = NodeKind.Text, Label = text, Id = "text:" + text, Path = ServerPath.Of(server.Name, text) }));
 		foreach (var group in Tree.Groups.Values.Where(group => group.Id != "Configuration"))
@@ -135,9 +145,9 @@ public sealed partial class ForgeEditor
 			c.MarkRect("explorer.backup", keep);
 		if (offers && c.Button(Bs("explorerBackup"), keep, runs ? "Backup " + (_backupProgress.FoldersTotal == 0 ? 0 : 100 * _backupProgress.FoldersDone / _backupProgress.FoldersTotal).ToString(CultureInfo.InvariantCulture) + "%" : "", new ButtonOptions { Kind = ButtonKind.Toolbar, Icon = runs ? null : Icon("save", c.Th.Text), IconSize = 12, Tooltip = "Back up the server's files" }))
 			OpenBackup();
-		var sync = offers && CanSync ? RectI.From(keep.Min.X - 4 - c.Dp(24), keep.Min.Y, keep.Min.X - 4, keep.Max.Y) : keep;
+		var sync = CanSync ? SyncButtonPlace(c, RectI.From(r.Min.X + 6, keep.Min.Y, offers ? keep.Min.X - 4 : keep.Min.X, keep.Max.Y)) : keep;
 		if (sync != keep)
-			DrawSyncButton(c, sync, Server!);
+			DrawSyncButton(c, sync, Server);
 		var people = RectI.From(sync.Min.X - 4 - c.Dp(24), keep.Min.Y, sync.Min.X - 4, keep.Max.Y);
 		if (Server is { IsOpen: true } open)
 		{
@@ -306,10 +316,11 @@ public sealed partial class ForgeEditor
 		{
 			NodeKind.Folder => Icon(node.Open ? "folder-open" : "folder", folder),
 			NodeKind.Group when node is { Id: "Players" or "Staff", Open: false } && node.Children?.Find(child => child.Talk is { Unread: > 0 }) is { } waits && Blinks() => PlayerIcon(waits.Player, waits.Talk),
-			NodeKind.Group => Icon(node.Id switch { "Weapons" => "magic", "Classes" => "layer-group", "NPCs" => "box", "Channels" => "list", "Configuration" => "gear", _ => "user" }, new Rgba(0x6f, 0xa8, 0xdc)),
+			NodeKind.Group => Icon(node.Id switch { "Weapons" => "magic", "Classes" => "layer-group", "NPCs" => "box", "Servers" => "link", "Channels" => "list", "Configuration" => "gear", _ => "user" }, new Rgba(0x6f, 0xa8, 0xdc)),
 			NodeKind.Script => Icon("code", new Rgba(0x9c, 0xcc, 0x65)),
 			NodeKind.Player => PlayerIcon(node.Player, node.Talk),
 			NodeKind.Channel => Icon("list", theme.TextDim),
+			NodeKind.Elsewhere => Icon("link", theme.TextDim),
 			NodeKind.Text => Icon("file", theme.TextDim),
 			NodeKind.Action => Icon("folder-plus", theme.Accent),
 			_ => GoPath.Ext(node.Label).ToLowerInvariant() switch
@@ -325,6 +336,12 @@ public sealed partial class ForgeEditor
 
 	private void ToggleNode(ExplorerNode node)
 	{
+		if (node.Kind == NodeKind.Elsewhere)
+		{
+			if (Server is { } server)
+				Fire(() => server.FollowAsync(node.Label, !node.Open));
+			return;
+		}
 		node.Open = !node.Open;
 		if (node is { Open: true, Kind: NodeKind.Folder, Children: null })
 			LoadNode(node);
@@ -375,7 +392,7 @@ public sealed partial class ForgeEditor
 	private async Task<IReadOnlyList<ServerEntry>> BrowseOwnAsync(string folder)
 	{
 		var entries = new List<ServerEntry>();
-		foreach (var name in await Storage.ListAsync(folder).ConfigureAwait(false))
+		foreach (var name in (await Storage.ListAsync(folder).ConfigureAwait(false)).Where(name => name is not (SyncNames.MetadataFolder or ".git")))
 			entries.Add(new ServerEntry(name, await Storage.IsFolderAsync(GoPath.Join(folder, name)).ConfigureAwait(false), 0));
 		return [.. entries.OrderByDescending(entry => entry.IsFolder).ThenBy(entry => entry.Name, StringComparer.OrdinalIgnoreCase)];
 	}

@@ -94,7 +94,7 @@ public sealed partial class ForgeEditor
 			else
 			{
 				Menu = "theme";
-				MenuRect = RectI.From(schemeRect.Min.X, schemeRect.Max.Y + 2, schemeRect.Min.X + 150, schemeRect.Max.Y + 2 + size);
+				MenuRect = RectI.From(schemeRect.Min.X, schemeRect.Max.Y + 2, schemeRect.Min.X + c.Dp(150), schemeRect.Max.Y + 2 + size);
 			}
 		}
 		if (level is not null)
@@ -127,12 +127,7 @@ public sealed partial class ForgeEditor
 			ResetEditor(level);
 		AddSeparator();
 		if (AddButton("settings", "gear", "Settings", ShowSettings))
-		{
-			var was = ShowSettings;
-			CloseModals();
-			ShowSettings = !was;
-			SettingsTab = 0;
-		}
+			ToggleSettings();
 		if (Host.CanCheckForUpdates && AddButton("update", "sync", "Check for Updates", UpdateOpen) && !UpdateOpen)
 			CheckUpdate(true, TimeSpan.Zero);
 		AddSeparator();
@@ -148,17 +143,9 @@ public sealed partial class ForgeEditor
 			if (!script.Plain && AddButton("scriptReference", "book-outline", "GameScript Reference", false))
 				OpenReference();
 			if (AddButton("scriptFind", "search", "Find and Replace (Ctrl+H)", _find.For == script && _find.Mode != FindMode.Line))
-			{
-				if (_find.For == script)
-					_find.For = null;
-				else
-					OpenFind(script, FindMode.Replace, true);
-			}
+				ToggleFind(script);
 			if (AddButton("scriptCopy", "copy", "Copy All", false))
-			{
-				c.Frame.Keys.ClipboardOut = script.Editor.Text;
-				_status = "Copied " + NameOf(scriptTab!);
-			}
+				CopyScript(c, scriptTab!, script);
 		}
 		if (Host is IMotionHost && AddButton("importMotion", "user", "Import Motion - make a gani from a video of a person", Active >= 0 && Docs[Active].Kind == DocKind.Motion))
 			OpenMotion();
@@ -187,7 +174,7 @@ public sealed partial class ForgeEditor
 				OpenPlayerSettings();
 			}
 		}
-		else if (Docs.Count > 0 && Docs[Active].Kind == DocKind.Gani && Docs[Active].Gani is { } animation)
+		else if (Active >= 0 && Docs[Active].Kind == DocKind.Gani && Docs[Active].Gani is { } animation)
 		{
 			var width = c.Dp(close ? 75 : 118);
 			var left = Math.Max(x, r.Max.X - pad - width);

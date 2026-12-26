@@ -63,11 +63,19 @@ public sealed partial class ForgeEditor
 			ExplorerWidth = Math.Max(245, ExplorerWidth + (right ? -moved : moved));
 			main = right ? RectI.From(body.Min.X, body.Min.Y, edge, body.Max.Y) : RectI.From(edge + split, body.Min.Y, body.Max.X, body.Max.Y);
 		}
+		var alone = Compact && Active < 0;
+		if (alone && Server is null)
+		{
+			DrawCompactEmpty(c, main);
+			return;
+		}
 		if (Server is { } server)
 		{
-			var height = OutputFolded ? c.Dp(24) : Math.Max(c.Dp(60), Math.Min(OutputHeight, body.Dy - 300));
+			var height = alone ? main.Dy : OutputFolded ? c.Dp(24) : Math.Max(c.Dp(60), Math.Min(OutputHeight, body.Dy - (Compact ? c.Dp(180) : 300)));
 			var output = RectI.From(main.Min.X, main.Max.Y - height, main.Max.X, main.Max.Y);
 			DrawOutput(c, output, server);
+			if (alone)
+				return;
 			if (!OutputFolded)
 				OutputHeight = Math.Max(c.Dp(60), OutputHeight - c.Splitter(_outputSplitter, RectI.From(main.Min.X, output.Min.Y - split, main.Max.X, output.Min.Y), false));
 			main = RectI.From(main.Min.X, main.Min.Y, main.Max.X, output.Min.Y - split);
@@ -118,7 +126,7 @@ public sealed partial class ForgeEditor
 		SaveSettings();
 	}
 
-	private static string PathOf(Doc doc) => doc.Script?.Path ?? doc.Level?.Path ?? doc.Tileset?.Path ?? doc.GaniPath;
+	private static string PathOf(Doc doc) => doc.Script?.Path ?? doc.Level?.Path ?? doc.Tileset?.Path ?? doc.Package?.Path ?? doc.GaniPath;
 
 	/// <summary>The name of a document without the mark of unsaved changes; the names of weapons may start with that character too.</summary>
 	private static string NameOf(Doc doc) => doc.Script?.Remote is { } script ? NameOf(script) : doc.Title.TrimStart('*');
@@ -126,7 +134,7 @@ public sealed partial class ForgeEditor
 	private static string NameOf(ServerScript script) => script.Name != "" ? script.Name : "NPC " + script.Id.ToString(CultureInfo.InvariantCulture);
 
 	/// <summary>Whether closing a document loses work that is stored nowhere.</summary>
-	private static bool Unsaved(Doc doc) => doc.Script is { Dirty: true, Owner: null } || doc.Tileset is { Dirty: true } || (OnServer(doc) && (doc.Level is { Dirty: true } || doc.GaniDirty));
+	private static bool Unsaved(Doc doc) => doc.Script is { Dirty: true, Owner: null } || doc.Tileset is { Dirty: true } || doc.Package is { Dirty: true } || (OnServer(doc) && (doc.Level is { Dirty: true } || doc.GaniDirty));
 
 	/// <summary>Does something at once when no document would lose work, else after the user agreed.</summary>
 	private void AskBeforeLosing(IReadOnlyList<Doc> docs, string what, Action act) => AskAbout([.. docs.Where(Unsaved)], what, act);
@@ -333,9 +341,10 @@ public sealed partial class ForgeEditor
 
 	private void DrawPicture(UiContext c, RectI r, Doc doc)
 	{
-		var bar = c.Dp(52);
+		var bar = Compact ? 0 : c.Dp(52);
 		var tabs = c.Dp(32);
-		DrawMainToolbar(c, RectI.From(r.Min.X, r.Min.Y, r.Max.X, r.Min.Y + bar));
+		if (!Compact)
+			DrawMainToolbar(c, RectI.From(r.Min.X, r.Min.Y, r.Max.X, r.Min.Y + bar));
 		DrawDocTabs(c, RectI.From(r.Min.X, r.Min.Y + bar, r.Max.X, r.Min.Y + bar + tabs));
 		var area = RectI.From(r.Min.X, r.Min.Y + bar + tabs, r.Max.X, r.Max.Y - c.Dp(24));
 		var status = RectI.From(r.Min.X, area.Max.Y, r.Max.X, r.Max.Y);

@@ -172,6 +172,17 @@ public sealed partial class ServerTests : IDisposable
 		Assert.DoesNotContain("signin.server:Test Land", _studio.Rects.Keys);
 		_studio.Click("signin.kind:All");
 		Assert.Contains("signin.server:Test Land", _studio.Rects.Keys);
+		int Top(string name) => _studio.Rects["signin.server:" + name].Min.Y;
+		_studio.Click("signin.look");
+		_studio.Picture("14-server-rows");
+		Assert.True(Top("Ragnarok") < Top("Eclipse") && Top("Eclipse") < Top("Atlantis"));
+		_studio.Click("signin.sort:Name");
+		Assert.True(Top("Atlantis") < Top("Eclipse") && Top("Eclipse") < Top("Ragnarok"));
+		_studio.Click("signin.sort:Name");
+		Assert.True(Top("Ragnarok") < Top("Atlantis"));
+		Assert.Contains("\"serverRows\":true", Encoding.UTF8.GetString(_studio.Host.Stored["settings.json"]).Replace(" ", "", StringComparison.Ordinal), StringComparison.Ordinal);
+		_studio.Click("signin.look");
+		Assert.False(_studio.Editor.ServerRows);
 	}
 
 	[AvaloniaFact]

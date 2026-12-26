@@ -101,11 +101,12 @@ public sealed partial class ForgeEditor
 			return;
 		}
 		var y = r.Min.Y;
-		var toolbarH = c.Dp(52);
+		var toolbarH = Compact ? 0 : c.Dp(52);
 		var tabsH = c.Dp(32);
 		var statusH = c.Dp(24);
 		var editor = sd.Editor;
-		DrawMainToolbar(c, RectI.From(r.Min.X, y, r.Max.X, y + toolbarH));
+		if (!Compact)
+			DrawMainToolbar(c, RectI.From(r.Min.X, y, r.Max.X, y + toolbarH));
 		y += toolbarH;
 		DrawDocTabs(c, RectI.From(r.Min.X, y, r.Max.X, y + tabsH));
 		y += tabsH;

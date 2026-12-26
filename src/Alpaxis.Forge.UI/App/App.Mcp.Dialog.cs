@@ -82,6 +82,7 @@ public sealed partial class ForgeEditor
 		}
 		Area("mcp.box").Update(c.Frame, r, PointerCursor.Default);
 		c.MarkRect("mcp.dialog", r);
+		c.DropShadow(r);
 		c.Fill(r, c.Th.DialogBg);
 		c.Stroke(r, 2, Rgba.Rgb(0x1a1a1a));
 		c.TextMid(RectI.From(r.Min.X + c.Dp(16), r.Min.Y + c.Dp(2), r.Max.X, r.Min.Y + c.Dp(40)), "MCP Server", 13, Rgba.Rgb(0xc0c0c0), TextAlign.Start);

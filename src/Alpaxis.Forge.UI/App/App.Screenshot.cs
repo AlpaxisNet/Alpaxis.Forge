@@ -96,6 +96,7 @@ public sealed partial class ForgeEditor
 		var size = new PointI(Dp(240), Dp(228));
 		var r = RectI.From(0, 0, size.X, size.Y).Add(window.Min + new PointI((window.Dx - size.X) / 2, (window.Dy - size.Y) / 2));
 		c.MarkRect("screenshot.dialog", r);
+		c.DropShadow(r);
 		Area("shot.box").Update(c.Frame, r);
 		var ink = new Rgba(0xe0, 0xe0, 0xe0);
 		c.Fill(r, new Rgba(0x2b, 0x2b, 0x2b));

@@ -192,6 +192,7 @@ public sealed partial class ForgeEditor : IThemedScreen
 		var window = c.Frame.Window;
 		_winW = window.Dx;
 		_winH = window.Dy;
+		KeepCompact();
 		c.Fill(window, _theme.WindowBg);
 		SyncTitle();
 		var titleHeight = 0;
@@ -234,7 +235,7 @@ public sealed partial class ForgeEditor : IThemedScreen
 	}
 
 	/// <summary>Where a file or script is from, for the title of the window: its server or this computer; empty for tools.</summary>
-	private static string PlaceOf(Doc doc) => doc.Kind is DocKind.Level or DocKind.Gani or DocKind.Script or DocKind.Picture or DocKind.Tileset ? $" ({(ServerNameOf(doc) is { Length: > 0 } server ? server : "local")})" : "";
+	private static string PlaceOf(Doc doc) => doc.Kind is DocKind.Level or DocKind.Gani or DocKind.Script or DocKind.Picture or DocKind.Tileset or DocKind.Package ? $" ({(ServerNameOf(doc) is { Length: > 0 } server ? server : "local")})" : "";
 
 	/// <summary>Names the window after the active document and the place it is from.</summary>
 	private void SyncTitle()
@@ -250,7 +251,7 @@ public sealed partial class ForgeEditor : IThemedScreen
 
 	private void DrawDocument(UiContext c, RectI body)
 	{
-		if (Docs.Count == 0)
+		if (Active < 0 || Active >= Docs.Count)
 		{
 			var barHeight = c.Dp(52);
 			DrawMainToolbar(c, RectI.From(body.Min.X, body.Min.Y, body.Max.X, body.Min.Y + barHeight));
@@ -296,8 +297,11 @@ public sealed partial class ForgeEditor : IThemedScreen
 			var y = body.Min.Y;
 			var barHeight = c.Dp(52);
 			var tabHeight = c.Dp(32);
-			DrawMainToolbar(c, RectI.From(body.Min.X, y, body.Max.X, y + barHeight));
-			y += barHeight;
+			if (!Compact)
+			{
+				DrawMainToolbar(c, RectI.From(body.Min.X, y, body.Max.X, y + barHeight));
+				y += barHeight;
+			}
 			DrawDocTabs(c, RectI.From(body.Min.X, y, body.Max.X, y + tabHeight));
 			y += tabHeight;
 			DrawUtility(c, RectI.From(body.Min.X, y, body.Max.X, body.Max.Y), doc);

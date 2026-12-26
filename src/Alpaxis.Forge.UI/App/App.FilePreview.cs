@@ -105,6 +105,7 @@ public sealed partial class ForgeEditor
 		var top = Math.Clamp(shown.At.Y + c.Dp(12), window.Min.Y, Math.Max(window.Min.Y, window.Max.Y - size.Y));
 		var box = RectI.From(left, top, left + size.X, top + size.Y);
 		c.MarkRect("picture:" + shown.Name, box);
+		c.Shadow(box);
 		c.Fill(box, c.Th.PanelDark);
 		var place = RectI.From(left + (size.X - width) / 2, top + 1, left + (size.X - width) / 2 + width, top + 1 + height);
 		c.DrawImage(shown.Image, place, scale >= 1);

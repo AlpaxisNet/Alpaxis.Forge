@@ -1,5 +1,29 @@
 [
   {
+    "version": "1.0.49",
+    "date": "2026-12-25",
+    "tag": "Forge",
+    "changes": [
+      "The explorer has a Sync button with an icon of its own; it opens Sync and Git Backups and shows how far a sync is or how many changes wait for you",
+      "The files of a synced server work like those of your working folder: images, tilesets, animations and sounds are found by name, also without a connection, and the explorer lists them",
+      "The converter for the new formats opens as a tab that shows how far it is, so you can go on working while many files are converted",
+      "Update packages have a format of their own, .apu, and a tab: add files or whole folders, choose which ones players can open, check for missing files, and open older .gupd packages in it; the converter turns whole folders of them into .apu and leaves the older files in place",
+      "The tools in the title bar are in one menu with their names",
+      "The server list can be shown as cards or as a detail list with columns that sort it",
+      "Commit, pull and push also work while the server is not connected",
+      "The sync window shows how far the current file is and how long it still takes",
+      "The tutorial covers what is new: the explorer, servers, sync and git, the player list, tilesets, the .apx, .apm and .apa formats and the script editor; those who saw the earlier one get only the new parts",
+      "Windows, dialogs, menus and lists all have a shadow",
+      "The icon beside the clock hides the window completely and brings it back; its menu has the server list, signing out and a dot at the server that is shown",
+      "The Compact button in the output makes Forge a small window with the server, its chat and your scripts, and brings the whole editor back; opening a level or an animation does that too",
+      "Ten new themes, Light and System among them, and the theme menu sorts them into Dark, Light and Colorful",
+      "Custom CSS colors scripts too, with variables of its own for each part of a script, and is a theme like the others: choosing another one puts it aside without losing it",
+      "The explorer lists the other servers and, when you open one, the players there",
+      "The input line of a conversation, and its tab when you point at it, name the server of someone on another one, who no longer counts as offline",
+      "Light themes show all parts of a script and their tab icons clearly"
+    ]
+  },
+  {
     "version": "1.0.48",
     "date": "2026-12-25",
     "tag": "Forge",

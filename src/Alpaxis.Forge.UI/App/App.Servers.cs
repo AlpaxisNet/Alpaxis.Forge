@@ -9,6 +9,7 @@ using Alpaxis.Forge.Formats;
 using Alpaxis.Forge.Geometry;
 using Alpaxis.Forge.Protocol.ListServer;
 using Alpaxis.Forge.Remote;
+using Alpaxis.Forge.Remote.Sync;
 using Alpaxis.Forge.Text;
 using Alpaxis.Forge.UI.Toolkit;
 
@@ -43,6 +44,7 @@ public sealed partial class ForgeEditor
 		/// <summary>Whether the first row that was found gets marked.</summary>
 		public bool Finds { get; set; }
 		public string Folder { get; set; } = "\n";
+		public IReadOnlyList<SyncedFolder>? Synced { get; set; }
 		public bool Stale { get; set; } = true;
 	}
 
@@ -163,6 +165,8 @@ public sealed partial class ForgeEditor
 		foreach (var channel in ChatChannels)
 			Fire(() => server.JoinAsync(channel));
 		KeepScriptHelp(tab);
+		if (server.IsOpen)
+			Fire(server.RefreshPlayersAsync);
 		if (show || _tab == before)
 		{
 			ShowServer(tab);
@@ -255,15 +259,19 @@ public sealed partial class ForgeEditor
 		};
 	}
 
-	/// <summary>Uses the pictures of the server the active document is on; a document of this computer gets those of the tab that is shown.</summary>
+	/// <summary>Uses the pictures of the server the active document is on or synced from; another document of this computer gets those of the tab that is shown.</summary>
 	private void SyncArt()
 	{
-		if (Active < 0 || Active >= Docs.Count || Docs[Active] is not { Kind: not (DocKind.Script or DocKind.Picture or DocKind.Beautify) } doc)
+		var doc = Active >= 0 && Active < Docs.Count && Docs[Active] is { Kind: not (DocKind.Script or DocKind.Picture or DocKind.Beautify or DocKind.Convert) } shown ? shown : null;
+		if (doc is null && _syncedUsed == (_synced, _tab?.Name))
 			return;
-		var wanted = ServerPath.TryParse(PathOf(doc), out var name, out _) && _serverImages.ContainsKey(name) ? name : _tab?.Name ?? _artServer;
+		var path = doc is null ? "" : PathOf(doc);
+		var home = ServerPath.TryParse(path, out var name, out _) ? name : _synced.FirstOrDefault(folder => folder.Holds(path)) is { } around ? _servers.Find(tab => around.IsOf(tab.Name))?.Name ?? "" : null;
+		var wanted = home is not null && (home == "" || _serverImages.ContainsKey(home)) ? home : _tab?.Name ?? _artServer;
 		if (wanted != _artServer)
 			ShowArt(wanted);
-		if (doc.ArtVersion == _artVersion)
+		UseSynced(path, home ?? _tab?.Name ?? "");
+		if (doc is null || doc.ArtVersion == _artVersion)
 			return;
 		doc.ArtVersion = _artVersion;
 		doc.Level?.ReloadTileset();

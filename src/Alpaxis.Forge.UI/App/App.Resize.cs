@@ -8,6 +8,12 @@ public sealed partial class ForgeEditor
 	private const int MinWindowWidth = 760;
 	private const int MinWindowHeight = 520;
 
+	/// <summary>The least width of the small window.</summary>
+	public const int MinCompactWidth = 560;
+
+	/// <summary>The least height of the small window.</summary>
+	public const int MinCompactHeight = 360;
+
 	/// <summary>Lets the edges and corners of the window be dragged to resize it.</summary>
 	private void HandleResize(UiContext c, RectI window)
 	{
@@ -35,7 +41,7 @@ public sealed partial class ForgeEditor
 			var deltaH = info.DragDelta.Y * dh;
 			if (deltaW == 0 && deltaH == 0)
 				continue;
-			Host.ResizeWindow(System.Math.Max(MinWindowWidth, _winW + deltaW), System.Math.Max(MinWindowHeight, _winH + deltaH));
+			Host.ResizeWindow(System.Math.Max(Compact ? MinCompactWidth : MinWindowWidth, _winW + deltaW), System.Math.Max(Compact ? MinCompactHeight : MinWindowHeight, _winH + deltaH));
 		}
 	}
 }

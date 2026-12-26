@@ -8,7 +8,8 @@ namespace Alpaxis.Forge.UI.App;
 /// <summary>An entry in the menu of the icon beside the clock.</summary>
 /// <param name="Text">What it says; empty for a line between two groups.</param>
 /// <param name="Chosen">What it does.</param>
-public sealed record TrayItem(string Text, Action? Chosen);
+/// <param name="Marked">Whether it has the dot of the server that is shown; null for an entry that never has one.</param>
+public sealed record TrayItem(string Text, Action? Chosen, bool? Marked = null);
 
 /// <summary>What the icon beside the clock of the system shows.</summary>
 /// <param name="Hint">The text under the pointer.</param>

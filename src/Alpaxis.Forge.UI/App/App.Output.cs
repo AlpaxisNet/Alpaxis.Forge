@@ -43,13 +43,17 @@ public sealed partial class ForgeEditor
 		c.Fill(header, c.Th.PanelHeader);
 		c.Fill(RectI.From(header.Min.X, header.Max.Y - 1, header.Max.X, header.Max.Y), c.Th.Border);
 		var fold = RectI.From(header.Max.X - c.Dp(30), header.Min.Y + 2, header.Max.X - 4, header.Max.Y - 3);
-		c.MarkRect("output.fold", fold);
-		if (c.Button(Bs("outputFold"), fold, "", new ButtonOptions { Kind = ButtonKind.Toolbar, Icon = Icon(OutputFolded ? "chevron-up" : "chevron-down", c.Th.Text), IconSize = 12, Tooltip = OutputFolded ? "Show the output" : "Hide the output" }))
+		if (Compact && Active < 0)
+			fold = RectI.From(fold.Max.X + 3, fold.Min.Y, fold.Max.X + 3, fold.Max.Y);
+		else
+			c.MarkRect("output.fold", fold);
+		if (!fold.IsEmpty && c.Button(Bs("outputFold"), fold, "", new ButtonOptions { Kind = ButtonKind.Toolbar, Icon = Icon(OutputFolded ? "chevron-up" : "chevron-down", c.Th.Text), IconSize = 12, Tooltip = OutputFolded ? "Show the output" : "Hide the output" }))
 		{
 			OutputFolded = !OutputFolded;
 			SaveSettings();
 		}
-		var clear = RectI.From(fold.Min.X - c.Dp(29), fold.Min.Y, fold.Min.X - 3, fold.Max.Y);
+		var compact = DrawCompactButton(c, fold);
+		var clear = RectI.From(compact.Min.X - c.Dp(29), fold.Min.Y, compact.Min.X - 3, fold.Max.Y);
 		var apart = Shared.On("separatenc");
 		var found = Shared.On("separatefindresults") && server.Output.Any(line => line.Source == OutputSource.Found);
 		(string Name, string Label, OutputSource? Source)[] own = [("", "Output", null), .. apart ? [(NcTab, "NC", OutputSource.Nc)] : Array.Empty<(string, string, OutputSource?)>(), (FilesTab, "Files", OutputSource.Files), .. found ? [(FoundTab, "Find Results", OutputSource.Found)] : Array.Empty<(string, string, OutputSource?)>()];
@@ -78,7 +82,7 @@ public sealed partial class ForgeEditor
 				OpenTalk(server, server.Conversations.Last(talk => talk.Unread > 0));
 		}
 		DrawOutputTabs(c, RectI.From(header.Min.X, header.Min.Y, tabs, header.Max.Y - 1), server, own, pinned, extensions);
-		if (OutputFolded || r.Dy <= header.Dy)
+		if (Folded || r.Dy <= header.Dy)
 			return;
 		if (talk is not null)
 		{
@@ -146,7 +150,6 @@ public sealed partial class ForgeEditor
 			: Math.Min(c.Dp(190), c.Measure(label, c.Metrics.BodySize, c.Metrics.FontName, 1 << 20, TextAlign.Start).X + c.Dp(52))).ToList();
 		var narrow = widths.Sum() > r.Dx - join ? (r.Dx - join) / widths.Count : 1 << 20;
 		var x = r.Min.X;
-		var players = pinned.Count > 0 ? server.Players : [];
 		ChatChannel? left = null;
 		TalkView? closed = null;
 		Extension? ended = null;
@@ -176,7 +179,7 @@ public sealed partial class ForgeEditor
 			var from = tab.Min.X + c.Dp(9);
 			if (talk is not null)
 			{
-				var player = players.FirstOrDefault(player => player.Account.Equals(talk.Talk.Account, StringComparison.OrdinalIgnoreCase));
+				var player = server.PlayerOf(talk.Talk);
 				if (player is not null && talk.Talk.Nickname == "")
 					server.TalkTo(player);
 				if (PlayerIcon(player, talk.Talk) is { } icon)
@@ -184,6 +187,8 @@ public sealed partial class ForgeEditor
 				from = tab.Min.X + c.Dp(24);
 			}
 			OneLine(c, RectI.From(from, tab.Min.Y, tab.Max.X - c.Dp(closes ? 24 : 8), tab.Max.Y), labels[index], c.Metrics.BodySize, active ? c.Th.TabActiveText : news ? c.Th.Accent : c.Th.TabText);
+			if (info.Hover && talk is { Talk.Server: not "" })
+				c.Tooltip(talk.Talk.Name + " on " + talk.Talk.Server, info.Position + tab.Min);
 			var close = RectI.From(tab.Max.X - c.Dp(21), tab.Min.Y + 3, tab.Max.X - c.Dp(4), tab.Max.Y - 3);
 			if (closes)
 				c.MarkRect("output.close:" + mark, close);

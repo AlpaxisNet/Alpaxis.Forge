@@ -22,21 +22,43 @@ public sealed partial class ServerTests
 		var client = await OpenPlayersAsync();
 		await _studio.WaitAsync(() => _studio.Host.Tray is { Hint: var hint } && hint.StartsWith("Test Land: ", StringComparison.Ordinal), "the icon");
 		Assert.Null(Tray().Waiting);
-		Assert.Equal(["Open", "", "Test Land", "Disconnect from Test Land", "", "Quit"], Tray().Items.Select(item => item.Text));
+		await _studio.WaitAsync(() => Tray().Items.Any(item => item.Text == "Server List"), "the NPC server");
+		Assert.Equal(["Open", "Server List", "Sign out", "", "Test Land", "Sign out Test Land", "", "Quit"], Tray().Items.Select(item => item.Text));
+		Assert.Equal([("Test Land", true)], Tray().Items.Where(item => item.Marked is not null).Select(item => (item.Text, item.Marked!.Value)));
 		await FakeGameServer.SendPrivateMessageAsync(client, 3, "are you there?");
 		await _studio.WaitAsync(() => Tray().Waiting is not null, "the waiting message");
-		Assert.Equal("Latest Private Message", Tray().Items[1].Text);
+		Assert.Equal("Latest Private Message", Tray().Items[3].Text);
 		Tray().Waiting!();
 		await _studio.ShownAsync("float:talk:Ann");
 		Assert.Equal(1, _studio.Host.Raised);
 		await _studio.WaitAsync(() => Tray().Waiting is null, "the message to be read");
 		Choose("Open");
 		Assert.Equal(2, _studio.Host.Raised);
+		Choose("Server List");
+		await _studio.WaitAsync(() => _studio.Editor.ShowSignIn, "the server list");
+		Assert.Equal(3, _studio.Host.Raised);
 		Choose("Quit");
 		Assert.True(_studio.Host.Closed);
-		Choose("Disconnect from Test Land");
+		Choose("Sign out Test Land");
 		await _studio.WaitAsync(() => _studio.Editor.Connections.Count == 0, "the end of the connection");
+		Assert.Equal(3, _studio.Host.Raised);
 		Assert.Null(_studio.Host.Tray);
+	}
+
+	[AvaloniaFact]
+	public async Task Signing_out_beside_the_clock_brings_the_window_only_for_a_question()
+	{
+		await ConnectAsync();
+		_studio.Editor.OpenStudioFile(Alpaxis.Forge.Remote.ServerPath.Of("Test Land", "levels/notes.txt"));
+		await _studio.ShownAsync("script.editor");
+		_studio.Click("script.editor");
+		_studio.Type("x");
+		_studio.Host.Tray!.Items.Single(item => item.Text == "Sign out").Chosen!();
+		_studio.Draw();
+		Assert.True(_studio.Editor.ShowConfirm);
+		Assert.Equal(1, _studio.Host.Raised);
+		_studio.Click("confirm.yes");
+		await _studio.WaitAsync(() => _studio.Editor.Connections.Count == 0, "the end of the connection");
 	}
 
 	[AvaloniaFact]
@@ -46,7 +68,7 @@ public sealed partial class ServerTests
 		await ConnectAsync();
 		Assert.Contains("Check for Updates", _studio.Host.Tray!.Items.Select(item => item.Text));
 		OpenSettings("Server");
-		_studio.Wheel("settings.panel", 3000);
+		_studio.Wheel("settings.panel", 60);
 		_studio.Click("settings.option:checkforupdates");
 		_studio.Click("settingsOK");
 		Assert.Contains("checkforupdates=false", File.ReadAllText(OptionFile), StringComparison.Ordinal);
@@ -56,7 +78,7 @@ public sealed partial class ServerTests
 	public void The_menu_of_the_icon_has_the_look_of_the_program()
 	{
 		MenuLook.Use(Avalonia.Application.Current!.Resources, Palette.Default);
-		var menu = new MenuFlyoutPresenter { ItemsSource = new Control[] { new Entry { Header = "Open" }, new Entry { Header = "-" }, new Entry { Header = "Test_Land" }, new Separator(), new Entry { Header = "Quit" } } };
+		var menu = new MenuFlyoutPresenter { ItemsSource = new Control[] { new Entry { Header = "Open" }, new Entry { Header = "-" }, new Entry { Header = "Test_Land", ToggleType = MenuItemToggleType.Radio, IsChecked = true }, new Separator(), new Entry { Header = "Quit" } } };
 		var window = new Window { Content = menu, SizeToContent = SizeToContent.WidthAndHeight };
 		window.Show();
 		using var frame = window.CaptureRenderedFrame()!;

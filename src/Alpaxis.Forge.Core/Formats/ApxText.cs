@@ -28,6 +28,9 @@ public static class ApxText
 	/// <summary>The first word of a map file.</summary>
 	public const string MapHeader = "APXMAP";
 
+	/// <summary>The first word of an update package.</summary>
+	public const string PackageHeader = "APXPACKAGE";
+
 	/// <summary>Tells whether a file begins with a header.</summary>
 	/// <param name="data">The bytes of the file.</param>
 	/// <param name="header">The first word of the kind of file.</param>
@@ -55,7 +58,7 @@ public static class ApxText
 		var lines = ByteText.Decode(data).TrimStart('\ufeff').Split('\n');
 		if (!int.TryParse(lines[0][(header.Length + 1)..].Trim(), NumberStyles.None, CultureInfo.InvariantCulture, out var version) || version < 1)
 			throw new LevelFormatException(header + " has no version");
-		if (version > (header is AnimationHeader or TilesetHeader ? First : Second))
+		if (version > (header is AnimationHeader or TilesetHeader or PackageHeader ? First : Second))
 			throw new LevelFormatException(string.Create(CultureInfo.InvariantCulture, $"{header} {version} was made by a newer version of the program"));
 		var elements = new List<ApxElement>();
 		for (var index = 1; index < lines.Length; index++)
@@ -147,6 +150,20 @@ public static class ApxText
 		foreach (var line in lines)
 			(line == "" ? text : text.Append('\t').Append(line)).Append('\n');
 		return text.Append("end\n");
+	}
+
+	/// <summary>Adds an element as it was read.</summary>
+	/// <param name="text">The text.</param>
+	/// <param name="element">The element.</param>
+	/// <returns>The text.</returns>
+	public static StringBuilder Element(this StringBuilder text, ApxElement element)
+	{
+		text.Append(element.Name);
+		foreach (var value in element.Values)
+			text.Value(value);
+		foreach (var (key, value) in element.Named)
+			text.Named(key, value);
+		return element.Block is { } block ? text.Block(block) : text.Append('\n');
 	}
 
 	/// <summary>Splits a text into the lines of a block; a line end at its end begins no further line.</summary>

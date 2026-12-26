@@ -36,7 +36,7 @@ public sealed partial class ForgeEditor
 	public bool AnyDialogOpen() => McpOpen || ShowMapGen || ShowPlayer || NpcModal is not null || SmallDialogOpen();
 
 	/// <summary>Whether a dialog without a tutorial is open.</summary>
-	private bool SmallDialogOpen() => ShowAbout || ShowSettings || ShowNewFile || ShowDefaults || ShowSignIn || ShowBackup || ShowConvert || ShowPrompt || ShowConfirm || _questions.Count > 0 || ShowGaniExport || ShowGaniImport || ShowGaniImages || ShowParticleExport || ShowObject || _cssEditor is not null || _tsDlg is not null || _tileDlg != TileDlgNone;
+	private bool SmallDialogOpen() => ShowAbout || ShowSettings || ShowNewFile || ShowDefaults || ShowSignIn || ShowBackup || ShowPrompt || ShowConfirm || _questions.Count > 0 || ShowGaniExport || ShowGaniImport || ShowGaniImages || ShowParticleExport || ShowObject || _cssEditor is not null || _tsDlg is not null || _tileDlg != TileDlgNone;
 
 	/// <summary>Closes the dialogs and menus that closing every modal also takes away.</summary>
 	private void CloseDialogs()
@@ -48,7 +48,6 @@ public sealed partial class ForgeEditor
 		McpOpen = false;
 		ShowSignIn = false;
 		ShowBackup = false;
-		ShowConvert = false;
 		ShowPrompt = false;
 		DropdownId = "";
 	}
@@ -112,8 +111,6 @@ public sealed partial class ForgeEditor
 			DrawPlayerSettings(c, body);
 		if (ShowBackup)
 			DrawBackup(c, body);
-		if (ShowConvert)
-			DrawConvert(c, body);
 		if (ShowPrompt)
 			DrawPrompt(c, body);
 		if (ShowConfirm)
@@ -126,6 +123,8 @@ public sealed partial class ForgeEditor
 		DrawEmoji(c);
 		if (Menu != "")
 			DrawMenu(c, body);
+		if (Menu == "")
+			_menuSeen = "";
 		DrawDropdownOverlay(c, body);
 		DrawLinkHelper(c, body);
 		DrawUpdateDialog(c, body);
@@ -136,7 +135,8 @@ public sealed partial class ForgeEditor
 
 	private void DrawNewFile(UiContext c, RectI window)
 	{
-		var r = Centered(window, 223, 208);
+		var r = Centered(window, 223, 242);
+		c.DropShadow(r);
 		c.Fill(r, c.Th.DialogBg);
 		c.Stroke(r, 2, new Rgba(0x40, 0x40, 0x40));
 		c.Text(RectI.From(r.Min.X + 30, r.Min.Y + 26, r.Max.X - 30, r.Min.Y + 46), "New File", 13, c.Th.Text, TextAlign.Start);
@@ -145,6 +145,7 @@ public sealed partial class ForgeEditor
 			("newLevel", "Level (" + ApxFormat.Extension + ")", ApxFormat.Extension),
 			("newAnimation", "Animation (" + FileTypes.Animation + ")", FileTypes.Animation),
 			("newTileset", "Tileset (" + AptFormat.Extension + ")", AptFormat.Extension),
+			("newPackage", "Update Package (" + FileTypes.Package + ")", FileTypes.Package),
 		];
 		var y = r.Min.Y + 49;
 		foreach (var item in items)
@@ -157,6 +158,10 @@ public sealed partial class ForgeEditor
 				if (item.Format == AptFormat.Extension)
 				{
 					NewTileset();
+				}
+				else if (item.Format == FileTypes.Package)
+				{
+					NewPackage();
 				}
 				else if (item.Format == FileTypes.Animation)
 				{
@@ -175,7 +180,7 @@ public sealed partial class ForgeEditor
 			}
 			y += 34;
 		}
-		if (c.Button(Bs("newCancel"), RectI.From(r.Min.X + 130, r.Min.Y + 158, r.Min.X + 193, r.Min.Y + 184), "Cancel", new ButtonOptions { Kind = ButtonKind.Small }))
+		if (c.Button(Bs("newCancel"), RectI.From(r.Min.X + 130, r.Min.Y + 192, r.Min.X + 193, r.Min.Y + 218), "Cancel", new ButtonOptions { Kind = ButtonKind.Small }))
 			ShowNewFile = false;
 	}
 
@@ -206,6 +211,7 @@ public sealed partial class ForgeEditor
 		var valid = (DefaultTab == 0 ? _defaultGanis : _defaultLevels).Where(file => GoPath.Base(file).Contains(filter, StringComparison.OrdinalIgnoreCase)).ToList();
 		var contentH = Math.Clamp(window.Dy - 140, 120, 420);
 		var r = Centered(window, 420, contentH + 127);
+		c.DropShadow(r);
 		c.Fill(r, c.Th.DialogBg);
 		c.Stroke(r, 2, c.Th.PanelDark);
 		var title = RectI.From(r.Min.X + 2, r.Min.Y + 2, r.Max.X - 2, r.Min.Y + 42);
@@ -237,7 +243,7 @@ public sealed partial class ForgeEditor
 		var content = RectI.From(r.Min.X + 2, r.Min.Y + 80, r.Max.X - 2, r.Max.Y - 47);
 		c.Fill(content, c.Th.Panel);
 		if (valid.Count == 0)
-			c.TextMid(content, filter != "" ? "Nothing matches the filter" : Assets.Workspace == "" ? "Choose a working directory first" : DefaultTab == 0 ? "No ganis in the working directory" : "No levels in the working directory", c.Metrics.SmallSize, c.Th.TextDim, TextAlign.Center);
+			c.TextMid(content, filter != "" ? "Nothing matches the filter" : !Assets.HasFolders ? "Choose a working directory first" : DefaultTab == 0 ? "No ganis in the working directory" : "No levels in the working directory", c.Metrics.SmallSize, c.Th.TextDim, TextAlign.Center);
 		var maxScroll = Math.Max(0, valid.Count * 43 - content.Dy);
 		var list = Area("defaultList").Update(c.Frame, content, PointerCursor.Default);
 		if (list.Scroll.Y != 0)
@@ -355,6 +361,7 @@ public sealed partial class ForgeEditor
 		var h = (_confirmClear ? 190 : 172) + more;
 		var r = Centered(window, 400, h);
 		c.MarkRect("confirm.box", r);
+		c.DropShadow(r);
 		c.Fill(r, c.Th.DialogBg);
 		c.Stroke(r, 2, c.Th.Border);
 		var title = RectI.From(r.Min.X, r.Min.Y, r.Max.X, r.Min.Y + 38);
@@ -437,8 +444,10 @@ public sealed partial class ForgeEditor
 			_menuSeen = Menu;
 			_menuFrame = _frameNo;
 			DropdownId = "";
+			_themesOpen = (-1, default);
+			Bs("popupMenu").Area.Reset();
 		}
-		if (_menuFrame != _frameNo && OutsideClick(c, window, MenuRect, "menuCatcher", _menuTrig))
+		if (_menuFrame != _frameNo && OutsideClick(c, window, MenuRect, "menuCatcher", [.. _menuTrig, _themesOpen.Place]))
 		{
 			Menu = "";
 			return;
@@ -448,14 +457,16 @@ public sealed partial class ForgeEditor
 			DrawExplorerMenu(c);
 			return;
 		}
+		if (Menu == "theme")
+		{
+			DrawThemeMenu(c, window);
+			return;
+		}
 		var items = new List<MenuItem>();
 		switch (Menu)
 		{
-			case "theme":
-				foreach (var name in CodeSchemeNames)
-					items.Add(new MenuItem { Label = name, Enabled = true, Checked = CodeScheme == name });
-				items.Add(new MenuItem { Separator = true });
-				items.Add(new MenuItem { Label = "Custom CSS...", Enabled = true, Accent = true });
+			case "tools":
+				items.AddRange(Tools().Select(tool => new MenuItem { Label = tool.Label, Icon = tool.Icon, Enabled = true }));
 				break;
 			case "convert":
 				var (convertLabel, convertible) = ConvertActiveLabel();
@@ -486,28 +497,17 @@ public sealed partial class ForgeEditor
 				items.Add(new MenuItem { Label = "Layer 2", Enabled = true, Checked = VisLayer2, Checkbox = true });
 				break;
 		}
-		var kind = Menu == "theme" ? MenuKind.Scheme : MenuKind.Tool;
-		var height = UiContext.MenuHeight(items, kind);
+		var height = UiContext.MenuHeight(items, MenuKind.Tool);
 		var top = Math.Max(window.Min.Y, Math.Min(MenuRect.Min.Y, window.Max.Y - height));
 		MenuRect = RectI.From(MenuRect.Min.X, top, MenuRect.Max.X, top + height);
-		var index = c.DrawMenu(Bs("popupMenu"), MenuRect, items, kind);
+		var index = c.DrawMenu(Bs("popupMenu"), MenuRect, items, MenuKind.Tool);
 		if (index < 0)
 			return;
 		switch (Menu)
 		{
-			case "theme":
-				if (index < CodeSchemeNames.Count)
-				{
-					SetCodeScheme(CodeSchemeNames[index]);
-					SaveSettings();
-					_status = "Color scheme: " + CodeScheme;
-				}
-				else
-				{
-					OpenCssDialog();
-					return;
-				}
+			case "tools":
 				Menu = "";
+				Tools()[index].Open();
 				break;
 			case "convert":
 				Menu = "";

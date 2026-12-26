@@ -21,7 +21,7 @@ public sealed class GaniEditTests : IDisposable
 		File.WriteAllText(Path.Combine(_folder, "walk.apa"), Walk);
 		foreach (var name in new[] { "sprites.png", "body.png", "head19.png" })
 			File.WriteAllBytes(Path.Combine(_folder, name), ImageCodec.EncodePng(new PixelImage(128, 128)));
-		_studio = new Studio(new FileSystemStorage(), "{\"tutorials\":[\"forge\",\"level\",\"script\",\"gani\",\"mcp\",\"npc\"],\"workingDir\":" + JsonValue.Create(_folder).ToJsonString() + "}");
+		_studio = new Studio(new FileSystemStorage(), "{\"tutorials\":[\"forge\",\"explorer\",\"server\",\"sync\",\"players\",\"tileset\",\"apx\",\"apm\",\"apa\",\"editor\",\"level\",\"script\",\"gani\",\"mcp\",\"npc\"],\"workingDir\":" + JsonValue.Create(_folder).ToJsonString() + "}");
 	}
 
 	public void Dispose()
@@ -158,14 +158,15 @@ public sealed class GaniEditTests : IDisposable
 		await OpenAsync();
 		var green = _studio.Editor.Theme.CanvasVoid;
 		_studio.Click("mainToolbar:colorScheme");
-		var (menu, last) = (_studio.Rects["popupMenu.menu"], _studio.Rects["menu:Custom CSS..."]);
+		var (menu, last) = (_studio.Rects["popupMenu.menu"], _studio.Rects["menu:Edit Custom CSS..."]);
 		Assert.True(last.Max.Y <= menu.Max.Y && last.Min.Y > menu.Min.Y, $"{last} in {menu}");
+		_studio.Click("menu:Colorful");
 		_studio.Picture("195-theme-menu");
 		_studio.Click("menu:Aqua");
 		Assert.NotEqual(green, _studio.Editor.Theme.CanvasVoid);
 		_studio.Picture("196-aqua-canvas");
 		_studio.Click("mainToolbar:colorScheme");
-		_studio.Click("menu:Custom CSS...");
+		_studio.Click("menu:Edit Custom CSS...");
 		Assert.True(_studio.Rects.ContainsKey("cssDialog"));
 	}
 }

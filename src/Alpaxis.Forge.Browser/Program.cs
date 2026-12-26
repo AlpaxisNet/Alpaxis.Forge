@@ -245,6 +245,10 @@ internal sealed partial class BrowserHost(ForgeSurface surface) : IForgeHost
 	{
 	}
 
+	public void FitWindow(bool small, int width, int height)
+	{
+	}
+
 	public void BeginMove()
 	{
 	}

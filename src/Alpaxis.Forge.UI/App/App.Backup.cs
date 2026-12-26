@@ -139,6 +139,7 @@ public sealed partial class ForgeEditor
 		ModalBlockOnly(c, window);
 		var r = Centered(window, c.Dp(680), c.Dp(520));
 		c.MarkRect("backup", r);
+		c.DropShadow(r);
 		c.Fill(r, c.Th.DialogBg);
 		c.Stroke(r, 1, c.Th.BorderHover);
 		var (left, right) = (r.Min.X + c.Dp(18), r.Max.X - c.Dp(18));

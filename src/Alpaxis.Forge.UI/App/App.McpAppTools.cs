@@ -28,6 +28,7 @@ public sealed partial class ForgeEditor
 		DocKind.Gani => doc.GaniDirty,
 		DocKind.Script => doc.Script is { Dirty: true },
 		DocKind.Tileset => doc.Tileset is { Dirty: true },
+		DocKind.Package => doc.Package is { Dirty: true },
 		_ => false,
 	};
 
@@ -134,7 +135,6 @@ public sealed partial class ForgeEditor
 		_shotOpen = false;
 		McpOpen = false;
 		ShowBackup = false;
-		ShowConvert = false;
 		ShowPrompt = false;
 		DropdownId = "";
 		Menu = "";
@@ -177,6 +177,10 @@ public sealed partial class ForgeEditor
 			directories["home"] = home;
 			directories["documents"] = documents;
 			directories["workspace"] = Assets.Workspace;
+			var synced = McpAppMap();
+			foreach (var folder in _synced)
+				synced[folder.Server] = folder.Place;
+			directories["synced_servers"] = synced;
 			var state = McpAppMap();
 			state["version"] = AppVersion();
 			state["platform"] = OperatingSystem.IsWindows() ? "windows" : OperatingSystem.IsMacOS() ? "darwin" : "linux";
@@ -301,7 +305,7 @@ public sealed partial class ForgeEditor
 			{
 				(ShowAbout, "about"), (ShowSettings, "settings"), (ShowNewFile, "newFile"), (ShowDefaults, "openDefault"), (ShowMapGen, "mapGen"), (ShowPlayer, "player"), (ShowConfirm, "confirm"),
 				(ShowParticleExport, "particleExport"), (ShowGaniImport, "ganiImport"), (ShowGaniImages, "ganiImages"), (ShowGaniExport, "ganiExport"), (ShowObject, "levelObject"), (_shotOpen, "screenshotOptions"),
-				(McpOpen, "mcpServer"), (ShowBackup, "serverBackup"), (ShowConvert, "convertFiles"), (ShowPrompt, "textPrompt"), (NpcModal is not null, "npcEditor"), (_cssEditor is not null, "customCSS"), (_tsDlg is not null, "tilesets"), (_tileDlg != TileDlgNone, "tileObject"), (_ref.Open, "gscriptReference"),
+				(McpOpen, "mcpServer"), (ShowBackup, "serverBackup"), (ShowPrompt, "textPrompt"), (NpcModal is not null, "npcEditor"), (_cssEditor is not null, "customCSS"), (_tsDlg is not null, "tilesets"), (_tileDlg != TileDlgNone, "tileObject"), (_ref.Open, "gscriptReference"),
 			})
 			{
 				if (!open)

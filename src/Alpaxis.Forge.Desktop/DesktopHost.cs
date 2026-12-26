@@ -148,7 +148,7 @@ public sealed class DesktopHost(Window window, ForgeSurface surface) : IForgeHos
 
 	private GlobalHotkey? _hotkey;
 
-	/// <summary>The state the window had before it was minimized.</summary>
+	/// <summary>The state the window had before it was minimized or hidden.</summary>
 	private WindowState _shown = window.WindowState;
 
 	public bool HasGlobalHotkey => GlobalHotkey.IsSupported;
@@ -158,7 +158,7 @@ public sealed class DesktopHost(Window window, ForgeSurface surface) : IForgeHos
 		if (_hotkey is null && keys != "")
 		{
 			FollowWindow();
-			_hotkey = new GlobalHotkey(() => Dispatcher.UIThread.Post(ShowOrHide));
+			_hotkey = new GlobalHotkey(() => Dispatcher.UIThread.Post(() => ShowOrHide(false)()));
 			window.Closed += (_, _) => _hotkey.End();
 		}
 		return _hotkey?.UseAsync(keys) ?? System.Threading.Tasks.Task.FromResult("");
@@ -171,16 +171,18 @@ public sealed class DesktopHost(Window window, ForgeSurface surface) : IForgeHos
 
 	public void ShowTray(TrayContent? content)
 	{
-		if (content is null || Picture is null || !window.IsVisible)
+		if (content is null || Picture is null || !(window.IsVisible || _hidden))
 		{
 			_tray?.End();
 			_tray = null;
+			if (_hidden)
+				ShowWindow();
 			return;
 		}
 		if (_tray is null)
 		{
 			FollowWindow();
-			_tray = new TrayMark(Picture, ShowOrHide);
+			_tray = new TrayMark(Picture, () => ShowOrHide(true), ShowWindow);
 		}
 		_tray.Show(content);
 	}
@@ -188,6 +190,9 @@ public sealed class DesktopHost(Window window, ForgeSurface surface) : IForgeHos
 	/// <summary>When the window was in front last; a click beside the clock takes it from there before it is reported.</summary>
 	private long _left = long.MinValue / 2;
 	private bool _followed;
+
+	/// <summary>Whether only the icon beside the clock shows that the program runs.</summary>
+	private bool _hidden;
 
 	private void FollowWindow()
 	{
@@ -202,22 +207,42 @@ public sealed class DesktopHost(Window window, ForgeSurface surface) : IForgeHos
 		window.Deactivated += (_, _) => _left = Environment.TickCount64;
 	}
 
-	/// <summary>Minimizes the window when it is in front, and brings it to the front when it is not.</summary>
-	private void ShowOrHide()
+	/// <summary>What a click on the icon beside the clock or the keys do now: hide the window when it is in front, else bring it there.</summary>
+	/// <param name="icon">Whether the icon was clicked, so that it is known to be there.</param>
+	private Action ShowOrHide(bool icon) => !_hidden && window.WindowState != WindowState.Minimized && (window.IsActive || Environment.TickCount64 - _left < 400) ? () => HideWindow(icon) : ShowWindow;
+
+	/// <summary>Takes the window off the screen and the task bar; it is only minimized when there may be no icon to bring it back.</summary>
+	private void HideWindow(bool icon)
 	{
-		if (window.WindowState != WindowState.Minimized && (window.IsActive || Environment.TickCount64 - _left < 400))
+		if (_tray is null || !(icon || OperatingSystem.IsWindows() || OperatingSystem.IsMacOS()))
 		{
 			window.WindowState = WindowState.Minimized;
 			return;
 		}
-		ShowWindow();
+		(_hidden, _shown) = (true, window.WindowState);
+		window.Hide();
 	}
 
 	public void ShowWindow()
 	{
-		if (window.WindowState == WindowState.Minimized)
+		if (_hidden)
+		{
+			_hidden = false;
+			window.Show();
 			window.WindowState = _shown;
+		}
+		else if (window.WindowState == WindowState.Minimized)
+		{
+			window.WindowState = _shown;
+		}
 		window.Activate();
+	}
+
+	/// <summary>Takes the icon beside the clock away once the window is closed.</summary>
+	public void EndTray()
+	{
+		_hidden = false;
+		ShowTray(null);
 	}
 
 	public async System.Threading.Tasks.Task<PickedFile?> SaveFileAsync(string suggestedName, Func<string, System.Threading.Tasks.Task<byte[]?>> content)
@@ -281,6 +306,26 @@ public sealed class DesktopHost(Window window, ForgeSurface surface) : IForgeHos
 		var scale = window.RenderScaling;
 		window.Width = width / scale;
 		window.Height = height / scale;
+	});
+
+	private (double Width, double Height, WindowState State) _full = (1280, 800, WindowState.Normal);
+
+	public void FitWindow(bool small, int width, int height) => Dispatcher.UIThread.Post(() =>
+	{
+		var state = window.WindowState;
+		window.WindowState = WindowState.Normal;
+		Dispatcher.UIThread.Post(() =>
+		{
+			var scale = window.RenderScaling;
+			if (small)
+				_full = (window.Width, window.Height, state);
+			(window.MinWidth, window.MinHeight) = small ? (ForgeEditor.MinCompactWidth, ForgeEditor.MinCompactHeight) : (900, 600);
+			(window.Width, window.Height) = !small ? (_full.Width, _full.Height) : width > 0 && height > 0 ? (width / scale, height / scale) : (760, 500);
+			if (window.Screens.ScreenFromWindow(window)?.WorkingArea is { } area)
+				window.Position = new PixelPoint(Math.Max(area.X, Math.Min(window.Position.X, area.Right - (int)(window.Width * scale))), Math.Max(area.Y, Math.Min(window.Position.Y, area.Bottom - (int)(window.Height * scale))));
+			if (!small)
+				window.WindowState = _full.State;
+		}, DispatcherPriority.Background);
 	});
 
 	public void BeginMove() => window.BeginMoveDrag(surface.LastPointerPressed!);

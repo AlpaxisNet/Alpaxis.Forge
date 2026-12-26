@@ -67,7 +67,7 @@ public sealed partial class ForgeEditor
 		if (b.Script is null || !ReferenceEquals(b.Script.Editor, input))
 			b.Script = new ScriptDoc { Owner = new Doc(), Editor = input };
 		LayoutScriptEditor(c, inBody, b.Script);
-		output.Colors = CodeColorsFor(CodeScheme);
+		output.Colors = _codeColors;
 		ReadOnlyCodeEditor(c, output, outBody);
 
 		c.Fill(footer, c.Th.PanelHeader);

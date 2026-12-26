@@ -23,24 +23,25 @@ public sealed partial class ForgeEditor
 	private void OpenTabMenu(UiContext c, Doc doc, PointI at)
 	{
 		_explorerItems.Clear();
-		var (index, path) = (Docs.IndexOf(doc), FileOf(doc));
+		var tabs = TabbedDocs().ConvertAll(shown => Docs[shown]);
+		var (index, path) = (tabs.IndexOf(doc), FileOf(doc));
 		var remote = ServerPath.IsServer(path);
 		var own = !remote && _own is not null && Path.IsPathRooted(path);
 		AddItem("Close", () => CloseDocs([doc]));
-		if (Docs.Count > 1)
-			AddItem("Close Others", () => CloseDocs([.. Docs.Where(other => other != doc)]));
-		if (index < Docs.Count - 1)
-			AddItem("Close to the Right", () => CloseDocs(Docs.GetRange(Docs.IndexOf(doc) + 1, Docs.Count - Docs.IndexOf(doc) - 1)));
+		if (tabs.Count > 1)
+			AddItem("Close Others", () => CloseDocs([.. tabs.Where(other => other != doc)]));
+		if (index < tabs.Count - 1)
+			AddItem("Close to the Right", () => CloseDocs(tabs.GetRange(index + 1, tabs.Count - index - 1)));
 		if (index > 0)
-			AddItem("Close to the Left", () => CloseDocs(Docs.GetRange(0, Docs.IndexOf(doc))));
-		if (Docs.Count > 1)
-			AddItem("Close All", () => CloseDocs([.. Docs]));
+			AddItem("Close to the Left", () => CloseDocs(tabs.GetRange(0, index)));
+		if (tabs.Count > 1)
+			AddItem("Close All", () => CloseDocs(tabs));
 		AddLine();
 		if (own || (remote && !ServerTexts.Is(PlaceOf(path))))
 			AddItem("Rename...", () => AskRename(path, false));
 		else if (doc.Level is not null || doc.Gani is not null)
 			AddItem("Rename...", () => AskTitle(doc));
-		if (doc.Level is not null || doc.Gani is not null || doc.Tileset is not null)
+		if (doc.Level is not null || doc.Gani is not null || doc.Tileset is not null || doc.Package is not null)
 			AddItem("Save As...", () =>
 			{
 				Active = Docs.IndexOf(doc);

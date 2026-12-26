@@ -227,23 +227,16 @@ public sealed partial class UiContext
 		Painter.StrokePolyline(points, 1.6, color);
 	}
 
-	/// <summary>Paints a cheap drop shadow below and right of a rectangle.</summary>
-	public void Shadow(RectI rect)
-	{
-		for (var index = 1; index <= 4; index++)
-		{
-			var color = new Rgba(0, 0, 0, (byte)(28 - index * 5));
-			Fill(RectI.From(rect.Min.X - index, rect.Max.Y, rect.Max.X + index, rect.Max.Y + index), color);
-			Fill(RectI.From(rect.Max.X, rect.Min.Y + index, rect.Max.X + index, rect.Max.Y + index), color);
-		}
-	}
+	/// <summary>Paints the soft shadow of a menu, a list or a hint; it is drawn over the shadow.</summary>
+	public void Shadow(RectI rect) => SoftShadow(rect, Dp(9), Math.Max(1, Dp(1)), Dp(3));
 
-	/// <summary>Paints a wide, soft shadow around a window that lies above everything else; the window is drawn over it.</summary>
+	/// <summary>Paints the wide, soft shadow of a window or dialog; it is drawn over the shadow.</summary>
 	/// <param name="rect">The window.</param>
-	public void DropShadow(RectI rect)
+	public void DropShadow(RectI rect) => SoftShadow(rect, Dp(18), Math.Max(1, Dp(2)), Dp(6));
+
+	private void SoftShadow(RectI rect, int reach, int step, int down)
 	{
-		var down = Dp(6);
-		for (var reach = Dp(18); reach > 0; reach -= Dp(2))
+		for (; reach > 0; reach -= step)
 			FillRounded(RectI.From(rect.Min.X - reach, rect.Min.Y - reach + down, rect.Max.X + reach, rect.Max.Y + reach + down), reach, new Rgba(0, 0, 0, 20));
 	}
 

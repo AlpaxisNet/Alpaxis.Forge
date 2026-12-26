@@ -187,6 +187,8 @@ public sealed partial class ServerConnection : IDisposable
 	/// <param name="cancel">Ends the wait.</param>
 	public static async Task<IReadOnlyList<ServerInfo>> SignInAsync(string host, int port, string account, string password, bool staffOnly, CancellationToken cancel = default)
 	{
+		if (await ListServerPlace.LeadsToRefusedAsync(host, cancel).ConfigureAwait(false))
+			throw new IOException("This list server cannot be used with Forge.");
 		var result = await ListServerClient.LoginAsync(host, port, account, password, null, cancel, staffOnly).ConfigureAwait(false);
 		return result.Success ? result.Servers : throw new IOException(result.Error ?? "The sign-in failed.");
 	}
@@ -202,6 +204,8 @@ public sealed partial class ServerConnection : IDisposable
 	/// <param name="cancel">Ends the wait.</param>
 	public static async Task<ServerConnection> ConnectAsync(ServerInfo server, string account, string password, SynchronizationContext? context, SharedOptions options, string folder, string name = "", CancellationToken cancel = default)
 	{
+		if (await ListServerPlace.LeadsToRefusedAsync(server.Host, cancel).ConfigureAwait(false))
+			throw new IOException("This server cannot be used with Forge.");
 		var connection = new ServerConnection(name == "" ? server.DisplayName : name, account, new RcSession(new RcSessionOptions { Account = account, Password = password, SynchronizationContext = context }), context, options, folder);
 		try
 		{

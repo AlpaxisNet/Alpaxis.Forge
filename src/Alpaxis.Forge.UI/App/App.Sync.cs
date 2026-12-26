@@ -158,19 +158,30 @@ public sealed partial class ForgeEditor
 		var view = SyncOf(server);
 		OpenFloat(new FloatWindow
 		{
-			Kind = "sync", Id = WindowId(server, "sync"), Server = server.Name, Title = () => (_servers.Count > 1 ? "Sync - " + server.Name : "Sync") + (view.Runs ? string.Create(CultureInfo.InvariantCulture, $" ({view.Now.Percent}%)") : ""),
+			Kind = "sync", Id = WindowId(server, "sync"), Server = server.Name, Title = () => "Sync and Git Backups" + (_servers.Count > 1 ? " - " + server.Name : "") + (view.Runs ? string.Create(CultureInfo.InvariantCulture, $" ({view.Now.Percent}%)") : ""),
 			Size = new PointI(620, 500), Least = new PointI(470, 300), Draw = (c, r) => DrawSync(c, r, view),
 		});
 	}
 
-	/// <summary>Draws the button that opens the sync of a server; its colour says whether it runs or waits for a decision.</summary>
-	private void DrawSyncButton(UiContext c, RectI r, ServerConnection server)
+	/// <summary>What the button of a sync says: how far it is, how many changes wait for a decision, or only its name.</summary>
+	private static string SyncLabel(SyncView? view) => view is { Asks: > 0 } ? string.Create(CultureInfo.InvariantCulture, $"Sync ({view.Asks})") : view is { Runs: true, Now.Percent: < 100 } ? string.Create(CultureInfo.InvariantCulture, $"{view.Now.Percent}%") : "Sync";
+
+	/// <summary>The place of the sync button at the end of a row: as wide as its text when that leaves enough of the row for the search, else as its icon.</summary>
+	private RectI SyncButtonPlace(UiContext c, RectI row)
 	{
-		var view = _syncs.GetValueOrDefault(server.Name);
+		var wide = Math.Max(LabelWidth(c, "100%"), LabelWidth(c, SyncLabel(Server is { } server ? _syncs.GetValueOrDefault(server.Name) : null))) + 18;
+		return row with { Min = new PointI(row.Max.X - (row.Dx - wide < c.Dp(112) ? c.Dp(24) : wide), row.Min.Y) };
+	}
+
+	/// <summary>Draws the button that opens the sync of a server; its text and colour say whether it runs or waits for a decision.</summary>
+	private void DrawSyncButton(UiContext c, RectI r, ServerConnection? server)
+	{
+		var view = server is null ? null : _syncs.GetValueOrDefault(server.Name);
 		var state = view is null ? "" : view.Asks > 0 ? string.Create(CultureInfo.InvariantCulture, $": {view.Asks} changes need your decision") : view.Runs ? view.Now.Percent < 100 ? string.Create(CultureInfo.InvariantCulture, $": {view.Now.Percent}%") : ": running" : "";
+		var ink = server is null ? c.Th.TextFaint : view is null || state == "" ? c.Th.Text : view.Asks > 0 ? c.Th.Warning : c.Th.Accent;
 		c.MarkRect("explorer.sync", r);
-		if (c.Button(Bs("explorerSync"), r, "", new ButtonOptions { Kind = ButtonKind.Toolbar, Icon = Icon("sync", view is null || state == "" ? c.Th.Text : view.Asks > 0 ? c.Th.Warning : c.Th.Accent), IconSize = 12, Tooltip = "Sync and git backups" + state }))
-			OpenSync(server);
+		if (c.Button(Bs("explorerSync"), r, r.Dx > c.Dp(24) ? SyncLabel(view) : "", new ButtonOptions { Kind = ButtonKind.Toolbar, Icon = Icon("branch", ink), IconSize = 12, Disabled = server is null, Tooltip = server is null ? "Connect to a server to keep it in a folder and in git" : "Sync and git backups" + state }))
+			OpenSync(server!);
 	}
 
 	private static string FirstLineOf(string text)
@@ -310,7 +321,7 @@ public sealed partial class ForgeEditor
 	{
 		var (now, settings) = (view.Now, view.Now.Settings);
 		string Id(string name) => "sync." + name + "@" + view.Server;
-		rows.Progress(StateOf(view) + (now.CurrentItem is { } item ? " - " + item : ""), view.Runs ? now.Percent : -1, now.Eta is { } left && view.Runs ? SyncSnapshot.FormatEta(left) + " left" : "",
+		rows.Progress(StateOf(view) + CurrentOf(now), view.Runs ? now.Percent : -1, now.Eta is { } left && view.Runs ? SyncSnapshot.FormatEta(left) + " left" : "",
 			string.Create(CultureInfo.InvariantCulture, $"{now.TrackedScripts} scripts, {now.TrackedFiles} files and {now.TrackedConfiguration} server texts are kept here. {now.Downloaded} came down and {now.Uploaded} went up."));
 		rows.Place(Id("workspace"), "Folder", settings.Workspace, "each server gets its own folder in it", ("Open", settings.Workspace != "", () => OpenSyncFolder(view)), ("Choose...", true, () => Fire(() => ChooseSyncFolder(view))));
 		rows.Choice(Id("direction"), "Direction", SyncDirections[(int)settings.Direction], SyncDirections, (int)settings.Direction, index => ChangeSync(view, s => s with { Direction = (SyncDirection)index }));
@@ -388,6 +399,10 @@ public sealed partial class ForgeEditor
 		SyncRunState.WaitingForNcServer => "Waiting for the NPC server",
 		_ => view.Now.Phase,
 	};
+
+	/// <summary>What is being transferred now, with how far it is and how long it still takes when that is known.</summary>
+	private static string CurrentOf(SyncSnapshot now) => now.CurrentItem is not { } item ? "" : " - " + item + (now.CurrentItemPercent is not { } percent ? ""
+		: string.Create(CultureInfo.InvariantCulture, $" ({percent}%") + (now.CurrentItemEta is { } left ? ", " + SyncSnapshot.FormatEta(left) + " left)" : ")"));
 
 	private static string KindOf(SyncItemStatus item) => item.Kind switch
 	{
@@ -488,7 +503,7 @@ public sealed partial class ForgeEditor
 	private void DrawSyncActivity(UiContext c, RectI r, SyncView view)
 	{
 		var now = view.Now;
-		OneLine(c, RectI.From(r.Min.X, r.Min.Y, r.Max.X, r.Min.Y + c.Dp(18)), StateOf(view) + (now.CurrentItem is { } item ? " - " + item : ""), c.Metrics.BodySize, c.Th.Text);
+		OneLine(c, RectI.From(r.Min.X, r.Min.Y, r.Max.X, r.Min.Y + c.Dp(18)), StateOf(view) + CurrentOf(now), c.Metrics.BodySize, c.Th.Text);
 		OneLine(c, RectI.From(r.Min.X, r.Min.Y + c.Dp(18), r.Max.X, r.Min.Y + c.Dp(36)), string.Create(CultureInfo.InvariantCulture, $"{now.QueuedFolders} folders and {now.QueuedDownloads} downloads wait"), c.Metrics.SmallSize, c.Th.TextDim);
 		var held = view.LogHeld;
 		DrawLog(c, RectI.From(r.Min.X, r.Min.Y + c.Dp(42), r.Max.X, r.Max.Y), "sync." + view.Server, [.. now.Log.Select(LogLine)], view.LogScroll, ref held, line => SyncInk(c, line));

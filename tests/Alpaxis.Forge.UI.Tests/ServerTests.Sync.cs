@@ -1,4 +1,5 @@
 using Alpaxis.Forge.Remote.Sync;
+using Alpaxis.Forge.UI.App;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
 
@@ -44,7 +45,7 @@ public sealed partial class ServerTests
 		_studio.Click("explorer.disconnect");
 		if (_studio.Editor.ShowConfirm)
 			_studio.Click("confirm.yes");
-		foreach (var file in Directory.Exists(SyncRoot) ? Directory.GetFiles(SyncRoot, "*", SearchOption.AllDirectories) : [])
+		foreach (var file in Directory.GetFiles(_folder, "*", SearchOption.AllDirectories))
 			File.SetAttributes(file, FileAttributes.Normal);
 	}
 
@@ -133,6 +134,109 @@ public sealed partial class ServerTests
 		_studio.Click("settings.button:sync.commit@Test Land");
 		await _studio.WaitAsync(() => _studio.Editor.GitStateOf("Test Land") == "Commit: done", "the commit");
 		_studio.Picture("264-sync-git");
+		EndSyncTest();
+	}
+
+	[AvaloniaFact]
+	public async Task The_sync_button_is_always_there_and_says_what_it_is()
+	{
+		_studio.Draw();
+		Assert.True(_studio.Rects["explorer.sync"].Dx > 40);
+		_studio.Click("explorer.sync");
+		_studio.Picture("268-sync-button-offline");
+		Assert.DoesNotContain(Row("workspace"), _studio.Rects.Keys);
+		await OpenSyncAsync();
+		Assert.True(_studio.Rects["explorer.sync"].Dx > 40);
+		Assert.True(_studio.Rects["explorer.search"].Dx > 80);
+		_studio.Click(Row("files"));
+		_game.EmulateFileBrowser = false;
+		_studio.Click("sync.once:Test Land");
+		await _studio.WaitAsync(() => _studio.Editor.SyncState("Test Land").FileSyncActive, "the files");
+		_studio.Picture("269-sync-button-runs");
+		_studio.Click("sync.go:Test Land");
+		await _studio.WaitAsync(() => !_studio.Editor.SyncState("Test Land").FileSyncActive, "the end of the sync");
+		_studio.Editor.ExplorerWidth = 245;
+		_studio.Resize(900, 600);
+		Assert.True(_studio.Rects["explorer.search"].Max.X <= _studio.Rects["explorer.players"].Min.X && _studio.Rects["explorer.players"].Max.X <= _studio.Rects["explorer.sync"].Min.X && _studio.Rects["explorer.sync"].Max.X <= _studio.Rects["explorer.backup"].Min.X);
+		_studio.Resize(1500, 900);
+		_game.EmulateFileBrowser = true;
+		EndSyncTest();
+	}
+
+	[AvaloniaFact]
+	public async Task A_server_is_kept_in_a_git_upstream_also_while_it_is_not_connected()
+	{
+		if (GitBackup.FindGit(null) is null)
+			return;
+		await OpenSyncAsync();
+		await SyncOnceAsync();
+		var environment = _studio.Editor.FitSync!(new SyncEngineOptions { UserDirectory = _folder }).GitEnvironment;
+		async Task<string> Git(string place, params string[] arguments)
+		{
+			var result = await new GitBackup(place) { Environment = environment }.RunAsync(arguments);
+			Assert.True(result.Success, result.Output);
+			return result.Output.Trim();
+		}
+		async Task Press(string button, string says)
+		{
+			_studio.Click("settings.button:sync." + button + "@Test Land");
+			await _studio.WaitAsync(() => _studio.Editor.GitStateOf("Test Land") == says, says);
+		}
+		var (upstream, other) = (Path.Combine(_folder, "upstream.git"), Path.Combine(_folder, "other"));
+		Directory.CreateDirectory(upstream);
+		await Git(upstream, "init", "--bare");
+		_studio.Click("sync.tab:Test Land:Git");
+		await _studio.ShownAsync(Row("upstream"));
+		_studio.Click(Row("upstream"));
+		_studio.Type(upstream);
+		await Press("init", "Initialize: done");
+		await Press("commit", "Commit: done");
+		await Press("push", "Push: done");
+		Assert.Single((await Git(upstream, "log", "--all", "--format=%s")).Split('\n'));
+
+		_studio.Click(Row("autocommit"));
+		_studio.Click(Row("autopush"));
+		await _studio.WaitAsync(() => _studio.Editor.SyncState("Test Land").Settings is { GitAutoCommit: true, GitAutoPush: true }, "the settings");
+		_nc.Classes["npc_guard"] = "// from the server\n";
+		await SyncOnceAsync();
+		await _studio.WaitAsync(() => _studio.Editor.GitStateOf("Test Land") == "Commit and push: done", "the automatic commit");
+		Assert.Contains("from the server", await Git(upstream, "show", "HEAD:classes/npc_guard.txt"), StringComparison.Ordinal);
+
+		await Git(_folder, "clone", upstream, other);
+		File.WriteAllText(Path.Combine(other, "classes", "npc_guard.txt"), "// from elsewhere\n");
+		await Git(other, "commit", "-am", "Change the guard");
+		await Git(other, "push");
+		_game.Connections[^1].Close();
+		await _studio.ShownAsync("explorer.reconnect");
+		_studio.Click("explorer.sync");
+		await _studio.ShownAsync(Row("upstream"));
+		_studio.Picture("270-sync-git-offline");
+		await Press("pull", "Pull: done");
+		Assert.Contains("from elsewhere", File.ReadAllText(Synced("classes/npc_guard.txt")), StringComparison.Ordinal);
+		File.WriteAllText(Synced("classes/npc_guard.txt"), "// mine\n");
+		await Press("commit", "Commit: done");
+		await Press("push", "Push: done");
+		Assert.Contains("mine", await Git(upstream, "show", "HEAD:classes/npc_guard.txt"), StringComparison.Ordinal);
+		EndSyncTest();
+	}
+
+	[AvaloniaFact]
+	public async Task The_tutorials_show_a_server_its_sync_and_its_players()
+	{
+		await OpenSyncAsync();
+		_studio.Click("float.close:sync");
+		_studio.Editor.RestartTutorials();
+		Assert.NotEmpty(TutorialTests.Walk(_studio, "forge"));
+		Assert.Equal(ForgeEditor.TutorialTitles("explorer"), TutorialTests.Walk(_studio, "explorer"));
+		Assert.Equal(ForgeEditor.TutorialTitles("server"), TutorialTests.Walk(_studio, "server"));
+		foreach (var tutorial in new[] { "level", "apx" })
+			Assert.NotEmpty(TutorialTests.Walk(_studio, tutorial));
+		_studio.Click("explorer.sync");
+		Assert.Equal(ForgeEditor.TutorialTitles("sync"), TutorialTests.Walk(_studio, "sync"));
+		_studio.Click("float.close:sync");
+		_studio.Click("explorer.players");
+		Assert.Equal(ForgeEditor.TutorialTitles("players"), TutorialTests.Walk(_studio, "players"));
+		Assert.False(_studio.Editor.TutorialShown);
 		EndSyncTest();
 	}
 
