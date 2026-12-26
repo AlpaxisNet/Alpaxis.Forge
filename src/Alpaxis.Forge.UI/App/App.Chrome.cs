@@ -61,26 +61,40 @@ public sealed partial class ForgeEditor
 			}
 		}
 		if (Control("winClose", closeRect, new Rgba(0xc4, 0x2b, 0x1c), white, (p, ink) => Strokes(p, ink, 1.44, [(1, 1), (9, 9)], [(9, 1), (1, 9)])))
-			CloseProgram();
+		{
+			if (_view is null)
+				CloseProgram();
+			else
+				_view.Window?.Close();
+		}
 		if (Control("winMax", maxRect, titleHover, hoverInk, (p, ink) => Strokes(p, ink, 1.2, [(0.5, 0.5), (9.5, 0.5), (9.5, 9.5), (0.5, 9.5), (0.5, 0.5), (9.5, 0.5)])))
 			ToggleMaximize();
 		if (Control("winMin", minRect, titleHover, hoverInk, (p, ink) => Strokes(p, ink, 1.2, [(0, 5), (10, 5)])))
-			Host.Minimize();
-		var tools = new List<UtilityButton>(UtilityButtons());
-		tools.AddRange(McpTitleButtons());
-		tools.Add(new UtilityButton("tbAbout", Icon("circle-question", titleInk), "About Forge", 16, true, ToggleAbout));
+		{
+			if (_view is null)
+				Host.Minimize();
+			else
+				_view.Window?.Minimize();
+		}
+		List<UtilityButton> tools = _view is null ? UtilityButtons() : [];
+		if (_view is null)
+			tools.Add(new UtilityButton("tbAbout", Icon("circle-question", titleInk), "About Forge", 16, true, ToggleAbout));
+		var begin = r.Min.X;
+		var lists = _view is null && Compact;
+		if (lists)
+			tools.Add(new UtilityButton("tbLists", Icon("layer-group", IconWhite), "Lists; right click shows or hides the explorer", 14, true, () => _listsAsked = true));
 		for (var index = tools.Count - 1; index >= 0; index--)
 		{
 			var tool = tools[index];
+			var leads = tool.Id == "tbLists";
 			var buttonWidth = tool.Id switch
 			{
-				"tbMcp" => 36,
 				"tbAbout" => 41,
 				_ => 39,
 			};
 			buttonWidth = c.Dp(buttonWidth);
-			var rect = RectI.From(x - buttonWidth, r.Min.Y, x, r.Max.Y - 1);
-			x -= buttonWidth;
+			var rect = leads ? RectI.From(begin, r.Min.Y, begin + buttonWidth, r.Max.Y - 1) : RectI.From(x - buttonWidth, r.Min.Y, x, r.Max.Y - 1);
+			(begin, x) = leads ? (rect.Max.X, x) : (begin, rect.Min.X);
 			c.MarkRect("titlebar:" + tool.Id, rect);
 			var area = Area("title:" + tool.Id);
 			var info = area.Update(c.Frame, rect, PointerCursor.Pointer);
@@ -96,7 +110,7 @@ public sealed partial class ForgeEditor
 			c.Fill(RectI.From(rect.Max.X - 1, rect.Min.Y, rect.Max.X, rect.Max.Y), new Rgba(0x2a, 0x2a, 0x2a));
 			var size = tool.Id switch
 			{
-				"tbMcp" or "tbTools" => 15,
+				"tbTools" => 15,
 				"tbAbout" => 16,
 				_ => 14,
 			};
@@ -111,15 +125,21 @@ public sealed partial class ForgeEditor
 				_menuTrig.Add(rect);
 				_toolsAt = new PointI(rect.Min.X, rect.Max.Y + 1);
 			}
+			if (tool.Id == "tbLists")
+				_listsAt = new PointI(rect.Min.X, rect.Max.Y + 1);
 			if (info.Clicked)
 				tool.Act();
+			else if (leads && info.RightClick)
+				ToggleExplorer();
 		}
+		if (_listsAsked)
+			ShowLists(c);
 		var title = _shownTitle;
 		var titleSize = c.Measure(title, _metrics.TitleSize, _metrics.FontName, 1 << 20, TextAlign.Start);
 		const int TitleIcon = 24;
 		const int TitleGap = 6;
 		var groupWidth = TitleIcon + TitleGap + titleSize.X;
-		var start = Math.Max(r.Min.X, Math.Min(r.Min.X + (r.Dx - groupWidth) / 2, x - TitleGap - groupWidth));
+		var start = Math.Max(begin, Math.Min(r.Min.X + (r.Dx - groupWidth) / 2, x - TitleGap - groupWidth));
 		var iconY = r.Min.Y + (r.Dy - TitleIcon) / 2;
 		c.DrawImage(Assets.Favicon(), RectI.From(start, iconY, start + TitleIcon, iconY + TitleIcon), true);
 		var textY = r.Min.Y + (r.Dy - titleSize.Y) / 2 + 1;
@@ -130,12 +150,17 @@ public sealed partial class ForgeEditor
 		c.Text(text, name, _metrics.TitleSize, _theme.TitleText, TextAlign.Start);
 		if (name != title)
 			c.Text(RectI.From(text.Max.X - 2 - c.Measure(place.TrimStart(), _metrics.TitleSize, _metrics.FontName, 1 << 20, TextAlign.Start).X, text.Min.Y, text.Max.X, text.Max.Y), place.TrimStart(), _metrics.TitleSize, titleInk, TextAlign.Start);
-		var drag = RectI.From(r.Min.X, r.Min.Y, x, r.Max.Y);
+		var drag = RectI.From(begin, r.Min.Y, x, r.Max.Y);
 		var dragInfo = Area("titleDrag").Update(c.Frame, drag);
 		if (dragInfo.Double)
 			ToggleMaximize();
 		else if (dragInfo.Started)
-			Host.BeginMove();
+		{
+			if (_view is null)
+				Host.BeginMove();
+			else
+				_view.Window?.BeginMove();
+		}
 	}
 
 	private PointI _toolsAt;
@@ -143,7 +168,7 @@ public sealed partial class ForgeEditor
 	private List<UtilityButton> UtilityButtons()
 	{
 		if (Compact)
-			return [new("tbExplorer", Icon("list", IconWhite), "Explorer", 14, true, ToggleExplorer), new("tbSettings", Icon("gear", IconWhite), "Settings", 14, true, ToggleSettings)];
+			return [new("tbSettings", Icon("gear", IconWhite), "Settings", 14, true, ToggleSettings)];
 		return [new("tbTools", Icon("screwdriver-wrench", IconWhite), "Tools", 15, true, ToggleTools)];
 	}
 
@@ -192,7 +217,10 @@ public sealed partial class ForgeEditor
 
 	private void ToggleMaximize()
 	{
-		Host.ToggleMaximize();
+		if (_view is null)
+			Host.ToggleMaximize();
+		else
+			_view.Window?.ToggleMaximize();
 		_maximized = !_maximized;
 	}
 
@@ -237,6 +265,9 @@ public sealed partial class ForgeEditor
 			case DocKind.Convert:
 				DrawConvert(c, r);
 				break;
+			case DocKind.Panel when PanelOf(doc) is { } panel:
+				DrawPanel(c, r, panel);
+				break;
 			case DocKind.Package when doc.Package is { } package:
 				DrawPackage(c, r, package);
 				break;
@@ -249,7 +280,7 @@ public sealed partial class ForgeEditor
 	private void DrawDocTabs(UiContext c, RectI r)
 	{
 		c.MarkRect("tabs", r);
-		_tabsBottom = r.Max.Y;
+		(_tabsBottom, _docTabs) = (r.Max.Y, r);
 		var shown = TabbedDocs();
 		var items = new List<TabItem>(shown.Count);
 		foreach (var index in shown)
@@ -259,6 +290,11 @@ public sealed partial class ForgeEditor
 		c.WithClip(place, () => action = c.TabBar(_tabBar, place, items, shown.IndexOf(Active), Icon("times", c.Th.TextDim)));
 		if (_tabBar.Asked >= 0)
 			OpenTabMenu(c, Docs[shown[_tabBar.Asked]], _tabBar.AskedAt);
+		if (_tabBar.Dropped >= 0 && Docs[shown[_tabBar.Dropped]] is { } dropped)
+		{
+			DropTab(c, dropped);
+			return;
+		}
 		if (action == -1)
 			return;
 		if (action >= 0)
@@ -280,7 +316,7 @@ public sealed partial class ForgeEditor
 	}
 
 	/// <summary>The title of a document, with its server when a document of the same name is open from another one.</summary>
-	private string TabTitle(Doc doc) => doc.Kind == DocKind.Convert ? ConvertTitle(doc) : ServerNameOf(doc) is { Length: > 0 } server && Docs.Exists(other => NameOf(other) == NameOf(doc) && ServerNameOf(other) is { Length: > 0 } place && place != server) ? doc.Title + " (" + server + ")" : doc.Title;
+	private string TabTitle(Doc doc) => doc.Kind == DocKind.Convert ? ConvertTitle(doc) : PanelOf(doc) is { } panel ? panel.Title() : ServerNameOf(doc) is { Length: > 0 } server && Docs.Exists(other => NameOf(other) == NameOf(doc) && ServerNameOf(other) is { Length: > 0 } place && place != server) ? doc.Title + " (" + server + ")" : doc.Title;
 
 	private PixelImage? DocIcon(Doc doc)
 	{
@@ -308,6 +344,8 @@ public sealed partial class ForgeEditor
 				return Assets.IconTinted("box", 32, _theme.Text);
 			case DocKind.Beautify or DocKind.Script:
 				return Assets.IconTinted("code", 32, _theme.Text);
+			case DocKind.Panel when PanelOf(doc) is { } panel:
+				return Assets.IconTinted(panel.Icon, 32, _theme.Text);
 			case DocKind.Convert:
 				return Assets.IconTinted("exchange-alt", 32, _theme.Text);
 		}

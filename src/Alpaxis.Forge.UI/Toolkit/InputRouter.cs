@@ -118,6 +118,9 @@ public sealed class InputRouter
 		}
 	}
 
+	/// <summary>The buttons that are down.</summary>
+	public PointerButtons Buttons => _held;
+
 	/// <summary>Whether any event is waiting for the next frame.</summary>
 	public bool HasPending => _raw.Count > 0;
 
@@ -187,7 +190,7 @@ public sealed class InputRouter
 	{
 		if ((registration.Kinds & data.Kind) == 0)
 			return;
-		registration.Area.Post(new AreaEvent(data, data.X - registration.Origin.X, data.Y - registration.Origin.Y));
+		registration.Area.Post(new AreaEvent(data, data.X - registration.Origin.X, data.Y - registration.Origin.Y), this);
 	}
 
 	private Registration? HitTop(double x, double y, PointerKinds kind)

@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using Alpaxis.Forge.Geometry;
+using Alpaxis.Forge.Imaging;
 using Alpaxis.Forge.Remote;
 using Alpaxis.Forge.UI.Toolkit;
 
@@ -46,8 +47,20 @@ public sealed partial class ForgeEditor
 		/// <summary>Runs when the user closes it.</summary>
 		public Action? Closed { get; init; }
 
+		/// <summary>The picture of its tab; empty when it is always a window.</summary>
+		public string Icon { get; init; } = "";
+
+		/// <summary>Gives the picture before its title; windows that can be a tab show the one of the tab.</summary>
+		public Func<PixelImage?>? Picture { get; init; }
+
+		/// <summary>Its title without what changes.</summary>
+		public string Name { get; init; } = "";
+
 		/// <summary>The conversation it shows.</summary>
 		public TalkView? Talk { get; init; }
+
+		/// <summary>The window of the program it lies in; null for the main one.</summary>
+		public EditorView? View { get; set; }
 
 		public RectI Rect { get; set; }
 		public RectI Grabbed { get; set; }
@@ -62,7 +75,19 @@ public sealed partial class ForgeEditor
 	/// <summary>Opens a window, or brings the one with the same name to the front.</summary>
 	private void OpenFloat(FloatWindow window)
 	{
-		var open = _floats.Find(known => known.Id == window.Id) ?? window;
+		var open = _floats.Find(known => known.Id == window.Id);
+		if (open is null)
+		{
+			open = window;
+			if (Host.CanOpenWindows)
+				OpenApart(window, _drawing ? _view : _front);
+			else
+				window.View = HomeOf(_drawing ? _view : _front);
+		}
+		else if (open.View != _view)
+		{
+			ShowWindowOf(open.View);
+		}
 		open.WantsKeys = true;
 		Raise(open);
 		Host.RequestFrame();
@@ -74,22 +99,24 @@ public sealed partial class ForgeEditor
 		_floats.Add(window);
 	}
 
-	private void CloseFloat(UiContext c, FloatWindow window)
+	private void CloseFloat(UiContext? c, FloatWindow window)
 	{
 		_floats.Remove(window);
-		if (window.Field is { } field && c.Frame.IsFocused(field))
+		if (window.Field is { } field && c?.Frame.IsFocused(field) == true)
 			c.Frame.Focus(null);
 		window.Closed?.Invoke();
-		c.Invalidate();
+		Host.RequestFrame();
 	}
 
 	private void DrawFloats(UiContext c, RectI body)
 	{
-		_floats.RemoveAll(window => window.Doc is { } doc ? !Docs.Contains(doc) : window.Server != "" && TabNamed(window.Server) is null);
+		CloseLeftPanels();
+		if (_floats.RemoveAll(window => window.Doc is { } doc ? !Docs.Contains(doc) : window.Server != "" && TabNamed(window.Server) is null) > 0)
+			Host.RequestFrame();
 		var (x, y) = c.Frame.Router.Position;
-		if (c.Frame.Router.PressedThisFrame && _floats.FindLast(window => new PointI((int)x, (int)y).In(window.Rect)) is { } pressed)
+		if (c.Frame.Router.PressedThisFrame && _floats.FindLast(window => window.View == _view && new PointI((int)x, (int)y).In(window.Rect)) is { } pressed)
 			Raise(pressed);
-		foreach (var window in _floats.ToList().Where(_floats.Contains))
+		foreach (var window in _floats.Where(window => window.View == _view).ToList().Where(_floats.Contains))
 			if (window == _pinning)
 				c.WithOpacity(0.5, () => DrawFloat(c, body, window));
 			else
@@ -99,7 +126,10 @@ public sealed partial class ForgeEditor
 
 	private void DrawFloat(UiContext c, RectI body, FloatWindow window)
 	{
-		var front = window == _floats.LastOrDefault();
+		var front = window == _floats.FindLast(other => other.View == _view);
+		var apart = _view?.Float == window;
+		if (apart)
+			window.Rect = body;
 		var least = new PointI(Math.Min(c.Dp(window.Least.X), body.Dx), Math.Min(c.Dp(window.Least.Y), body.Dy));
 		if (window.Rect.IsEmpty)
 		{
@@ -113,24 +143,40 @@ public sealed partial class ForgeEditor
 		var r = window.Rect = RectI.From(left, top, left + wide, top + high);
 		Area("float:" + window.Id).Update(c.Frame, r);
 		c.MarkRect("float:" + window.Id, r);
-		c.DropShadow(r);
+		if (!apart)
+			c.DropShadow(r);
 		c.Fill(r, c.Th.DialogBg);
 		var bar = RectI.From(r.Min.X, r.Min.Y, r.Max.X, r.Min.Y + c.Dp(27));
 		c.Fill(bar, front ? c.Th.DialogTitle : c.Th.PanelHeader);
 		var move = Area("float.move:" + window.Id).Update(c.Frame, bar);
 		if (move.Started)
 			window.Grabbed = r;
-		if (move.Dragging)
+		if (apart && move.Started)
+		{
+			_view!.Grab = move.Position + bar.Min;
+			_view.Window?.BeginMove();
+		}
+		if (move.Dragging && !apart)
 			window.Rect = window.Grabbed.Add(move.Position - move.Origin);
-		var dropped = window.Talk is not null && DropsOnTabs(c, window, move);
+		var pins = window.Talk is not null || window.Icon != "";
+		var dropped = pins && !apart && DropsOnTabs(c, window, move);
 		var close = RectI.From(bar.Max.X - c.Dp(27), bar.Min.Y + 3, bar.Max.X - 4, bar.Max.Y - 3);
 		c.MarkRect("float.title:" + window.Id, bar);
 		c.MarkRect("float.close:" + window.Id, close);
-		var pin = window.Talk is null ? close : RectI.From(close.Min.X - c.Dp(25), close.Min.Y, close.Min.X - 2, close.Max.Y);
-		OneLine(c, RectI.From(bar.Min.X + c.Dp(10), bar.Min.Y, pin.Min.X - 4, bar.Max.Y), window.Title(), c.Metrics.BodySize, c.Th.Text);
-		if (window.Talk is not null)
+		var pin = !pins ? close : RectI.From(close.Min.X - c.Dp(25), close.Min.Y, close.Min.X - 2, close.Max.Y);
+		var textAt = bar.Min.X + c.Dp(10);
+		if ((window.Picture?.Invoke() ?? (window.Icon != "" ? Icon(window.Icon, GroupColor) : null)) is { } picture)
+		{
+			var (side, middle) = (c.Dp(14), (bar.Min.Y + bar.Max.Y) / 2);
+			var place = RectI.From(textAt, middle - side / 2, textAt + side, middle - side / 2 + side);
+			c.MarkRect("float.icon:" + window.Id, place);
+			c.DrawIconSmooth(picture, place);
+			textAt = place.Max.X + c.Dp(6);
+		}
+		OneLine(c, RectI.From(textAt, bar.Min.Y, pin.Min.X - 4, bar.Max.Y), window.Title(), c.Metrics.BodySize, c.Th.Text);
+		if (pins)
 			c.MarkRect("float.pin:" + window.Id, pin);
-		dropped |= window.Talk is not null && c.Button(Bs("float.pin:" + window.Id), pin, "", new ButtonOptions { Kind = ButtonKind.Flat, Icon = Icon("map-pin", c.Th.Text), IconSize = 12, Tooltip = "Pin to the tabs at the bottom" });
+		dropped |= pins && c.Button(Bs("float.pin:" + window.Id), pin, "", new ButtonOptions { Kind = ButtonKind.Flat, Icon = Icon("map-pin", c.Th.Text), IconSize = 12, Tooltip = window.Talk is null ? "Make it a tab" : "Pin to the tabs at the bottom" });
 		var closes = c.Button(Bs("float.close:" + window.Id), close, "", new ButtonOptions { Kind = ButtonKind.Flat, Icon = Icon("times", c.Th.Text), IconSize = 11, Tooltip = "Close" });
 		if (window.WantsKeys && !KeysHeld)
 		{
@@ -141,9 +187,14 @@ public sealed partial class ForgeEditor
 		var inside = RectI.From(r.Min.X + 1, bar.Max.Y, r.Max.X - 1, r.Max.Y - 1);
 		c.WithClip(inside, () => window.Draw(c, inside));
 		c.Stroke(r, 1, front ? c.Th.BorderHover : c.Th.Border);
-		SizeFloat(c, window, r, least);
+		if (apart)
+			_floatSizes[window.Kind] = new PointI(r.Dx, r.Dy);
+		else
+			SizeFloat(c, window, r, least);
 		if (closes)
 			CloseFloat(c, window);
+		else if (dropped && window.Talk is null)
+			DockPanel(window);
 		else if (dropped)
 			PinTalk(c, window);
 	}

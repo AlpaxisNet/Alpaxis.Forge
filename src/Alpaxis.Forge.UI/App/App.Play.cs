@@ -120,9 +120,15 @@ public sealed partial class ForgeEditor
 	{
 		if (Active < 0 || Active >= Docs.Count || Docs[Active].Kind != DocKind.Level)
 			return;
+		if (!PlayMode && _playsElsewhere)
+		{
+			EndPlay();
+			_playsElsewhere = false;
+		}
 		PlayMode = !PlayMode;
 		if (PlayMode)
 		{
+			_playIn = _drawing ? _view : Docs[Active].View;
 			var level = Docs[Active].Level!;
 			_playInit = true;
 			_playZoom = level.Scale;

@@ -19,8 +19,8 @@ public sealed class ShadowTests : IDisposable
 
 	private static readonly Dictionary<string, Action<ForgeEditor, bool>> Dialogs = new()
 	{
-		["about.box"] = (editor, on) => editor.ShowAbout = on, ["backup"] = (editor, on) => editor.ShowBackup = on,
-		["mcp.dialog"] = (editor, on) => editor.McpOpen = on, ["mapgen.dialog"] = (editor, on) => editor.ShowMapGen = on, ["ganiImportDialog"] = (editor, on) => editor.ShowGaniImport = on,
+		["about.box"] = (editor, on) => editor.ShowAbout = on,
+		["mapgen.dialog"] = (editor, on) => editor.ShowMapGen = on, ["ganiImportDialog"] = (editor, on) => editor.ShowGaniImport = on,
 		["ganiImagesDialog"] = (editor, on) => editor.ShowGaniImages = on, ["settings.box"] = (editor, on) => editor.ShowSettings = on,
 	};
 

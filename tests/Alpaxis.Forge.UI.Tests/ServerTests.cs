@@ -138,6 +138,32 @@ public sealed partial class ServerTests : IDisposable
 	}
 
 	[AvaloniaFact]
+	public async Task The_server_window_fits_the_smallest_window()
+	{
+		_studio.Editor.Logins!.Save(0, "Staff", "secret", _studio.Editor.Logins.Places[1]);
+		_studio.Click("explorer.connect");
+		await _studio.ShownAsync("signin.server:Test Land");
+		foreach (var (width, height) in new[] { (560, 360), (640, 420), (760, 500) })
+		{
+			_studio.Resize(width, height);
+			foreach (var rows in new[] { true, false })
+			{
+				if (_studio.Editor.ServerRows != rows)
+					_studio.Click("signin.look");
+				_studio.Picture($"418-servers-{width}-{(rows ? "rows" : "cards")}");
+				var box = _studio.Rects["signin.box"];
+				Assert.True(_studio.Rects["signin.search"].Dx >= 80 && _studio.Rects["signin.search"].Max.X < _studio.Rects["signin.look"].Min.X);
+				foreach (var (name, place) in _studio.Rects.Where(rect => rect.Key.StartsWith("signin.", StringComparison.Ordinal)))
+					Assert.True(place.Min.X >= box.Min.X && place.Max.X <= box.Max.X && place.Dx > 0, name);
+			}
+			_studio.Click("signin.places");
+			_studio.Picture($"418-places-{width}");
+			Assert.True(_studio.Rects["signin.placePort"].Dx >= 40 && _studio.Rects["signin.placePort"].Max.X <= _studio.Rects["signin.box"].Max.X);
+			_studio.Click("signin.back");
+		}
+	}
+
+	[AvaloniaFact]
 	public async Task Servers_can_be_listed_with_and_without_being_staff()
 	{
 		_studio.Editor.Logins!.Save(1, "Staff", "secret", _studio.Editor.Logins.Places[1]);

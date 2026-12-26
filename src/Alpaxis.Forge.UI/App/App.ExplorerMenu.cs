@@ -49,6 +49,8 @@ public sealed partial class ForgeEditor
 				break;
 			case NodeKind.Group:
 				AddGroupItems(node, AddItem);
+				if (_menuServer is { } lists && node.Id is not ("Players" or "Staff"))
+					Add("Open in a Window", () => OpenList(lists, node.Label));
 				break;
 			case NodeKind.Script:
 				AddScriptItems(node.Script!, AddItem, AddLine);
@@ -77,9 +79,9 @@ public sealed partial class ForgeEditor
 			return;
 		var lines = _explorerItems.Count(item => item.Run is null);
 		var height = 10 + 26 * (_explorerItems.Count - lines) + 8 * lines;
-		var width = Math.Max(170, 24 + _explorerItems.Max(item => c.Measure(item.Label, c.Metrics.BodySize, c.Metrics.FontName, 1 << 20, TextAlign.Start).X));
-		var x = Math.Max(0, Math.Min(at.X, _winW - width - 4));
-		var y = Math.Max(0, Math.Min(at.Y, _winH - height - 4));
+		var width = Math.Max(170, 48 + _explorerItems.Max(item => c.Measure(item.Label, c.Metrics.BodySize, c.Metrics.FontName, 1 << 20, TextAlign.Start).X));
+		var x = Math.Max(_room.Min.X, Math.Min(at.X, _room.Max.X - width - 4));
+		var y = Math.Max(_room.Min.Y, Math.Min(at.Y, _room.Max.Y - height - 4));
 		Menu = "explorer";
 		MenuRect = RectI.From(x, y, x + width, y + height);
 		_menuSeen = "";
@@ -88,11 +90,14 @@ public sealed partial class ForgeEditor
 
 	private void DrawExplorerMenu(UiContext c)
 	{
-		var index = c.DrawMenu(Bs("popupMenu"), MenuRect, [.. _explorerItems.Select(item => new MenuItem { Label = item.Label, Enabled = true, Danger = item.Danger, Separator = item.Run is null })], MenuKind.Tool);
+		var index = c.DrawMenu(Bs("popupMenu"), MenuRect, [.. _explorerItems.Select(item => new MenuItem { Label = item.Label, Icon = MenuIcon(item.Label, item.Danger), Enabled = true, Danger = item.Danger, Separator = item.Run is null })], MenuKind.Tool);
 		if (index < 0 || index >= _explorerItems.Count)
 			return;
 		Menu = "";
+		var (x, y) = c.Frame.Router.Position;
+		_beside = RectI.From((int)x, (int)y, (int)x, (int)y);
 		_explorerItems[index].Run?.Invoke();
+		_beside = null;
 		TakeCopied(c);
 	}
 
@@ -168,12 +173,12 @@ public sealed partial class ForgeEditor
 		Add("Convert Files in Here...", () => OpenConvert(folder.Path));
 		if (HoldsFiles(folder))
 			OfferPackage([folder.Path], Add);
-		if (folder.Id == "files")
-			Add("Back Up All Files...", OpenBackup);
+		if (folder.Id == "files" && CanSync)
+			Add("Back Up All Files...", () => OpenSync(Server, BackupPage));
 		if (folder.Id == "files" && Host.CanChooseFolder && Server is { } server)
 			Add("Find Missing Files...", () => OpenMissing(server));
 		if (CanSync && (folder.Id == "files" || IsSynced(folder)) && Server is { } synced)
-			Add("Sync and Git Backups...", () => OpenSync(synced));
+			Add("Backup and Sync...", () => OpenSync(synced));
 		line();
 		AddChanges([folder], add);
 		line();

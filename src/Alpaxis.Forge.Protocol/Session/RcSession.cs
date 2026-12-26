@@ -547,11 +547,11 @@ public sealed partial class RcSession : IRcSession
     }
 
     /// <summary>Sends packets on the RC connection, each in its own frame, without anything in between. On the context.</summary>
-    internal Task<bool> SendRcNow(IReadOnlyList<byte[]> packets, Action<int>? progress = null)
+    internal Task<bool> SendRcNow(IReadOnlyList<byte[]> packets, Action<int>? progress = null, Func<int, bool>? stops = null)
     {
         FramedConnection? connection = _rc;
         if (_closed || connection is null || !_authenticated) return FalseTask;
-        return Complete(connection.SendAsync(packets, progress: progress));
+        return Complete(connection.SendAsync(packets, progress: progress, stops: stops));
     }
 
     internal Task<bool> SendRcNow(ClientPacketId id, Action<PacketWriter>? build = null) =>

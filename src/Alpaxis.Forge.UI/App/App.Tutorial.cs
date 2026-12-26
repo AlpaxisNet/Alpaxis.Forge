@@ -50,14 +50,14 @@ public sealed partial class ForgeEditor
 		[
 			new("Your servers", "Each connection has a tab. The plus connects to another server, and dragging a tab moves the explorer to the other side.", "server.tab:*", "server.add"),
 			new("Files and scripts", "They open in tabs like your own files, and saving one saves it on the server. Drop files on a folder to upload them.", "explorer:Server Files", "explorer:Weapons", "explorer:Classes", "explorer:NPCs"),
+			new("My Files", "Your working folder has a tab of its own. Rest on a tab while you drag files to get to the other side.", "column:own"),
 			new("Staff and players", "Double-click someone to write to them. Right-click has rights, attributes, comments, profile and more.", "explorer:Staff", "explorer:Players"),
 			new("Player list", "Everyone on this server, your guilds, other servers and channels.", "explorer.players"),
 			new("Configuration", "Server options, server flags and folder config, each in a tab.", "explorer:Configuration"),
 			new("Output", "Staff chat, script messages, channels and file transfers. Drag a conversation onto these tabs to keep it here.", "output"),
 			new("Write and commands", "Write to the staff, or type a command that starts with a slash.", "output.command"),
 			new("Compact", "Makes Forge a small window with the server, its chat and your scripts. The same button brings the editor back.", "output.compact"),
-			new("Sync and git", "Keeps the scripts, files and settings of the server in a folder of yours and in a git repository. The explorer lists them under Synced Files, and they work like your own files.", "explorer.sync"),
-			new("Backup", "Downloads the files of the server to your computer.", "explorer.backup"),
+			new("Backup and sync", "A backup copies the files of the server once. A sync keeps its scripts, files and settings in a folder of yours, also with git; the explorer lists them under Synced Files. Both go on while you work.", "explorer.sync"),
 		],
 		["sync"] =
 		[
@@ -68,10 +68,11 @@ public sealed partial class ForgeEditor
 			new("Changes", "What was changed on both sides or deleted waits here for you to decide.", "sync.tab:*:Changes*"),
 			new("Git", "Enter the address of your repository and click Initialize. Then commit, pull and push here, or let each sync do it.", "sync.tab:*:Git"),
 			new("Activity", "What came down, what went up and what failed.", "sync.tab:*:Activity"),
+			new("Backup", "Copies every file of the server to a folder, once. The next backup only fetches what changed.", "sync.tab:*:Backup"),
 		],
 		["players"] =
 		[
-			new("Player list", "Everyone on this server, your guilds, other servers and channels to join.", "players.tab:*"),
+			new("Player list", "Everyone on this server, your guilds, other servers and channels to join. Drag its tab down to make it a window, and the window up to make it a tab.", "players.tab:*"),
 			new("Search", "Finds players by account, nickname or level.", "players.search"),
 			new("Write to several", "Mark players, then send all of them one message.", "players.mass"),
 		],
@@ -118,6 +119,7 @@ public sealed partial class ForgeEditor
 			new("The files", "What players download. Drop files or folders here, or right-click them in the explorer.", "package.files"),
 			new("Add and convert", "Pick files or a whole folder, or open an older .gupd in the new format.", "package.add", "package.addFolder", "package.old"),
 			new("Version", "Players get changed files only when it is higher. Saving raises it when the list of files changed.", "settings.package.version", "package.raise"),
+			new("Encryption", "Players cannot open encrypted files on their disk. Turn it off for the whole package here, or for marked files above the list.", "package.readable"),
 			new("Settings", "Who gets the package, on which platform and which other packages belong to it.", "package.side"),
 			new("Check", "Looks for missing files and what clients refuse.", "package.check"),
 		],
@@ -274,7 +276,7 @@ public sealed partial class ForgeEditor
 		SaveSettings();
 	}
 
-	private string ToolWindow() => _ref.Open ? "reference" : NpcModal is not null ? "npc" : ShowMapGen ? "map" : McpOpen ? "mcp" : ShowPlayer ? "player" : "";
+	private string ToolWindow() => _ref.Open ? "reference" : NpcModal is not null ? "npc" : ShowMapGen ? "map" : ShowSettings && McpAvailable && SettingsTab == Array.IndexOf(SettingsTabs, "MCP") ? "mcp" : ShowPlayer ? "player" : "";
 
 	private string NextTutorial()
 	{
@@ -298,6 +300,8 @@ public sealed partial class ForgeEditor
 			due.Add("server");
 		if (_floats.LastOrDefault()?.Kind is "sync" or "players")
 			due.Add(_floats[^1].Kind);
+		else if (doc is not null && PanelOf(doc) is { } panel)
+			due.Add(panel.Kind);
 		due.AddRange(doc?.Kind switch
 		{
 			DocKind.Level => ["level", .. ActiveLevel() is not { } level ? [] : level.GMap is { } map ? map.Own ? ["apm"] : Array.Empty<string>() : level.AnyOwn ? ["apx"] : []],
@@ -369,7 +373,7 @@ public sealed partial class ForgeEditor
 	{
 		TutorialShown = false;
 		var next = NextTutorial();
-		if (next == "" || SmallDialogOpen() || _shotOpen || UpdateOpen || Menu != "" || DropdownId != "" || _colorDlg is not null || LinkPickIsOwnedBy(Active))
+		if (next == "" || (SmallDialogOpen() && next != "mcp") || _shotOpen || UpdateOpen || Menu != "" || DropdownId != "" || _colorDlg is not null || LinkPickIsOwnedBy(Active))
 		{
 			if (c.Frame.IsFocused(_tutorialTag))
 				c.Frame.Focus(this);

@@ -18,7 +18,7 @@ public sealed partial class ForgeEditor : IThemedScreen
 	private readonly Dictionary<string, ButtonState> _btn = [];
 	private readonly Dictionary<string, PointerArea> _areas = [];
 	private readonly Dictionary<string, InputState> _inputs = [];
-	private readonly TabBarState _tabBar = new();
+	private TabBarState _tabBar = new();
 	private string _shownTitle = "";
 	private Palette _theme = Palette.Default;
 	private Metrics _metrics = Metrics.Default;
@@ -80,8 +80,15 @@ public sealed partial class ForgeEditor : IThemedScreen
 		set
 		{
 			var doc = value >= 0 && value < Docs.Count ? Docs[value] : null;
-			if (!ReferenceEquals(doc, _activeDoc))
+			if (!ReferenceEquals(doc, _activeDoc) && _selectionIn == DocsIn)
 				ResetLevelSelection();
+			if (doc is { Placed: false })
+				(doc.Placed, doc.View) = (true, HomeOf(_drawing ? _view : _front));
+			if (doc is { Settled: false })
+			{
+				doc.Settled = true;
+				KeepBeside(doc);
+			}
 			_active = value;
 			_activeDoc = doc;
 		}
@@ -140,8 +147,10 @@ public sealed partial class ForgeEditor : IThemedScreen
 			return;
 		var active = Active >= 0 && Active < Docs.Count ? Docs[Active] : null;
 		var tileset = Docs[index].Tileset is not null;
+		var panel = PanelOf(Docs[index]);
 		Docs[index].Script?.External?.Dispose();
 		Docs.RemoveAt(index);
+		panel?.Closed?.Invoke();
 		if (tileset)
 			UseOpenTilesets();
 		if (Docs.Count == 0)
@@ -158,8 +167,8 @@ public sealed partial class ForgeEditor : IThemedScreen
 				return;
 			}
 		}
-		if (Active >= Docs.Count)
-			Active = Docs.Count - 1;
+		if (Active >= Docs.Count || Docs[Active].View != DocsIn)
+			Active = NearDoc(Active);
 	}
 
 	/// <summary>Moves a tab to another position.</summary>
@@ -182,19 +191,36 @@ public sealed partial class ForgeEditor : IThemedScreen
 	}
 
 	/// <summary>Draws one frame.</summary>
-	public void Draw(UiContext c)
+	public void Draw(UiContext c) => DrawApart(c, () => DrawFrame(c));
+
+	private void DrawFrame(UiContext c)
 	{
 		_frameNo++;
 		_lastInput = c.Frame.LastInput;
 		var frameStart = DateTime.UtcNow;
-		PollFileChanges(c);
-		PollAutosave(c);
+		if (_view is null)
+		{
+			PollFileChanges(c);
+			PollAutosave(c);
+		}
+		_docTabs = default;
 		var window = c.Frame.Window;
 		_winW = window.Dx;
 		_winH = window.Dy;
-		KeepCompact();
+		_room = c.Frame.Room;
+		if (_view is null)
+		{
+			OpenBeside(c);
+			KeepCompact();
+		}
 		c.Fill(window, _theme.WindowBg);
+		_unit = c.Dp(1000) / 1000.0;
 		SyncTitle();
+		if (_view?.Float is not null)
+		{
+			DrawApartWindow(c, window);
+			return;
+		}
 		var titleHeight = 0;
 		if (Host.DrawsTitleBar)
 		{
@@ -210,23 +236,40 @@ public sealed partial class ForgeEditor : IThemedScreen
 		if (c.Frame.Keys.Focus is null)
 			c.Frame.Focus(this);
 		HandlePlayKeys(c);
-		_explorerView = default;
-		DrawStudio(c, body);
+		if (_view is null)
+		{
+			_explorerView = default;
+			DrawStudio(c, body);
+			DrawFlyout(c, body);
+		}
+		else
+		{
+			SyncArt();
+			DrawDocument(c, body);
+		}
 		DrawOverlays(c, window);
 		HandleResize(c, window);
 		DrawPaletteGhost(c, window);
-		DrawDraggedFiles(c);
-		DrawColumnDrag(c);
+		if (_view is null)
+		{
+			DrawDraggedFiles(c);
+			DrawColumnDrag(c);
+		}
 		if (PlayMode)
 			DrawPlayOverlays(c, window);
 		if (PlayMode)
 			c.WithClip(_playArea, () => DrawPlayMenu(c, _playArea));
-		DrawTutorial(c, window);
+		if (TutorialIsHere)
+			DrawTutorial(c, window);
+		else if (_view is null)
+			TutorialShown = false;
 		CaptureTabPreview(c, new PointI(window.Dx, window.Dy));
-		DrawTabDragPreview(c);
+		DrawTabOver(c);
+		FollowDraggedTab(c);
 		DrawPicture(c, window);
 		c.DrawTooltip(window);
-		DrawPerfOverlay(c, window);
+		if (_view is null)
+			DrawPerfOverlay(c, window);
 		if (ShouldAnimate())
 			c.Invalidate();
 		else if (ActiveGaniDoc() is { GaniView: { Playing: true } view, Gani: { } playing } && playing.LeftAt((int)(c.Frame.Now - view.PlayStart).TotalMilliseconds) is var left and > 0)
@@ -244,8 +287,12 @@ public sealed partial class ForgeEditor : IThemedScreen
 		var title = "Alpaxis Forge";
 		if (Active >= 0 && Active < Docs.Count && Docs[Active].Title != "")
 			title = Docs[Active].Title + PlaceOf(Docs[Active]);
+		if (_view?.Float is FloatWindow apart)
+			title = apart.Title();
+		else if (_view?.Float is Dialog dialog)
+			title = dialog.Title;
 		if (title != _shownTitle)
-			Host.SetTitle(title);
+			(_view is null ? Host.SetTitle : _view.Window is { } own ? own.SetTitle : new Action<string>(_ => { }))(title);
 		_shownTitle = title;
 	}
 

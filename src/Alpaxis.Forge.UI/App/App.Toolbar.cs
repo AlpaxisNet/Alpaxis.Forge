@@ -78,7 +78,7 @@ public sealed partial class ForgeEditor
 		AddSeparator();
 		if (AddButton("workingDir", "folder", "Set Working Directory", false))
 			ChooseWorkingDirectory();
-		if (AddButton("explorer", "list", "Explorer - your files and the server's", ShowExplorer))
+		if (_view is null && AddButton("explorer", "list", "Explorer - your files and the server's", ShowExplorer))
 			ToggleExplorer();
 		if (AddButton("server", "link", _servers.Count > 0 ? "Connect to another server" : "Connect to a server", _servers.Count > 0 || ShowSignIn))
 			ToggleSignIn();
@@ -118,11 +118,14 @@ public sealed partial class ForgeEditor
 		}
 		AddSeparator();
 		if (AddButton("closeAll", "times", "Close All", false))
-			AskBeforeLosing([.. Docs], "Close all", () =>
+		{
+			var view = _view;
+			AskBeforeLosing(Docs.FindAll(doc => doc.View == view), "Close all", () =>
 			{
-				Docs.Clear();
-				Active = -1;
+				foreach (var doc in Docs.FindAll(doc => doc.View == view))
+					CloseDoc(Docs.IndexOf(doc));
 			});
+		}
 		if (AddButton("reset", "recycle", "Reset Editor", false))
 			ResetEditor(level);
 		AddSeparator();

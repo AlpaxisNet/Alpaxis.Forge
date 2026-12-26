@@ -33,10 +33,10 @@ public sealed partial class ForgeEditor
 	public bool ShowConfirm { get; set; }
 
 	/// <summary>Whether any dialog that blocks the editor is open.</summary>
-	public bool AnyDialogOpen() => McpOpen || ShowMapGen || ShowPlayer || NpcModal is not null || SmallDialogOpen();
+	public bool AnyDialogOpen() => ShowMapGen || ShowPlayer || NpcModal is not null || SmallDialogOpen();
 
 	/// <summary>Whether a dialog without a tutorial is open.</summary>
-	private bool SmallDialogOpen() => ShowAbout || ShowSettings || ShowNewFile || ShowDefaults || ShowSignIn || ShowBackup || ShowPrompt || ShowConfirm || _questions.Count > 0 || ShowGaniExport || ShowGaniImport || ShowGaniImages || ShowParticleExport || ShowObject || _cssEditor is not null || _tsDlg is not null || _tileDlg != TileDlgNone;
+	private bool SmallDialogOpen() => ShowAbout || ShowSettings || ShowNewFile || ShowDefaults || ShowSignIn || ShowPrompt || ShowConfirm || _questions.Count > 0 || ShowGaniExport || ShowGaniImport || ShowGaniImages || ShowParticleExport || ShowObject || _cssEditor is not null || _tsDlg is not null || _tileDlg != TileDlgNone;
 
 	/// <summary>Closes the dialogs and menus that closing every modal also takes away.</summary>
 	private void CloseDialogs()
@@ -45,9 +45,7 @@ public sealed partial class ForgeEditor
 		NpcModal = null;
 		ShowPlayer = false;
 		RefuseConfirm();
-		McpOpen = false;
 		ShowSignIn = false;
-		ShowBackup = false;
 		ShowPrompt = false;
 		DropdownId = "";
 	}
@@ -57,7 +55,7 @@ public sealed partial class ForgeEditor
 	/// <summary>Draws the dialogs and menus on top of everything, in the order they stack.</summary>
 	private void DrawOverlays(UiContext c, RectI window)
 	{
-		if (!_frameHooked)
+		if (!_frameHooked && _view is null)
 		{
 			_frameHooked = true;
 			LoadSettings();
@@ -67,70 +65,46 @@ public sealed partial class ForgeEditor
 			if (Host.CanCheckForUpdates && Shared.On("checkforupdates"))
 				CheckUpdate(false, TimeSpan.FromSeconds(3));
 		}
-		foreach (var path in _openLater)
-			OpenStudioFile(path);
-		_openLater.Clear();
-		var titleHeight = Host.DrawsTitleBar ? c.Dp(_metrics.TitleBarHeight) : 0;
+		if (_view is null)
+		{
+			foreach (var path in _openLater)
+				OpenStudioFile(path);
+			_openLater.Clear();
+		}
+		var titleHeight = Host.DrawsTitleBar && _view?.Float is null ? c.Dp(_metrics.TitleBarHeight) : 0;
 		var body = RectI.From(window.Min.X, window.Min.Y + titleHeight, window.Max.X, window.Max.Y);
-		DrawFloats(c, body);
-		if (ShowAbout)
-			DrawAbout(c, body);
-		if (McpOpen)
-			DrawMcp(c, body);
-		if (ShowSettings)
-			DrawSettings(c, body);
-		if (ShowNewFile)
-			DrawNewFile(c, body);
-		if (ShowSignIn)
-			DrawSignIn(c, body);
-		if (ShowDefaults)
-			DrawOpenDefault(c, body);
-		if (ShowObject)
-			DrawObjectDialog(c, body);
-		if (NpcModal is not null)
-			DrawNpcDialog(c, body);
-		if (_tileDlg != TileDlgNone)
-			DrawTileObjectDialog(c, body);
-		if (ShowMapGen)
-			DrawMapGenDialog(c, body);
-		DrawReference(c, body);
-		if (ShowGaniExport)
-			DrawGaniExport(c, window);
-		if (ShowGaniImport)
-			DrawGaniImport(c, window);
-		if (ShowGaniImages)
-			DrawGaniImages(c, window);
-		if (ShowParticleExport)
-			DrawParticleExport(c, window);
-		if (_shotOpen)
-			DrawScreenshotDialog(c, window);
-		DrawTilesetDialog(c, body);
-		if (_cssEditor is not null)
-			DrawCssDialog(c, body);
-		if (ShowPlayer)
-			DrawPlayerSettings(c, body);
-		if (ShowBackup)
-			DrawBackup(c, body);
-		if (ShowPrompt)
-			DrawPrompt(c, body);
-		if (ShowConfirm)
-			DrawConfirm(c, body);
-		DrawToolQuestion(c, body);
-		if (_colorDlg is not null)
-			DrawColorDialog(c, body);
+		EndDialogs();
+		if (_view is { Float: Dialog dialog } own)
+			DrawDialogWindow(c, own, dialog);
+		else
+			DrawFloats(c, body);
+		if (_front != _view)
+		{
+			_menuTrig.Clear();
+			_dropdownTrig.Clear();
+			if (_view is null)
+				FinishSessionFrame(c.Frame.Now);
+			return;
+		}
+		ShowDialogs(c, body);
 		AskTilesetStart(c);
-		DrawProposals(c);
-		DrawEmoji(c);
-		if (Menu != "")
-			DrawMenu(c, body);
-		if (Menu == "")
-			_menuSeen = "";
-		DrawDropdownOverlay(c, body);
+		if (c.DismissesOverlays)
+			(Menu, DropdownId, _emojiAt) = ("", "", null);
+		c.WithOverlay(() =>
+		{
+			DrawProposals(c);
+			DrawEmoji(c);
+			if (Menu != "")
+				DrawMenu(c, body);
+			if (Menu == "")
+				_menuSeen = "";
+			DrawDropdownOverlay(c, body);
+		});
 		DrawLinkHelper(c, body);
-		DrawUpdateDialog(c, body);
 		_menuTrig.Clear();
 		_dropdownTrig.Clear();
-		FinishSessionFrame(c.Frame.Now);
+		if (_view is null)
+			FinishSessionFrame(c.Frame.Now);
 	}
 
 	private void DrawNewFile(UiContext c, RectI window)
@@ -452,6 +426,7 @@ public sealed partial class ForgeEditor
 			Menu = "";
 			return;
 		}
+		var room = _room == c.Frame.Window ? window : _room;
 		if (Menu == "explorer")
 		{
 			DrawExplorerMenu(c);
@@ -459,7 +434,7 @@ public sealed partial class ForgeEditor
 		}
 		if (Menu == "theme")
 		{
-			DrawThemeMenu(c, window);
+			DrawThemeMenu(c, room);
 			return;
 		}
 		var items = new List<MenuItem>();
@@ -498,7 +473,7 @@ public sealed partial class ForgeEditor
 				break;
 		}
 		var height = UiContext.MenuHeight(items, MenuKind.Tool);
-		var top = Math.Max(window.Min.Y, Math.Min(MenuRect.Min.Y, window.Max.Y - height));
+		var top = Math.Max(room.Min.Y, Math.Min(MenuRect.Min.Y, room.Max.Y - height));
 		MenuRect = RectI.From(MenuRect.Min.X, top, MenuRect.Max.X, top + height);
 		var index = c.DrawMenu(Bs("popupMenu"), MenuRect, items, MenuKind.Tool);
 		if (index < 0)

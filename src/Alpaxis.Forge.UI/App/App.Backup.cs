@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Alpaxis.Forge.Geometry;
@@ -15,37 +16,38 @@ namespace Alpaxis.Forge.UI.App;
 public sealed partial class ForgeEditor
 {
 	private const int BackupLines = 5000;
-	private readonly InputState _backupFolder = new();
-	private readonly ScrollState _backupScroll = new();
-	private readonly List<string> _backupLog = [];
-	private ServerBackupProgress _backupProgress = new();
-	private CancellationTokenSource? _backupStop;
-	private string _backupServer = "";
-	private bool _backupHeld;
+	private readonly Dictionary<string, BackupView> _backups = new(StringComparer.OrdinalIgnoreCase);
 
-	/// <summary>Whether the window that backs up a server is open.</summary>
-	public bool ShowBackup { get; set; }
+	/// <summary>The backup of a server, as its page shows it.</summary>
+	private sealed class BackupView(string server)
+	{
+		public string Server { get; } = server;
+		public InputState Folder { get; } = new();
+		public ScrollState Scroll { get; } = new();
+		public List<string> Log { get; } = [];
+		public ServerBackupProgress Progress { get; set; } = new();
+		public CancellationTokenSource? Stop { get; set; }
+		public bool Held { get; set; }
+	}
 
 	/// <summary>Whether a server is being backed up.</summary>
-	public bool BackupRuns => _backupStop is not null;
+	public bool BackupRuns => _backups.Values.Any(backup => backup.Stop is not null);
 
 	/// <summary>The folders servers were backed up to, by server.</summary>
 	public Dictionary<string, string> BackupFolders { get; } = [];
 
-	private void OpenBackup()
+	private BackupView BackupViewOf(string server)
 	{
-		if (Server is not { } server)
-			return;
-		CloseModals();
-		ShowBackup = true;
-		if (BackupRuns || _backupServer == server.Name)
-			return;
-		_backupServer = server.Name;
-		(_backupProgress, _backupHeld) = (new ServerBackupProgress(), false);
-		_backupLog.Clear();
+		if (_backups.TryGetValue(server, out var known))
+			return known;
+		var view = _backups[server] = new BackupView(server);
 		Logins?.LoadOptions();
-		_backupFolder.SetText(BackupFolders.TryGetValue(server.Name, out var known) ? known : DefaultBackupFolder(server.Name));
+		view.Folder.SetText(BackupFolders.TryGetValue(server, out var folder) ? folder : DefaultBackupFolder(server));
+		return view;
 	}
+
+	/// <summary>How far the backup of a server is; null when none runs.</summary>
+	private int? BackupPercent(string server) => _backups.TryGetValue(server, out var view) && view.Stop is not null ? view.Progress.FoldersTotal == 0 ? 0 : 100 * Math.Min(view.Progress.FoldersDone, view.Progress.FoldersTotal) / view.Progress.FoldersTotal : null;
 
 	/// <summary>The folder Remote Control uses for the backup of a server.</summary>
 	private string DefaultBackupFolder(string server)
@@ -58,19 +60,19 @@ public sealed partial class ForgeEditor
 		return Path.GetFullPath(Path.Combine(Logins?.Folder ?? home, set, (SafePath.IsSafeSegment(name, out _) ? name : "Server") + " backup"));
 	}
 
-	private void StartBackup()
+	private void StartBackup(BackupView view)
 	{
-		if (BackupRuns || ServerNamed(_backupServer) is not { } server)
+		if (view.Stop is not null || ServerNamed(view.Server) is not { } server)
 			return;
-		var folder = _backupFolder.Text.Trim();
+		var folder = view.Folder.Text.Trim();
 		if (!Path.IsPathFullyQualified(folder))
 		{
-			LogBackup("Choose the folder for the backup first.");
+			LogBackup(view, "Choose the folder for the backup first.");
 			return;
 		}
 		if (SyncsFiles(server.Name))
 		{
-			LogBackup("The files are being synchronised. Stop the sync first.");
+			LogBackup(view, "The files are being synchronised. Stop the sync first.");
 			return;
 		}
 		if (!BackupFolders.TryGetValue(server.Name, out var known) || known != folder)
@@ -78,28 +80,28 @@ public sealed partial class ForgeEditor
 			BackupFolders[server.Name] = folder;
 			SaveSettings();
 		}
-		(_backupProgress, _backupHeld) = (new ServerBackupProgress(), false);
-		var stop = _backupStop = new CancellationTokenSource();
+		(view.Progress, view.Held) = (new ServerBackupProgress(), false);
+		var stop = view.Stop = new CancellationTokenSource();
 		server.BackingUp = true;
 		Fire(async () =>
 		{
 			try
 			{
 				var backup = new ServerBackup(server.Tools.Session, folder);
-				backup.LogLine += (_, line) => LogBackup(line.Text);
+				backup.LogLine += (_, line) => LogBackup(view, line.Text);
 				backup.ProgressChanged += (_, progress) =>
 				{
-					_backupProgress = progress.Value;
+					view.Progress = progress.Value;
 					Host.RequestFrame();
 				};
 				var result = await backup.RunAsync(stop.Token).ConfigureAwait(true);
 				_status = result.Message;
-				if (!ShowBackup)
+				if (!PanelShown("sync", view.Server))
 					server.Report(result.Message);
 			}
 			finally
 			{
-				_backupStop = null;
+				view.Stop = null;
 				server.BackingUp = false;
 				stop.Dispose();
 				Host.RequestFrame();
@@ -107,11 +109,11 @@ public sealed partial class ForgeEditor
 		});
 	}
 
-	private void LogBackup(string line)
+	private void LogBackup(BackupView view, string line)
 	{
-		_backupLog.Add(line);
-		if (_backupLog.Count > BackupLines)
-			_backupLog.RemoveRange(0, _backupLog.Count - BackupLines);
+		view.Log.Add(line);
+		if (view.Log.Count > BackupLines)
+			view.Log.RemoveRange(0, view.Log.Count - BackupLines);
 		Host.RequestFrame();
 	}
 
@@ -121,77 +123,66 @@ public sealed partial class ForgeEditor
 	/// <param name="server">The server it ends the connection to; empty when it ends all.</param>
 	private void AskToStopBackup(string what, Action act, string server = "")
 	{
-		if (BackupRuns && (server == "" || server == _backupServer))
-			AskConfirm($"{_backupServer} is being backed up. {what} anyway? The next backup goes on where this one stopped.", false, act);
+		var running = _backups.Values.Where(view => view.Stop is not null && (server == "" || server == view.Server)).Select(view => view.Server).ToList();
+		if (running.Count > 0)
+			AskConfirm($"{string.Join(" and ", running)} {(running.Count == 1 ? "is" : "are")} being backed up. {what} anyway? The next backup goes on from there.", false, act);
 		else
 			act();
 	}
 
-	private string BackupCounts()
+	private static string BackupCounts(ServerBackupProgress p)
 	{
-		var p = _backupProgress;
 		static string Bytes(long count) => count < 1 << 20 ? (count / 1024.0).ToString("0.#", CultureInfo.InvariantCulture) + " KB" : count < 1 << 30 ? (count / 1048576.0).ToString("0.#", CultureInfo.InvariantCulture) + " MB" : (count / 1073741824.0).ToString("0.##", CultureInfo.InvariantCulture) + " GB";
 		return string.Create(CultureInfo.InvariantCulture, $"{p.Saved} saved · {p.UpToDate} up to date{(p.Skipped > 0 ? $" · {p.Skipped} left out" : "")}{(p.Failed > 0 ? $" · {p.Failed} failed" : "")}{(p.BytesSaved > 0 ? " · " + Bytes(p.BytesSaved) : "")}");
 	}
 
-	private void DrawBackup(UiContext c, RectI window)
+	private void DrawBackup(UiContext c, RectI r, BackupView view)
 	{
-		ModalBlockOnly(c, window);
-		var r = Centered(window, c.Dp(680), c.Dp(520));
-		c.MarkRect("backup", r);
-		c.DropShadow(r);
-		c.Fill(r, c.Th.DialogBg);
-		c.Stroke(r, 1, c.Th.BorderHover);
-		var (left, right) = (r.Min.X + c.Dp(18), r.Max.X - c.Dp(18));
-		c.TextMid(RectI.From(left, r.Min.Y + c.Dp(12), right, r.Min.Y + c.Dp(36)), "Back up " + _backupServer, 15, c.Th.Text, TextAlign.Start);
-		var y = r.Min.Y + c.Dp(40);
-		foreach (var line in c.WrapFast("Downloads every file your account may read. Another backup into the same folder only fetches what changed; the replaced files are kept in " + ServerBackup.EarlierCopiesFolder + ", and nothing is deleted.", c.Metrics.SmallSize, c.Metrics.FontName, right - left))
+		var runs = view.Stop is not null;
+		var (left, right) = (r.Min.X + c.Dp(12), r.Max.X - c.Dp(12));
+		var y = r.Min.Y + c.Dp(10);
+		foreach (var line in c.WrapFast("Copies every file your account may read, once. The next backup into the same folder only fetches what changed; replaced files are kept in " + ServerBackup.EarlierCopiesFolder + ", and nothing is deleted.", c.Metrics.SmallSize, c.Metrics.FontName, right - left))
 		{
 			c.TextMid(RectI.From(left, y, right, y + c.Dp(17)), line, c.Metrics.SmallSize, c.Th.TextDim, TextAlign.Start);
 			y += c.Dp(17);
 		}
-		y += c.Dp(10);
-		var open = RectI.From(right - c.Dp(64), y, right, y + c.Dp(28));
-		var choose = RectI.From(open.Min.X - c.Dp(92), y, open.Min.X - c.Dp(6), y + c.Dp(28));
-		var folder = RectI.From(left, y, choose.Min.X - c.Dp(8), y + c.Dp(28));
+		y += c.Dp(8);
+		var go = RectI.From(right - c.Dp(104), y, right, y + c.Dp(26));
+		var open = RectI.From(go.Min.X - c.Dp(70), y, go.Min.X - c.Dp(6), go.Max.Y);
+		var choose = RectI.From(open.Min.X - c.Dp(92), y, open.Min.X - c.Dp(6), go.Max.Y);
+		var folder = RectI.From(left, y, choose.Min.X - c.Dp(8), go.Max.Y);
 		c.MarkRect("backup.folder", folder);
-		if (BackupRuns)
-			OneLine(c, folder, _backupFolder.Text, c.Metrics.BodySize, c.Th.Text);
-		else
-			c.Input(_backupFolder, folder, "", "The folder for the backup");
 		c.MarkRect("backup.choose", choose);
 		c.MarkRect("backup.open", open);
-		if (c.Button(Bs("backup.choose"), choose, "Choose...", new ButtonOptions { Kind = ButtonKind.Dialog, Disabled = BackupRuns }))
+		c.MarkRect("backup.go", go);
+		if (runs)
+			OneLine(c, folder, view.Folder.Text, c.Metrics.BodySize, c.Th.Text);
+		else
+			c.Input(view.Folder, folder, "", "The folder for the backup");
+		if (c.Button(Bs("backup.choose"), choose, "Choose...", new ButtonOptions { Kind = ButtonKind.Dialog, Disabled = runs }))
 			Fire(async () =>
 			{
 				if (await Host.PickFolderAsync().ConfigureAwait(true) is { } picked)
-					_backupFolder.SetText(picked);
+					view.Folder.SetText(picked);
 			});
-		if (c.Button(Bs("backup.open"), open, "Open", new ButtonOptions { Kind = ButtonKind.Dialog, Disabled = !Directory.Exists(_backupFolder.Text.Trim()) }))
-			Host.OpenFolder(_backupFolder.Text.Trim());
-		y = folder.Max.Y + c.Dp(14);
-		var bar = RectI.From(left, y, right, y + c.Dp(8));
+		if (c.Button(Bs("backup.open"), open, "Open", new ButtonOptions { Kind = ButtonKind.Dialog, Disabled = !Directory.Exists(view.Folder.Text.Trim()) }))
+			Host.OpenFolder(view.Folder.Text.Trim());
+		if (runs && c.Button(Bs("backup.stop"), go, "Stop", new ButtonOptions { Kind = ButtonKind.Dialog, Disabled = view.Stop!.IsCancellationRequested }))
+			view.Stop!.Cancel();
+		else if (!runs && c.Button(Bs("backup.start"), go, "Start backup", new ButtonOptions { Kind = ButtonKind.Dialog, Bold = true, Disabled = ServerNamed(view.Server) is not { IsOpen: true } }))
+			StartBackup(view);
+		var bar = RectI.From(left, go.Max.Y + c.Dp(12), right, go.Max.Y + c.Dp(20));
 		c.Fill(bar, c.Th.PanelDark);
-		var (done, total) = (_backupProgress.FoldersDone, _backupProgress.FoldersTotal);
+		var (done, total) = (view.Progress.FoldersDone, view.Progress.FoldersTotal);
 		if (total > 0 && done > 0)
 			c.Fill(RectI.From(bar.Min.X, bar.Min.Y, bar.Min.X + (int)((long)bar.Dx * Math.Min(done, total) / total), bar.Max.Y), c.Th.Accent);
 		y = bar.Max.Y + c.Dp(6);
-		var counts = BackupCounts();
+		var counts = BackupCounts(view.Progress);
 		var wide = c.Measure(counts, c.Metrics.SmallSize, c.Metrics.FontName, 1 << 20, TextAlign.Start).X;
-		OneLine(c, RectI.From(left, y, right - wide - c.Dp(14), y + c.Dp(18)), _backupProgress.Phase, c.Metrics.SmallSize, c.Th.Text);
+		OneLine(c, RectI.From(left, y, right - wide - c.Dp(14), y + c.Dp(18)), view.Progress.Phase, c.Metrics.SmallSize, c.Th.Text);
 		c.TextMid(RectI.From(right - wide - 4, y, right, y + c.Dp(18)), counts, c.Metrics.SmallSize, c.Th.TextDim, TextAlign.End);
-		var log = RectI.From(left, y + c.Dp(26), right, r.Max.Y - c.Dp(54));
-		DrawLog(c, log, "backup", _backupLog, _backupScroll, ref _backupHeld);
-		var foot = r.Max.Y - c.Dp(42);
-		var close = RectI.From(right - c.Dp(84), foot, right, foot + c.Dp(28));
-		var go = RectI.From(close.Min.X - c.Dp(136), foot, close.Min.X - c.Dp(8), foot + c.Dp(28));
-		c.MarkRect("backup.close", close);
-		c.MarkRect("backup.go", go);
-		if (c.Button(Bs("backup.close"), close, BackupRuns ? "Hide" : "Close", new ButtonOptions { Kind = ButtonKind.Dialog }))
-			ShowBackup = false;
-		if (BackupRuns && c.Button(Bs("backup.stop"), go, "Stop", new ButtonOptions { Kind = ButtonKind.Dialog, Disabled = _backupStop!.IsCancellationRequested }))
-			_backupStop!.Cancel();
-		else if (!BackupRuns && c.Button(Bs("backup.start"), go, "Start backup", new ButtonOptions { Kind = ButtonKind.Dialog, Bold = true, Disabled = ServerNamed(_backupServer) is not { IsOpen: true } }))
-			StartBackup();
+		var held = view.Held;
+		DrawLog(c, RectI.From(left, y + c.Dp(26), right, r.Max.Y - c.Dp(12)), "backup." + view.Server, view.Log, view.Scroll, ref held);
+		view.Held = held;
 	}
 }

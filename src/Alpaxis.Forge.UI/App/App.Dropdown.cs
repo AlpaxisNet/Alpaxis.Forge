@@ -17,6 +17,9 @@ public sealed partial class ForgeEditor
 	private Action<int>? _dropdownPick;
 	private RectI _dropdownPos;
 
+	/// <summary>Where menus of the window that is drawn can be.</summary>
+	private RectI _room;
+
 	/// <summary>The dropdown that is open: its id, or empty.</summary>
 	public string DropdownId { get; set; } = "";
 
@@ -51,7 +54,7 @@ public sealed partial class ForgeEditor
 		_dropdownPick = pick;
 		var height = 4 + items.Count * 24;
 		var y = r.Max.Y;
-		if (y + height > _winH - 8)
+		if (y + height > _room.Max.Y - 8)
 			y = r.Min.Y - height;
 		_dropdownPos = RectI.From(r.Min.X, y, r.Max.X, y + height);
 	}

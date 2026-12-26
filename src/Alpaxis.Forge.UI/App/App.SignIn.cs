@@ -132,7 +132,7 @@ public sealed partial class ForgeEditor
 		c.TextMid(RectI.From(title.Min.X + 12, title.Min.Y, title.Max.X - 40, title.Max.Y), "Connect to a server", c.Metrics.BodySize, c.Th.Text, TextAlign.Start);
 		if (c.Button(Bs("signinClose"), RectI.From(title.Max.X - c.Dp(28), title.Min.Y + 3, title.Max.X - 4, title.Max.Y - 3), "", new ButtonOptions { Kind = ButtonKind.Toolbar, Icon = Icon("times", c.Th.Text), IconSize = 12 }))
 			ShowSignIn = false;
-		var side = RectI.From(r.Min.X + 1, title.Max.Y, r.Min.X + c.Dp(236), r.Max.Y - 1);
+		var side = RectI.From(r.Min.X + 1, title.Max.Y, r.Min.X + c.Dp(r.Dx < c.Dp(740) ? 168 : 236), r.Max.Y - 1);
 		DrawAccounts(c, side);
 		var inner = RectI.From(side.Max.X + c.Dp(16), title.Max.Y + c.Dp(14), r.Max.X - c.Dp(16), r.Max.Y - c.Dp(14));
 		var footer = RectI.From(inner.Min.X, inner.Max.Y - c.Dp(30), inner.Max.X, inner.Max.Y);
@@ -234,7 +234,8 @@ public sealed partial class ForgeEditor
 		if (_signFocus)
 			c.Frame.Focus(_signAccount.Text == "" ? _signAccount : _signPassword);
 		_signFocus = false;
-		var form = RectI.From(r.Min.X + (r.Dx - c.Dp(340)) / 2, r.Min.Y + c.Dp(70), r.Min.X + (r.Dx + c.Dp(340)) / 2, r.Max.Y);
+		var wide = Math.Min(c.Dp(340), r.Dx);
+		var form = RectI.From(r.Min.X + (r.Dx - wide) / 2, r.Min.Y + Math.Clamp((r.Dy - c.Dp(200)) / 2, 0, c.Dp(70)), r.Min.X + (r.Dx + wide) / 2, r.Max.Y);
 		var saved = SignedAccount is { HasPassword: true } account && account.Name == _signAccount.Text.Trim();
 		var y = Field(c, form, form.Min.Y, "Account", "signin.account", _signAccount, "");
 		y = Field(c, form, y, "Password", "signin.password", _signPassword, saved ? "Saved" : "");
@@ -289,8 +290,8 @@ public sealed partial class ForgeEditor
 					c.Fill(rect, c.Th.SelectionBg);
 				else if (own && info.Hover)
 					c.Fill(rect, c.Th.PanelRaised);
-				OneLine(c, RectI.From(rect.Min.X + c.Dp(12), rect.Min.Y, rect.Min.X + c.Dp(190), rect.Max.Y), place.Name, c.Metrics.BodySize, c.Th.Text);
-				OneLine(c, RectI.From(rect.Min.X + c.Dp(200), rect.Min.Y, rect.Max.X - c.Dp(44), rect.Max.Y), place.Address, c.Metrics.BodySize, c.Th.TextDim);
+				OneLine(c, RectI.From(rect.Min.X + c.Dp(12), rect.Min.Y, rect.Min.X + Math.Min(c.Dp(190), rect.Dx * 2 / 5), rect.Max.Y), place.Name, c.Metrics.BodySize, c.Th.Text);
+				OneLine(c, RectI.From(rect.Min.X + Math.Min(c.Dp(200), rect.Dx * 2 / 5 + c.Dp(10)), rect.Min.Y, rect.Max.X - c.Dp(44), rect.Max.Y), place.Address, c.Metrics.BodySize, c.Th.TextDim);
 				if (own && c.Button(Bs("signin.placeRemove:" + place.Name), RectI.From(rect.Max.X - c.Dp(38), rect.Min.Y + c.Dp(5), rect.Max.X - c.Dp(14), rect.Max.Y - c.Dp(5)), "", new ButtonOptions { Kind = ButtonKind.Flat, Icon = Icon("trash", c.Th.Text), IconSize = 12, Tooltip = "Remove" }))
 					AskConfirm($"Remove the list server {place.Name}? Remote Control uses the same list.", false, () =>
 					{
@@ -303,9 +304,10 @@ public sealed partial class ForgeEditor
 		});
 		ScrollBar(c, "signin.placeBar", view, _placeScroll, places.Count * row);
 		var x = r.Min.X;
+		var fit = Math.Min(1, (r.Dx - c.Dp(24)) / (double)c.Dp(590));
 		foreach (var (label, id, state, width) in new[] { ("Name", "signin.placeName", _placeName, 190), ("Host", "signin.placeHost", _placeHost, 300), ("Port", "signin.placePort", _placePort, 100) })
 		{
-			var column = RectI.From(x, fields, Math.Min(r.Max.X, x + c.Dp(width)), r.Max.Y);
+			var column = RectI.From(x, fields, Math.Min(r.Max.X, x + c.Dp(width * fit)), r.Max.Y);
 			Field(c, column, fields, label, id, state, "");
 			x = column.Max.X + c.Dp(12);
 		}
@@ -329,7 +331,8 @@ public sealed partial class ForgeEditor
 		var bar = RectI.From(r.Min.X, r.Min.Y, r.Max.X, r.Min.Y + c.Dp(28));
 		var again = RectI.From(bar.Max.X - c.Dp(30), bar.Min.Y, bar.Max.X, bar.Max.Y);
 		var look = RectI.From(again.Min.X - c.Dp(34), bar.Min.Y, again.Min.X - c.Dp(4), bar.Max.Y);
-		var staff = RectI.From(look.Min.X - c.Dp(190), bar.Min.Y, look.Min.X - c.Dp(8), bar.Max.Y);
+		var narrow = r.Dx < c.Dp(460);
+		var staff = RectI.From(look.Min.X - c.Dp(narrow ? 104 : 190), bar.Min.Y, look.Min.X - c.Dp(8), bar.Max.Y);
 		var search = RectI.From(bar.Min.X, bar.Min.Y, staff.Min.X - c.Dp(14), bar.Max.Y);
 		c.MarkRect("signin.search", search);
 		var (filter, _) = c.InputSized(_signFilter, search, "", "Search", c.Metrics.BodySize, c.Dp(28));
@@ -342,7 +345,7 @@ public sealed partial class ForgeEditor
 		}
 		if (!_signDirect)
 		{
-			var only = c.Checkbox(Bs("signin.staff"), staff, "Only where I am staff", StaffServersOnly);
+			var only = c.Checkbox(Bs("signin.staff"), staff, narrow ? "Staff only" : "Only where I am staff", StaffServersOnly);
 			if (only != StaffServersOnly)
 			{
 				StaffServersOnly = only;
@@ -359,7 +362,12 @@ public sealed partial class ForgeEditor
 		{
 			var x = r.Min.X;
 			foreach (var (kind, count) in kinds.Select(kind => (kind.Key, kind.Count())).Prepend(("", _signServers.Count)))
-				x += Chip(c, "signin.kind:" + (kind == "" ? "All" : kind), new PointI(x, top), kind == "" ? "All" : kind, count, kind == _signKind, () => _signKind = kind) + c.Dp(6);
+			{
+				var label = kind == "" ? "All" : kind;
+				if (x > r.Min.X && x + ChipWidth(c, label, count) > r.Max.X)
+					(x, top) = (r.Min.X, top + c.Dp(28));
+				x += Chip(c, "signin.kind:" + label, new PointI(x, top), label, count, kind == _signKind, () => _signKind = kind) + c.Dp(6);
+			}
 			top += c.Dp(34);
 		}
 		var shown = _signServers.Where(server => _signKind == "" || KindOf(server).Label == _signKind).Where(server => filter == "" || server.DisplayName.Contains(filter, StringComparison.OrdinalIgnoreCase) || server.Description.Contains(filter, StringComparison.OrdinalIgnoreCase))
@@ -376,7 +384,7 @@ public sealed partial class ForgeEditor
 		_signScroll.Offset += Area("signin.scroll").UpdateScroll(c.Frame, view);
 		var connect = _signFilter.Submitted && _signPicked is not null;
 		_signFilter.Submitted = false;
-		var across = ServerRows ? 1 : 2;
+		var across = ServerRows || r.Dx < c.Dp(420) ? 1 : 2;
 		var gap = ServerRows ? 0 : c.Dp(10);
 		var width = (view.Dx - gap - c.BarWidth - c.Dp(6)) / across;
 		var height = c.Dp(ServerRows ? 24 : 104);
@@ -412,9 +420,14 @@ public sealed partial class ForgeEditor
 	{
 		var columns = new List<(string Name, int Left, int Right)>();
 		var x = r.Min.X;
-		foreach (var (name, width) in new[] { ("Name", 170), ("Players", 78), ("Type", 70), ("Language", 88), ("Description", 0) })
+		var right = r.Max.X - c.BarWidth - c.Dp(6);
+		var all = new List<(string Name, int Width)> { ("Name", r.Dx < c.Dp(460) ? 130 : 170), ("Players", 78), ("Type", 70), ("Language", 88), ("Description", 0) };
+		foreach (var least in new[] { "Language", "Type", "Description" })
+			if (all.Sum(column => c.Dp(column.Width == 0 ? 110 : column.Width)) > right - x)
+				all.RemoveAll(column => column.Name == least);
+		foreach (var (name, width) in all)
 		{
-			var end = width == 0 ? r.Max.X - c.BarWidth - c.Dp(6) : x + c.Dp(width);
+			var end = name == all[^1].Name ? Math.Max(x, right) : x + c.Dp(width);
 			columns.Add((name, x, end));
 			x = end;
 		}
@@ -453,10 +466,19 @@ public sealed partial class ForgeEditor
 			c.Fill(row, server == _signPicked ? c.Th.SelectionBg : c.Th.PanelRaised);
 		var (kind, color) = KindOf(server);
 		var connected = ConnectedAs(server);
-		string[] cells = [server.DisplayName, _signDirect ? "" : server.Players.ToString(CultureInfo.InvariantCulture), _signDirect ? "" : kind, server.Language, connected != "" ? connected : _signDirect ? _signPlace.Address : OneLineOf(server.Description)];
-		Rgba[] inks = [c.Th.Text, server.Players > 0 ? c.Th.Success : c.Th.TextFaint, color.Mix(new Rgba(0xff, 0xff, 0xff), 0.35f), c.Th.TextDim, connected != "" ? c.Th.Success : c.Th.TextDim];
-		for (var index = 0; index < cells.Length; index++)
-			OneLine(c, RectI.From(columns[index].Left + c.Dp(8), row.Min.Y, columns[index].Right - c.Dp(6), row.Max.Y), cells[index], index == 0 ? c.Metrics.BodySize : c.Metrics.SmallSize, inks[index]);
+		(string Name, string Text, Rgba Ink)[] cells =
+		[
+			("Name", server.DisplayName, c.Th.Text),
+			("Players", _signDirect ? "" : server.Players.ToString(CultureInfo.InvariantCulture), server.Players > 0 ? c.Th.Success : c.Th.TextFaint),
+			("Type", _signDirect ? "" : kind, color.Mix(new Rgba(0xff, 0xff, 0xff), 0.35f)),
+			("Language", server.Language, c.Th.TextDim),
+			("Description", connected != "" ? connected : _signDirect ? _signPlace.Address : OneLineOf(server.Description), connected != "" ? c.Th.Success : c.Th.TextDim),
+		];
+		foreach (var (name, left, right) in columns)
+		{
+			var cell = Array.Find(cells, cell => cell.Name == name);
+			OneLine(c, RectI.From(left + c.Dp(8), row.Min.Y, right - c.Dp(6), row.Max.Y), cell.Text, name == "Name" ? c.Metrics.BodySize : c.Metrics.SmallSize, cell.Ink);
+		}
 		return info.Double;
 	}
 
@@ -535,12 +557,14 @@ public sealed partial class ForgeEditor
 		return index < 0 ? colors[^1] : colors[index % (colors.Length - 1)];
 	}
 
+	private static int ChipWidth(UiContext c, string label, int count) => c.Measure(label, c.Metrics.SmallSize, c.Metrics.FontName, 1 << 20, TextAlign.Start).X + c.Measure(count.ToString(CultureInfo.InvariantCulture), c.Metrics.SmallSize, c.Metrics.FontName, 1 << 20, TextAlign.Start).X + c.Dp(28);
+
 	/// <summary>Draws a filter with a count and returns its width.</summary>
 	private int Chip(UiContext c, string id, PointI at, string label, int count, bool active, Action pick)
 	{
 		var number = count.ToString(CultureInfo.InvariantCulture);
 		var wide = c.Measure(label, c.Metrics.SmallSize, c.Metrics.FontName, 1 << 20, TextAlign.Start).X;
-		var rect = RectI.From(at.X, at.Y, at.X + wide + c.Measure(number, c.Metrics.SmallSize, c.Metrics.FontName, 1 << 20, TextAlign.Start).X + c.Dp(28), at.Y + c.Dp(22));
+		var rect = RectI.From(at.X, at.Y, at.X + ChipWidth(c, label, count), at.Y + c.Dp(22));
 		var info = Area(id).Update(c.Frame, rect, PointerCursor.Pointer);
 		c.MarkRect(id, rect);
 		c.Fill(rect, active ? c.Th.AccentDark : info.Hover ? c.Th.PanelRaised : c.Th.Panel.Mix(c.Th.PanelRaised, 0.5f));

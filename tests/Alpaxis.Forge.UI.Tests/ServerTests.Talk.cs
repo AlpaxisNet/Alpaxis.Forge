@@ -1,3 +1,4 @@
+using Alpaxis.Forge.Editing;
 using Alpaxis.Forge.Protocol.Testing;
 using Alpaxis.Forge.Protocol.Wire;
 using Avalonia.Headless.XUnit;
@@ -135,15 +136,82 @@ public sealed partial class ServerTests
 	}
 
 	[AvaloniaFact]
+	public async Task A_conversation_has_a_window_of_its_own_until_it_is_pinned()
+	{
+		await OpenPlayersAsync();
+		_studio.Host.CanOpenWindows = true;
+		_studio.Open("explorer:Ann");
+		var window = Assert.Single(_studio.Host.Windows);
+		window.Draw();
+		_studio.Draw();
+		Studio.Picture(window.Window, "405-pm-window");
+		_studio.Picture("406-main-beside-pm");
+		Assert.Contains("float:talk:Ann", window.Rects.Keys);
+		Assert.DoesNotContain("float:talk:Ann", _studio.Rects.Keys);
+		Assert.StartsWith("PM: Ann", window.Title, StringComparison.Ordinal);
+		var tabs = _studio.Rects["output.tab:Output"];
+		window.MoveTitle("float.title:talk:Ann", new Geometry.PointI(tabs.Min.X + 60, tabs.Min.Y + 8), false);
+		_studio.Draw();
+		Assert.Contains("tabs.over", _studio.Rects.Keys);
+		_studio.Picture("407-pm-over-tabs");
+		Assert.Empty(_studio.Editor.PinnedTalks);
+		window.MoveTitle("float.title:talk:Ann", new Geometry.PointI(tabs.Min.X + 60, tabs.Min.Y + 8));
+		_studio.Draw();
+		window.Draw();
+		_studio.Draw();
+		Assert.Empty(_studio.Host.Windows);
+		Assert.Contains("output.tab:PM:Ann", _studio.Rects.Keys);
+		_studio.Click("output.unpin");
+		_studio.Draw();
+		window = Assert.Single(_studio.Host.Windows);
+		window.Click("float.pin:talk:Ann");
+		_studio.Draw();
+		window.Draw();
+		_studio.Draw();
+		Assert.Empty(_studio.Host.Windows);
+		Assert.Contains("output.tab:PM:Ann", _studio.Rects.Keys);
+	}
+
+	[AvaloniaFact]
+	public async Task The_player_list_goes_from_its_tab_to_a_window_and_back()
+	{
+		await ConnectAsync();
+		_studio.Host.CanOpenWindows = true;
+		_studio.Click("explorer.players");
+		Assert.Contains("panel:players", _studio.Rects.Keys);
+		var index = _studio.Editor.Active;
+		_studio.Click("tab:" + index, MouseButton.Right);
+		_studio.Click("menu:Pop Out");
+		var window = Assert.Single(_studio.Host.Windows);
+		window.Draw();
+		_studio.Draw();
+		Studio.Picture(window.Window, "408-players-window");
+		Assert.DoesNotContain("panel:players", _studio.Rects.Keys);
+		var title = window.Rects.Keys.First(name => name.StartsWith("float.title:", StringComparison.Ordinal));
+		var tabs = _studio.Rects["output"];
+		window.MoveTitle(title, new Geometry.PointI(tabs.Min.X + 60, tabs.Min.Y + 60));
+		Assert.Single(_studio.Host.Windows);
+		_studio.Editor.AddLevelTab(new LevelDocument(_studio.Assets, _studio.Editor.Art) { Zoom = 2, CenterPending = true });
+		_studio.Draw();
+		tabs = _studio.Rects["tabs"];
+		window.MoveTitle(title, new Geometry.PointI(tabs.Min.X + 60, tabs.Min.Y + 10));
+		_studio.Draw();
+		window.Draw();
+		_studio.Draw();
+		Assert.Empty(_studio.Host.Windows);
+		Assert.Contains("panel:players", _studio.Rects.Keys);
+	}
+
+	[AvaloniaFact]
 	public async Task A_conversation_is_dragged_onto_the_tabs_and_out_again()
 	{
 		await OpenPlayersAsync();
 		_studio.Open("explorer:Ann");
 		await _studio.ShownAsync("float:talk:Ann");
-		_studio.Carry("float.title:talk:Ann", "output.tab:Files");
+		_studio.Carry("float.title:talk:Ann", "output.tab:Output");
 		_studio.Picture("192-pin-by-dragging");
 		Assert.Empty(_studio.Editor.PinnedTalks);
-		_studio.LetGo("output.tab:Files");
+		_studio.LetGo("output.tab:Output");
 		Assert.False(_studio.Rects.ContainsKey("float:talk:Ann"));
 		Assert.True(_studio.Rects.ContainsKey("output.tab:PM:Ann"));
 		_studio.Carry("output.tab:PM:Ann", "explorer:Bob");

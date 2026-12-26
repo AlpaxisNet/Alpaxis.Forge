@@ -18,6 +18,7 @@ namespace Alpaxis.Forge.UI.App;
 public sealed partial class ForgeEditor
 {
 	private const int LargestKeyFile = 1024 * 1024;
+	private const int BackupPage = 4;
 	private static readonly string[] SyncDirections = ["Download only", "Upload only", "Both ways"];
 	private readonly Dictionary<string, SyncView> _syncs = new(StringComparer.OrdinalIgnoreCase);
 
@@ -86,7 +87,7 @@ public sealed partial class ForgeEditor
 			view.Now = e.Snapshot;
 			if (ServerNamed(view.Server) is { } open)
 				open.Synchronizing = e.Snapshot.FileSyncActive;
-			if (_floats.Exists(window => window.Kind == "sync") || before.Percent != view.Now.Percent || before.State != view.Now.State || asked != view.Asks)
+			if (PanelShown("sync", view.Server) || before.Percent != view.Now.Percent || before.State != view.Now.State || asked != view.Asks)
 				Host.RequestFrame();
 		};
 		view.Engine.GitCompleted += (_, e) => view.Git = e.Operation + ": " + (e.Result.Success ? "done" : FirstLineOf(e.Result.Output));
@@ -128,6 +129,7 @@ public sealed partial class ForgeEditor
 
 	private void EndSync(string server)
 	{
+		ClosePanels("sync", server);
 		if (!_syncs.Remove(server, out var view))
 			return;
 		_floats.RemoveAll(window => window.Kind is "sync" or "syncfolders" && window.Server == server);
@@ -151,37 +153,35 @@ public sealed partial class ForgeEditor
 				EndSync(tab.Name);
 	}
 
-	private void OpenSync(ServerConnection server)
+	/// <summary>Opens the backup and the sync of a server.</summary>
+	/// <param name="server">The server.</param>
+	/// <param name="page">The page to show; null for the one shown last.</param>
+	private void OpenSync(ServerConnection? server, int? page = null)
 	{
-		if (!CanSync)
+		if (!CanSync || server is null)
 			return;
 		var view = SyncOf(server);
-		OpenFloat(new FloatWindow
+		view.Page = page ?? view.Page;
+		OpenPanel(new FloatWindow
 		{
-			Kind = "sync", Id = WindowId(server, "sync"), Server = server.Name, Title = () => "Sync and Git Backups" + (_servers.Count > 1 ? " - " + server.Name : "") + (view.Runs ? string.Create(CultureInfo.InvariantCulture, $" ({view.Now.Percent}%)") : ""),
+			Kind = "sync", Icon = "branch", Name = "Backup and Sync", Id = WindowId(server, "sync"), Server = server.Name, Title = () => "Backup and Sync" + (_servers.Count > 1 ? " - " + server.Name : "") + (HowFar(view) is { } far ? string.Create(CultureInfo.InvariantCulture, $" {far}%") : ""),
 			Size = new PointI(620, 500), Least = new PointI(470, 300), Draw = (c, r) => DrawSync(c, r, view),
 		});
 	}
 
-	/// <summary>What the button of a sync says: how far it is, how many changes wait for a decision, or only its name.</summary>
-	private static string SyncLabel(SyncView? view) => view is { Asks: > 0 } ? string.Create(CultureInfo.InvariantCulture, $"Sync ({view.Asks})") : view is { Runs: true, Now.Percent: < 100 } ? string.Create(CultureInfo.InvariantCulture, $"{view.Now.Percent}%") : "Sync";
+	/// <summary>How far the backup or the sync of a server is; null when nothing is on its way.</summary>
+	private int? HowFar(SyncView view) => BackupPercent(view.Server) ?? (view.Runs && view.Now.Percent < 100 ? view.Now.Percent : null);
 
-	/// <summary>The place of the sync button at the end of a row: as wide as its text when that leaves enough of the row for the search, else as its icon.</summary>
-	private RectI SyncButtonPlace(UiContext c, RectI row)
-	{
-		var wide = Math.Max(LabelWidth(c, "100%"), LabelWidth(c, SyncLabel(Server is { } server ? _syncs.GetValueOrDefault(server.Name) : null))) + 18;
-		return row with { Min = new PointI(row.Max.X - (row.Dx - wide < c.Dp(112) ? c.Dp(24) : wide), row.Min.Y) };
-	}
-
-	/// <summary>Draws the button that opens the sync of a server; its text and colour say whether it runs or waits for a decision.</summary>
+	/// <summary>Draws the button that opens the backup and the sync of a server; its colour and hint say whether it runs or waits for a decision.</summary>
 	private void DrawSyncButton(UiContext c, RectI r, ServerConnection? server)
 	{
 		var view = server is null ? null : _syncs.GetValueOrDefault(server.Name);
-		var state = view is null ? "" : view.Asks > 0 ? string.Create(CultureInfo.InvariantCulture, $": {view.Asks} changes need your decision") : view.Runs ? view.Now.Percent < 100 ? string.Create(CultureInfo.InvariantCulture, $": {view.Now.Percent}%") : ": running" : "";
-		var ink = server is null ? c.Th.TextFaint : view is null || state == "" ? c.Th.Text : view.Asks > 0 ? c.Th.Warning : c.Th.Accent;
+		var kept = server is null ? null : BackupPercent(server.Name);
+		var state = kept is { } far ? string.Create(CultureInfo.InvariantCulture, $": backup {far}%") : view is null ? "" : view.Asks > 0 ? string.Create(CultureInfo.InvariantCulture, $": {view.Asks} changes need your decision") : view.Runs ? view.Now.Percent < 100 ? string.Create(CultureInfo.InvariantCulture, $": {view.Now.Percent}%") : ": running" : "";
+		var ink = server is null ? c.Th.TextFaint : state == "" ? c.Th.Text : view?.Asks > 0 ? c.Th.Warning : c.Th.Accent;
 		c.MarkRect("explorer.sync", r);
-		if (c.Button(Bs("explorerSync"), r, r.Dx > c.Dp(24) ? SyncLabel(view) : "", new ButtonOptions { Kind = ButtonKind.Toolbar, Icon = Icon("branch", ink), IconSize = 12, Disabled = server is null, Tooltip = server is null ? "Connect to a server to keep it in a folder and in git" : "Sync and git backups" + state }))
-			OpenSync(server!);
+		if (c.Button(Bs("explorerSync"), r, "", new ButtonOptions { Kind = ButtonKind.Toolbar, Icon = Icon("branch", ink), IconSize = 12, Disabled = server is null, Tooltip = server is null ? "Connect to a server to back it up or keep it in a folder and in git" : "Backup and sync" + state }))
+			OpenSync(server);
 	}
 
 	private static string FirstLineOf(string text)
@@ -273,7 +273,12 @@ public sealed partial class ForgeEditor
 	private void DrawSync(UiContext c, RectI r, SyncView view)
 	{
 		var asks = view.Asks;
-		var top = DrawTabRow(c, r, "sync.tab:" + view.Server, ["Setup", asks == 0 ? "Changes" : string.Create(CultureInfo.InvariantCulture, $"Changes ({asks})"), "Git", "Activity"], view.Page, page => (view.Page, view.Scroll.Offset) = (page, 0));
+		var top = DrawTabRow(c, r, "sync.tab:" + view.Server, ["Sync", asks == 0 ? "Changes" : string.Create(CultureInfo.InvariantCulture, $"Changes ({asks})"), "Git", "Activity", "Backup"], view.Page, page => (view.Page, view.Scroll.Offset) = (page, 0));
+		if (view.Page == BackupPage)
+		{
+			DrawBackup(c, RectI.From(r.Min.X, top, r.Max.X, r.Max.Y), BackupViewOf(view.Server));
+			return;
+		}
 		var gap = c.Dp(10);
 		var foot = RectI.From(r.Min.X + gap, r.Max.Y - c.Dp(33), r.Max.X - gap, r.Max.Y - c.Dp(7));
 		var page = RectI.From(r.Min.X, top, r.Max.X, foot.Min.Y - c.Dp(7));
@@ -304,7 +309,7 @@ public sealed partial class ForgeEditor
 	/// <summary>Draws the pages that are made of rows and scroll as a whole.</summary>
 	private void DrawSyncRows(UiContext c, RectI page, SyncView view)
 	{
-		var rows = new SettingsRows(this, c, RectI.From(page.Min.X + c.Dp(12), page.Min.Y, page.Max.X - c.Dp(20), page.Max.Y), page.Min.Y + c.Dp(12) - view.Scroll.Offset, Shared);
+		var rows = new SettingsRows(this, c, RectI.From(page.Min.X + c.Dp(12), page.Min.Y, Math.Min(page.Max.X - c.Dp(20), page.Min.X + c.Dp(760)), page.Max.Y), page.Min.Y + c.Dp(12) - view.Scroll.Offset, Shared);
 		c.WithClip(page, () =>
 		{
 			if (view.Page == 2)

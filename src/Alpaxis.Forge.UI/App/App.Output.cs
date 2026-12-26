@@ -56,11 +56,11 @@ public sealed partial class ForgeEditor
 		var clear = RectI.From(compact.Min.X - c.Dp(29), fold.Min.Y, compact.Min.X - 3, fold.Max.Y);
 		var apart = Shared.On("separatenc");
 		var found = Shared.On("separatefindresults") && server.Output.Any(line => line.Source == OutputSource.Found);
-		(string Name, string Label, OutputSource? Source)[] own = [("", "Output", null), .. apart ? [(NcTab, "NC", OutputSource.Nc)] : Array.Empty<(string, string, OutputSource?)>(), (FilesTab, "Files", OutputSource.Files), .. found ? [(FoundTab, "Find Results", OutputSource.Found)] : Array.Empty<(string, string, OutputSource?)>()];
+		(string Name, string Label, OutputSource? Source)[] own = [("", "Output", null), .. apart ? [(NcTab, "NC", OutputSource.Nc)] : Array.Empty<(string, string, OutputSource?)>(), .. OutView.ShowsFiles ? [(FilesTab, "Files", OutputSource.Files)] : Array.Empty<(string, string, OutputSource?)>(), .. found ? [(FoundTab, "Find Results", OutputSource.Found)] : Array.Empty<(string, string, OutputSource?)>()];
 		if (found && OutView.Wanted == FoundTab)
 			(OutView.Tab, OutView.Wanted, OutView.Held) = (FoundTab, "", false);
 		var filters = apart ? [.. OutputParts.Where(part => part.Label != "NC")] : OutputParts;
-		var parts = clear.Min.X - c.Dp(8) - filters.Length * c.Dp(45);
+		var parts = clear.Min.X - c.Dp(8) - (filters.Length + 1) * c.Dp(45);
 		if (server.Channels.FirstOrDefault(known => known.Name == OutView.Wanted) is { } wanted)
 			(OutView.Tab, OutView.Wanted, OutView.Held, _status) = (wanted.Name, "", false, "Joined " + wanted.Name);
 		var channel = server.Channels.FirstOrDefault(known => known.Name == OutView.Tab);
@@ -117,8 +117,16 @@ public sealed partial class ForgeEditor
 				SaveSettings();
 			}
 		}
+		if (whole)
+		{
+			var x = parts + filters.Length * c.Dp(45);
+			var button = RectI.From(x, header.Min.Y + 2, x + c.Dp(42), header.Max.Y - 3);
+			c.MarkRect("output:Files", button);
+			if (c.Button(Bs("output:Files"), button, "Files", new ButtonOptions { Kind = ButtonKind.Toolbar, Tooltip = "Open the file transfers" }))
+				(OutView.ShowsFiles, OutView.Tab, OutView.Held, OutputFolded) = (true, FilesTab, false, false);
+		}
 		c.MarkRect("output.clear", clear);
-		bool Belongs(OutputLine line) => only is not null ? line.Source == only : !own.Any(tab => tab.Source == line.Source);
+		bool Belongs(OutputLine line) => only is not null ? line.Source == only : line.Source != OutputSource.Files && !own.Any(tab => tab.Source == line.Source);
 		if (c.Button(Bs("outputClear"), clear, "", new ButtonOptions { Kind = ButtonKind.Toolbar, Icon = Icon("trash", c.Th.Text), IconSize = 12, Tooltip = "Clear" }) || OutView.Clears)
 		{
 			OutView.Clears = false;
@@ -146,7 +154,7 @@ public sealed partial class ForgeEditor
 		var join = c.Dp(26);
 		static string Label(string name, int unread) => unread > 0 ? name + " " + Math.Min(unread, 999).ToString(CultureInfo.InvariantCulture) : name;
 		List<string> labels = [.. own.Select(tab => tab.Label), .. server.Channels.Select(channel => Label(channel.Name, channel.Unread)), .. pinned.Select(view => Label(view.Talk.Nickname == "" ? view.Talk.Account : view.Talk.Nickname, view.Talk.Unread)), .. extensions.Select(extension => Label(extension.Package.Name, extension.Unread))];
-		var widths = labels.Select((label, index) => index < own.Length + server.Channels.Count || index >= own.Length + server.Channels.Count + pinned.Count ? c.Measure(label, c.Metrics.BodySize, c.Metrics.FontName, 1 << 20, TextAlign.Start).X + c.Dp(index < own.Length ? 18 : 34)
+		var widths = labels.Select((label, index) => index < own.Length + server.Channels.Count || index >= own.Length + server.Channels.Count + pinned.Count ? c.Measure(label, c.Metrics.BodySize, c.Metrics.FontName, 1 << 20, TextAlign.Start).X + c.Dp(index < own.Length && own[index].Name != FilesTab ? 18 : 34)
 			: Math.Min(c.Dp(190), c.Measure(label, c.Metrics.BodySize, c.Metrics.FontName, 1 << 20, TextAlign.Start).X + c.Dp(52))).ToList();
 		var narrow = widths.Sum() > r.Dx - join ? (r.Dx - join) / widths.Count : 1 << 20;
 		var x = r.Min.X;
@@ -159,7 +167,7 @@ public sealed partial class ForgeEditor
 			var extension = index < labels.Count - extensions.Count ? null : extensions[index - labels.Count + extensions.Count];
 			var talk = index < own.Length + server.Channels.Count || extension is not null ? null : pinned[index - own.Length - server.Channels.Count];
 			var name = talk is not null ? TalkTab + talk.Talk.Account : extension is not null ? ExtensionTab + extension.Package.Id : channel?.Name ?? own[index].Name;
-			var closes = channel is not null || talk is not null || extension is not null;
+			var closes = channel is not null || talk is not null || extension is not null || name == FilesTab;
 			var news = channel is { Unread: > 0 } || talk is { Talk.Unread: > 0 } || extension is { Unread: > 0 };
 			var tab = RectI.From(x, r.Min.Y, x + Math.Min(narrow, widths[index]), r.Max.Y);
 			x = tab.Max.X;
@@ -193,7 +201,10 @@ public sealed partial class ForgeEditor
 			if (closes)
 				c.MarkRect("output.close:" + mark, close);
 			if (closes && c.Button(Bs("output.leave:" + name), close, "", new ButtonOptions { Kind = ButtonKind.Flat, Icon = Icon("times", c.Th.TextDim), IconSize = 9, Tooltip = channel is { IsPublic: true } ? "Leave" : "Close" }))
+			{
 				(left, closed, ended) = (channel, talk, extension);
+				OutView.ShowsFiles &= name != FilesTab;
+			}
 			else if (talk is not null && DragsOut(c, talk, info))
 				UnpinTalk(c, talk, true, c.Frame.Router.Position);
 			else if (info.Clicked)

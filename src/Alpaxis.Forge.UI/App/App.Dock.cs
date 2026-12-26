@@ -15,7 +15,7 @@ public sealed partial class ForgeEditor
 	/// <summary>The place of the explorer at one side of the window.</summary>
 	private RectI ColumnAt(RectI body, bool right)
 	{
-		var width = Math.Max(245, Math.Min(ExplorerWidth, body.Dx - (Compact ? 280 : 600)));
+		var width = IsStrip ? _stripWidth : Math.Max(_columnLeast, Math.Min(ExplorerWidth < _columnLeast && TutorialShown ? 250 : ExplorerWidth, body.Dx - (Compact ? 280 : 600)));
 		return right ? RectI.From(body.Max.X - width, body.Min.Y, body.Max.X, body.Max.Y) : RectI.From(body.Min.X, body.Min.Y, body.Min.X + width, body.Max.Y);
 	}
 

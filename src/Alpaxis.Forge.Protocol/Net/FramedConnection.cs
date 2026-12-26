@@ -88,9 +88,10 @@ internal sealed class FramedConnection : IDisposable
     /// <param name="plaintexts">The frames' plaintexts.</param>
     /// <param name="plainFirst">Send the first frame as a bare zlib stream (the login).</param>
     /// <param name="progress">Called on the writer task after each frame with the frames written so far.</param>
-    public Task<SendOutcome> SendAsync(IReadOnlyList<byte[]> plaintexts, bool plainFirst = false, Action<int>? progress = null)
+    /// <param name="stops">Asked before each frame, with its number, whether the rest is left out.</param>
+    public Task<SendOutcome> SendAsync(IReadOnlyList<byte[]> plaintexts, bool plainFirst = false, Action<int>? progress = null, Func<int, bool>? stops = null)
     {
-        var item = new WriteItem(plaintexts, plainFirst, progress);
+        var item = new WriteItem(plaintexts, plainFirst, progress, stops);
         if (IsClosed || !_writes.Writer.TryWrite(item)) return Task.FromResult(new SendOutcome(false, "The connection is closed."));
         return item.Completion.Task;
     }
@@ -232,14 +233,17 @@ internal sealed class FramedConnection : IDisposable
 
                 try
                 {
+                    bool stopped = false;
                     for (int index = 0; index < prepared.Count; index++)
                     {
+                        stopped = item.Stops?.Invoke(index) == true;
+                        if (stopped) break;
                         byte[] frame = _codec.Seal(prepared[index]);
                         await _stream.WriteAsync(frame, _stop.Token).ConfigureAwait(false);
                         item.Progress?.Invoke(index + 1);
                     }
 
-                    item.Completion.TrySetResult(SendOutcome.Ok);
+                    item.Completion.TrySetResult(stopped ? new SendOutcome(false, null) : SendOutcome.Ok);
                 }
                 catch (Exception exception) when (exception is IOException or SocketException or ObjectDisposedException or OperationCanceledException)
                 {
@@ -258,13 +262,15 @@ internal sealed class FramedConnection : IDisposable
         }
     }
 
-    private sealed class WriteItem(IReadOnlyList<byte[]> plaintexts, bool plainFirst, Action<int>? progress)
+    private sealed class WriteItem(IReadOnlyList<byte[]> plaintexts, bool plainFirst, Action<int>? progress, Func<int, bool>? stops)
     {
         public IReadOnlyList<byte[]> Plaintexts { get; } = plaintexts;
 
         public bool PlainFirst { get; } = plainFirst;
 
         public Action<int>? Progress { get; } = progress;
+
+        public Func<int, bool>? Stops { get; } = stops;
 
         public TaskCompletionSource<SendOutcome> Completion { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
     }

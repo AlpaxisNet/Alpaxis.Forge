@@ -63,13 +63,13 @@ public sealed partial class ForgeEditor
 	}
 
 	/// <summary>Puts copies into a folder under names that are free there.</summary>
-	private void Duplicate(IReadOnlyList<string> paths, string folder) => WorkThrough(paths, GoPath.Base, "Copying", "Copied", async path =>
+	private void Duplicate(IReadOnlyList<string> paths, string folder) => WorkThrough(paths, GoPath.Base, "Copying", "Copied", async (path, stop) =>
 	{
 		var to = folder.TrimEnd('/', '\\') + "/" + await FreeNameAsync(folder, path).ConfigureAwait(true);
 		if (!ServerPath.TryParse(to, out var server, out var place))
 			await _own!.CopyAsync(path, to).ConfigureAwait(true);
-		else if (await Storage.ReadAsync(path).ConfigureAwait(true) is { } data)
-			await OpenServer(server).Files.UploadAsync(place, data).ConfigureAwait(true);
+		else if (await Storage.ReadAsync(path, stop).ConfigureAwait(true) is { } data)
+			await OpenServer(server).Files.UploadAsync(place, data, stop).ConfigureAwait(true);
 		else
 			throw new System.IO.IOException(GoPath.Base(path) + " does not exist any more.");
 	}, ServerAt(folder), folder);

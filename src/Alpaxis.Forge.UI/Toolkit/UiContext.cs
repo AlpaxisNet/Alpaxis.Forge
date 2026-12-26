@@ -228,11 +228,48 @@ public sealed partial class UiContext
 	}
 
 	/// <summary>Paints the soft shadow of a menu, a list or a hint; it is drawn over the shadow.</summary>
-	public void Shadow(RectI rect) => SoftShadow(rect, Dp(9), Math.Max(1, Dp(1)), Dp(3));
+	public void Shadow(RectI rect)
+	{
+		_over = _over.Union(rect);
+		SoftShadow(rect, Dp(9), Math.Max(1, Dp(1)), Dp(3));
+	}
+
+	private RectI _over;
+
+	/// <summary>What was drawn over the window and reaches beyond it; null when all of it lies inside.</summary>
+	public Overlay? Overlay { get; private set; }
+
+	/// <summary>Whether open menus have to close, because another program is used now.</summary>
+	public bool DismissesOverlays { get; init; }
+
+	/// <summary>Draws menus and lists that lie over the window and may reach beyond it.</summary>
+	public void WithOverlay(Action draw)
+	{
+		if (Frame.Room == Frame.Window)
+		{
+			draw();
+			return;
+		}
+		_over = default;
+		var picture = new RecordingPainter(Painter);
+		Frame.WithOverlay(picture, draw);
+		picture.Play(Painter);
+		if (!_over.IsEmpty && _over.Intersect(Frame.Window) != _over)
+			Overlay = new Overlay(_over.Inset(-Dp(12)), picture);
+	}
 
 	/// <summary>Paints the wide, soft shadow of a window or dialog; it is drawn over the shadow.</summary>
 	/// <param name="rect">The window.</param>
-	public void DropShadow(RectI rect) => SoftShadow(rect, Dp(18), Math.Max(1, Dp(2)), Dp(6));
+	public void DropShadow(RectI rect)
+	{
+		if (ShadowTaker is { } taker)
+			taker(rect);
+		else
+			SoftShadow(rect, Dp(18), Math.Max(1, Dp(2)), Dp(6));
+	}
+
+	/// <summary>Gets the places of dialogs instead of their shadows being painted, for dialogs that have a window of their own.</summary>
+	internal Action<RectI>? ShadowTaker { get; set; }
 
 	private void SoftShadow(RectI rect, int reach, int step, int down)
 	{

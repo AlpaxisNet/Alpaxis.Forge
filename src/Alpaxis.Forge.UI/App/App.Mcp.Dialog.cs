@@ -23,25 +23,6 @@ public sealed partial class ForgeEditor
 	private string _mcpRemoteMessage = "";
 	private string _mcpCopied = "";
 
-	/// <summary>Whether the MCP dialog is open.</summary>
-	public bool McpOpen { get; set; }
-
-	/// <summary>Closes the MCP dialog.</summary>
-	public void CloseMcp() => McpOpen = false;
-
-	/// <summary>Opens the MCP dialog, or closes it when it is open.</summary>
-	private void ToggleMcp()
-	{
-		if (McpOpen)
-		{
-			McpOpen = false;
-			return;
-		}
-		CloseModals();
-		McpOpen = true;
-		OpenMcpPage();
-	}
-
 	/// <summary>Reads what the MCP page shows.</summary>
 	private void OpenMcpPage()
 	{
@@ -60,44 +41,10 @@ public sealed partial class ForgeEditor
 
 	private void MarkMcpStale() => System.Threading.Interlocked.Exchange(ref _mcpStale, 1);
 
-	/// <summary>Draws the MCP dialog: the state of the server, its settings, how to connect an agent, the bridge to Remote Control and the latest tool calls.</summary>
-	private void DrawMcp(UiContext c, RectI window)
-	{
-		if (!McpOpen)
-			return;
-		ModalBlockOnly(c, window);
-		var width = Math.Min(c.Dp(560), window.Dx * 92 / 100);
-		var height = Math.Min(_mcpMax + c.Dp(92), window.Dy * 86 / 100);
-		if (_mcpMax == 0)
-		{
-			height = window.Dy * 86 / 100;
-			c.Invalidate();
-		}
-		var r = RectI.From(0, 0, width, height).Add(new PointI(window.Min.X + (window.Dx - width) / 2, window.Min.Y + (window.Dy - height) / 2));
-		var outside = Area("mcp.outside").Update(c.Frame, window, PointerCursor.Default);
-		if (outside.Clicked)
-		{
-			McpOpen = false;
-			return;
-		}
-		Area("mcp.box").Update(c.Frame, r, PointerCursor.Default);
-		c.MarkRect("mcp.dialog", r);
-		c.DropShadow(r);
-		c.Fill(r, c.Th.DialogBg);
-		c.Stroke(r, 2, Rgba.Rgb(0x1a1a1a));
-		c.TextMid(RectI.From(r.Min.X + c.Dp(16), r.Min.Y + c.Dp(2), r.Max.X, r.Min.Y + c.Dp(40)), "MCP Server", 13, Rgba.Rgb(0xc0c0c0), TextAlign.Start);
-		var body = RectI.From(r.Min.X + c.Dp(2), r.Min.Y + c.Dp(40), r.Max.X - c.Dp(2), r.Max.Y - c.Dp(50));
-		c.MarkRect("mcp.body", body);
-		DrawMcpPage(c, body, body.Min.X + c.Dp(12), body.Max.X - c.Dp(14));
-		c.Fill(RectI.From(r.Min.X + c.Dp(2), r.Max.Y - c.Dp(50), r.Max.X - c.Dp(2), r.Max.Y - c.Dp(49)), Rgba.Rgb(0x0a0a0a));
-		c.TextMid(RectI.From(r.Min.X + c.Dp(14), r.Max.Y - c.Dp(49), r.Max.X - c.Dp(90), r.Max.Y - c.Dp(2)), "Lets AI agents drive Forge.", 12, Rgba.Rgb(0x888888), TextAlign.Start);
-		if (c.Button(Bs("mcp.close"), RectI.From(r.Max.X - c.Dp(80), r.Max.Y - c.Dp(38), r.Max.X - c.Dp(14), r.Max.Y - c.Dp(12)), "Close", new ButtonOptions()))
-			McpOpen = false;
-	}
-
 	/// <summary>Draws everything about MCP in an area that scrolls.</summary>
 	private void DrawMcpPage(UiContext c, RectI body, int left, int right)
 	{
+		c.MarkRect("mcp.body", body);
 		c.WithClip(body, () => DrawMcpBody(c, McpStatusNow(), body, left, right));
 		var delta = Area("mcp.scroll").UpdateScroll(c.Frame, body);
 		_mcpScroll.Offset = Clamp(_mcpScroll.Offset + delta, 0, Math.Max(0, _mcpMax - body.Dy));

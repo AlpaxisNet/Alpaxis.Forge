@@ -85,7 +85,13 @@ public sealed class TutorialTests : IDisposable
 			studio.Click("confirm.yes");
 		if (tutorial == "npc")
 			studio.Editor.OpenGaniScript(studio.Editor.Docs[studio.Editor.Active], studio.Editor.Docs[studio.Editor.Active].Gani!);
-		(studio.Editor.ShowMapGen, studio.Editor.McpOpen, studio.Editor.ShowPlayer) = (open == "map", open == "mcp", open == "player");
+		(studio.Editor.ShowMapGen, studio.Editor.ShowPlayer) = (open == "map", open == "player");
+		if (open == "mcp")
+		{
+			studio.Host.McpFolder = Directory.CreateDirectory(Path.Combine(AppContext.BaseDirectory, "tutorial-mcp")).FullName;
+			studio.Editor.StartMcp();
+			(studio.Editor.ShowSettings, studio.Editor.SettingsTab) = (true, 5);
+		}
 		Assert.Equal(ForgeEditor.TutorialTitles(tutorial).Except(missing), Walk(studio, tutorial));
 		Assert.False(studio.Editor.TutorialShown);
 	}

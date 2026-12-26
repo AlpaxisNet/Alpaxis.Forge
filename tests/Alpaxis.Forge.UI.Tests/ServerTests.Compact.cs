@@ -1,4 +1,5 @@
 using System.Text;
+using Alpaxis.Forge.Geometry;
 using Alpaxis.Forge.Protocol.Wire;
 using Alpaxis.Forge.UI.App;
 using Avalonia.Headless.XUnit;
@@ -11,6 +12,159 @@ public sealed partial class ServerTests
 	private (int Width, int Height) WindowSize => (_studio.LastFrame.Window.Dx, _studio.LastFrame.Window.Dy);
 
 	private bool SavedCompact => Encoding.UTF8.GetString(_studio.Host.Stored["settings.json"]).Replace(" ", "", StringComparison.Ordinal).Contains("\"compact\":true", StringComparison.Ordinal);
+
+	[AvaloniaFact]
+	public async Task The_small_window_opens_lists_and_scripts_in_windows_beside_it()
+	{
+		_nc.Weapons["-Shop"] = ("sword1.png", "function onCreated() {\n}\n");
+		await ConnectAsync();
+		_studio.Host.CanOpenWindows = true;
+		_studio.Click("explorer:Weapons");
+		await _studio.ShownAsync("explorer:-Shop");
+		_studio.Editor.SetCompact(true);
+		_studio.Draw();
+		_studio.Editor.ShowExplorer = false;
+		_studio.Click("titlebar:tbLists", MouseButton.Right);
+		Assert.True(_studio.Editor.ShowExplorer);
+		_studio.Click("titlebar:tbLists", MouseButton.Right);
+		Assert.False(_studio.Editor.ShowExplorer);
+		_studio.Click("titlebar:tbLists");
+		_studio.Picture("414-compact-lists");
+		_studio.Click("menu:Player List");
+		var players = Assert.Single(_studio.Host.Windows);
+		players.Draw();
+		Assert.Contains(players.Rects.Keys, name => name.StartsWith("float:players", StringComparison.Ordinal));
+		_studio.Click("titlebar:tbLists");
+		_studio.Click("menu:Weapons");
+		var list = _studio.Host.Windows[^1];
+		list.Draw();
+		Studio.Picture(list.Window, "415-weapons-list");
+		Assert.StartsWith("Weapons (", list.Title, StringComparison.Ordinal);
+		list.Open("explorer:-Shop");
+		await _studio.WaitAsync(() => _studio.Host.Windows.Count == 3, "the window of the script");
+		var script = _studio.Host.Windows[^1];
+		script.Draw();
+		_studio.Draw();
+		Studio.Picture(script.Window, "416-script-beside");
+		_studio.Picture("417-compact-stays");
+		Assert.True(_studio.Editor.Compact);
+		Assert.Equal(-1, _studio.Editor.Active);
+		Assert.Contains("-Shop", script.Title, StringComparison.Ordinal);
+		foreach (var window in _studio.Host.Windows.ToList())
+			window.Close();
+		_studio.Draw();
+	}
+
+	[AvaloniaFact]
+	public async Task Icons_of_the_side_bar_open_windows_in_the_normal_view()
+	{
+		_nc.Weapons["-Shop"] = ("sword1.png", "function onCreated() {\n}\n");
+		await ConnectAsync();
+		_studio.Host.CanOpenWindows = true;
+		_studio.Editor.ExplorerWidth = 46;
+		_studio.Draw();
+		Assert.False(_studio.Editor.Compact);
+		Assert.NotNull(_studio.Editor.ActiveLevel());
+		_studio.Click("strip.objects");
+		var objects = Assert.Single(_studio.Host.Windows);
+		var icon = _studio.Rects["strip.objects"];
+		Assert.Equal(_studio.Host.Place + new PointI(icon.Max.X + 6, icon.Min.Y), objects.Place);
+		objects.Draw();
+		objects.Draw();
+		Studio.Picture(objects.Window, "431-objects-window");
+		Assert.DoesNotContain("explorer.search", objects.Rects.Keys);
+		Assert.DoesNotContain("flyout", _studio.Rects.Keys);
+		_studio.Click("strip.server:Test Land");
+		objects.Draw();
+		Studio.Picture(objects.Window, "432-explorer-window");
+		Assert.Single(_studio.Host.Windows);
+		_studio.Click("strip:Weapons");
+		var list = _studio.Host.Windows[^1];
+		list.Draw();
+		Studio.Picture(list.Window, "433-weapons-window");
+		Assert.Contains(list.Rects.Keys, name => name.StartsWith("float.icon:", StringComparison.Ordinal));
+		Assert.StartsWith("Weapons (", list.Title, StringComparison.Ordinal);
+		Assert.DoesNotContain("flyout", _studio.Rects.Keys);
+		foreach (var window in _studio.Host.Windows.ToList())
+			window.Close();
+		_studio.Draw();
+	}
+
+	[AvaloniaFact]
+	public async Task Dialogs_of_the_small_window_have_windows_of_their_own()
+	{
+		await ConnectAsync();
+		_studio.Host.CanOpenWindows = true;
+		_studio.Editor.SetCompact(true);
+		_studio.Draw();
+		_studio.Click("titlebar:tbSettings");
+		_studio.Draw();
+		var settings = Assert.Single(_studio.Host.Windows);
+		settings.Draw();
+		Assert.Equal("Settings", settings.Title);
+		Assert.DoesNotContain("settings.box", _studio.Rects.Keys);
+		Assert.Equal(new Geometry.RectI(default, new Geometry.PointI((int)settings.Window.Width, (int)settings.Window.Height)), settings.Rects["settings.box"]);
+		settings.Click("settings.tab:Server");
+		Studio.Picture(settings.Window, "420-settings-window");
+		settings.Click("settingsReset");
+		settings.Draw();
+		var confirm = _studio.Host.Windows[^1];
+		confirm.Draw();
+		Studio.Picture(confirm.Window, "421-confirm-window");
+		Assert.Equal((2, "Confirm"), (_studio.Host.Windows.Count, confirm.Title));
+		confirm.Click("confirm.no");
+		settings.Draw();
+		Assert.True(_studio.Editor.ShowSettings);
+		Assert.Same(settings, Assert.Single(_studio.Host.Windows));
+		settings.Click("settingsCancel");
+		_studio.Draw();
+		Assert.Empty(_studio.Host.Windows);
+		_studio.Editor.ShowSignIn = true;
+		_studio.Draw();
+		var servers = Assert.Single(_studio.Host.Windows);
+		servers.Draw();
+		Studio.Picture(servers.Window, "422-servers-window");
+		servers.Close();
+		_studio.Draw();
+		Assert.False(_studio.Editor.ShowSignIn);
+		Assert.Empty(_studio.Host.Windows);
+		_studio.Editor.ShowExplorer = true;
+		_studio.Editor.ExplorerWidth = 46;
+		_studio.Draw();
+		_studio.Click("strip:Weapons");
+		var list = Assert.Single(_studio.Host.Windows);
+		list.Draw();
+		Assert.StartsWith("Weapons", list.Title, StringComparison.Ordinal);
+		_studio.Click("strip.server:Test Land");
+		var explorer = _studio.Host.Windows[^1];
+		explorer.Draw();
+		Studio.Picture(explorer.Window, "423-explorer-window");
+		Assert.Equal((2, "Explorer"), (_studio.Host.Windows.Count, explorer.Title));
+		Assert.Contains("explorer.search", explorer.Rects.Keys);
+		Assert.DoesNotContain("flyout", _studio.Rects.Keys);
+	}
+
+	[AvaloniaFact]
+	public async Task A_server_is_chosen_in_a_window_of_its_own()
+	{
+		if (_studio.Editor.ShowConfirm)
+			_studio.Click("confirm.no");
+		_studio.Host.CanOpenWindows = true;
+		_studio.Editor.Logins!.Save(0, "Staff", "secret", _studio.Editor.Logins.Places[1]);
+		_studio.Click("explorer.connect");
+		_studio.Draw();
+		var servers = Assert.Single(_studio.Host.Windows);
+		await _studio.WaitAsync(() =>
+		{
+			servers.Draw();
+			return servers.Rects.ContainsKey("signin.server:Test Land");
+		}, "the servers");
+		Studio.Picture(servers.Window, "424-choose-server");
+		servers.Open("signin.server:Test Land");
+		await _studio.WaitAsync(() => _studio.Editor.ServerName == "Test Land", "the connection");
+		await _studio.ShownAsync("explorer:Weapons");
+		Assert.Empty(_studio.Host.Windows);
+	}
 
 	[AvaloniaFact]
 	public async Task A_server_is_used_in_a_small_window()

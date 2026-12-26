@@ -24,6 +24,7 @@ public sealed partial class ForgeEditor
 	private readonly ButtonState _explorerSplitter = new();
 	private readonly ButtonState _outputSplitter = new();
 	private bool _columnShowsObjects;
+	private bool _columnShowsOwn;
 
 	/// <summary>Whether the explorer is shown.</summary>
 	public bool ShowExplorer { get; set; } = true;
@@ -53,14 +54,20 @@ public sealed partial class ForgeEditor
 		var split = c.Dp(4);
 		var main = body;
 		_studioBody = body;
+		(_stripWidth, _columnLeast) = (c.Dp(46), c.Dp(130));
 		if (ShowExplorer)
 		{
 			var right = ExplorerRight;
 			var column = ColumnAt(body, right);
-			DrawColumn(c, column);
+			if (IsStrip)
+				DrawStrip(c, column);
+			else
+				c.WithClip(column, () => DrawColumn(c, column));
 			var edge = right ? column.Min.X - split : column.Max.X;
 			var moved = c.Splitter(_explorerSplitter, RectI.From(edge, body.Min.Y, edge + split, body.Max.Y), true);
-			ExplorerWidth = Math.Max(245, ExplorerWidth + (right ? -moved : moved));
+			ExplorerWidth = Math.Max(_stripWidth, ExplorerWidth + (right ? -moved : moved));
+			if (IsStrip && !_explorerSplitter.Area.IsHeld)
+				ExplorerWidth = _stripWidth;
 			main = right ? RectI.From(body.Min.X, body.Min.Y, edge, body.Max.Y) : RectI.From(edge + split, body.Min.Y, body.Max.X, body.Max.Y);
 		}
 		var alone = Compact && Active < 0;
@@ -89,6 +96,7 @@ public sealed partial class ForgeEditor
 		var level = ActiveLevel();
 		if (level is null)
 			_columnShowsObjects = false;
+		_columnShowsOwn &= _servers.Count > 0;
 		var rest = RectI.From(r.Min.X, _servers.Count > 0 ? DrawServerTabs(c, r, level is not null) : DrawOwnTabs(c, r, level is not null), r.Max.X, r.Max.Y);
 		if (_columnShowsObjects && level is not null)
 			c.WithClip(rest, () => DrawObjectLibrary(c, rest, level));

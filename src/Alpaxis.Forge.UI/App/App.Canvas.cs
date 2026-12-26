@@ -900,7 +900,8 @@ public sealed partial class ForgeEditor
 			c.TextMid(RectI.From(x, r.Min.Y, x + width, r.Max.Y), parts[index], size, c.Th.Text, TextAlign.Start);
 			x += width;
 		}
+		var end = DrawWork(c, r);
 		if (_status != "")
-			c.TextMid(RectI.From(x, r.Min.Y, r.Max.X - 8, r.Max.Y), _status, size, c.Th.TextDim, TextAlign.End);
+			c.TextMid(RectI.From(x, r.Min.Y, end == r.Max.X ? end - 8 : end, r.Max.Y), _status, size, c.Th.TextDim, TextAlign.End);
 	}
 }

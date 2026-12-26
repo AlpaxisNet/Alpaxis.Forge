@@ -41,4 +41,7 @@ public enum DocKind
 
 	/// <summary>The converter of older files to the Alpaxis formats.</summary>
 	Convert,
+
+	/// <summary>Something of a server that is a tab or a window: its player list, or its backup and sync.</summary>
+	Panel,
 }

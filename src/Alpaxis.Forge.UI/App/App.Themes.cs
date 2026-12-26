@@ -160,7 +160,7 @@ public sealed partial class ForgeEditor
 	{
 		var row = c.Dp(26);
 		MenuItem Theme(string name) => new() { Label = name, Enabled = true, Checked = StyleActive ? name == CustomTheme : name == CodeScheme, Height = row };
-		List<MenuItem> items = [Theme("Default"), Theme(SystemTheme), .. ThemeGroups.Select((group, index) => new MenuItem { Label = group.Name, Enabled = true, Opens = true, Checked = _themesOpen.Index == index + 2 || (!StyleActive && group.Themes.Contains(CodeScheme)), Height = row }), new() { Separator = true }];
+		List<MenuItem> items = [Theme("Default"), Theme(SystemTheme), .. ThemeGroups.Select((group, index) => new MenuItem { Label = group.Name, Enabled = true, Opens = true, Opened = _themesOpen.Index == index + 2, Checked = !StyleActive && group.Themes.Contains(CodeScheme), Height = row }), new() { Separator = true }];
 		if (CustomCss != "")
 			items.Add(Theme(CustomTheme));
 		items.Add(new MenuItem { Label = "Edit Custom CSS...", Enabled = true, Accent = true, Height = row });

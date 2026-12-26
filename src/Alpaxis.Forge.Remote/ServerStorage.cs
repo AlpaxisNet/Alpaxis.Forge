@@ -166,6 +166,13 @@ public sealed class ServerStorage : IFarFiles, IDisposable
 	/// <param name="cancel">Ends the wait.</param>
 	public Task UploadAsync(string path, byte[] content, CancellationToken cancel = default) => StoreAsync(path, content, true, false, cancel);
 
+	/// <summary>Raised while a file goes up or down, with the bytes that are through.</summary>
+	public event EventHandler<FileTransferProgressEventArgs>? Transferred
+	{
+		add => _files.TransferProgressChanged += value;
+		remove => _files.TransferProgressChanged -= value;
+	}
+
 	/// <summary>Deletes a file. Throws <see cref="IOException"/> when the server keeps it.</summary>
 	/// <param name="path">The file.</param>
 	/// <param name="cancel">Ends the wait.</param>
@@ -451,7 +458,7 @@ public sealed class ServerStorage : IFarFiles, IDisposable
 		TextEventArgs answer;
 		try
 		{
-			answer = await AskAsync<TextEventArgs>(handler => _session.FileBrowserMessageReceived += handler, handler => _session.FileBrowserMessageReceived -= handler, message => UploadAnswer.Read(folder, name, message.Text) is not null, () => _files.UploadAsync(folder + name, content, cancel), "the upload of " + folder + name, cancel).ConfigureAwait(false);
+			answer = await AskAsync<TextEventArgs>(handler => _session.FileBrowserMessageReceived += handler, handler => _session.FileBrowserMessageReceived -= handler, message => UploadAnswer.Read(folder, name, message.Text) is not null, async () => await _files.UploadAsync(folder + name, content, cancel).ConfigureAwait(false) || (cancel.IsCancellationRequested ? throw new OperationCanceledException(cancel) : false), "the upload of " + folder + name, CancellationToken.None).ConfigureAwait(false);
 		}
 		catch (TimeoutException)
 		{

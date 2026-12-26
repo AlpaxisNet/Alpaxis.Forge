@@ -27,6 +27,7 @@ public sealed partial class ForgeEditor
 	private string _artServer = "";
 	private int _artVersion;
 	private (ServerTab? Tab, DateTime Since) _tabOver;
+	private DateTime? _ownOver;
 
 	/// <summary>The rows of the explorer: those of a server, or those of this computer alone.</summary>
 	private sealed class ExplorerTree
@@ -44,6 +45,9 @@ public sealed partial class ForgeEditor
 		/// <summary>Whether the first row that was found gets marked.</summary>
 		public bool Finds { get; set; }
 		public string Folder { get; set; } = "\n";
+
+		/// <summary>Names the areas of its rows; empty for the explorer.</summary>
+		public string Key { get; init; } = "";
 		public IReadOnlyList<SyncedFolder>? Synced { get; set; }
 		public bool Stale { get; set; } = true;
 	}
@@ -54,6 +58,9 @@ public sealed partial class ForgeEditor
 		public string Tab { get; set; } = "";
 		public string Wanted { get; set; } = "";
 		public bool ToNc { get; set; }
+
+		/// <summary>Whether the file transfers have their tab; it opens by itself when files are sent or fetched.</summary>
+		public bool ShowsFiles { get; set; }
 
 		/// <summary>The private conversations that are tabs, by account.</summary>
 		public Dictionary<string, TalkView> Talks { get; } = new(StringComparer.OrdinalIgnoreCase);
@@ -89,7 +96,10 @@ public sealed partial class ForgeEditor
 
 	private ServerConnection? Server => _tab?.Connection;
 
-	private ExplorerTree Tree => _tab?.Tree ?? _ownTree;
+	/// <summary>The server the explorer lists; null while it lists the files of this computer.</summary>
+	private ServerConnection? ListedServer => _columnShowsOwn ? null : Server;
+
+	private ExplorerTree Tree => _listTree ?? (_columnShowsOwn ? _ownTree : _tab?.Tree ?? _ownTree);
 
 	private IEnumerable<ExplorerTree> Trees => _servers.Select(tab => tab.Tree).Prepend(_ownTree);
 
@@ -182,6 +192,7 @@ public sealed partial class ForgeEditor
 	private void ShowServer(ServerTab? tab)
 	{
 		_tab = tab;
+		_columnShowsOwn = false;
 		if (tab is not null)
 			tab.News = false;
 		_helpVersion++;
@@ -191,8 +202,8 @@ public sealed partial class ForgeEditor
 
 	private void EndServer(ServerTab tab)
 	{
-		if (_backupServer == tab.Name)
-			_backupStop?.Cancel();
+		if (_backups.TryGetValue(tab.Name, out var backup))
+			backup.Stop?.Cancel();
 		tab.Dispose();
 	}
 
@@ -259,10 +270,16 @@ public sealed partial class ForgeEditor
 		};
 	}
 
+	private static bool UsesArt(Doc? doc) => doc is { Kind: not (DocKind.Script or DocKind.Picture or DocKind.Beautify or DocKind.Convert or DocKind.Panel) };
+
 	/// <summary>Uses the pictures of the server the active document is on or synced from; another document of this computer gets those of the tab that is shown.</summary>
 	private void SyncArt()
 	{
-		var doc = Active >= 0 && Active < Docs.Count && Docs[Active] is { Kind: not (DocKind.Script or DocKind.Picture or DocKind.Beautify or DocKind.Convert) } shown ? shown : null;
+		var used = HomeOf(_front);
+		var front = used is not null && UsesArt(used == _view ? _activeDoc : used.Now.Shown) ? used : null;
+		if (front != _view)
+			return;
+		var doc = UsesArt(_activeDoc) ? _activeDoc : null;
 		if (doc is null && _syncedUsed == (_synced, _tab?.Name))
 			return;
 		var path = doc is null ? "" : PathOf(doc);
@@ -308,7 +325,7 @@ public sealed partial class ForgeEditor
 		Host.RequestFrame();
 	}
 
-	/// <summary>Draws a tab for each server, the button that adds one and the tab of the saved objects, in as many rows as they need; returns where they end.</summary>
+	/// <summary>Draws a tab for each server, the button that adds one and the tabs of the own files and the saved objects, in as many rows as they need; returns where they end.</summary>
 	private int DrawServerTabs(UiContext c, RectI r, bool objects)
 	{
 		var height = c.Dp(27);
@@ -318,6 +335,7 @@ public sealed partial class ForgeEditor
 		if (total > room && total * 4 / 5 <= room)
 			widths = [.. widths.Select(width => width * room / total)];
 		widths.Add(c.Dp(26));
+		widths.Add(Wide("My Files") + c.Dp(20));
 		if (objects)
 			widths.Add(Wide("Saved Objects") + c.Dp(20));
 		var places = new List<RectI>();
@@ -337,7 +355,7 @@ public sealed partial class ForgeEditor
 		{
 			var (tab, rect) = (_servers[index], places[index]);
 			var server = tab.Connection;
-			var active = tab == _tab && !_columnShowsObjects;
+			var active = tab == _tab && !_columnShowsObjects && !_columnShowsOwn;
 			var close = RectI.From(rect.Max.X - c.Dp(22), rect.Min.Y + 4, rect.Max.X - c.Dp(4), rect.Max.Y - 4);
 			var info = Area("server.tab:" + tab.Name).Update(c.Frame, rect, PointerCursor.Pointer);
 			c.MarkRect("server.tab:" + tab.Name, rect);
@@ -356,7 +374,7 @@ public sealed partial class ForgeEditor
 				closed = tab;
 			else if (!HoldColumn(c, "server.tab:" + tab.Name, info, rect.Min, tab) && info.Clicked)
 				shown = tab;
-			if (_dropAt is not { } carried || !carried.In(rect) || tab == _tab)
+			if (_dropAt is not { } carried || !carried.In(rect) || active)
 				_tabOver = _tabOver.Tab == tab ? default : _tabOver;
 			else if (_tabOver.Tab != tab)
 				_tabOver = (tab, c.Frame.Now);
@@ -368,15 +386,21 @@ public sealed partial class ForgeEditor
 		c.MarkRect("server.add", add);
 		if (c.Button(Bs("server.add"), add, "", new ButtonOptions { Kind = ButtonKind.Flat, Icon = Icon("plus", c.Th.TextDim), IconSize = 11, Tooltip = "Connect to another server" }))
 			ToggleSignIn();
-		if (objects)
+		bool Tab(string id, string label, RectI rect, bool active)
 		{
-			var info = Area("column:objects").Update(c.Frame, places[^1], PointerCursor.Pointer);
-			c.MarkRect("column:objects", places[^1]);
-			DrawTabBack(c, places[^1], _columnShowsObjects, info.Hover);
-			c.TextMid(places[^1], "Saved Objects", c.Metrics.BodySize, _columnShowsObjects ? c.Th.TabActiveText : c.Th.TabText, TextAlign.Center);
-			if (!HoldColumn(c, "column:objects", info, places[^1].Min) && info.Clicked)
-				_columnShowsObjects = true;
+			var info = Area(id).Update(c.Frame, rect, PointerCursor.Pointer);
+			c.MarkRect(id, rect);
+			DrawTabBack(c, rect, active, info.Hover);
+			c.TextMid(rect, label, c.Metrics.BodySize, active ? c.Th.TabActiveText : c.Th.TabText, TextAlign.Center);
+			return !HoldColumn(c, id, info, rect.Min) && info.Clicked;
 		}
+		var own = places[_servers.Count + 1];
+		var ownShown = _columnShowsOwn && !_columnShowsObjects;
+		_ownOver = _dropAt is { } over && over.In(own) && !ownShown ? _ownOver ?? c.Frame.Now : null;
+		if (Tab("column:own", "My Files", own, ownShown) || c.Frame.Now - _ownOver > OpensAfter)
+			(_columnShowsOwn, _columnShowsObjects) = (true, false);
+		if (objects && Tab("column:objects", "Saved Objects", places[^1], _columnShowsObjects))
+			_columnShowsObjects = true;
 		if (shown is not null)
 		{
 			_columnShowsObjects = false;

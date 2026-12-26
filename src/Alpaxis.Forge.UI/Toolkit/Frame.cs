@@ -22,13 +22,14 @@ public sealed class Frame
 		PixelsPerDp = pixelsPerDp;
 		Window = window;
 		Clip = window;
+		Room = window;
 	}
 
 	/// <summary>The keyboard side of the frame.</summary>
 	public KeyInput Keys { get; }
 
 	/// <summary>The surface drawn on.</summary>
-	public IPainter Painter { get; }
+	public IPainter Painter { get; private set; }
 
 	/// <summary>The router the areas register with.</summary>
 	public InputRouter Router { get; }
@@ -44,6 +45,24 @@ public sealed class Frame
 
 	/// <summary>The whole window in pixels.</summary>
 	public RectI Window { get; }
+
+	/// <summary>Where menus can be: the window, or the screen around it when they can reach beyond the window.</summary>
+	public RectI Room { get; init; }
+
+	/// <summary>Runs a drawing on another painter that may reach beyond the window.</summary>
+	internal void WithOverlay(IPainter painter, Action draw)
+	{
+		var (before, clip) = (Painter, Clip);
+		(Painter, Clip) = (painter, Room.Union(Window));
+		try
+		{
+			draw();
+		}
+		finally
+		{
+			(Painter, Clip) = (before, clip);
+		}
+	}
 
 	/// <summary>The sum of the offsets in force.</summary>
 	public PointI Origin { get; private set; }

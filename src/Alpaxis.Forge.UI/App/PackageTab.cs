@@ -31,6 +31,18 @@ public sealed class PackageTab(string path, UpdatePackage package)
 	/// <summary>Whether it has unsaved changes.</summary>
 	public bool Dirty { get; set; }
 
+	/// <summary>Whether no file is encrypted; files that are added follow it.</summary>
+	public bool Readable
+	{
+		get => Package.Files.Any(file => file.Signature is null) ? Package.Files.All(file => file.Readable || file.Signature is not null) : field;
+		set
+		{
+			field = value;
+			if (Package.Files.Any(file => file.Signature is null))
+				Change("", Package with { Files = [.. Package.Files.Select(file => file with { Readable = value && file.Signature is null })] });
+		}
+	}
+
 	/// <summary>Counts the changes.</summary>
 	public int Revision { get; private set; }
 

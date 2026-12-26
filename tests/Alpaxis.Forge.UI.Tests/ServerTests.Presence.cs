@@ -12,25 +12,25 @@ public sealed partial class ServerTests
 		var client = await OpenPlayersAsync();
 		var server = _studio.Editor.Connections[0];
 		_studio.Click("explorer.players");
-		await _studio.ShownAsync("float:players");
-		_studio.Click("float.close:players");
+		await _studio.ShownAsync("panel:players");
+		_studio.Click("tab.close:" + _studio.Editor.Active);
 		await client.WaitForPacketAsync(ClientPacketId.PlayerProps, packet => packet.Payload is [(byte)'U', 33]);
 		Assert.Equal(1, server.Status);
 		_studio.Click("explorer.players");
 		await _studio.WaitAsync(() => server.Status == 0, "the account to be online");
 		await server.SetStatusAsync(2);
-		_studio.Click("float.close:players");
+		_studio.Click("tab.close:" + _studio.Editor.Active);
 		Assert.Equal(2, server.Status);
 		await server.SetStatusAsync(0);
 		_studio.Click("explorer.players");
-		_studio.Click("float.close:players");
+		_studio.Click("tab.close:" + _studio.Editor.Active);
 		Assert.Equal(1, server.Status);
 		OpenSettings("Server");
 		_studio.Click("settings.option:attachaway");
 		_studio.Click("settingsOK");
 		await _studio.WaitAsync(() => server.Status == 0, "the account to be online");
 		_studio.Click("explorer.players");
-		_studio.Click("float.close:players");
+		_studio.Click("tab.close:" + _studio.Editor.Active);
 		Assert.Equal(0, server.Status);
 	}
 

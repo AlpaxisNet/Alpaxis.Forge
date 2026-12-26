@@ -48,6 +48,21 @@ public class ForgeSurface : Control
 	/// <summary>The context of the latest frame, for automation.</summary>
 	public UiContext? LastContext { get; private set; }
 
+	/// <summary>Gives the part of the screen that menus can use, in device pixels from the corner of the surface; null keeps them inside.</summary>
+	public Func<RectI>? Room { get; set; }
+
+	/// <summary>Gets what reaches beyond the surface after each frame, or null.</summary>
+	public Action<Overlay?>? OverlayShown { get; set; }
+
+	private bool _dismisses;
+
+	/// <summary>Closes open menus with the next frame.</summary>
+	public void DismissOverlays()
+	{
+		_dismisses = true;
+		RequestFrame();
+	}
+
 	/// <summary>Asks for a frame.</summary>
 	public void RequestFrame()
 	{
@@ -95,13 +110,16 @@ public class ForgeSurface : Control
 			_router.BeginFrame();
 			_keys.BeginFrame();
 			var painter = new AvaloniaPainter(context, _cache);
-			var frame = new Frame(painter, _router, _keys, DateTime.UtcNow, scale, window) { LastInput = _lastInput };
+			var room = Room?.Invoke() ?? default;
+			var frame = new Frame(painter, _router, _keys, DateTime.UtcNow, scale, window) { LastInput = _lastInput, Room = room.IsEmpty ? window : room };
 			if (Screen is IThemedScreen themed)
 				(Palette, Metrics, Remap) = (themed.Theme, themed.Metrics, themed.Remap);
-			var ui = new UiContext(frame, Palette, Metrics, Remap);
+			var ui = new UiContext(frame, Palette, Metrics, Remap) { DismissesOverlays = _dismisses };
+			_dismisses = false;
 			Screen?.Draw(ui);
 			LastContext = ui;
 			Cursor = new Cursor(Map(_router.Cursor));
+			OverlayShown?.Invoke(ui.Overlay);
 			_cache.EndFrame();
 			if (_keys.ClipboardOut is { } outgoing)
 				{
@@ -234,17 +252,10 @@ public class ForgeSurface : Control
 	protected override void OnPointerPressed(PointerPressedEventArgs e)
 	{
 		base.OnPointerPressed(e);
-		var update = e.GetCurrentPoint(this).Properties.PointerUpdateKind;
-		var button = update switch
-		{
-			PointerUpdateKind.RightButtonPressed => PointerButtons.Secondary,
-			PointerUpdateKind.MiddleButtonPressed => PointerButtons.Tertiary,
-			_ => PointerButtons.Primary,
-		};
 		LastPointerPressed = e;
 		e.Pointer.Capture(this);
 		Focus();
-		Post(PointerKinds.Press, e, button, 0, 0);
+		Post(PointerKinds.Press, e, ButtonOf(e.GetCurrentPoint(this)), 0, 0);
 	}
 
 	/// <inheritdoc/>
@@ -283,12 +294,22 @@ public class ForgeSurface : Control
 		_ => StandardCursorType.Arrow,
 	};
 
-	private void Post(PointerKinds kind, PointerEventArgs e, PointerButtons pressed, double scrollX, double scrollY)
+	/// <summary>The button that was pressed.</summary>
+	internal static PointerButtons ButtonOf(PointerPoint point) => point.Properties.PointerUpdateKind switch
 	{
+		PointerUpdateKind.RightButtonPressed => PointerButtons.Secondary,
+		PointerUpdateKind.MiddleButtonPressed => PointerButtons.Tertiary,
+		_ => PointerButtons.Primary,
+	};
+
+	/// <summary>Queues what the pointer did, on this control or on one that shows a part of it.</summary>
+	internal void Post(PointerKinds kind, PointerEventArgs e, PointerButtons pressed, double scrollX, double scrollY, Control? part = null, PointI shift = default)
+	{
+		var on = part ?? this;
 		if (kind != PointerKinds.Leave)
 			_lastInput = DateTime.UtcNow;
-		var scale = TopLevel.GetTopLevel(this)?.RenderScaling ?? 1.0;
-		var point = e.GetPosition(this);
+		var scale = TopLevel.GetTopLevel(on)?.RenderScaling ?? 1.0;
+		var point = e.GetPosition(on);
 		var modifiers = KeyModifiers.None;
 		if ((e.KeyModifiers & (Avalonia.Input.KeyModifiers.Control | Avalonia.Input.KeyModifiers.Meta)) != 0)
 			modifiers |= KeyModifiers.Ctrl;
@@ -299,7 +320,7 @@ public class ForgeSurface : Control
 		var held = pressed;
 		if (held == PointerButtons.None)
 		{
-			var properties = e.GetCurrentPoint(this).Properties;
+			var properties = e.GetCurrentPoint(on).Properties;
 			if (properties.IsLeftButtonPressed)
 				held |= PointerButtons.Primary;
 			if (properties.IsRightButtonPressed)
@@ -307,7 +328,7 @@ public class ForgeSurface : Control
 			if (properties.IsMiddleButtonPressed)
 				held |= PointerButtons.Tertiary;
 		}
-		_router.Post(new PointerEventData(kind, point.X * scale, point.Y * scale, held, modifiers, scrollX, scrollY));
+		_router.Post(new PointerEventData(kind, point.X * scale + shift.X, point.Y * scale + shift.Y, held, modifiers, scrollX, scrollY));
 		RequestFrame();
 	}
 }

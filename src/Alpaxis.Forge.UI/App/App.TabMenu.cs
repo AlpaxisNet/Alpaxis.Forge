@@ -37,6 +37,16 @@ public sealed partial class ForgeEditor
 		if (tabs.Count > 1)
 			AddItem("Close All", () => CloseDocs(tabs));
 		AddLine();
+		if (doc.Panel is not null)
+			AddItem("Pop Out", () => PopOut(c, doc, null));
+		if (Host.CanOpenWindows && !(_view is not null && tabs.Count == 1))
+			AddItem("Move to New Window", () => OpenWindowFor(doc, WindowPlace + new PointI(c.Dp(60), c.Dp(60)), new PointI(System.Math.Min(_winW, c.Dp(1100)), System.Math.Min(_winH, c.Dp(750)))));
+		if (_view is not null)
+			AddItem("Move to Main Window", () =>
+			{
+				GiveTab(doc, null);
+				ShowWindowOf(null);
+			});
 		if (own || (remote && !ServerTexts.Is(PlaceOf(path))))
 			AddItem("Rename...", () => AskRename(path, false));
 		else if (doc.Level is not null || doc.Gani is not null)

@@ -56,23 +56,24 @@ public sealed partial class ForgeEditor
 		{
 			Tree.Folder = Assets.Workspace;
 			Tree.Roots.Clear();
-			if (Server is { } connected)
+			if (ListedServer is { } connected)
 			{
 				var files = new ExplorerNode { Kind = NodeKind.Folder, Label = "Server Files", Id = "files", Path = ServerPath.Of(connected.Name, "") };
 				Tree.Roots.Add(files);
 				foreach (var name in new[] { "Weapons", "Classes", "NPCs", "Staff", "Players", "Servers", "Channels", "Configuration" })
 					Tree.Roots.Add(Tree.Groups[name] = new ExplorerNode { Kind = NodeKind.Group, Label = name, Id = name, Children = [], Open = Tree.Groups.TryGetValue(name, out var before) && before.Open });
 			}
-			var own = Tree.Folder == ""
+			var own = ListedServer is not null ? null : Tree.Folder == ""
 				? new ExplorerNode { Kind = NodeKind.Action, Label = "Choose your working folder...", Id = "choose", Act = ChooseWorkingDirectory }
-				: new ExplorerNode { Kind = NodeKind.Folder, Label = Server is null ? GoPath.Base(Tree.Folder) : "My Files", Id = "own", Path = Tree.Folder };
-			Tree.Roots.Add(own);
-			if (own.Kind == NodeKind.Folder && Server is null)
+				: new ExplorerNode { Kind = NodeKind.Folder, Label = GoPath.Base(Tree.Folder), Id = "own", Path = Tree.Folder };
+			if (own is not null)
+				Tree.Roots.Add(own);
+			if (own is { Kind: NodeKind.Folder })
 				ToggleNode(own);
 			(Tree.Stale, Tree.Synced) = (true, null);
 		}
 		ListSynced();
-		if (!Tree.Stale || Server is not { } server)
+		if (!Tree.Stale || ListedServer is not { } server)
 			return;
 		Tree.Stale = false;
 		foreach (var (name, kind) in new[] { ("Weapons", ScriptKind.Weapon), ("Classes", ScriptKind.Class), ("NPCs", ScriptKind.Npc) })
@@ -115,11 +116,9 @@ public sealed partial class ForgeEditor
 		RefreshExplorerRoots();
 		c.MarkRect("explorer", r);
 		var y = r.Min.Y;
-		var offers = false;
-		if (_tab is { } tab)
+		if (_tab is { } tab && !_columnShowsOwn)
 		{
 			var server = tab.Connection;
-			offers = server.IsOpen && Host.CanChooseFolder;
 			if (!server.IsOpen)
 			{
 				var bar = RectI.From(r.Min.X, y, r.Max.X, y + c.Dp(26));
@@ -131,33 +130,37 @@ public sealed partial class ForgeEditor
 				y = bar.Max.Y;
 			}
 		}
-		else
+		else if (!_columnShowsOwn)
 		{
 			var button = RectI.From(r.Min.X + 6, y + 6, r.Max.X - 6, y + 6 + c.Dp(26));
 			c.MarkRect("explorer.connect", button);
-			if (c.Button(Bs("explorerConnect"), button, "Connect to a server", new ButtonOptions { AlignLeft = true, Kind = ButtonKind.Toolbar, Icon = Icon("link", c.Th.Text), IconSize = 13 }))
+			if (c.Button(Bs("explorerConnect"), button, r.Dx < c.Dp(170) ? "Connect" : "Connect to a server", new ButtonOptions { AlignLeft = true, Kind = ButtonKind.Toolbar, Icon = Icon("link", c.Th.Text), IconSize = 13 }))
 				ToggleSignIn();
 			y = button.Max.Y;
 		}
-		var runs = BackupRuns && _backupServer == Server?.Name;
-		var keep = RectI.From(r.Max.X - 6 - (offers ? c.Dp(runs ? 95 : 24) : 0), y + 6, r.Max.X - 6, y + 6 + c.Dp(24));
-		if (offers)
-			c.MarkRect("explorer.backup", keep);
-		if (offers && c.Button(Bs("explorerBackup"), keep, runs ? "Backup " + (_backupProgress.FoldersTotal == 0 ? 0 : 100 * _backupProgress.FoldersDone / _backupProgress.FoldersTotal).ToString(CultureInfo.InvariantCulture) + "%" : "", new ButtonOptions { Kind = ButtonKind.Toolbar, Icon = runs ? null : Icon("save", c.Th.Text), IconSize = 12, Tooltip = "Back up the server's files" }))
-			OpenBackup();
-		var sync = CanSync ? SyncButtonPlace(c, RectI.From(r.Min.X + 6, keep.Min.Y, offers ? keep.Min.X - 4 : keep.Min.X, keep.Max.Y)) : keep;
-		if (sync != keep)
-			DrawSyncButton(c, sync, Server);
-		var people = RectI.From(sync.Min.X - 4 - c.Dp(24), keep.Min.Y, sync.Min.X - 4, keep.Max.Y);
-		if (Server is { IsOpen: true } open)
+		var right = r.Max.X - 6;
+		RectI Next()
 		{
+			var place = RectI.From(right - c.Dp(24), y + 6, right, y + 6 + c.Dp(24));
+			right = place.Min.X - 4;
+			return place;
+		}
+		if (CanSync)
+			DrawSyncButton(c, Next(), ListedServer);
+		if (ListedServer is { IsOpen: true } open)
+		{
+			var people = Next();
 			c.MarkRect("explorer.players", people);
 			if (c.Button(Bs("explorerPlayers"), people, "", new ButtonOptions { Kind = ButtonKind.Toolbar, Icon = Icon("user", c.Th.Text), IconSize = 12, Tooltip = "Player list" }))
 				OpenPlayers(open);
 		}
-		else
-			people = sync;
-		var search = RectI.From(r.Min.X + 6, y + 6, offers || people != keep ? people.Min.X - 4 : r.Max.X - 6, y + 6 + c.Dp(24));
+		var fresh = Next();
+		c.MarkRect("explorer.refresh", fresh);
+		if (c.Button(Bs("explorerRefresh"), fresh, "", new ButtonOptions { Kind = ButtonKind.Toolbar, Icon = Icon("sync", c.Th.Text), IconSize = 12, Disabled = ListedServer is { IsOpen: false } || (ListedServer is null && Tree.Folder == ""), Tooltip = "Refresh the files" }))
+			RefreshExplorer();
+		var search = RectI.From(r.Min.X + 6, y + 6, fresh.Min.X - 4, y + 6 + c.Dp(24));
+		if (search.Dx < c.Dp(80))
+			search = RectI.From(r.Min.X + 6, fresh.Max.Y + 4, r.Max.X - 6, fresh.Max.Y + 4 + c.Dp(24));
 		c.MarkRect("explorer.search", search);
 		var (filter, _) = c.Input(Tree.Filter, search, "", "Search");
 		if (LeavesSearch(Tree.Filter))
@@ -167,7 +170,7 @@ public sealed partial class ForgeEditor
 		}
 		var foot = RectI.From(r.Min.X, r.Max.Y - (ActiveLevel() is null ? c.Dp(22) : 0), r.Max.X, r.Max.Y);
 		c.Fill(foot, c.Th.PanelHeader);
-		c.WithClip(foot, () => c.TextMid(RectI.From(foot.Min.X + 8, foot.Min.Y, foot.Min.X + 4000, foot.Max.Y), _status, c.Metrics.SmallSize, c.Th.TextDim, TextAlign.Start));
+		c.WithClip(RectI.From(foot.Min.X, foot.Min.Y, foot.Dy > 0 ? DrawWork(c, foot) : foot.Max.X, foot.Max.Y), () => c.TextMid(RectI.From(foot.Min.X + 8, foot.Min.Y, foot.Min.X + 4000, foot.Max.Y), _status, c.Metrics.SmallSize, c.Th.TextDim, TextAlign.Start));
 		DrawExplorerRows(c, RectI.From(r.Min.X, search.Max.Y + 6, r.Max.X, foot.Min.Y), filter.Trim());
 	}
 
@@ -185,7 +188,7 @@ public sealed partial class ForgeEditor
 		{
 			var at = rows.Count;
 			rows.Add((node, depth));
-			var match = filter == "" || (node.Kind != NodeKind.Action && depth > 0 && node.Label.Contains(filter, StringComparison.OrdinalIgnoreCase));
+			var match = filter == "" || (node.Kind != NodeKind.Action && (depth > 0 || Tree.Key != "") && node.Label.Contains(filter, StringComparison.OrdinalIgnoreCase));
 			var below = false;
 			if (node.Children is { } children && (node.Open || filter != ""))
 				foreach (var child in children)
@@ -199,10 +202,10 @@ public sealed partial class ForgeEditor
 			Add(root, 0);
 		var height = c.Dp(20);
 		if (Tree.Finds && rows.Count > 0)
-			GoToRow(rows, Math.Max(0, rows.FindIndex(row => filter == "" || (row.Depth > 0 && row.Node.Label.Contains(filter, StringComparison.OrdinalIgnoreCase)))), false, view, height);
+			GoToRow(rows, Math.Max(0, rows.FindIndex(row => filter == "" || ((row.Depth > 0 || Tree.Key != "") && row.Node.Label.Contains(filter, StringComparison.OrdinalIgnoreCase)))), false, view, height);
 		Tree.Finds = false;
 		HandleExplorerKeys(c, rows, view, height);
-		Tree.Scroll.Offset += Area("explorer.scroll").UpdateScroll(c.Frame, view);
+		Tree.Scroll.Offset += Area(Tree.Key + "explorer.scroll").UpdateScroll(c.Frame, view);
 		Tree.Scroll.Clamp(Math.Max(0, rows.Count * height - view.Dy));
 		var right = view.Max.X - (rows.Count * height > view.Dy ? c.BarWidth + 4 : 12);
 		ExplorerNode? toggled = null, opened = null;
@@ -222,7 +225,7 @@ public sealed partial class ForgeEditor
 				var place = row.Intersect(view);
 				var number = index - Tree.Scroll.Offset / height;
 				drawn = number + 1;
-				var info = Area("explorer.row:" + number.ToString(CultureInfo.InvariantCulture)).Update(c.Frame, place, PointerCursor.Pointer);
+				var info = Area(Tree.Key + "explorer.row:" + number.ToString(CultureInfo.InvariantCulture)).Update(c.Frame, place, PointerCursor.Pointer);
 				c.MarkRect("explorer:" + node.Label, row);
 				_explorerShown.Add((node, place));
 				if (Tree.Marked.Contains(node))
@@ -266,7 +269,7 @@ public sealed partial class ForgeEditor
 				}
 				held |= info.Pressed || info.Released;
 				var way = info.Position - info.Origin;
-				if (_explorerDrag is null && info.Dragging && node.Kind == NodeKind.File && Math.Max(Math.Abs(way.X), Math.Abs(way.Y)) > c.Dp(5))
+				if (_explorerDrag is null && Tree.Key == "" && info.Dragging && node.Kind == NodeKind.File && Math.Max(Math.Abs(way.X), Math.Abs(way.Y)) > c.Dp(5))
 					(_explorerDrag, _dragRow) = (FilesWith(node), (number, place));
 				if (_explorerDrag is not null && (info.Pressed || info.Released))
 					_dropAt = info.Position + place.Min;
@@ -283,16 +286,16 @@ public sealed partial class ForgeEditor
 					opened = node;
 			}
 		});
-		if (_explorerDrag is not null && _dragRow.Number >= drawn)
+		if (_explorerDrag is not null && Tree.Key == "" && _dragRow.Number >= drawn)
 		{
 			var info = Area("explorer.row:" + _dragRow.Number.ToString(CultureInfo.InvariantCulture)).Update(c.Frame, _dragRow.Place, PointerCursor.Pointer);
 			(held, dropped) = (info.Pressed || info.Released, info.Released);
 			_dropAt = held ? info.Position + _dragRow.Place.Min : _dropAt;
 		}
-		ScrollBar(c, "explorer.bar", view, Tree.Scroll, rows.Count * height);
-		if (_dropAt is { } at)
+		ScrollBar(c, Tree.Key + "explorer.bar", view, Tree.Scroll, rows.Count * height);
+		if (Tree.Key == "" && _dropAt is { } at)
 			FollowDrag(c, at);
-		if (_explorerDrag is { } dragged && (dropped || !held))
+		if (Tree.Key == "" && _explorerDrag is { } dragged && (dropped || !held))
 		{
 			var end = _dropAt;
 			(_explorerDrag, _dropAt) = (null, null);
@@ -311,12 +314,11 @@ public sealed partial class ForgeEditor
 
 	private PixelImage? NodeIcon(ExplorerNode node, Palette theme)
 	{
-		var folder = new Rgba(0xe2, 0xb8, 0x5c);
 		return node.Kind switch
 		{
-			NodeKind.Folder => Icon(node.Open ? "folder-open" : "folder", folder),
+			NodeKind.Folder => Icon(node.Open ? "folder-open" : "folder", FolderColor),
 			NodeKind.Group when node is { Id: "Players" or "Staff", Open: false } && node.Children?.Find(child => child.Talk is { Unread: > 0 }) is { } waits && Blinks() => PlayerIcon(waits.Player, waits.Talk),
-			NodeKind.Group => Icon(node.Id switch { "Weapons" => "magic", "Classes" => "layer-group", "NPCs" => "box", "Servers" => "link", "Channels" => "list", "Configuration" => "gear", _ => "user" }, new Rgba(0x6f, 0xa8, 0xdc)),
+			NodeKind.Group => GroupIcon(node.Id == "Staff" ? "Players" : node.Id),
 			NodeKind.Script => Icon("code", new Rgba(0x9c, 0xcc, 0x65)),
 			NodeKind.Player => PlayerIcon(node.Player, node.Talk),
 			NodeKind.Channel => Icon("list", theme.TextDim),
@@ -345,6 +347,23 @@ public sealed partial class ForgeEditor
 		node.Open = !node.Open;
 		if (node is { Open: true, Kind: NodeKind.Folder, Children: null })
 			LoadNode(node);
+	}
+
+	/// <summary>Lists every folder again that is shown, and the players of the server.</summary>
+	private void RefreshExplorer()
+	{
+		void Again(ExplorerNode node)
+		{
+			if (node.Kind != NodeKind.Folder || node.Children is not { } children)
+				return;
+			LoadNode(node);
+			children.Where(child => child.Open).ToList().ForEach(Again);
+		}
+		if (ListedServer is null && Assets.Workspace != "")
+			Assets.SetWorkspace(Assets.Workspace);
+		if (ListedServer is { IsOpen: true } server)
+			Fire(server.RefreshPlayersAsync);
+		Tree.Roots.ToList().ForEach(Again);
 	}
 
 	/// <summary>Lists the folder of a node; folders that were open inside it stay open.</summary>

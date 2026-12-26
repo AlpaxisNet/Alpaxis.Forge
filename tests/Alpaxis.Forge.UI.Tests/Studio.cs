@@ -66,6 +66,9 @@ internal sealed class Studio : IDisposable
 		}
 	}
 
+	/// <summary>The surface of the main window.</summary>
+	public ForgeSurface Surface => _surface;
+
 	public void Resize(int width, int height)
 	{
 		(_window.Width, _window.Height) = (width, height);
@@ -95,6 +98,15 @@ internal sealed class Studio : IDisposable
 		Draw();
 		_window.MouseDown(at, button);
 		_window.MouseUp(at, button);
+		Draw();
+	}
+
+	public void Click(Point at)
+	{
+		_window.MouseMove(at);
+		Draw();
+		_window.MouseDown(at, MouseButton.Left);
+		_window.MouseUp(at, MouseButton.Left);
 		Draw();
 	}
 
@@ -286,6 +298,25 @@ internal sealed class Studio : IDisposable
 		Draw();
 		using var frame = _window.CaptureRenderedFrame();
 		frame?.Save(Path.Combine(Pictures, name + ".png"));
+	}
+
+	/// <summary>Saves what another window shows.</summary>
+	public static void Picture(Window window, string name)
+	{
+		if (string.IsNullOrEmpty(Pictures))
+			return;
+		using var frame = window.CaptureRenderedFrame();
+		frame?.Save(Path.Combine(Pictures, name + ".png"));
+	}
+
+	/// <summary>Moves a held button to a place and lets it go.</summary>
+	public void Release(string rect)
+	{
+		var at = Middle(rect);
+		_window.MouseMove(at);
+		Draw();
+		_window.MouseUp(at, MouseButton.Left);
+		Draw();
 	}
 
 	public void Dispose()
