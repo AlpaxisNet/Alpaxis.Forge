@@ -221,8 +221,14 @@ public sealed class DesktopHost(Window window, ForgeSurface surface) : IForgeHos
 			return;
 		}
 		(_hidden, _shown) = (true, window.WindowState);
+		foreach (var side in _sides.ToList())
+			side.Hide();
 		window.Hide();
 	}
+
+	public bool HasTray => Picture is not null;
+
+	public void HideToTray() => Dispatcher.UIThread.Post(() => HideWindow(false));
 
 	public void ShowWindow()
 	{
@@ -231,6 +237,8 @@ public sealed class DesktopHost(Window window, ForgeSurface surface) : IForgeHos
 			_hidden = false;
 			window.Show();
 			window.WindowState = _shown;
+			foreach (var side in _sides.ToList())
+				side.ShowAgain();
 		}
 		else if (window.WindowState == WindowState.Minimized)
 		{

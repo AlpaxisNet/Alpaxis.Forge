@@ -18,13 +18,21 @@ internal sealed class SideWindow : IForgeWindow
 	private readonly ForgeSurface _surface;
 	private readonly Action<bool> _moved;
 	private PointI _place;
-	private bool _moves;
+	private readonly Action _show;
+	private bool _moves, _away;
 
 	public SideWindow(WindowContent content, Window main)
 	{
 		(_place, _moved) = (content.Place, content.Moved);
 		_surface = new ForgeSurface { Screen = content.Screen };
 		_window = new Window { Title = "Alpaxis Forge", SystemDecorations = SystemDecorations.None, WindowStartupLocation = WindowStartupLocation.Manual, Position = At(content.Place), Content = _surface, Icon = main.Icon, ShowInTaskbar = !content.Dialog };
+		_show = () =>
+		{
+			if (content.Dialog && main.IsVisible)
+				_window.Show(main);
+			else
+				_window.Show();
+		};
 		OverlayWindow.Follow(_window, _surface);
 		_surface.FilesDropped += (paths, _) => content.Dropped(paths);
 		_window.PositionChanged += (_, _) =>
@@ -48,10 +56,7 @@ internal sealed class SideWindow : IForgeWindow
 			(_window.MinWidth, _window.MinHeight) = (content.Least.X / scale, content.Least.Y / scale);
 			if (screen?.WorkingArea is { } room)
 				MoveTo(new PointI(Math.Max(room.X, Math.Min(content.Place.X, room.Right - 200)), Math.Max(room.Y, Math.Min(content.Place.Y, room.Bottom - 100))));
-			if (content.Dialog && main.IsVisible)
-				_window.Show(main);
-			else
-				_window.Show();
+			_show();
 			_window.Activate();
 		});
 	}
@@ -112,6 +117,23 @@ internal sealed class SideWindow : IForgeWindow
 		if (!IsClosed)
 			_window.Close();
 	});
+
+	/// <summary>Takes it off the screen with the main window.</summary>
+	public void Hide()
+	{
+		if (IsClosed || !_window.IsVisible)
+			return;
+		(_place, _away) = (Place, true);
+		_window.Hide();
+	}
+
+	/// <summary>Brings it back with the main window.</summary>
+	public void ShowAgain()
+	{
+		if (_away && !IsClosed)
+			_show();
+		_away = false;
+	}
 
 	/// <summary>Closes it at once, when the main window is gone.</summary>
 	public void End()

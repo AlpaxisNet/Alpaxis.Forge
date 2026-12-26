@@ -85,7 +85,10 @@ public sealed partial class ForgeEditor
 					continue;
 				if (!active)
 					ShowServer(tab);
-				Show(active);
+				if (Host.CanOpenWindows)
+					_columnShowsObjects = false;
+				else
+					Show(active);
 			}
 			if (Item("strip.add", _servers.Count > 0 ? "Connect to another server" : "Connect to a server", false, Icon("plus", c.Th.TextDim)).Clicked)
 				ToggleSignIn();

@@ -74,10 +74,18 @@ public sealed partial class ServerTests
 		Studio.Picture(objects.Window, "431-objects-window");
 		Assert.DoesNotContain("explorer.search", objects.Rects.Keys);
 		Assert.DoesNotContain("flyout", _studio.Rects.Keys);
+		foreach (var window in _studio.Host.Windows.ToList())
+			window.Close();
+		_studio.Draw();
 		_studio.Click("strip.server:Test Land");
-		objects.Draw();
-		Studio.Picture(objects.Window, "432-explorer-window");
-		Assert.Single(_studio.Host.Windows);
+		_studio.Draw();
+		Assert.Empty(_studio.Host.Windows);
+		_studio.Click("strip.server:Test Land", MouseButton.Right);
+		_studio.Click("menu:Open in a Window");
+		var explorer = Assert.Single(_studio.Host.Windows);
+		explorer.Draw();
+		Studio.Picture(explorer.Window, "432-explorer-window");
+		Assert.Contains("explorer.search", explorer.Rects.Keys);
 		_studio.Click("strip:Weapons");
 		var list = _studio.Host.Windows[^1];
 		list.Draw();
@@ -136,6 +144,9 @@ public sealed partial class ServerTests
 		list.Draw();
 		Assert.StartsWith("Weapons", list.Title, StringComparison.Ordinal);
 		_studio.Click("strip.server:Test Land");
+		_studio.Draw();
+		Assert.Single(_studio.Host.Windows);
+		_studio.Click("strip.own");
 		var explorer = _studio.Host.Windows[^1];
 		explorer.Draw();
 		Studio.Picture(explorer.Window, "423-explorer-window");

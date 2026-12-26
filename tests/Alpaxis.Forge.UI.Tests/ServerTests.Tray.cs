@@ -62,6 +62,23 @@ public sealed partial class ServerTests
 	}
 
 	[AvaloniaFact]
+	public async Task Closing_hides_the_program_while_a_server_is_connected()
+	{
+		_studio.Host.HasTray = true;
+		Assert.False(_studio.Editor.HideInstead());
+		await ConnectAsync();
+		_studio.Click("winClose");
+		Assert.Equal((1, false), (_studio.Host.Hidden, _studio.Host.Closed));
+		OpenSettings("Server");
+		_studio.Picture("440-settings-tray");
+		_studio.Click("settings.option:closetotray");
+		_studio.Click("settingsOK");
+		Assert.Contains("closetotray=false", File.ReadAllText(OptionFile), StringComparison.Ordinal);
+		_studio.Click("winClose");
+		Assert.Equal((1, true), (_studio.Host.Hidden, _studio.Host.Closed));
+	}
+
+	[AvaloniaFact]
 	public async Task The_look_for_a_new_version_can_be_switched_off()
 	{
 		_studio.Host.CanCheckForUpdates = true;
