@@ -56,6 +56,54 @@ public sealed partial class ServerTests
 	}
 
 	[AvaloniaFact]
+	public async Task Lists_of_scripts_have_buttons_to_add_and_delete()
+	{
+		_nc.Weapons["-Shop"] = ("sword1.png", "function onCreated() {\n}\n");
+		_nc.Weapons["-Bank"] = ("", "function onCreated() {\n}\n");
+		_nc.Weapons["-Keep"] = ("", "function onCreated() {\n}\n");
+		await ConnectAsync();
+		_studio.Host.CanOpenWindows = true;
+		_studio.Click("explorer:Weapons");
+		await _studio.ShownAsync("explorer:-Shop");
+		_studio.Editor.ExplorerWidth = 46;
+		_studio.Draw();
+		_studio.Click("strip:NPCs");
+		var npcs = Assert.Single(_studio.Host.Windows);
+		npcs.Draw();
+		Studio.Picture(npcs.Window, "441-npcs-window");
+		Assert.Contains("list.Warp", npcs.Rects.Keys);
+		npcs.Close();
+		_studio.Draw();
+		_studio.Click("strip:Weapons");
+		var list = Assert.Single(_studio.Host.Windows);
+		list.Draw();
+		list.Click("list.delete");
+		_studio.Draw();
+		Assert.Single(_studio.Host.Windows);
+		list.Click("list.add");
+		_studio.Draw();
+		var form = _studio.Host.Windows[^1];
+		Assert.NotSame(list, form);
+		form.Close();
+		_studio.Draw();
+		list.Draw();
+		list.Click("explorer:-Shop");
+		list.Draw();
+		Studio.Picture(list.Window, "442-weapons-buttons");
+		list.Click("list.delete");
+		_studio.Draw();
+		var ask = _studio.Host.Windows[^1];
+		Assert.NotSame(list, ask);
+		ask.Draw();
+		ask.Click("confirm.yes");
+		await _studio.WaitAsync(() => !_nc.Weapons.ContainsKey("-Shop"), "the deleted weapon");
+		Assert.True(_nc.Weapons.ContainsKey("-Bank") && _nc.Weapons.ContainsKey("-Keep"));
+		foreach (var window in _studio.Host.Windows.ToList())
+			window.Close();
+		_studio.Draw();
+	}
+
+	[AvaloniaFact]
 	public async Task Icons_of_the_side_bar_open_windows_in_the_normal_view()
 	{
 		_nc.Weapons["-Shop"] = ("sword1.png", "function onCreated() {\n}\n");

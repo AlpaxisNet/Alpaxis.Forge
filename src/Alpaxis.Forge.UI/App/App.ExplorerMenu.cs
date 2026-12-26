@@ -245,12 +245,29 @@ public sealed partial class ForgeEditor
 		}
 		add("Copy Name", () => CopyOut(NameOf(script)), false);
 		line();
-		add("Delete...", () => AskConfirm($"Delete the {KindName(script.Kind)} {NameOf(script)} from {_menuServer?.Name}? This cannot be undone.", false, () => Request(async session => script.Kind switch
+		add("Delete...", () => AskToDelete([script], _menuServer!), true);
+	}
+
+	/// <summary>Asks whether to delete scripts from a server and deletes them.</summary>
+	private void AskToDelete(ServerScript[] scripts, ServerConnection server)
+	{
+		var names = string.Join(", ", scripts.Take(5).Select(NameOf)) + (scripts.Length > 5 ? string.Create(CultureInfo.InvariantCulture, $" and {scripts.Length - 5} more") : "");
+		AskConfirm($"Delete {(scripts.Length == 1 ? "the " + KindName(scripts[0].Kind) + " " : "")}{names} from {server.Name}? This cannot be undone.", false, () =>
 		{
-			ScriptKind.Weapon => await session.DeleteWeaponAsync(script.Name).ConfigureAwait(true) && await session.RequestWeaponListAsync().ConfigureAwait(true),
-			ScriptKind.Class => await session.DeleteClassAsync(script.Name).ConfigureAwait(true),
-			_ => await session.DeleteNpcAsync(script.Id).ConfigureAwait(true),
-		}, "Deleted " + NameOf(script))), true);
+			_menuServer = server;
+			Request(async session =>
+			{
+				foreach (var script in scripts)
+					if (!(script.Kind switch
+					{
+						ScriptKind.Weapon => await session.DeleteWeaponAsync(script.Name).ConfigureAwait(true),
+						ScriptKind.Class => await session.DeleteClassAsync(script.Name).ConfigureAwait(true),
+						_ => await session.DeleteNpcAsync(script.Id).ConfigureAwait(true),
+					}))
+						return false;
+				return scripts[0].Kind != ScriptKind.Weapon || await session.RequestWeaponListAsync().ConfigureAwait(true);
+			}, "Deleted " + names);
+		});
 	}
 
 	private static string KindName(ScriptKind kind) => kind switch { ScriptKind.Weapon => "weapon", ScriptKind.Class => "class", _ => "NPC" };

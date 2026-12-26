@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Alpaxis.Forge.Geometry;
 using Alpaxis.Forge.Remote;
 using Alpaxis.Forge.UI.Toolkit;
@@ -105,7 +106,10 @@ public sealed partial class ForgeEditor
 				tree.Finds = true;
 				c.Frame.Focus(tree);
 			}
-			DrawExplorerRows(c, RectI.From(r.Min.X, search.Max.Y + 6, r.Max.X, r.Max.Y), filter.Trim());
+			var foot = name is "Weapons" or "Classes" or "NPCs" ? c.Dp(38) : 0;
+			DrawExplorerRows(c, RectI.From(r.Min.X, search.Max.Y + 6, r.Max.X, r.Max.Y - foot), filter.Trim());
+			if (foot > 0)
+				DrawListButtons(c, RectI.From(r.Min.X, r.Max.Y - foot, r.Max.X, r.Max.Y), node, tree);
 		}
 		finally
 		{
@@ -117,6 +121,38 @@ public sealed partial class ForgeEditor
 			_explorerShown.Clear();
 			_explorerShown.AddRange(shown);
 		}
+	}
+
+	/// <summary>Draws the buttons that add, open and delete scripts; those of NPCs have more.</summary>
+	private void DrawListButtons(UiContext c, RectI r, ExplorerNode group, ExplorerTree tree)
+	{
+		c.Fill(r, c.Th.PanelHeader);
+		c.Fill(RectI.From(r.Min.X, r.Min.Y, r.Max.X, r.Min.Y + 1), c.Th.Border);
+		var chosen = tree.Roots.Where(node => node.Script is not null && tree.Marked.Contains(node)).ToList();
+		var (ready, npcs) = (Server is { IsOpen: true, HasScripts: true }, group.Id == "NPCs");
+		var (gap, side) = (c.Dp(4), c.Dp(26));
+		var room = r.Dx - c.Dp(12) - (npcs ? 4 * (side + gap) : 0);
+		var words = room >= 3 * c.Dp(70) + 2 * gap;
+		var x = r.Min.X + c.Dp(6);
+		bool Button(string id, string label, string icon, string tip, bool usable, bool wide)
+		{
+			var place = RectI.From(x, r.Min.Y + (r.Dy - side) / 2, x + (wide ? Math.Min(c.Dp(90), (room - 2 * gap) / 3) : side), r.Min.Y + (r.Dy - side) / 2 + side);
+			x = place.Max.X + gap;
+			c.MarkRect("list." + id, place);
+			return c.Button(Bs(tree.Key + id), place, wide ? label : "", new ButtonOptions { Kind = ButtonKind.Small, Icon = Icon(icon, !usable ? c.Th.TextFaint : id == "delete" ? c.Th.Error : c.Th.Text), IconSize = 13, Disabled = !usable, Tooltip = tip }) && usable;
+		}
+		var kind = group.Id switch { "Weapons" => "weapon", "Classes" => "class", _ => "NPC" };
+		if (Button("add", "Add", "plus", "New " + kind, ready, words))
+			RunMenuItem(c, group, "New");
+		if (Button("edit", "Edit", "pencil", "Open the script", chosen.Count > 0, words))
+			chosen.ForEach(OpenNode);
+		if (Button("delete", "Delete", "trash", chosen.Count > 1 ? "Delete what is selected" : "Delete the " + kind, ready && chosen.Count > 0, words))
+			AskToDelete([.. chosen.Select(node => node.Script!)], Server!);
+		if (!npcs)
+			return;
+		foreach (var (word, icon, tip) in new[] { ("Flags", "map-pin", "Flags"), ("Attributes", "list", "Attributes"), ("Reset", "undo", "Reset the NPC"), ("Warp", "crosshairs", "Warp the NPC") })
+			if (Button(word, "", icon, tip, ready && chosen.Count == 1, false))
+				RunMenuItem(c, chosen[0], word);
 	}
 
 	/// <summary>Remembers that a document opened from a list goes beside the small window.</summary>
