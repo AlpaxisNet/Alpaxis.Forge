@@ -43,7 +43,7 @@ public sealed partial class ServerTests
 		File.WriteAllBytes(Synced("levels/crate.png"), ImageCodec.EncodePng(new PixelImage(8, 8)));
 		await _studio.WaitAsync(() => _studio.Assets.Image("images/crate.png") is not null, "the new file");
 		_studio.Click("explorer:Synced Files", MouseButton.Right);
-		Assert.Contains("menu:Sync and Git Backups...", _studio.Rects.Keys);
+		Assert.Contains("menu:Backup and Sync...", _studio.Rects.Keys);
 		Assert.DoesNotContain("menu:Rename...", _studio.Rects.Keys);
 		_studio.Press(PhysicalKey.Escape);
 		EndSyncTest();

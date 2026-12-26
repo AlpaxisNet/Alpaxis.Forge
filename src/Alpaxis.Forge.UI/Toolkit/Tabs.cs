@@ -46,6 +46,9 @@ public sealed class TabBarState
 	/// <summary>The tab clicked with the right button in this frame, or -1.</summary>
 	public int Asked { get; set; } = -1;
 
+	/// <summary>The tab dragged away from the others and let go in this frame, or -1.</summary>
+	public int Dropped { get; set; } = -1;
+
 	/// <summary>Where that click happened.</summary>
 	public PointI AskedAt { get; set; }
 }
@@ -75,7 +78,7 @@ public sealed partial class UiContext
 		for (var index = 0; index < rects.Length; index++)
 			MarkRect("tab:" + index.ToString(CultureInfo.InvariantCulture), rects[index]);
 		var action = -1;
-		state.Asked = -1;
+		(state.Asked, state.Dropped) = (-1, -1);
 		var released = false;
 		var moved = false;
 		for (var index = 0; index < tabs.Count; index++)
@@ -164,6 +167,8 @@ public sealed partial class UiContext
 		}
 		if (released || state.DragArea >= tabs.Count)
 		{
+			if (state.DragActive && state.DragFrom < tabs.Count && !new PointI(state.DragX, state.DragY).In(rect.Inset(-Dp(12))))
+				state.Dropped = state.DragFrom;
 			state.DragFrom = -1;
 			state.DragActive = false;
 		}

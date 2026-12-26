@@ -237,6 +237,9 @@ public sealed partial class ForgeEditor
 			case DocKind.Convert:
 				DrawConvert(c, r);
 				break;
+			case DocKind.Panel when PanelOf(doc) is { } panel:
+				DrawPanel(c, r, panel);
+				break;
 			case DocKind.Package when doc.Package is { } package:
 				DrawPackage(c, r, package);
 				break;
@@ -249,7 +252,7 @@ public sealed partial class ForgeEditor
 	private void DrawDocTabs(UiContext c, RectI r)
 	{
 		c.MarkRect("tabs", r);
-		_tabsBottom = r.Max.Y;
+		(_tabsBottom, _docTabs) = (r.Max.Y, r);
 		var shown = TabbedDocs();
 		var items = new List<TabItem>(shown.Count);
 		foreach (var index in shown)
@@ -259,6 +262,11 @@ public sealed partial class ForgeEditor
 		c.WithClip(place, () => action = c.TabBar(_tabBar, place, items, shown.IndexOf(Active), Icon("times", c.Th.TextDim)));
 		if (_tabBar.Asked >= 0)
 			OpenTabMenu(c, Docs[shown[_tabBar.Asked]], _tabBar.AskedAt);
+		if (_tabBar.Dropped >= 0 && Docs[shown[_tabBar.Dropped]] is { Panel: not null } dropped)
+		{
+			PopOut(c, dropped, new PointI(_tabBar.DragX, _tabBar.DragY));
+			return;
+		}
 		if (action == -1)
 			return;
 		if (action >= 0)
@@ -280,7 +288,7 @@ public sealed partial class ForgeEditor
 	}
 
 	/// <summary>The title of a document, with its server when a document of the same name is open from another one.</summary>
-	private string TabTitle(Doc doc) => doc.Kind == DocKind.Convert ? ConvertTitle(doc) : ServerNameOf(doc) is { Length: > 0 } server && Docs.Exists(other => NameOf(other) == NameOf(doc) && ServerNameOf(other) is { Length: > 0 } place && place != server) ? doc.Title + " (" + server + ")" : doc.Title;
+	private string TabTitle(Doc doc) => doc.Kind == DocKind.Convert ? ConvertTitle(doc) : PanelOf(doc) is { } panel ? panel.Title() : ServerNameOf(doc) is { Length: > 0 } server && Docs.Exists(other => NameOf(other) == NameOf(doc) && ServerNameOf(other) is { Length: > 0 } place && place != server) ? doc.Title + " (" + server + ")" : doc.Title;
 
 	private PixelImage? DocIcon(Doc doc)
 	{
@@ -308,6 +316,8 @@ public sealed partial class ForgeEditor
 				return Assets.IconTinted("box", 32, _theme.Text);
 			case DocKind.Beautify or DocKind.Script:
 				return Assets.IconTinted("code", 32, _theme.Text);
+			case DocKind.Panel when PanelOf(doc) is { } panel:
+				return Assets.IconTinted(panel.Icon, 32, _theme.Text);
 			case DocKind.Convert:
 				return Assets.IconTinted("exchange-alt", 32, _theme.Text);
 		}

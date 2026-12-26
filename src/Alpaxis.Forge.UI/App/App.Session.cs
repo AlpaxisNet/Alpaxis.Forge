@@ -165,9 +165,11 @@ public sealed partial class ForgeEditor
 		JsonElement? particle = null;
 		ParticleSnapshot(ref particle);
 		session.Particle = particle;
-		for (var index = 0; index < Docs.Count; index++)
+		var kept = Docs.FindAll(doc => doc.Panel is null);
+		var front = Active >= 0 && Active < Docs.Count ? Docs.FindLastIndex(Active, doc => doc.Panel is null) : -1;
+		for (var index = 0; index < kept.Count; index++)
 		{
-			var doc = Docs[index];
+			var doc = kept[index];
 			var tab = new SessionTab { Kind = doc.Kind, Title = doc.Title };
 			if (doc.Level is { } level)
 			{
@@ -206,10 +208,10 @@ public sealed partial class ForgeEditor
 				tab.Script = new SessionScript
 				{
 					Text = text, Server = script.Server, Kind = script.Remote?.Kind, Name = script.Remote?.Name ?? "", Id = script.Remote?.Id ?? 0, Opened = (script.Opened?.Text ?? (IsServerText(script.Path) ? script.Original : null)) is { } opened && opened != text ? opened : null,
-					Image = script.Opened?.Image ?? "", Plain = script.Plain, Returns = script.Returns, Owner = script.Owner is null ? null : Docs.IndexOf(script.Owner), Npc = script.Npc,
+					Image = script.Opened?.Image ?? "", Plain = script.Plain, Returns = script.Returns, Owner = script.Owner is null ? null : kept.IndexOf(script.Owner), Npc = script.Npc,
 				};
 			}
-			if (index == Active || (Active < 0 && doc == _behind))
+			if ((front >= 0 && doc == Docs[front]) || (Active < 0 && doc == _behind))
 				session.Active = index;
 			session.Tabs.Add(tab);
 		}

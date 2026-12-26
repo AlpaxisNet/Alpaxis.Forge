@@ -57,8 +57,7 @@ public sealed partial class ForgeEditor
 			new("Output", "Staff chat, script messages, channels and file transfers. Drag a conversation onto these tabs to keep it here.", "output"),
 			new("Write and commands", "Write to the staff, or type a command that starts with a slash.", "output.command"),
 			new("Compact", "Makes Forge a small window with the server, its chat and your scripts. The same button brings the editor back.", "output.compact"),
-			new("Sync and git", "Keeps the scripts, files and settings of the server in a folder of yours and in a git repository. The explorer lists them under Synced Files, and they work like your own files.", "explorer.sync"),
-			new("Backup", "Downloads the files of the server to your computer.", "explorer.backup"),
+			new("Backup and sync", "A backup copies the files of the server once. A sync keeps its scripts, files and settings in a folder of yours, also with git; the explorer lists them under Synced Files. Both go on while you work.", "explorer.sync"),
 		],
 		["sync"] =
 		[
@@ -69,10 +68,11 @@ public sealed partial class ForgeEditor
 			new("Changes", "What was changed on both sides or deleted waits here for you to decide.", "sync.tab:*:Changes*"),
 			new("Git", "Enter the address of your repository and click Initialize. Then commit, pull and push here, or let each sync do it.", "sync.tab:*:Git"),
 			new("Activity", "What came down, what went up and what failed.", "sync.tab:*:Activity"),
+			new("Backup", "Copies every file of the server to a folder, once. The next backup only fetches what changed.", "sync.tab:*:Backup"),
 		],
 		["players"] =
 		[
-			new("Player list", "Everyone on this server, your guilds, other servers and channels to join.", "players.tab:*"),
+			new("Player list", "Everyone on this server, your guilds, other servers and channels to join. Drag its tab down to make it a window, and the window up to make it a tab.", "players.tab:*"),
 			new("Search", "Finds players by account, nickname or level.", "players.search"),
 			new("Write to several", "Mark players, then send all of them one message.", "players.mass"),
 		],
@@ -300,6 +300,8 @@ public sealed partial class ForgeEditor
 			due.Add("server");
 		if (_floats.LastOrDefault()?.Kind is "sync" or "players")
 			due.Add(_floats[^1].Kind);
+		else if (doc is not null && PanelOf(doc) is { } panel)
+			due.Add(panel.Kind);
 		due.AddRange(doc?.Kind switch
 		{
 			DocKind.Level => ["level", .. ActiveLevel() is not { } level ? [] : level.GMap is { } map ? map.Own ? ["apm"] : Array.Empty<string>() : level.AnyOwn ? ["apx"] : []],

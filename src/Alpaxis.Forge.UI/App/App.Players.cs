@@ -53,9 +53,11 @@ public sealed partial class ForgeEditor
 		if (!_playerLists.TryGetValue(server.Name, out var view))
 			_playerLists[server.Name] = view = new PlayersView();
 		var name = server.Name;
-		OpenFloat(new FloatWindow
+		OpenPanel(new FloatWindow
 		{
 			Kind = "players",
+			Icon = "user",
+			Name = "Player List",
 			Id = WindowId(server, "players"),
 			Server = name,
 			Title = () => _servers.Count > 1 ? "Player List - " + name : "Player List",

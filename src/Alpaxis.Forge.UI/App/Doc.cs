@@ -63,6 +63,9 @@ public sealed class Doc
 	/// <summary>The package of an update package document.</summary>
 	public PackageTab? Package { get; set; }
 
+	/// <summary>What a tab shows that can also be a window.</summary>
+	internal object? Panel { get; set; }
+
 	/// <summary>The picture of a picture document.</summary>
 	public PixelImage? Picture { get; set; }
 

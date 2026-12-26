@@ -46,6 +46,12 @@ public sealed partial class ForgeEditor
 		/// <summary>Runs when the user closes it.</summary>
 		public Action? Closed { get; init; }
 
+		/// <summary>The picture of its tab; empty when it is always a window.</summary>
+		public string Icon { get; init; } = "";
+
+		/// <summary>Its title without what changes.</summary>
+		public string Name { get; init; } = "";
+
 		/// <summary>The conversation it shows.</summary>
 		public TalkView? Talk { get; init; }
 
@@ -85,6 +91,7 @@ public sealed partial class ForgeEditor
 
 	private void DrawFloats(UiContext c, RectI body)
 	{
+		CloseLeftPanels();
 		_floats.RemoveAll(window => window.Doc is { } doc ? !Docs.Contains(doc) : window.Server != "" && TabNamed(window.Server) is null);
 		var (x, y) = c.Frame.Router.Position;
 		if (c.Frame.Router.PressedThisFrame && _floats.FindLast(window => new PointI((int)x, (int)y).In(window.Rect)) is { } pressed)
@@ -95,6 +102,7 @@ public sealed partial class ForgeEditor
 			else
 				DrawFloat(c, body, window);
 		DrawPinDrag(c);
+		_docTabs = default;
 	}
 
 	private void DrawFloat(UiContext c, RectI body, FloatWindow window)
@@ -122,15 +130,16 @@ public sealed partial class ForgeEditor
 			window.Grabbed = r;
 		if (move.Dragging)
 			window.Rect = window.Grabbed.Add(move.Position - move.Origin);
-		var dropped = window.Talk is not null && DropsOnTabs(c, window, move);
+		var pins = window.Talk is not null || window.Icon != "";
+		var dropped = pins && DropsOnTabs(c, window, move);
 		var close = RectI.From(bar.Max.X - c.Dp(27), bar.Min.Y + 3, bar.Max.X - 4, bar.Max.Y - 3);
 		c.MarkRect("float.title:" + window.Id, bar);
 		c.MarkRect("float.close:" + window.Id, close);
-		var pin = window.Talk is null ? close : RectI.From(close.Min.X - c.Dp(25), close.Min.Y, close.Min.X - 2, close.Max.Y);
+		var pin = !pins ? close : RectI.From(close.Min.X - c.Dp(25), close.Min.Y, close.Min.X - 2, close.Max.Y);
 		OneLine(c, RectI.From(bar.Min.X + c.Dp(10), bar.Min.Y, pin.Min.X - 4, bar.Max.Y), window.Title(), c.Metrics.BodySize, c.Th.Text);
-		if (window.Talk is not null)
+		if (pins)
 			c.MarkRect("float.pin:" + window.Id, pin);
-		dropped |= window.Talk is not null && c.Button(Bs("float.pin:" + window.Id), pin, "", new ButtonOptions { Kind = ButtonKind.Flat, Icon = Icon("map-pin", c.Th.Text), IconSize = 12, Tooltip = "Pin to the tabs at the bottom" });
+		dropped |= pins && c.Button(Bs("float.pin:" + window.Id), pin, "", new ButtonOptions { Kind = ButtonKind.Flat, Icon = Icon("map-pin", c.Th.Text), IconSize = 12, Tooltip = window.Talk is null ? "Make it a tab" : "Pin to the tabs at the bottom" });
 		var closes = c.Button(Bs("float.close:" + window.Id), close, "", new ButtonOptions { Kind = ButtonKind.Flat, Icon = Icon("times", c.Th.Text), IconSize = 11, Tooltip = "Close" });
 		if (window.WantsKeys && !KeysHeld)
 		{
@@ -144,6 +153,8 @@ public sealed partial class ForgeEditor
 		SizeFloat(c, window, r, least);
 		if (closes)
 			CloseFloat(c, window);
+		else if (dropped && window.Talk is null)
+			DockPanel(window);
 		else if (dropped)
 			PinTalk(c, window);
 	}

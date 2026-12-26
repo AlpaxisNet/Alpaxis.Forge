@@ -37,6 +37,8 @@ public sealed partial class ForgeEditor
 		if (tabs.Count > 1)
 			AddItem("Close All", () => CloseDocs(tabs));
 		AddLine();
+		if (doc.Panel is not null)
+			AddItem("Pop Out", () => PopOut(c, doc, null));
 		if (own || (remote && !ServerTexts.Is(PlaceOf(path))))
 			AddItem("Rename...", () => AskRename(path, false));
 		else if (doc.Level is not null || doc.Gani is not null)

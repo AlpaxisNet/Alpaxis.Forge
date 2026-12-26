@@ -75,7 +75,7 @@ public sealed partial class ForgeEditor
 		var (x, y) = c.Frame.Router.Position;
 		var way = move.Position - move.Origin;
 		if (move.Dragging)
-			_pinning = Server is not null && Math.Max(Math.Abs(way.X), Math.Abs(way.Y)) > c.Dp(5) && new PointI((int)x, (int)y).In(_outputHead) ? window : _pinning == window ? null : _pinning;
+			_pinning = (Server is not null || window.Talk is null) && Math.Max(Math.Abs(way.X), Math.Abs(way.Y)) > c.Dp(5) && new PointI((int)x, (int)y).In(window.Talk is null ? _docTabs : _outputHead) ? window : _pinning == window ? null : _pinning;
 		if (move.Dragging || _pinning != window)
 			return false;
 		_pinning = null;
@@ -101,11 +101,12 @@ public sealed partial class ForgeEditor
 			_pinning = null;
 		if (_unpinning is { } gone && _tab?.View.Talks.ContainsValue(gone) != true)
 			_unpinning = null;
-		if (_pinning is not null)
+		if (_pinning is { } moved)
 		{
-			c.Fill(_outputHead, c.Th.Accent.WithAlpha(70));
-			c.Stroke(_outputHead, 1, c.Th.Accent);
-			c.TextMid(_outputHead, "Drop here to pin", c.Metrics.BodySize, c.Th.Text, TextAlign.Center);
+			var head = moved.Talk is null ? _docTabs : _outputHead;
+			c.Fill(head, c.Th.Accent.WithAlpha(70));
+			c.Stroke(head, 1, c.Th.Accent);
+			c.TextMid(head, moved.Talk is null ? "Drop here to make it a tab" : "Drop here to pin", c.Metrics.BodySize, c.Th.Text, TextAlign.Center);
 		}
 		if (_unpinning is not { } view)
 			return;

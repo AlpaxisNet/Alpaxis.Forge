@@ -43,6 +43,37 @@ public sealed partial class ServerTests
 	}
 
 	[AvaloniaFact]
+	public async Task The_player_list_is_a_tab_that_is_dragged_out_and_back()
+	{
+		await OpenPlayersAsync();
+		var before = _studio.Editor.Docs.Count;
+		_studio.Click("explorer.players");
+		await _studio.ShownAsync("panel:players");
+		_studio.Click("explorer.players");
+		Assert.Equal((before + 1, before), (_studio.Editor.Docs.Count, _studio.Editor.Active));
+		_studio.Picture("116-players-tab");
+		static Avalonia.Point Middle(Geometry.RectI place) => new(place.Min.X + 30, place.Min.Y + place.Dy / 2);
+		var tab = Middle(_studio.Rects["tab:" + before]);
+		_studio.Drag(tab, new Avalonia.Point(600, 400));
+		Assert.Contains("float:players", _studio.Rects.Keys);
+		Assert.Equal(before, _studio.Editor.Docs.Count);
+		Assert.Equal(0, _studio.Editor.Connections[0].Status);
+		_studio.Picture("117-players-window");
+		_studio.Click("explorer.players");
+		Assert.Equal(before, _studio.Editor.Docs.Count);
+		_studio.Drag(Middle(_studio.Rects["float.title:players"]), Middle(_studio.Rects["tabs"]));
+		Assert.DoesNotContain("float:players", _studio.Rects.Keys);
+		Assert.Contains("panel:players", _studio.Rects.Keys);
+		_studio.Click("tab:" + before, MouseButton.Right);
+		_studio.Click("menu:Pop Out");
+		_studio.Click("float.pin:players");
+		Assert.Equal(before + 1, _studio.Editor.Docs.Count);
+		Assert.True(_studio.Editor.SaveSession());
+		_studio.Click("explorer.disconnect");
+		Assert.Equal(before, _studio.Editor.Docs.Count);
+	}
+
+	[AvaloniaFact]
 	public async Task The_status_is_sent_and_a_tool_of_an_agent_keeps_its_answer_out_of_the_windows()
 	{
 		var client = await OpenPlayersAsync();

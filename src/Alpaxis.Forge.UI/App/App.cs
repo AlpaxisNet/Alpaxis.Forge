@@ -140,8 +140,10 @@ public sealed partial class ForgeEditor : IThemedScreen
 			return;
 		var active = Active >= 0 && Active < Docs.Count ? Docs[Active] : null;
 		var tileset = Docs[index].Tileset is not null;
+		var panel = PanelOf(Docs[index]);
 		Docs[index].Script?.External?.Dispose();
 		Docs.RemoveAt(index);
+		panel?.Closed?.Invoke();
 		if (tileset)
 			UseOpenTilesets();
 		if (Docs.Count == 0)

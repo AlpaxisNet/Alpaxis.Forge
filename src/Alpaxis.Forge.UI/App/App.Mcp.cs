@@ -23,6 +23,7 @@ public sealed partial class ForgeEditor
 		[DocKind.Package] = "package",
 		[DocKind.Motion] = "motion",
 		[DocKind.Convert] = "convert",
+		[DocKind.Panel] = "panel",
 	};
 
 	private readonly Dictionary<Doc, string> _mcpIds = [];

@@ -75,7 +75,7 @@ public sealed partial class ServerTests
 		Assert.Contains("Halt!", _nc.Classes["npc_guard"], StringComparison.Ordinal);
 		_studio.Click("sync.tab:Test Land:Changes");
 		await _studio.ShownAsync("sync.item:class:npc_guard");
-		_studio.Click("sync.tab:Test Land:Setup");
+		_studio.Click("sync.tab:Test Land:Sync");
 		_studio.Click("dd:" + Row("direction"));
 		_studio.Click("dropdown:Both ways");
 		await _studio.ShownAsync(Row("deletes"));
@@ -157,7 +157,7 @@ public sealed partial class ServerTests
 		await _studio.WaitAsync(() => !_studio.Editor.SyncState("Test Land").FileSyncActive, "the end of the sync");
 		_studio.Editor.ExplorerWidth = 245;
 		_studio.Resize(900, 600);
-		Assert.True(_studio.Rects["explorer.search"].Max.X <= _studio.Rects["explorer.refresh"].Min.X && _studio.Rects["explorer.refresh"].Max.X <= _studio.Rects["explorer.players"].Min.X && _studio.Rects["explorer.players"].Max.X <= _studio.Rects["explorer.sync"].Min.X && _studio.Rects["explorer.sync"].Max.X <= _studio.Rects["explorer.backup"].Min.X);
+		Assert.True(_studio.Rects["explorer.search"].Max.X <= _studio.Rects["explorer.refresh"].Min.X && _studio.Rects["explorer.refresh"].Max.X <= _studio.Rects["explorer.players"].Min.X && _studio.Rects["explorer.players"].Max.X <= _studio.Rects["explorer.sync"].Min.X);
 		_studio.Resize(1500, 900);
 		_game.EmulateFileBrowser = true;
 		EndSyncTest();
@@ -224,7 +224,7 @@ public sealed partial class ServerTests
 	public async Task The_tutorials_show_a_server_its_sync_and_its_players()
 	{
 		await OpenSyncAsync();
-		_studio.Click("float.close:sync");
+		_studio.Click("tab.close:" + _studio.Editor.Active);
 		_studio.Editor.RestartTutorials();
 		Assert.NotEmpty(TutorialTests.Walk(_studio, "forge"));
 		Assert.Equal(ForgeEditor.TutorialTitles("explorer"), TutorialTests.Walk(_studio, "explorer"));
@@ -233,7 +233,7 @@ public sealed partial class ServerTests
 			Assert.NotEmpty(TutorialTests.Walk(_studio, tutorial));
 		_studio.Click("explorer.sync");
 		Assert.Equal(ForgeEditor.TutorialTitles("sync"), TutorialTests.Walk(_studio, "sync"));
-		_studio.Click("float.close:sync");
+		_studio.Click("tab.close:" + _studio.Editor.Active);
 		_studio.Click("explorer.players");
 		Assert.Equal(ForgeEditor.TutorialTitles("players"), TutorialTests.Walk(_studio, "players"));
 		Assert.False(_studio.Editor.TutorialShown);
@@ -296,25 +296,25 @@ public sealed partial class ServerTests
 		_game.EmulateFileBrowser = false;
 		_studio.Click("sync.once:Test Land");
 		await _studio.WaitAsync(() => _studio.Editor.SyncState("Test Land").FileSyncActive, "the files");
-		_studio.Click("explorer.backup");
+		_studio.Click("sync.tab:Test Land:Backup");
 		_studio.Click("backup.choose");
 		_studio.Click("backup.go");
 		Assert.False(_studio.Editor.BackupRuns);
 		Assert.False(Directory.Exists(Path.Combine(SyncRoot, "levels")));
-		_studio.Click("backup.close");
+		_studio.Click("sync.tab:Test Land:Sync");
 		_studio.Click("sync.go:Test Land");
 		await _studio.WaitAsync(() => !_studio.Editor.SyncState("Test Land").FileSyncActive, "the end of the sync");
-		_studio.Click("explorer.backup");
+		_studio.Click("sync.tab:Test Land:Backup");
 		_studio.Click("backup.go");
 		Assert.True(_studio.Editor.BackupRuns);
-		_studio.Click("backup.close");
+		_studio.Click("sync.tab:Test Land:Sync");
 		_studio.Click("sync.once:Test Land");
 		_studio.Picture("267-sync-waits");
 		Assert.False(_studio.Editor.SyncState("Test Land").FileSyncActive);
-		_studio.Click("explorer.backup");
+		_studio.Click("sync.tab:Test Land:Backup");
 		_studio.Click("backup.go");
 		await _studio.WaitAsync(() => !_studio.Editor.BackupRuns, "the end of the backup");
-		_studio.Click("backup.close");
+		_studio.Click("sync.tab:Test Land:Sync");
 		_game.EmulateFileBrowser = true;
 		await SyncOnceAsync();
 		Assert.True(File.Exists(Synced("levels/notes.txt")));

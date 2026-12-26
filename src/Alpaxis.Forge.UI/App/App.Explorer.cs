@@ -116,11 +116,9 @@ public sealed partial class ForgeEditor
 		RefreshExplorerRoots();
 		c.MarkRect("explorer", r);
 		var y = r.Min.Y;
-		var offers = false;
 		if (_tab is { } tab && !_columnShowsOwn)
 		{
 			var server = tab.Connection;
-			offers = server.IsOpen && Host.CanChooseFolder;
 			if (!server.IsOpen)
 			{
 				var bar = RectI.From(r.Min.X, y, r.Max.X, y + c.Dp(26));
@@ -140,25 +138,23 @@ public sealed partial class ForgeEditor
 				ToggleSignIn();
 			y = button.Max.Y;
 		}
-		var runs = BackupRuns && _backupServer == ListedServer?.Name;
-		var keep = RectI.From(r.Max.X - 6 - (offers ? c.Dp(runs ? 95 : 24) : 0), y + 6, r.Max.X - 6, y + 6 + c.Dp(24));
-		if (offers)
-			c.MarkRect("explorer.backup", keep);
-		if (offers && c.Button(Bs("explorerBackup"), keep, runs ? "Backup " + (_backupProgress.FoldersTotal == 0 ? 0 : 100 * _backupProgress.FoldersDone / _backupProgress.FoldersTotal).ToString(CultureInfo.InvariantCulture) + "%" : "", new ButtonOptions { Kind = ButtonKind.Toolbar, Icon = runs ? null : Icon("save", c.Th.Text), IconSize = 12, Tooltip = "Back up the server's files" }))
-			OpenBackup();
-		var sync = CanSync ? RectI.From((offers ? keep.Min.X - 4 : keep.Min.X) - c.Dp(24), keep.Min.Y, offers ? keep.Min.X - 4 : keep.Min.X, keep.Max.Y) : keep;
-		if (sync != keep)
-			DrawSyncButton(c, sync, ListedServer);
-		var people = RectI.From(sync.Min.X - 4 - c.Dp(24), keep.Min.Y, sync.Min.X - 4, keep.Max.Y);
+		var right = r.Max.X - 6;
+		RectI Next()
+		{
+			var place = RectI.From(right - c.Dp(24), y + 6, right, y + 6 + c.Dp(24));
+			right = place.Min.X - 4;
+			return place;
+		}
+		if (CanSync)
+			DrawSyncButton(c, Next(), ListedServer);
 		if (ListedServer is { IsOpen: true } open)
 		{
+			var people = Next();
 			c.MarkRect("explorer.players", people);
 			if (c.Button(Bs("explorerPlayers"), people, "", new ButtonOptions { Kind = ButtonKind.Toolbar, Icon = Icon("user", c.Th.Text), IconSize = 12, Tooltip = "Player list" }))
 				OpenPlayers(open);
 		}
-		else
-			people = sync;
-		var fresh = RectI.From((offers || people != keep ? people.Min.X - 4 : r.Max.X - 6) - c.Dp(24), keep.Min.Y, offers || people != keep ? people.Min.X - 4 : r.Max.X - 6, keep.Max.Y);
+		var fresh = Next();
 		c.MarkRect("explorer.refresh", fresh);
 		if (c.Button(Bs("explorerRefresh"), fresh, "", new ButtonOptions { Kind = ButtonKind.Toolbar, Icon = Icon("sync", c.Th.Text), IconSize = 12, Disabled = ListedServer is { IsOpen: false } || (ListedServer is null && Tree.Folder == ""), Tooltip = "Refresh the files" }))
 			RefreshExplorer();

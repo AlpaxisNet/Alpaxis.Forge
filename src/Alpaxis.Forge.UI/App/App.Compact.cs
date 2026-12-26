@@ -24,7 +24,7 @@ public sealed partial class ForgeEditor
 	/// <summary>Whether the output is folded; it never is while it has the small window for itself.</summary>
 	private bool Folded => OutputFolded && !(Compact && Active < 0);
 
-	private static bool FitsCompact(Doc doc) => doc.Kind is DocKind.Script or DocKind.Picture or DocKind.Convert;
+	private static bool FitsCompact(Doc doc) => doc.Kind is DocKind.Script or DocKind.Picture or DocKind.Convert or DocKind.Panel;
 
 	/// <summary>Changes between the small window and the whole editor.</summary>
 	/// <param name="on">Whether the window becomes small.</param>

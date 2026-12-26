@@ -11,8 +11,8 @@ public sealed partial class ServerTests
 		await ConnectAsync();
 		var folder = Path.Combine(_folder, "copies");
 		_studio.Host.Folder = folder;
-		_studio.Click("explorer.backup");
-		Assert.True(_studio.Editor.ShowBackup);
+		_studio.Click("explorer.sync");
+		_studio.Click("sync.tab:Test Land:Backup");
 		_studio.Click("backup.choose");
 		return folder;
 	}
@@ -35,8 +35,8 @@ public sealed partial class ServerTests
 		Assert.Equal("another line\r\n", File.ReadAllText(Path.Combine(folder, "levels", "notes.txt")));
 		var earlier = Assert.Single(Directory.GetFiles(Path.Combine(folder, ServerBackup.EarlierCopiesFolder), "*", SearchOption.AllDirectories));
 		Assert.Equal("first line\r\nsecond line\r\n", File.ReadAllText(earlier));
-		_studio.Click("backup.close");
-		Assert.False(_studio.Editor.ShowBackup);
+		_studio.Click("tab.close:" + _studio.Editor.Active);
+		Assert.DoesNotContain("backup.go", _studio.Rects.Keys);
 		Assert.Equal(folder, _studio.Editor.BackupFolders["Test Land"]);
 	}
 
@@ -47,6 +47,13 @@ public sealed partial class ServerTests
 		_game.EmulateFileBrowser = false;
 		_studio.Click("backup.go");
 		Assert.True(_studio.Editor.BackupRuns);
+		_studio.Click("tab:0");
+		_studio.Picture("24-backup-behind");
+		Assert.DoesNotContain("backup.go", _studio.Rects.Keys);
+		_studio.Click("tab:1");
+		_studio.Click("tab.close:1");
+		Assert.True(_studio.Editor.BackupRuns);
+		_studio.Click("explorer.sync");
 		_studio.Click("winClose");
 		Assert.True(_studio.Editor.ShowConfirm);
 		Assert.False(_studio.Host.Closed);
