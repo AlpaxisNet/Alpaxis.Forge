@@ -38,6 +38,12 @@ public sealed partial class ServerTests
 		Assert.Equal((false, "Solarized Dark"), (_studio.Editor.UseCustomCss, _studio.Editor.CodeScheme));
 		Assert.Equal((Rgba.Rgb(0x002b36), Rgba.Rgb(0x859900)), (Script.Editor.Colors.Background, Script.Editor.Colors.Scopes["keyword"]));
 		Assert.Equal(Rgba.Rgb(0x002b36), _studio.Editor.Theme.WindowBg);
+		_studio.Click("mainToolbar:colorScheme");
+		Assert.False(_studio.Rects.ContainsKey("menu:Solarized Dark"));
+		_studio.Picture("341-theme-current");
+		_studio.Click("menu:Light");
+		_studio.Picture("341-theme-other-group");
+		_studio.Click("mainToolbar:colorScheme");
 		Assert.Contains("canvas-bg", _studio.Editor.CustomCss, StringComparison.Ordinal);
 		using (var next = new Studio(settings: Encoding.UTF8.GetString(_studio.Host.Stored["settings.json"])))
 		{

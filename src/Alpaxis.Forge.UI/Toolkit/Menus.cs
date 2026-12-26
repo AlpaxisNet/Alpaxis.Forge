@@ -34,6 +34,9 @@ public sealed class MenuItem
 	/// <summary>Whether the entry is ticked.</summary>
 	public bool Checked { get; set; }
 
+	/// <summary>Whether the list beside the entry is open.</summary>
+	public bool Opened { get; set; }
+
 	/// <summary>Whether the entry is a dividing line.</summary>
 	public bool Separator { get; set; }
 
@@ -104,8 +107,10 @@ public sealed partial class UiContext
 					color = Th.Error;
 				if (!item.Enabled)
 					color = Th.TextFaint;
-				if (item.Checked || (hover && item.Enabled))
+				if (item.Opened || (hover && item.Enabled))
 					Fill(row, Th.MenuHover);
+				if (item.Checked)
+					Fill(RectI.From(row.Min.X, row.Min.Y, row.Min.X + 3, row.Max.Y - 1), Th.Accent);
 				if (!item.Accent)
 					Fill(RectI.From(row.Min.X, row.Max.Y - 1, row.Max.X, row.Max.Y), Th.Border);
 				var textHeight = Measure(item.Label, Metrics.BodySize, Metrics.FontName, 1 << 20, TextAlign.Start).Y;
